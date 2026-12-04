@@ -670,7 +670,8 @@ export function setMatrix(muscle, status) {
   save();
 }
 
-// Changer l'objectif d'un muscle recale tout de suite les reps et le repos de ses séries dans tes séances types.
+// Changer l'objectif d'un muscle recale tout de suite les reps et le repos de ses séries dans tes séances types ;
+// changer sa cible recale ses séries (fitMuscle). Renvoie le résultat du recalage, ou null si la cible n'a pas bougé.
 export function setMuscle(muscle, status, target, goal = goalOf(muscle)) {
   const changed = goal !== goalOf(muscle);
   state.matrix[muscle] = { status, target: Math.max(0, target), ...(goal !== "hypertrophie" && { goal }) };
@@ -679,7 +680,89 @@ export function setMuscle(muscle, status, target, goal = goalOf(muscle)) {
     const first = t.items.findIndex(x => exercise(x.exerciseId)?.muscle === muscle) === i;
     Object.assign(it, prescription(muscle, first && BIG.includes(muscle)));
   });
+  const fit = plannedSets()[muscle] !== state.matrix[muscle].target ? fitMuscle(muscle) : null;
   save();
+  return fit;
+}
+
+// Tous les muscles recalés sur leur cible (séances écartées avant que la cible ne pilote le programme).
+export function fitAllMuscles() {
+  const out = MUSCLES.map(m => fitMuscle(m));
+  save();
+  return out;
+}
+
+// La cible pilote le programme : les séries du muscle dans les séances types sont ramenées à sa cible.
+// Les exercices choisis restent ; on ajoute ou retire des séries en équilibrant les séances, 4 séries au plus par exercice.
+// Au-delà, un nouvel exercice du muscle (favoris d'abord) ; à 0 série, l'exercice sort de la séance.
+// Un Tabata, un EMOM ou un AMRAP garde ses rounds : il compte, mais ne s'ajuste pas.
+// Muscle absent du programme : il entre dans 2 séances qui travaillent la même zone du corps (haut, bas).
+// Renvoie { muscle, planned, target, sessions } : séries obtenues et nombre de séances qui le travaillent.
+export function fitMuscle(m, templates = state.templates) {
+  const target = state.matrix[m].target;
+  const of = it => exercise(it.exerciseId)?.muscle === m;
+  const adjustable = it => of(it) && !isInterval(it) && !isAmrap(it);
+  const setsIn = t => t.items.reduce((a, it) => a + (of(it) ? itemSets(it) : 0), 0);
+  const total = () => templates.reduce((a, t) => a + setsIn(t), 0);
+  const used = new Set(templates.flatMap(t => t.items.map(it => it.exerciseId)));
+  const pool = state.exercises.filter(e => e.muscle === m && e.pref !== "douleur" && !e.mix && !e.circuit && available(e, gearOf(), "gym")).sort(byUsefulness);
+  // Le Tabata du muscle remplace ses exercices : on n'en ajoute pas.
+  const canAdd = !circuitFor(m) && pool.length > 0;
+  const add = t => {
+    const inT = new Set(t.items.map(it => it.exerciseId));
+    const ex = pool.find(e => !used.has(e.id)) || pool.find(e => !inT.has(e.id)) || pool[0];
+    used.add(ex.id);
+    const heavy = BIG.includes(m) && !t.items.some(of);
+    const it = newItem(ex, m, 0, heavy);
+    // Après le dernier exercice du muscle ; gros muscle absent de la séance : avant le premier petit muscle ; sinon en fin de séance.
+    const last = t.items.findLastIndex(of), small = t.items.findIndex(x => !BIG.includes(exercise(x.exerciseId)?.muscle));
+    const at = last >= 0 ? last + 1 : BIG.includes(m) && small >= 0 ? small : t.items.length;
+    t.items.splice(at, 0, it);
+    return it;
+  };
+  let hosts = templates.filter(t => t.items.some(of));
+  if (!hosts.length && target > 0 && canAdd && templates.length) {
+    const zone = LEGS.includes(m) ? LEGS : UPPER;
+    const near = templates.filter(t => t.items.some(it => zone.includes(exercise(it.exerciseId)?.muscle)));
+    hosts = (near.length ? near : templates).slice().sort((a, b) => a.items.length - b.items.length).slice(0, 2);
+    hosts.forEach(add);
+  }
+  let delta = target - total();
+  while (delta > 0) {
+    const ts = hosts.slice().sort((a, b) => setsIn(a) - setsIn(b));
+    const smallest = t => t.items.filter(adjustable).sort((a, b) => a.sets - b.sets)[0];
+    if (!ts.length) break;
+    // La séance la moins chargée d'abord ; ses exercices à 4 séries : un exercice de plus (s'il reste au moins 2 séries à placer),
+    // sinon une autre séance, sinon une 5e série.
+    if (smallest(ts[0])?.sets < 4) { smallest(ts[0]).sets++; delta--; continue; }
+    if (canAdd && delta >= 2) { add(ts[0]); continue; }
+    const t = ts.find(x => smallest(x)?.sets < 4);
+    if (t) { smallest(t).sets++; delta--; continue; }
+    const any = ts.map(smallest).filter(Boolean).sort((a, b) => a.sets - b.sets)[0];
+    if (!any) break;
+    any.sets++; delta--;
+  }
+  while (delta < 0) {
+    const ts = hosts.filter(t => t.items.some(x => adjustable(x) && x.sets > 0)).sort((a, b) => setsIn(b) - setsIn(a));
+    if (!ts.length) break;
+    // Le dernier exercice du muscle dans la séance la plus chargée (l'isolation, en fin de séance) perd ses séries en premier :
+    // le gros mouvement reste et l'exercice en trop sort, plutôt que quatre exercices à 1 série.
+    const it = ts[0].items.filter(x => adjustable(x) && x.sets > 0).at(-1);
+    it.sets--; delta++;
+  }
+  for (const t of templates) {
+    t.items = t.items.filter(it => !adjustable(it) || it.sets > 0);
+    t.items.forEach((x, k) => { if (x.group && !groupOf(t.items, k)) delete x.group; });
+  }
+  return { muscle: m, planned: total(), target, sessions: templates.filter(t => t.items.some(of)).length };
+}
+
+// Nouvel exercice dans une séance type : charge de la dernière fois (ou de départ), reps et repos selon l'objectif du muscle.
+function newItem(ex, m, sets, heavy, cyc = state.cycle.type) {
+  const last = lastPerformance(ex.id);
+  const known = state.templates.flatMap(t => t.items).find(i => i.exerciseId === ex.id);
+  const weight = last ? pileFor(ex.id, ex.equip, last.maxWeight) : nearestWeight(ex.equip, known ? known.weight : BIG.includes(m) ? 20 : 8, ex.stack);
+  return { id: uid(), exerciseId: ex.id, format: "series", sets, ...prescription(m, heavy, cyc), weight };
 }
 
 // Lieu modifié pendant une séance pas encore commencée : la séance s'adapte aussitôt.
@@ -892,13 +975,8 @@ export function generateProgram(key, { minutes, endurance } = {}, pools = {}) {
   };
   const free = e => e.equip === "barre" || e.equip === "smith";
   const cyc = state.cycle.type;
-  const known = id => state.templates.flatMap(t => t.items).find(i => i.exerciseId === id);
   // L'objectif du muscle (force, hypertrophie, endurance) fixe reps et repos.
-  const item = (ex, m, sets, heavy) => {
-    const last = lastPerformance(ex.id);
-    const weight = last ? pileFor(ex.id, ex.equip, last.maxWeight) : nearestWeight(ex.equip, known(ex.id) ? known(ex.id).weight : BIG.includes(m) ? 20 : 8, ex.stack);
-    return { id: uid(), exerciseId: ex.id, format: "series", sets, ...prescription(m, heavy, cyc), weight };
-  };
+  const item = (ex, m, sets, heavy) => newItem(ex, m, sets, heavy, cyc);
   const sessions = plan.map(([name, muscles]) => {
     const items = [];
     const order = [...muscles.filter(m => BIG.includes(m)), ...muscles.filter(m => !BIG.includes(m))];

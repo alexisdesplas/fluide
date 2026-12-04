@@ -1,4 +1,4 @@
-import { state, save, replaceState, ENDURANCE, enduranceWeek, enduranceOn, exercise, setCircuit, circuitsOf, itemSets, toggleFav, cyclePosition, inReprise, startCycle, deloadNow, setMuscle, plannedSets, history, sessionRecords, setPref, setAbsent, goalOf, MUSCLES, STATUS, CYCLES, PREFS, GOALS, SPLITS } from "../store.js";
+import { state, save, replaceState, ENDURANCE, enduranceWeek, enduranceOn, exercise, setCircuit, circuitsOf, itemSets, toggleFav, cyclePosition, inReprise, startCycle, deloadNow, setMuscle, fitMuscle, fitAllMuscles, plannedSets, history, sessionRecords, setPref, setAbsent, goalOf, MUSCLES, STATUS, CYCLES, PREFS, GOALS, SPLITS } from "../store.js";
 import { h, icon, pageHead, navbar, btn, go, int, num, stepper, segmented, radios, sheet, confirmSheet, toast, dateShort } from "../ui.js";
 import { cycleCard } from "./today.js";
 import { prefPill } from "./templates.js";
@@ -210,7 +210,7 @@ export function muscleView({ muscle: m }) {
       h("div", { class: "section-title" }, h("h2", { class: "heading-md" }, "Volume")),
       radios(Object.entries(STATUS).map(([k, v]) => [k, v.label, `${v.range.join("-")} séries par semaine`]), draft.status, v => { draft.status = v; draft.target = STATUS[v].def; drawTarget(); }, `Statut ${m}`),
       slot,
-      h("p", { class: "caption", style: { margin: 0 } }, `${planned} série${planned > 1 ? "s" : ""} prévue${planned > 1 ? "s" : ""} dans tes séances types.`),
+      h("p", { class: "caption", style: { margin: 0 } }, "La cible pilote tes séances types : en enregistrant, Fluide ajoute ou retire des séries de ce muscle pour l'atteindre, en gardant tes exercices."),
       h("div", { class: "section-title" }, h("h2", { class: "heading-md" }, "Objectif")),
       radios(Object.entries(GOALS).map(([k, g]) => [k, g.label, g.desc]), draft.goal, v => { draft.goal = v; }, `Objectif ${m}`),
       h("p", { class: "caption", style: { margin: 0 } }, "Changer l'objectif recale les reps et le repos de ce muscle dans tes séances types."),
@@ -225,25 +225,45 @@ export function muscleView({ muscle: m }) {
       btn("Coller du coach", { variant: "secondary", full: true, icon: "clipboard", onClick: () => { muscleDraft = null; go("#/seances/coller"); } }),
       btn("Enregistrer", { variant: "primary", size: "lg", full: true, onClick: () => {
         const changed = draft.circuit !== (state.profile.circuits?.[m] || "");
-        setMuscle(m, draft.status, draft.target, draft.goal);
-        if (changed) {
-          const n = setCircuit(m, draft.circuit || null), name = draft.circuit && exercise(draft.circuit).name;
-          toast(name ? (n ? `${name} dans ${n} séance${n > 1 ? "s" : ""}` : `${name} pour ${m.toLowerCase()}`) : "Tabata retiré : choisis tes exercices dans Programme");
-        }
+        // Le Tabata d'abord : la cible se recale ensuite sur les séances qui l'ont reçu.
+        const n = changed ? setCircuit(m, draft.circuit || null) : 0, name = changed && draft.circuit && exercise(draft.circuit).name;
+        const fit = setMuscle(m, draft.status, draft.target, draft.goal);
+        if (changed) toast(name ? (n ? `${name} dans ${n} séance${n > 1 ? "s" : ""}` : `${name} pour ${m.toLowerCase()}`) : "Tabata retiré : choisis tes exercices dans Programme");
+        else if (fit) toast(fitLabel(fit));
         back();
       } })));
   return { el };
 }
 
+// Résultat d'un recalage, en une ligne de toast.
+const sets = n => `${n} série${n > 1 ? "s" : ""}`;
+export const fitLabel = f => (f.target === 0 ? (f.planned ? `${f.muscle} : ${sets(f.planned)}, seul le Tabata reste` : `${f.muscle} retiré de tes séances types`)
+  : f.planned === f.target ? `${f.muscle} : ${sets(f.planned)} dans ${f.sessions} séance${f.sessions > 1 ? "s" : ""}`
+  : `${f.muscle} : ${sets(f.planned)} sur ${f.target}, complète dans Programme`);
+
 // Un muscle par ligne : statut, objectif, cible et séries prévues ; le réglage s'ouvre sur son écran.
 export function matrixView() {
   const planned = plannedSets();
   const total = Object.values(state.matrix).reduce((a, m) => a + m.target, 0);
+  // Seulement les muscles qu'un recalage changerait (essai sur une copie) : un muscle tout en Tabata ne s'ajuste pas.
+  const off = MUSCLES.filter(m => (planned[m] || 0) !== state.matrix[m].target && fitMuscle(m, structuredClone(state.templates)).planned !== (planned[m] || 0));
   const el = h("div", { class: "screen" },
     navbar({ back: { label: "Réglages", href: "#/profil" }, title: "Objectif par muscle", subtitle: `${total} séries par semaine au total` }),
     h("div", { class: "scroll" },
       h("p", { class: "body-sm discret", style: { margin: 0 } },
-        "Pour chaque muscle, dis si tu veux le maintenir, le faire progresser ou en faire ton point faible (le volume), et ce que tu cherches : force, hypertrophie ou endurance (les reps et le repos). Repères par semaine : maintenir 4-8 séries, progresser 10-16, point faible 16-22."),
+        "Pour chaque muscle, dis si tu veux le maintenir, le faire progresser ou en faire ton point faible (le volume), et ce que tu cherches : force, hypertrophie ou endurance (les reps et le repos). Repères par semaine : maintenir 4-8 séries, progresser 10-16, point faible 16-22. Tes séances types suivent la cible."),
+      // Écarts hérités (programme collé du coach, séances retouchées) : un geste pour tout remettre sur les cibles.
+      off.length > 0 && btn(`Recaler ${off.length > 1 ? `${off.length} muscles` : off[0].toLowerCase()} sur la cible`, { variant: "secondary", full: true, onClick: () => confirmSheet({
+        title: "Recaler sur les cibles",
+        message: `${off.join(", ")} : Fluide ajoute ou retire des séries dans tes séances types pour atteindre chaque cible. Tes exercices restent ; un exercice passe à 4 séries au plus, au-delà un autre exercice du muscle entre.`,
+        confirmLabel: "Recaler",
+        onConfirm: () => {
+          const res = fitAllMuscles().filter(f => off.includes(f.muscle));
+          const left = res.filter(f => f.planned !== f.target);
+          toast(left.length ? `${left.map(f => f.muscle).join(", ")} : à compléter dans Programme` : "Séances types recalées sur tes cibles");
+          dispatchEvent(new HashChangeEvent("hashchange"));
+        }
+      }) }),
       h("div", { class: "list" }, MUSCLES.map(m => {
         const { status, target } = state.matrix[m];
         const plan = planned[m] || 0;
