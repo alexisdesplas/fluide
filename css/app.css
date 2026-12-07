@@ -872,3 +872,9 @@ button.round-tile:active { background: var(--fond-discret); }
 .gauge .vol-track { grid-column: 1 / -1; }
 .vol-fill.over { background: var(--orange); }
 .plan-row .lead.jaune svg { color: var(--jaune); }
+
+/* Connexion Google : bouton avec le G, puis séparateur « ou avec ton e-mail ». */
+.google-btn { gap: var(--spacing-12); }
+.google-btn svg { flex: none; }
+.or-sep { display: flex; align-items: center; gap: var(--spacing-12); }
+.or-sep::before, .or-sep::after { content: ""; flex: 1; height: 1px; background: var(--bord-discret); }

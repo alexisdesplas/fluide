@@ -9,7 +9,7 @@ import { profileView, matrixView, muscleView, prefsView, blocView, youView, data
 import { placeView, placesView } from "./views/places.js";
 import { progressionView, progressionPickView } from "./views/progression.js";
 import { repriseView } from "./views/reprise.js";
-import { signInView, signUpView, confirmView, resetView, stepsAutoView } from "./views/compte.js";
+import { signInView, signUpView, confirmView, resetView, stepsAutoView, googleView } from "./views/compte.js";
 import { onAccount } from "./compte.js";
 
 // Routes : #/chemin/:param. Chaque vue renvoie { el, tab?, tick? }.
@@ -38,6 +38,7 @@ const ROUTES = [
   ["compte/valider", confirmView],
   ["compte/nouveau", resetView],
   ["compte/pas", stepsAutoView],
+  ["compte/google", googleView],
   ["progres", progressView],
   ["progres/historique", historyView],
   ["progres/historique/:id", sessionView],
