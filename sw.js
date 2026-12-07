@@ -1,4 +1,4 @@
-const CACHE = "fluide-v33";
+const CACHE = "fluide-v50";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,14 +8,20 @@ const ASSETS = [
   "./js/store.js",
   "./js/exercices.js",
   "./js/config.js",
+  "./js/version.js",
   "./js/compte.js",
   "./js/ui.js",
+  "./js/athletic.js",
   "./js/views/today.js",
   "./js/views/templates.js",
+  "./js/views/programs.js",
   "./js/views/workout.js",
   "./js/views/progress.js",
   "./js/views/profile.js",
   "./js/views/compte.js",
+  "./js/views/places.js",
+  "./js/views/reprise.js",
+  "./js/views/progression.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
@@ -33,7 +39,7 @@ self.addEventListener("activate", e => {
   );
 });
 
-// Réseau d'abord (pour les mises à jour), cache si hors ligne. La police Inter est mise en cache au passage.
+// Réseau d'abord (pour les mises à jour), cache si hors ligne. Les polices Barlow sont mises en cache au passage.
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
