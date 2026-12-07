@@ -1,4 +1,4 @@
-const CACHE = "fluide-v49";
+const CACHE = "fluide-v52";
 const ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const ASSETS = [
   "./js/athletic.js",
   "./js/views/today.js",
   "./js/views/templates.js",
+  "./js/views/programs.js",
   "./js/views/workout.js",
   "./js/views/progress.js",
   "./js/views/profile.js",

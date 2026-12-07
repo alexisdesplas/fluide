@@ -4,7 +4,7 @@
 // Pas de SDK : l'API REST de Supabase suffit. Le téléphone reste la source de travail ; chaque enregistrement
 // part vers le compte quelques secondes après, et l'app reprend la version du compte quand elle est plus récente.
 
-import { state, onPersist, replaceState, setHabit, save, dayKey } from "./store.js";
+import { state, onPersist, replaceState, setHabit, save, dayKey, addSharedProgram } from "./store.js";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 
 const META = "fluid-compte";
@@ -57,8 +57,8 @@ async function token() {
 // Des données des deux côtés → l'écran demande lesquelles garder (renvoie "choose").
 async function afterSignIn() {
   const remote = await fetchRemote();
-  if (!remote) { await push(); return "pushed"; }
-  if (!hasLocalData()) { apply(remote); return "pulled"; }
+  if (!remote) { adoptInvite(); await push(); return "pushed"; }
+  if (!hasLocalData()) { apply(remote); adoptInvite(); return "pulled"; }
   pendingRemote = remote;
   return "choose";
 }
@@ -78,6 +78,28 @@ export async function signUp(email, password) {
   if (!s?.access_token) { meta.email = email; keep(); return "confirm"; }
   session(s);
   return afterSignIn();
+}
+
+// Google : on part sur la page Google (via Supabase), qui revient sur l'app avec la session dans l'adresse.
+// Le fournisseur doit être activé dans Supabase (supabase/README.md) : on le vérifie avant de partir.
+export async function googleEnabled() {
+  const s = await call("/auth/v1/settings");
+  return Boolean(s?.external?.google);
+}
+export function signInWithGoogle() {
+  const back = encodeURIComponent(location.origin + location.pathname);
+  location.href = `${SUPABASE_URL}/auth/v1/authorize?provider=google&redirect_to=${back}`;
+}
+// Retour de Google : la session est là, il reste à lire le compte puis à voir quelles données garder.
+let oauth = null;
+export const googleReturning = () => Boolean(oauth);
+export async function finishGoogle() {
+  const user = await call("/auth/v1/user", { auth: oauth.access_token });
+  session({ ...oauth, user });
+  oauth = null;
+  const result = await afterSignIn();
+  if (result !== "choose") pullSteps();
+  return result;
 }
 
 // Mot de passe oublié : Supabase envoie un lien qui revient sur l'app avec un jeton de récupération.
@@ -107,6 +129,15 @@ export async function setNewPassword(password) {
   } else if (hash.get("access_token") && ["signup", "email", "magiclink"].includes(hash.get("type"))) {
     meta.confirmed = true; keep();
     history.replaceState(null, "", `${location.pathname}#/compte`);
+  } else if (hash.get("access_token")) {
+    // Retour de Google (pas de type) : écran d'attente le temps de lire le compte.
+    oauth = { access_token: hash.get("access_token"), refresh_token: hash.get("refresh_token"), expires_in: +hash.get("expires_in") || 3600 };
+    history.replaceState(null, "", `${location.pathname}#/compte/google`);
+  } else if ((hash.get("error") || new URLSearchParams(location.search).get("error")) && !hash.get("error_code")) {
+    const err = hash.get("error") || new URLSearchParams(location.search).get("error");
+    meta.error = err === "access_denied" ? "Connexion Google annulée." : "Connexion Google impossible : réessaie.";
+    keep();
+    history.replaceState(null, "", `${location.pathname}#/compte`);
   } else if (hash.get("error_code")) {
     meta.error = hash.get("error_code") === "otp_expired" ? "Lien expiré : redemande un e-mail de mot de passe oublié." : "Lien invalide : redemande un e-mail.";
     history.replaceState(null, "", `${location.pathname}#/compte`);
@@ -116,7 +147,7 @@ export async function setNewPassword(password) {
 let pendingRemote = null;
 export const remoteSummary = () => pendingRemote && { sessions: pendingRemote.data.sessions?.length || 0, templates: pendingRemote.data.templates?.length || 0, at: Date.parse(pendingRemote.updated_at) };
 export async function resolve(choice) {
-  if (choice === "compte") apply(pendingRemote); else await push();
+  if (choice === "compte") { apply(pendingRemote); adoptInvite(); } else { adoptInvite(); await push(); }
   pendingRemote = null;
 }
 
@@ -239,4 +270,54 @@ if (configured) {
   // Le Raccourci envoie les pas toutes les 5 minutes : l'app ouverte les reprend au même rythme.
   setInterval(() => document.visibilityState === "visible" && pullSteps(), 5 * 60 * 1000);
   addEventListener("online", syncNow);
+}
+
+// ——— Partage d'un programme par lien (supabase/schema.sql, table fluide_shares).
+// L'expéditeur, connecté, enregistre le programme sous un jeton aléatoire ; le lien #/invitation/<jeton> part par e-mail.
+// La personne qui l'ouvre lit le programme sans compte (fonction fluide_get_share), l'ajoute, puis crée son compte :
+// l'invitation reste en attente sur le téléphone et rejoint le compte dès la connexion (même si le compte avait déjà des données).
+
+const INVITE = "fluid-invite";
+export const SHARE_DAYS = 30;
+export const shareUrl = code => `${location.origin}${location.pathname}#/invitation/${code}`;
+const newCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const shareError = e => (e.code === "PGRST202" || e.code === "42P01" || e.status === 404
+  ? Object.assign(new Error("Le partage n'est pas encore activé sur le serveur (supabase/schema.sql)."), { status: e.status }) : e);
+
+export async function createShare({ program, sender, recipient }) {
+  const code = newCode();
+  try {
+    await call("/rest/v1/fluide_shares", { method: "POST", auth: await token(), headers: { Prefer: "return=minimal" },
+      body: { token: code, owner_id: meta.userId, sender_name: sender || null, recipient_email: recipient || null, program } });
+  } catch (e) { throw shareError(e); }
+  return { code, url: shareUrl(code) };
+}
+
+// Programme d'un lien : { sender, recipient, program, expires_at }, ou null (lien inconnu ou expiré).
+export async function getShare(code) {
+  try { return await call("/rest/v1/rpc/fluide_get_share", { method: "POST", body: { share_token: code } }); }
+  catch (e) { throw shareError(e); }
+}
+
+export const pendingInvite = () => { try { return JSON.parse(localStorage.getItem(INVITE)); } catch { return null; } };
+export function setPendingInvite(invite) {
+  try { invite ? localStorage.setItem(INVITE, JSON.stringify(invite)) : localStorage.removeItem(INVITE); } catch {}
+}
+// Adresse de l'invitation : proposée sur Créer ton compte.
+export function suggestEmail(email) {
+  if (!signedIn() && email) { meta.email = email; keep(); }
+}
+function adoptInvite() {
+  const invite = pendingInvite();
+  if (!invite) return;
+  const r = addSharedProgram(invite);
+  if (!r.error) meta.adopted = r.program.name;
+  setPendingInvite(null);
+  keep();
+}
+// Nom du programme repris à la connexion, une seule fois (pour le dire à l'écran).
+export function takeAdopted() {
+  const name = meta.adopted;
+  if (name) { delete meta.adopted; keep(); }
+  return name || null;
 }
