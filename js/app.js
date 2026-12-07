@@ -2,13 +2,14 @@ import { state, subscribe } from "./store.js";
 import { h, icon, go, clock, unlockAudio, syncRestBeep } from "./ui.js";
 import { todayView, stepsLinkView } from "./views/today.js";
 import { templatesView, templateView, itemView, pickerView, programView, weekView, importView } from "./views/templates.js";
+import { programsView, scheduleView, shareView, invitationView } from "./views/programs.js";
 import { workoutView, finishView, editWorkoutView, editSetView, summaryView } from "./views/workout.js";
 import { progressView, exerciseProgressView, historyView, sessionView } from "./views/progress.js";
 import { profileView, matrixView, muscleView, prefsView, blocView, youView, dataView } from "./views/profile.js";
 import { placeView, placesView } from "./views/places.js";
 import { progressionView, progressionPickView } from "./views/progression.js";
 import { repriseView } from "./views/reprise.js";
-import { signInView, signUpView, confirmView, resetView, stepsAutoView } from "./views/compte.js";
+import { signInView, signUpView, confirmView, resetView, stepsAutoView, googleView } from "./views/compte.js";
 import { onAccount } from "./compte.js";
 
 // Routes : #/chemin/:param. Chaque vue renvoie { el, tab?, tick? }.
@@ -19,6 +20,10 @@ const ROUTES = [
   ["seances/programme", programView],
   ["seances/programme/semaine", weekView],
   ["seances/coller", importView],
+  ["seances/programmes", programsView],
+  ["seances/semaine-type", scheduleView],
+  ["seances/programmes/:pid/partager", shareView],
+  ["invitation/:token", invitationView],
   ["seances/:id", templateView],
   ["seances/:id/ajouter", pickerView],
   ["seances/:id/:item", itemView],
@@ -33,6 +38,7 @@ const ROUTES = [
   ["compte/valider", confirmView],
   ["compte/nouveau", resetView],
   ["compte/pas", stepsAutoView],
+  ["compte/google", googleView],
   ["progres", progressView],
   ["progres/historique", historyView],
   ["progres/historique/:id", sessionView],
