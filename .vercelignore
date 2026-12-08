@@ -1,4 +1,4 @@
-# Vercel ne reçoit que l'app : ni les guides, ni le schéma, ni les notes locales.
+# Vercel ne reçoit que l'app : ni les guides, ni le schéma, ni les tests, ni les notes locales.
 memoire.md
 livrables/
 CLAUDE.md
@@ -7,3 +7,4 @@ supabase/
 docs/
 PRODUCT.md
 .impeccable/
+test/
