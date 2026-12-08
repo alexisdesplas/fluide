@@ -38,9 +38,16 @@ Les données vivent sur l'iPhone (localStorage, clé `fluid-v1`). Compte optionn
 - `sw.js` : cache hors connexion (changer `CACHE` et lister tout nouveau fichier à chaque mise à jour)
 - `manifest.webmanifest`, `icons/` : installation
 - `docs/` : guides (Raccourci iOS « Pas du jour »)
+- `test/` : tests, lancés par Node (non déployés)
 - `supabase/` : schéma et mise en place du compte
 
 ## Développer
 
 Aucune dépendance, aucun build. Pour tester en local : `python3 -m http.server 8765` puis ouvrir http://localhost:8765 (largeur 390).
+
+Tests des règles Fluide (surcharge progressive, charges, objectif de la semaine, Coller du coach) et du cache hors connexion, avec Node 22 ou plus, sans rien installer :
+
+```
+node --test test/*.test.js
+```
 Hébergé sur Vercel (projet `fluide`, relié au dépôt GitHub) : chaque push sur `main` déploie en production.
