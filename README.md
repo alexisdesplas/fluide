@@ -40,6 +40,7 @@ Les données vivent sur l'iPhone (localStorage, clé `fluid-v1`). Compte optionn
 - `docs/` : guides (Raccourci iOS « Pas du jour »)
 - `test/` : tests, lancés par Node (non déployés)
 - `supabase/` : schéma et mise en place du compte
+- `regles-gestion.md` : registre des règles de gestion
 
 ## Développer
 
