@@ -1,4 +1,4 @@
-const CACHE = "fluide-v50";
+const CACHE = "fluide-v52";
 const ASSETS = [
   "./",
   "./index.html",
