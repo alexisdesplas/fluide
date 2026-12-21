@@ -7,10 +7,7 @@ import '../../app/routes.dart';
 import '../../l10n/fr.dart';
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key, this.onImportBackup});
-
-  /// Import d'une sauvegarde v1 (E01 story 2, pas encore fusionnée) : le bouton n'apparaît que s'il est fourni.
-  final VoidCallback? onImportBackup;
+  const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -31,14 +28,11 @@ class WelcomeScreen extends StatelessWidget {
               const SizedBox(height: 24),
               Text(Fr.welcomeImportHint, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 8),
+              // Une sauvegarde Fluide ou l'export de la PWA : l'écran d'import reconnaît les deux (E01-REQ-01.4).
               OutlinedButton(
                 onPressed: () => context.push(Routes.pwaImportAndPick),
-                child: const Text(Fr.importFromPwa),
+                child: const Text(Fr.importMyData),
               ),
-              if (onImportBackup case final onImport?) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: onImport, child: const Text(Fr.importBackup)),
-              ],
             ],
           ),
         ),

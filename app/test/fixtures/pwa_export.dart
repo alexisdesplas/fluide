@@ -119,3 +119,107 @@ String sampleExport({double load = 60, String templateName = 'Haut A'}) => pwaEx
     ),
   ],
 );
+
+/// Un export qui remplit toutes les tables de la base : semaine, muscle avec son circuit, lieux, exercices réglés,
+/// circuit (Tabata épaules), deux programmes, séance type avec son jour, items, séances, exercices et séries.
+String fullExport() => pwaExport(
+  matrix: {
+    'Épaules': {'status': 'faible', 'target': 18},
+    'Dos': {'status': 'maintien', 'target': 10, 'goal': 'force'},
+  },
+  profile: {
+    'days': 4,
+    'minutes': 60,
+    'circuits': {'Épaules': 'tab'},
+  },
+  exercises: [
+    pwaExercise(
+      'tab',
+      'Tabata épaules',
+      muscle: 'Épaules',
+      equip: 'halteres',
+      extra: {
+        'circuit': true,
+        'moves': ['Push press', 'Développé Arnold', 'Oiseau penché'],
+        'tabata': {'rounds': 10, 'work': 30, 'off': 30, 'reps': 12, 'weight': 5},
+      },
+    ),
+    pwaExercise('b', 'Développé couché avec barre', pref: 'aime'),
+    pwaExercise('r', 'Rowing assis à la poulie', muscle: 'Dos', equip: 'poulie', extra: {'ratio': 0.5}),
+  ],
+  templates: [
+    {
+      'id': 'ta',
+      'name': 'Haut A',
+      'items': [
+        {
+          'id': 'i1',
+          'exerciseId': 'tab',
+          'format': 'tabata',
+          'rounds': 10,
+          'work': 30,
+          'off': 30,
+          'repsMin': 12,
+          'repsMax': 12,
+          'weight': 5,
+        },
+        pwaItem('b', extra: {'weight': 62.5, 'group': 'g1'}),
+        pwaItem('r', extra: {'weight': 45.4, 'group': 'g1'}),
+      ],
+    },
+  ],
+  programs: [
+    {
+      'id': 'old',
+      'name': 'Ancien',
+      'templates': [
+        {
+          'id': 'to',
+          'name': 'Full body',
+          'items': [pwaItem('b')],
+        },
+      ],
+      'week': [null, 'to', null, null, null, null, null],
+    },
+    {
+      'id': 'p',
+      'name': 'Haut / Bas',
+      'templates': [],
+      'week': ['ta', null, null, 'ta', null, null, null],
+    },
+  ],
+  programId: 'p',
+  sessions: [
+    pwaSession(
+      's1',
+      1793984400000,
+      [
+        pwaEntry(
+          'tab',
+          [
+            for (var i = 0; i < 3; i++) {'weight': 5, 'reps': 12},
+          ],
+          extra: {'format': 'tabata', 'work': 30},
+        ),
+        pwaEntry('b', [
+          {'weight': 62.5, 'reps': 8, 'rpe': 8},
+          {'weight': 62.5, 'reps': 7},
+        ]),
+        pwaEntry('r', [
+          {'weight': 20, 'reps': 10, 'ratio': 0.5},
+        ]),
+      ],
+      extra: {'templateId': 'ta', 'feeling': 'top', 'note': 'Bonne séance'},
+    ),
+    pwaSession(
+      's2',
+      1794589200000,
+      [
+        pwaEntry('b', [
+          {'weight': 65, 'reps': 6},
+        ]),
+      ],
+      extra: {'place': 'home', 'feeling': null},
+    ),
+  ],
+);
