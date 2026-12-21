@@ -1,0 +1,195 @@
+{
+  "format": "fluide-backup",
+  "schema": 1,
+  "exported_at": 1796115600000,
+  "tables": {
+    "week_settings": [
+      {
+        "id": 1,
+        "sessions_per_week": 4,
+        "minutes_per_session": 60
+      }
+    ],
+    "places": [
+      {
+        "id": "place-gym",
+        "kind": "gym",
+        "equipment_families": "[\"machine\",\"cable\",\"smith\",\"barbell\",\"dumbbell\",\"kettlebell\",\"band\",\"bodyweight\"]",
+        "dumbbells_kg": null,
+        "kettlebells_kg": null,
+        "barbell_max_kg": null,
+        "extras": "[\"bench\",\"incline\",\"pullup\",\"dips\",\"rings\",\"chair\"]"
+      },
+      {
+        "id": "place-home",
+        "kind": "home",
+        "equipment_families": "[\"dumbbell\",\"bodyweight\"]",
+        "dumbbells_kg": "[5.0]",
+        "kettlebells_kg": "[]",
+        "barbell_max_kg": null,
+        "extras": "[\"chair\"]"
+      },
+      {
+        "id": "place-street",
+        "kind": "street",
+        "equipment_families": "[\"bodyweight\"]",
+        "dumbbells_kg": "[]",
+        "kettlebells_kg": "[]",
+        "barbell_max_kg": null,
+        "extras": "[\"pullup\",\"dips\"]"
+      }
+    ],
+    "exercise_settings": [
+      {
+        "exercise_id": "developpe-couche-avec-barre",
+        "preference": "favorite",
+        "is_absent_at_gym": 0,
+        "pulley_ratio": null,
+        "stack_from_lbs": null,
+        "stack_step_lbs": null,
+        "equipment": null
+      },
+      {
+        "exercise_id": "rowing-assis-a-la-poulie",
+        "preference": "neutral",
+        "is_absent_at_gym": 0,
+        "pulley_ratio": 0.5,
+        "stack_from_lbs": null,
+        "stack_step_lbs": null,
+        "equipment": null
+      }
+    ],
+    "muscle_settings": [
+      {
+        "muscle": "shoulders",
+        "status": "weak_point",
+        "target_sets": 18,
+        "goal": "hypertrophy",
+        "circuit_id": null
+      }
+    ],
+    "programs": [
+      {
+        "id": "program-1",
+        "name": "Haut / Bas",
+        "is_active": 1,
+        "created_at": null
+      }
+    ],
+    "session_templates": [
+      {
+        "id": "template-1",
+        "program_id": "program-1",
+        "name": "Haut A",
+        "position": 0
+      }
+    ],
+    "template_items": [
+      {
+        "id": "item-1",
+        "template_id": "template-1",
+        "position": 0,
+        "exercise_id": "developpe-couche-avec-barre",
+        "circuit_id": null,
+        "format": "series",
+        "sets": 3,
+        "reps_min": 8,
+        "reps_max": 12,
+        "rest_seconds": 90,
+        "group_key": null,
+        "rounds": null,
+        "every_seconds": null,
+        "work_seconds": null,
+        "off_seconds": null,
+        "time_seconds": null,
+        "reference_load_kg": 62.5
+      },
+      {
+        "id": "item-2",
+        "template_id": "template-1",
+        "position": 1,
+        "exercise_id": "rowing-assis-a-la-poulie",
+        "circuit_id": null,
+        "format": "series",
+        "sets": 3,
+        "reps_min": 8,
+        "reps_max": 12,
+        "rest_seconds": 90,
+        "group_key": null,
+        "rounds": null,
+        "every_seconds": null,
+        "work_seconds": null,
+        "off_seconds": null,
+        "time_seconds": null,
+        "reference_load_kg": 45.4
+      }
+    ],
+    "program_week_days": [
+      {
+        "program_id": "program-1",
+        "weekday": 0,
+        "template_id": "template-1"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "session-1",
+        "template_id": "template-1",
+        "name": "Séance s1",
+        "place_id": "place-gym",
+        "started_at": 1793984400000,
+        "ended_at": 1793988000000,
+        "feeling": "ok",
+        "note": ""
+      }
+    ],
+    "session_entries": [
+      {
+        "id": "entry-1",
+        "session_id": "session-1",
+        "position": 0,
+        "exercise_id": "developpe-couche-avec-barre",
+        "circuit_id": null,
+        "format": "series",
+        "equipment_override": null,
+        "swapped_from_exercise_id": null,
+        "is_extra": 0,
+        "is_tempo": 0,
+        "work_seconds": null
+      },
+      {
+        "id": "entry-2",
+        "session_id": "session-1",
+        "position": 1,
+        "exercise_id": "rowing-assis-a-la-poulie",
+        "circuit_id": null,
+        "format": "series",
+        "equipment_override": null,
+        "swapped_from_exercise_id": null,
+        "is_extra": 0,
+        "is_tempo": 0,
+        "work_seconds": null
+      }
+    ],
+    "sets": [
+      {
+        "id": "set-1",
+        "entry_id": "entry-1",
+        "position": 0,
+        "weight_kg": 62.5,
+        "pulley_ratio": null,
+        "reps": 8,
+        "rpe": 8.0
+      },
+      {
+        "id": "set-2",
+        "entry_id": "entry-2",
+        "position": 0,
+        "weight_kg": 20.0,
+        "pulley_ratio": 0.5,
+        "reps": 10,
+        "rpe": null
+      }
+    ]
+  }
+}

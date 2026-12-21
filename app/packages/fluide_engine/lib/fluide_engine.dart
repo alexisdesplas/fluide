@@ -2,5 +2,10 @@
 library;
 
 export 'src/enums.dart';
+export 'src/load_measures.dart';
+export 'src/loads.dart';
 export 'src/place.dart';
+export 'src/progression.dart';
+export 'src/rest_timer.dart';
 export 'src/units.dart';
+export 'src/week.dart';

@@ -52,6 +52,11 @@ PwaImport translatePwaExport(String json, Catalogue catalogue, {String Function(
   } on FormatException catch (e) {
     throw PwaImportException(PwaImportFailure.unreadableFile, e.message);
   }
+  return translatePwaRoot(root, catalogue, newId: newId);
+}
+
+/// Traduit un export déjà décodé. Lève [PwaImportException] si ce n'est pas un export de la PWA.
+PwaImport translatePwaRoot(Object? root, Catalogue catalogue, {String Function()? newId}) {
   if (root is! Map<String, Object?> || root['exercises'] is! List) {
     throw const PwaImportException(PwaImportFailure.notPwaExport);
   }

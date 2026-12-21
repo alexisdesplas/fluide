@@ -7,7 +7,13 @@ import 'package:provider/provider.dart';
 import '../data/repositories/import_repository.dart';
 import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
+import '../data/services/file_sharer.dart';
+import '../ui/data/data_screen.dart';
+import '../ui/data/data_view_model.dart';
+import '../data/repositories/workout_repository.dart';
 import '../data/services/json_file_picker.dart';
+import '../data/services/rest_alarm.dart';
+import '../utils/clock.dart';
 import '../ui/data_import/pwa_import_screen.dart';
 import '../ui/data_import/pwa_import_view_model.dart';
 import '../ui/home/home_screen.dart';
@@ -17,16 +23,34 @@ import '../ui/places/place_view_model.dart';
 import '../ui/places/places_screen.dart';
 import '../ui/places/places_view_model.dart';
 import '../ui/settings/settings_screen.dart';
+import '../ui/workout/workout_screen.dart';
+import '../ui/workout/workout_view_model.dart';
 import 'routes.dart';
 
-GoRouter createRouter() => GoRouter(
-  initialLocation: Routes.home,
+/// [initialLocation] : l'écran de séance quand une séance est en cours au démarrage (E02-REQ-25).
+GoRouter createRouter({String initialLocation = Routes.home}) => GoRouter(
+  initialLocation: initialLocation,
   routes: [
     GoRoute(
       path: Routes.home,
       builder: (context, state) => ChangeNotifierProvider(
-        create: (context) => HomeViewModel(programRepository: context.read<ProgramRepository>()),
+        create: (context) => HomeViewModel(
+          programRepository: context.read<ProgramRepository>(),
+          workoutRepository: context.read<WorkoutRepository>(),
+          restAlarm: context.read<RestAlarm>(),
+        ),
         child: Consumer<HomeViewModel>(builder: (context, vm, _) => HomeScreen(viewModel: vm)),
+      ),
+    ),
+    GoRoute(
+      path: Routes.data,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (context) => DataViewModel(
+          importRepository: context.read<ImportRepository>(),
+          fileSharer: context.read<FileSharer>(),
+          workoutRepository: context.read<WorkoutRepository>(),
+        ),
+        child: Consumer<DataViewModel>(builder: (context, vm, _) => DataScreen(viewModel: vm)),
       ),
     ),
     GoRoute(
@@ -67,6 +91,17 @@ GoRouter createRouter() => GoRouter(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: Routes.workout,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (context) => WorkoutViewModel(
+          workoutRepository: context.read<WorkoutRepository>(),
+          restAlarm: context.read<RestAlarm>(),
+          now: context.read<Now>(),
+        ),
+        child: Consumer<WorkoutViewModel>(builder: (context, vm, _) => WorkoutScreen(viewModel: vm)),
+      ),
     ),
   ],
 );

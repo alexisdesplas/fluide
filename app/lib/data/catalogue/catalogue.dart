@@ -10,6 +10,9 @@ import 'package:flutter/services.dart';
 const catalogueAsset = 'assets/catalogue/exercises.json';
 const catalogueFormat = 'fluide-catalogue';
 
+/// Photos du mouvement livrées avec l'app (E02-REQ-27) : `<dossier>-0.jpg` (départ) et `<dossier>-1.jpg` (arrivée).
+const photoAssetDirectory = 'assets/photos';
+
 /// Fiche d'un exercice du catalogue. Immuable.
 class CatalogueExercise {
   const CatalogueExercise({
@@ -18,6 +21,7 @@ class CatalogueExercise {
     required this.muscle,
     required this.equipment,
     required this.rank,
+    this.photo,
   });
 
   final String id;
@@ -29,6 +33,13 @@ class CatalogueExercise {
 
   /// Popularité dans son muscle : 0 est le plus courant.
   final int rank;
+
+  /// Dossier free-exercise-db de ses photos ; null sans photo.
+  final String? photo;
+
+  /// Les photos du mouvement dans les assets (départ, arrivée) ; liste vide sans photo (E02-REQ-28).
+  List<String> get photoAssets =>
+      photo == null ? const [] : ['$photoAssetDirectory/$photo-0.jpg', '$photoAssetDirectory/$photo-1.jpg'];
 
   @override
   String toString() => 'CatalogueExercise($id)';
@@ -70,14 +81,26 @@ class Catalogue {
     final ids = <String>{};
     for (final raw in list) {
       if (raw is! Map<String, Object?>) throw const CatalogueFormatException('fiche illisible');
-      final id = raw['id'], name = raw['name'], rank = raw['rank'];
+      final id = raw['id'], name = raw['name'], rank = raw['rank'], photo = raw['photo'];
       final muscle = Muscle.fromKey(raw['muscle'] as String?);
       final equipment = Equipment.fromKey(raw['equipment'] as String?);
       if (id is! String || name is! String || rank is! int || muscle == null || equipment == null) {
         throw CatalogueFormatException('fiche incomplète : $raw');
       }
+      if (photo != null && (photo is! String || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(photo))) {
+        throw CatalogueFormatException('photo illisible : $raw');
+      }
       if (!ids.add(id)) throw CatalogueFormatException('identifiant en double : $id');
-      exercises.add(CatalogueExercise(id: id, name: name, muscle: muscle, equipment: equipment, rank: rank));
+      exercises.add(
+        CatalogueExercise(
+          id: id,
+          name: name,
+          muscle: muscle,
+          equipment: equipment,
+          rank: rank,
+          photo: photo as String?,
+        ),
+      );
     }
     return Catalogue._(version, exercises);
   }

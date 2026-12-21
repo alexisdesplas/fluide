@@ -1,0 +1,212 @@
+// Migrations de la base v1 (E01), v2 (E02, story 2.1) et v3 (story 2.2) vers v4 (E03) : les données gardées,
+// les nouvelles colonnes vides, le même schéma qu'une base neuve (AD-12).
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../fixtures/schema_v1.dart';
+import '../fixtures/schema_v2.dart';
+import '../fixtures/schema_v3.dart';
+
+/// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
+void _seedV1(dynamic raw) {
+  for (final statement in schemaV1) {
+    raw.execute(statement);
+  }
+  raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
+  raw.execute("INSERT INTO programs VALUES ('prog', 'Full body', 1, NULL)");
+  raw.execute("INSERT INTO session_templates VALUES ('t1', 'prog', 'Full body A', 0)");
+  raw.execute(
+    "INSERT INTO template_items (id, template_id, position, exercise_id, format, sets, reps_min, reps_max, "
+    "rest_seconds, reference_weight_kg) VALUES ('i1', 't1', 0, 'traction', 'series', 3, 6, 10, 120, 10)",
+  );
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at) "
+    "VALUES ('s1', 't1', 'Full body A', 'p1', 1000, 2000)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format) "
+    "VALUES ('e1', 's1', 0, 'traction', 'series')",
+  );
+  raw.execute("INSERT INTO sets VALUES ('x1', 'e1', 0, 10, NULL, 8, 8.5)");
+  raw.execute('PRAGMA user_version = 1');
+}
+
+/// Une base v2 : une séance terminée et une séance en cours, copiées de la séance type.
+void _seedV2(dynamic raw) {
+  for (final statement in schemaV2) {
+    raw.execute(statement);
+  }
+  raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
+  raw.execute("INSERT INTO programs VALUES ('prog', 'Full body', 1, NULL)");
+  raw.execute("INSERT INTO session_templates VALUES ('t1', 'prog', 'Full body A', 0)");
+  raw.execute(
+    "INSERT INTO template_items (id, template_id, position, exercise_id, format, sets, reps_min, reps_max, "
+    "rest_seconds, reference_weight_kg, reference_rpe) VALUES ('i1', 't1', 0, 'traction', 'series', 3, 6, 10, 120, 10, 8)",
+  );
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at) "
+    "VALUES ('s1', 't1', 'Full body A', 'p1', 1000, NULL)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, planned_sets, reps_min, reps_max, "
+    "rest_seconds, planned_weight_kg) VALUES ('e1', 's1', 0, 'traction', 'series', 3, 6, 10, 120, 10)",
+  );
+  raw.execute("INSERT INTO sets VALUES ('x1', 'e1', 0, 10, NULL, 8, 8.5)");
+  raw.execute("INSERT INTO active_workouts VALUES (1, 's1', 'e1', NULL, NULL)");
+  raw.execute('PRAGMA user_version = 2');
+}
+
+/// Une base v3 : une séance en cours avec un remplaçant gardé, copiée de la séance type.
+void _seedV3(dynamic raw) {
+  for (final statement in schemaV3) {
+    raw.execute(statement);
+  }
+  raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
+  raw.execute("INSERT INTO programs VALUES ('prog', 'Full body', 1, NULL)");
+  raw.execute("INSERT INTO session_templates VALUES ('t1', 'prog', 'Full body A', 0)");
+  raw.execute(
+    "INSERT INTO template_items (id, template_id, position, exercise_id, format, sets, reps_min, reps_max, "
+    "rest_seconds, reference_weight_kg, reference_rpe) VALUES ('i1', 't1', 0, 'traction', 'series', 3, 6, 10, 120, 10, 8)",
+  );
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at) "
+    "VALUES ('s1', 't1', 'Full body A', 'p1', 1000, NULL)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, planned_sets, reps_min, reps_max, "
+    "rest_seconds, planned_weight_kg, template_item_id, swapped_from_exercise_id, swap_reason, is_kept_in_template) "
+    "VALUES ('e1', 's1', 0, 'traction-en-supination', 'series', 3, 6, 10, 120, 10, 'i1', 'traction', 'preferred', 1)",
+  );
+  raw.execute("INSERT INTO sets VALUES ('x1', 'e1', 0, 10, NULL, 8, 8.5)");
+  raw.execute("INSERT INTO active_workouts VALUES (1, 's1', 'e1', NULL, NULL)");
+  raw.execute('PRAGMA user_version = 3');
+}
+
+Future<Map<String, List<String>>> _columns(AppDatabase db) async {
+  final tables = await db
+      .customSelect("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      .get();
+  return {
+    for (final t in tables)
+      t.read<String>('name'): [
+        for (final c in await db.customSelect('PRAGMA table_info(${t.read<String>('name')})').get())
+          '${c.read<String>('name')} ${c.read<String>('type')} ${c.read<int>('notnull')}',
+      ]..sort(),
+  };
+}
+
+void main() {
+  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+
+  test('v1 → v4 keeps the data and adds the workout columns and table', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: _seedV1));
+    addTearDown(db.close);
+
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 4);
+
+    final item = await db.select(db.templateItems).getSingle();
+    expect(item.referenceWeightKg, 10);
+    expect(item.referenceRpe, isNull);
+    expect(item.referenceReps, isNull);
+    final entry = await db.select(db.sessionEntries).getSingle();
+    expect(entry.exerciseId, 'traction');
+    expect(entry.format, ExerciseFormat.series);
+    expect(
+      [entry.plannedSets, entry.repsMin, entry.repsMax, entry.restSeconds, entry.plannedWeightKg, entry.groupKey],
+      [null, null, null, null, null, null],
+    );
+    final set = await db.select(db.workoutSets).getSingle();
+    expect([set.weightKg, set.reps, set.rpe], [10, 8, 8.5]);
+    expect(await db.select(db.activeWorkouts).get(), isEmpty);
+    expect((await db.select(db.sessions).getSingle()).endedAt, 2000);
+    expect(
+      [entry.templateItemId, entry.swapReason, entry.isKeptInTemplate, entry.plannedReps],
+      [null, null, false, null],
+    );
+  });
+
+  test('v2 → v4 keeps the running Séance and adds the replacement columns, empty', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: _seedV2));
+    addTearDown(db.close);
+
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 4);
+    final entry = await db.select(db.sessionEntries).getSingle();
+    expect([entry.exerciseId, entry.plannedSets, entry.plannedWeightKg], ['traction', 3, 10]);
+    expect([entry.swappedFromExerciseId, entry.templateItemId, entry.swapReason], [null, null, null]);
+    expect(entry.isKeptInTemplate, isFalse);
+    final item = await db.select(db.templateItems).getSingle();
+    expect([item.referenceWeightKg, item.referenceRpe], [10, 8]);
+    final active = await db.select(db.activeWorkouts).getSingle();
+    expect([active.sessionId, active.currentEntryId], ['s1', 'e1']);
+    expect((await db.select(db.workoutSets).getSingle()).rpe, 8.5);
+  });
+
+  test('v3 → v4 keeps the running Séance and its kept replacement; next reps empty until the next finish', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: _seedV3));
+    addTearDown(db.close);
+
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 4);
+    final entry = await db.select(db.sessionEntries).getSingle();
+    expect(
+      [entry.exerciseId, entry.templateItemId, entry.swapReason, entry.isKeptInTemplate, entry.plannedReps],
+      ['traction-en-supination', 'i1', SwapReason.preferred, true, null],
+    );
+    final item = await db.select(db.templateItems).getSingle();
+    expect([item.referenceWeightKg, item.referenceRpe, item.referenceReps], [10, 8, null]);
+    expect((await db.select(db.activeWorkouts).getSingle()).currentEntryId, 'e1');
+    expect((await db.select(db.workoutSets).getSingle()).reps, 8);
+
+    await (db.update(
+      db.templateItems,
+    )..where((i) => i.id.equals('i1'))).write(const TemplateItemsCompanion(referenceReps: Value(9)));
+    expect((await db.select(db.templateItems).getSingle()).referenceReps, 9);
+  });
+
+  test('v3 columns work after the migration: swap reason, kept flag, template item set to null on delete', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: _seedV2));
+    addTearDown(db.close);
+    await (db.update(db.sessionEntries)..where((e) => e.id.equals('e1'))).write(
+      const SessionEntriesCompanion(
+        templateItemId: Value('i1'),
+        swapReason: Value(SwapReason.preferred),
+        isKeptInTemplate: Value(true),
+      ),
+    );
+    var entry = await db.select(db.sessionEntries).getSingle();
+    expect([entry.templateItemId, entry.swapReason, entry.isKeptInTemplate], ['i1', SwapReason.preferred, true]);
+    await db.delete(db.templateItems).go();
+    entry = await db.select(db.sessionEntries).getSingle();
+    expect(entry.templateItemId, isNull);
+  });
+
+  test('a base migrated from v1, v2 or v3 has the same schema as a new one', () async {
+    final fromV1 = AppDatabase(NativeDatabase.memory(setup: _seedV1));
+    final fromV2 = AppDatabase(NativeDatabase.memory(setup: _seedV2));
+    final fromV3 = AppDatabase(NativeDatabase.memory(setup: _seedV3));
+    final fresh = AppDatabase(NativeDatabase.memory());
+    addTearDown(fromV1.close);
+    addTearDown(fromV2.close);
+    addTearDown(fromV3.close);
+    addTearDown(fresh.close);
+    final expected = await _columns(fresh);
+    expect(await _columns(fromV1), expected);
+    expect(await _columns(fromV2), expected);
+    expect(await _columns(fromV3), expected);
+  });
+
+  test('foreign keys still hold after the migration: deleting a session drops its active row', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: _seedV1));
+    addTearDown(db.close);
+    await db.into(db.activeWorkouts).insert(ActiveWorkoutsCompanion.insert(sessionId: 's1'));
+    await (db.delete(db.sessions)..where((s) => s.id.equals('s1'))).go();
+    expect(await db.select(db.activeWorkouts).get(), isEmpty);
+    expect(await db.select(db.workoutSets).get(), isEmpty);
+  });
+}
