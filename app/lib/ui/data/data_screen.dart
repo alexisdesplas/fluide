@@ -26,7 +26,7 @@ class DataScreen extends StatelessWidget {
       appBar: AppBar(title: const Text(Fr.myData)),
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: viewModel.exportData,
+          listenable: Listenable.merge([viewModel, viewModel.exportData]),
           builder: (context, _) {
             final exporting = viewModel.exportData.running;
             return ListView(
@@ -60,13 +60,18 @@ class DataScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 32),
-                Text(Fr.importFileBody, style: theme.textTheme.bodyLarge),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: exporting ? null : () => context.push(Routes.pwaImportAndPick),
-                  icon: const Icon(Icons.file_download_outlined),
-                  label: const Text(Fr.importFile),
-                ),
+                // Pendant une séance, pas d'import : il remplacerait tout, séance en cours comprise.
+                if (viewModel.importBlocked)
+                  Text(Fr.importDuringWorkout, style: theme.textTheme.bodyLarge)
+                else ...[
+                  Text(Fr.importFileBody, style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: exporting ? null : () => context.push(Routes.pwaImportAndPick),
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: const Text(Fr.importFile),
+                  ),
+                ],
               ],
             );
           },

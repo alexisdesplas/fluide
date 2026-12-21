@@ -6,8 +6,9 @@
 //
 // Le format est générique : une table ou une colonne ajoutée à la base part dans l'export sans code à écrire.
 // Chaque migration de la base incrémente le schéma ; une migration de sauvegarde `from → from + 1` relit l'ancien
-// numéro. Une migration absente n'a rien à transformer : seules des colonnes nullables ont été ajoutées. Une colonne
-// obligatoire ajoutée, même avec un défaut, demande une migration qui la remplit.
+// numéro. Une migration absente n'a rien à transformer : une colonne ajoutée prend `null` ou sa valeur par défaut
+// (`withDefault(Constant(…))`), comme à la migration de la base. Seule une colonne obligatoire sans défaut, un
+// renommage ou une table retirée demandent une migration de sauvegarde.
 // Ce fichier est pur : il ne lit ni n'écrit la base.
 
 import 'dart:convert';

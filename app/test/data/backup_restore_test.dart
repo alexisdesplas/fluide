@@ -8,6 +8,7 @@ import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +55,34 @@ void main() {
   Future<void> importPwa(String json) async =>
       expect(await repository.replaceAll(translatePwaExport(json, catalogue).data), isA<Ok<void>>());
 
+  /// Lance une séance sur la première séance type qui a des exercices : remplit la séance en cours (E02) et les
+  /// colonnes copiées au lancement (prescription, reps prévues…).
+  Future<void> launchWorkout() async {
+    final templateId = (await db.select(db.templateItems).get()).first.templateId;
+    expect(await WorkoutRepository(db, catalogue).launch(templateId), isA<Ok<String>>());
+  }
+
+  /// Colonnes ajoutées après le schéma 1 (migrations 2 à 4 de la base) : absentes d'une sauvegarde du schéma 1.
+  const addedAfterSchema1 = {
+    'session_entries': [
+      'planned_sets',
+      'reps_min',
+      'reps_max',
+      'rest_seconds',
+      'planned_weight_kg',
+      'group_key',
+      'rounds',
+      'every_seconds',
+      'off_seconds',
+      'time_seconds',
+      'template_item_id',
+      'swap_reason',
+      'is_kept_in_template',
+      'planned_reps',
+    ],
+    'template_items': ['reference_rpe', 'reference_reps'],
+  };
+
   test('E01-REQ-20.2 the export has the format, the database schema and one key per table of the database', () async {
     await importPwa(fullExport());
     final root = jsonDecode(await exportOf(repository)) as Map<String, Object?>;
@@ -68,7 +97,9 @@ void main() {
     'E01-REQ-20.1, 21.1 round trip: every table, row by row, identical; re-export identical but exported_at',
     () async {
       await importPwa(fullExport());
+      await launchWorkout();
       final before = await dump(db);
+      expect(before['active_workouts'], hasLength(1), reason: 'la séance en cours part aussi dans la sauvegarde');
       for (final MapEntry(key: table, value: rows) in before.entries) {
         expect(rows, isNotEmpty, reason: 'l\'export de test doit remplir $table');
       }
@@ -139,7 +170,12 @@ void main() {
     final restored = await dump(db);
     expect(restored.keys.toSet(), containsAll(fixture.keys));
     for (final MapEntry(key: table, value: rows) in restored.entries) {
-      expect(rows, unorderedEquals(fixture[table] ?? const []), reason: table);
+      // Colonnes du fichier : égales ; colonnes ajoutées depuis (vraies migrations de la base) : comparées ailleurs.
+      final columns = fixture[table]?.firstOrNull?.keys.toSet() ?? const <String>{};
+      final projected = [
+        for (final row in rows) {for (final c in columns) c: row[c]},
+      ];
+      expect(projected, unorderedEquals(fixture[table] ?? const []), reason: table);
     }
 
     // Sans la migration, l'ancienne colonne n'existe plus : le fichier serait refusé. Le test prouve bien la migration.
@@ -148,6 +184,28 @@ void main() {
       unmigrated.readFile(json),
       isA<Error<ImportFile>>().having((e) => (e.error as BackupException).failure, 'failure', BackupFailure.unreadable),
     );
+  });
+
+  test('E01-REQ-22.1 a real schema 1 backup (before E02) is read by the current app without loss', () async {
+    expect(db.schemaVersion, greaterThan(1));
+    await importPwa(fullExport());
+    final before = await dump(db);
+    final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+    // Sauvegarde telle que l'écrivait l'app au schéma 1 : sans la séance en cours ni les colonnes ajoutées depuis.
+    root['schema'] = 1;
+    final tables = root['tables'] as Map<String, dynamic>..remove('active_workouts');
+    for (final MapEntry(key: table, value: columns) in addedAfterSchema1.entries) {
+      for (final row in tables[table] as List) {
+        (row as Map).removeWhere((key, _) => columns.contains(key));
+      }
+    }
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    // Colonnes ajoutées : null ou leur défaut, comme après la migration de la base. Rien d'autre ne change.
+    expect(await dump(other), before);
   });
 
   test('a PWA export is still read', () {

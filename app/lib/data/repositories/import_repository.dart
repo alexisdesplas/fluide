@@ -128,8 +128,9 @@ class ImportRepository {
       for (final row in tableRows) {
         final Object mapped;
         try {
-          _checkTypes(table, row);
-          mapped = table.map(row) as Object;
+          final full = _withDefaults(table, row);
+          _checkTypes(table, full);
+          mapped = table.map(full) as Object;
           // Valeurs relues telles que la base les écrira, `null` compris : `toCompanion(false)` garde chaque colonne
           // présente. Appel dynamique : drift génère `toCompanion` sur chaque ligne sans le déclarer dans DataClass,
           // et l'insertion exige le type exact de la table (un RawValuesInsertable non typé est refusé).
@@ -144,6 +145,17 @@ class ImportRepository {
   }
 
   /// Chaque valeur a le type SQL de sa colonne : pas de nombre à virgule tronqué dans un entier.
+  /// Colonne absente d'une sauvegarde plus ancienne : sa valeur par défaut, comme la migration de la base
+  /// (`addColumn`) la donne aux lignes déjà là. Une colonne obligatoire sans défaut reste absente : refusée.
+  static Map<String, Object?> _withDefaults(TableInfo table, Map<String, Object?> row) {
+    final full = Map.of(row);
+    for (final column in table.$columns) {
+      if (full.containsKey(column.name)) continue;
+      if (column.defaultValue case Constant(:final value)) full[column.name] = value is bool ? (value ? 1 : 0) : value;
+    }
+    return full;
+  }
+
   /// Une colonne que la table n'a pas : fichier abîmé (une colonne retirée se traite dans une migration).
   static void _checkTypes(TableInfo table, Map<String, Object?> row) {
     final names = {for (final c in table.$columns) c.name};

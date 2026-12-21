@@ -7,8 +7,14 @@ import '../../l10n/fr.dart';
 import 'formatters.dart';
 
 class TemplateCard extends StatelessWidget {
-  const TemplateCard({super.key, required this.template});
+  const TemplateCard({super.key, required this.template, this.onLaunch, this.showLaunch = false});
   final TemplateOverview template;
+
+  /// Lance la séance (E02-REQ-01) ; null : bouton inactif (séance déjà en cours).
+  final VoidCallback? onLaunch;
+
+  /// Montre le bouton Lancer (accueil) ; pas dans le résultat de l'import.
+  final bool showLaunch;
 
   @override
   Widget build(BuildContext context) {
@@ -21,8 +27,25 @@ class TemplateCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(template.name, style: theme.textTheme.titleMedium),
-            if (template.weekdays.isNotEmpty) Text(formatWeekdays(template.weekdays), style: theme.textTheme.bodySmall),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(template.name, style: theme.textTheme.titleMedium),
+                      if (template.weekdays.isNotEmpty)
+                        Text(formatWeekdays(template.weekdays), style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                if (showLaunch)
+                  FilledButton.tonal(
+                    onPressed: onLaunch,
+                    child: Text(Fr.launch, semanticsLabel: Fr.launchTemplate(template.name)),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
             if (items.isEmpty)
               Padding(

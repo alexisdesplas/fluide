@@ -10,6 +10,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/ui/data/data_view_model.dart';
 import 'package:fluide/ui/data_import/pwa_import_view_model.dart';
@@ -50,6 +51,7 @@ void main() {
     vm = DataViewModel(
       importRepository: ImportRepository(db, catalogue),
       fileSharer: sharer,
+      workoutRepository: WorkoutRepository(db, catalogue),
       now: () => DateTime(2026, 12, 21, 22, 30),
     );
     await ImportRepository(db, catalogue).replaceAll(translatePwaExport(fullExport(), catalogue).data);
@@ -73,7 +75,11 @@ void main() {
   });
 
   test('E01-REQ-20.3 a failed export shares nothing and says so', () async {
-    final failing = DataViewModel(importRepository: _FailingExportRepository(db, catalogue), fileSharer: sharer);
+    final failing = DataViewModel(
+      importRepository: _FailingExportRepository(db, catalogue),
+      fileSharer: sharer,
+      workoutRepository: WorkoutRepository(db, catalogue),
+    );
     addTearDown(failing.dispose);
     await failing.exportData.execute(null);
     expect(failing.exportFailed, isTrue);
@@ -84,6 +90,24 @@ void main() {
     sharer.failure = StateError('feuille indisponible');
     await vm.exportData.execute(null);
     expect(vm.exportFailed, isTrue);
+  });
+
+  test('no import from Mes données while a workout runs; export still possible', () async {
+    await pumpEventQueue();
+    expect(vm.importBlocked, isFalse);
+    final items = await db.select(db.templateItems).get();
+    final workouts = WorkoutRepository(db, catalogue);
+    expect(await workouts.launch(items.first.templateId), isA<Ok<String>>());
+    await pumpEventQueue();
+    expect(vm.importBlocked, isTrue);
+
+    await vm.exportData.execute(null);
+    expect(vm.exportFailed, isFalse);
+    expect(sharer.shared, hasLength(1));
+
+    expect(await workouts.abandon(), isA<Ok<void>>());
+    await pumpEventQueue();
+    expect(vm.importBlocked, isFalse);
   });
 
   test('INV-5 export, then import of the backup on another phone: no network call', () async {

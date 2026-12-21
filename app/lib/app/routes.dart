@@ -5,6 +5,9 @@ abstract final class Routes {
   /// Mes données : exporter, importer un fichier.
   static const data = '/data';
 
+  /// L'écran de séance : toute la séance en cours s'y mène (E02-REQ-02).
+  static const workout = '/workout';
+
   /// L'import, avec le sélecteur de fichiers ouvert d'entrée.
   static const pwaImportAndPick = '/import?pick=1';
 }

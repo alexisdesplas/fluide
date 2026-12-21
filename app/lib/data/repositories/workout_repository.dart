@@ -1,0 +1,768 @@
+// Séance en cours et séries (propriétaire : E02). Chaque série est écrite dès qu'elle est notée (INV-3) ;
+// la ligne `active_workouts` marque la séance pas encore terminée, son exercice à faire et son repos (AD-10).
+
+import 'package:drift/drift.dart';
+import 'package:fluide_engine/fluide_engine.dart' hide adjustRest;
+import 'package:fluide_engine/fluide_engine.dart' as engine show adjustRest;
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../utils/clock.dart';
+import '../../utils/result.dart';
+import '../catalogue/catalogue.dart';
+import '../catalogue/replacements.dart';
+import '../database/app_database.dart';
+import '../models/workout.dart';
+
+/// Ce qui empêche une action de séance, hors panne d'écriture.
+enum WorkoutFailure {
+  alreadyRunning,
+  templateNotFound,
+  emptyTemplate,
+  noActiveWorkout,
+  setNotFound,
+
+  /// Circuit ou format chronométré : il ne se remplace pas (E07).
+  notReplaceable,
+
+  /// Exercice absent du catalogue.
+  exerciseNotFound,
+}
+
+class WorkoutException implements Exception {
+  const WorkoutException(this.failure);
+  final WorkoutFailure failure;
+
+  @override
+  String toString() => 'WorkoutException(${failure.name})';
+}
+
+class WorkoutRepository {
+  WorkoutRepository(this._db, this._catalogue, {Now? now}) : _now = now ?? DateTime.now;
+
+  final AppDatabase _db;
+  final Catalogue _catalogue;
+  final Now _now;
+  static const _uuid = Uuid();
+
+  /// Appelé à la fin de chaque transaction, avant qu'elle soit validée : un test y lève une erreur
+  /// pour prouver que rien n'est écrit (« launch », « noteSet », « finish »).
+  @visibleForTesting
+  Future<void> Function(String operation)? beforeCommit;
+
+  static const _activeId = 1;
+
+  Future<Result<T>> _guard<T>(Future<T> Function() action) async {
+    try {
+      return Result.ok(await action());
+    } on Object catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  Future<void> _commitPoint(String operation) async {
+    if (beforeCommit case final hook?) await hook(operation);
+  }
+
+  Future<ActiveWorkoutRow?> _activeRow() =>
+      (_db.select(_db.activeWorkouts)..where((a) => a.id.equals(_activeId))).getSingleOrNull();
+
+  Future<ActiveWorkoutRow> _requireActive() async =>
+      await _activeRow() ?? (throw const WorkoutException(WorkoutFailure.noActiveWorkout));
+
+  Future<void> _updateActive(ActiveWorkoutsCompanion changes) =>
+      (_db.update(_db.activeWorkouts)..where((a) => a.id.equals(_activeId))).write(changes);
+
+  // ——— Lancer (AD-7)
+
+  /// Crée la Séance qui copie la séance type [templateId] et la marque en cours, en une transaction.
+  /// Renvoie l'id de la Séance.
+  Future<Result<String>> launch(String templateId) => _guard(
+    () => _db.transaction(() async {
+      if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
+      final template = await (_db.select(
+        _db.sessionTemplates,
+      )..where((t) => t.id.equals(templateId))).getSingleOrNull();
+      if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
+      final items =
+          await (_db.select(_db.templateItems)
+                ..where((i) => i.templateId.equals(templateId))
+                ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+              .get();
+      if (items.isEmpty) throw const WorkoutException(WorkoutFailure.emptyTemplate);
+
+      final sessionId = _uuid.v4();
+      await _db
+          .into(_db.sessions)
+          .insert(
+            SessionsCompanion.insert(
+              id: sessionId,
+              templateId: Value(template.id),
+              name: template.name,
+              placeId: await _gymPlaceId(),
+              startedAt: _now().millisecondsSinceEpoch,
+            ),
+          );
+      final entryIds = <String>[];
+      for (final (position, item) in items.indexed) {
+        final id = _uuid.v4();
+        entryIds.add(id);
+        await _db
+            .into(_db.sessionEntries)
+            .insert(
+              SessionEntriesCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                position: position,
+                exerciseId: Value(item.exerciseId),
+                circuitId: Value(item.circuitId),
+                format: item.format,
+                workSeconds: Value(item.workSeconds),
+                plannedSets: Value(item.sets),
+                repsMin: Value(item.repsMin),
+                repsMax: Value(item.repsMax),
+                restSeconds: Value(item.restSeconds),
+                plannedWeightKg: Value(item.referenceWeightKg),
+                plannedReps: Value(item.referenceReps),
+                groupKey: Value(item.groupKey),
+                rounds: Value(item.rounds),
+                everySeconds: Value(item.everySeconds),
+                offSeconds: Value(item.offSeconds),
+                timeSeconds: Value(item.timeSeconds),
+                templateItemId: Value(item.id),
+              ),
+            );
+      }
+      await _db
+          .into(_db.activeWorkouts)
+          .insert(
+            ActiveWorkoutsCompanion.insert(
+              id: const Value(_activeId),
+              sessionId: sessionId,
+              currentEntryId: Value(entryIds.first),
+            ),
+          );
+      await _commitPoint('launch');
+      return sessionId;
+    }),
+  );
+
+  /// Le lieu de la séance : la salle tant que les lieux n'existent pas (E05). Créée si elle manque.
+  Future<String> _gymPlaceId() async {
+    final gym = await (_db.select(_db.places)..where((p) => p.kind.equalsValue(PlaceKind.gym))).getSingleOrNull();
+    if (gym != null) return gym.id;
+    final id = _uuid.v4();
+    await _db
+        .into(_db.places)
+        .insert(
+          PlacesCompanion.insert(
+            id: id,
+            kind: PlaceKind.gym,
+            equipmentFamilies: Equipment.values,
+            extras: const ['bench', 'incline', 'pullup', 'dips'],
+          ),
+        );
+    return id;
+  }
+
+  // ——— Lire
+
+  /// La séance en cours, ou null.
+  Future<Result<CurrentWorkout?>> loadActive() => _guard(_readActive);
+
+  /// La séance en cours, relue à chaque changement des tables qui la composent (AD-1).
+  Stream<Result<CurrentWorkout?>> watchActive() async* {
+    yield await loadActive();
+    final updates = _db.tableUpdates(
+      TableUpdateQuery.onAllTables([
+        _db.activeWorkouts,
+        _db.sessions,
+        _db.sessionEntries,
+        _db.workoutSets,
+        _db.exerciseSettings,
+      ]),
+    );
+    await for (final _ in updates) {
+      yield await loadActive();
+    }
+  }
+
+  /// Une séance est-elle en cours ? (ouverture directe sur l'écran de séance au démarrage, E02-REQ-25)
+  Future<Result<bool>> hasActive() => _guard(() async => await _activeRow() != null);
+
+  Future<CurrentWorkout?> _readActive() async {
+    final active = await _activeRow();
+    if (active == null) return null;
+    final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(active.sessionId))).getSingle();
+    return CurrentWorkout(
+      sessionId: session.id,
+      name: session.name,
+      startedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
+      entries: await _readEntries(session.id),
+      currentEntryId: active.currentEntryId,
+      restEndsAt: active.restEndsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(active.restEndsAt!),
+      restSeconds: active.restSeconds,
+    );
+  }
+
+  Future<List<WorkoutEntry>> _readEntries(String sessionId) async {
+    final entries =
+        await (_db.select(_db.sessionEntries)
+              ..where((e) => e.sessionId.equals(sessionId))
+              ..orderBy([(e) => OrderingTerm(expression: e.position)]))
+            .get();
+    final entryIds = [for (final e in entries) e.id];
+    final sets =
+        await (_db.select(_db.workoutSets)
+              ..where((s) => s.entryId.isIn(entryIds))
+              ..orderBy([(s) => OrderingTerm(expression: s.position)]))
+            .get();
+    final circuits = {for (final c in await _db.select(_db.circuits).get()) c.id: c};
+    final settings = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s};
+
+    WorkoutEntry entryOf(SessionEntry e) {
+      final exercise = e.exerciseId == null ? null : _catalogue.byId(e.exerciseId!);
+      final circuit = e.circuitId == null ? null : circuits[e.circuitId!];
+      final setting = settings[e.exerciseId];
+      final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
+      return WorkoutEntry(
+        id: e.id,
+        position: e.position,
+        exerciseId: e.exerciseId,
+        // Un id absent du catalogue s'affiche tel quel, sans planter.
+        name: exercise?.name ?? circuit?.name ?? e.exerciseId ?? '',
+        equipment:
+            e.equipmentOverride ?? setting?.equipment ?? exercise?.equipment ?? circuit?.equipment ?? Equipment.barbell,
+        format: e.format,
+        isCircuit: e.circuitId != null,
+        plannedSets: e.plannedSets,
+        repsMin: e.repsMin,
+        repsMax: e.repsMax,
+        restSeconds: e.restSeconds,
+        plannedWeightKg: e.plannedWeightKg,
+        plannedReps: e.plannedReps,
+        groupKey: e.groupKey,
+        pulleyRatio: setting?.pulleyRatio,
+        stack: from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null,
+        photoAssets: exercise?.photoAssets ?? const [],
+        muscle: exercise?.muscle,
+        templateItemId: e.templateItemId,
+        swappedFromExerciseId: e.swappedFromExerciseId,
+        swapReason: e.swapReason,
+        isKeptInTemplate: e.isKeptInTemplate ?? false,
+        isFavorite: setting?.preference == Preference.favorite,
+        isTempo: e.isTempo,
+        sets: [
+          for (final s in sets)
+            if (s.entryId == e.id)
+              NotedSet(
+                id: s.id,
+                position: s.position,
+                weightKg: s.weightKg,
+                pulleyRatio: s.pulleyRatio,
+                reps: s.reps,
+                rpe: s.rpe,
+              ),
+        ],
+      );
+    }
+
+    return [for (final e in entries) entryOf(e)];
+  }
+
+  // ——— Séries (AD-6, INV-3)
+
+  /// Écrit la série dès qu'elle est notée. Quand l'exercice a toutes ses séries, l'exercice suivant devient
+  /// celui à faire, dans la même transaction : une fermeture de l'app reprend au bon endroit.
+  Future<Result<NoteOutcome>> noteSet({
+    required String entryId,
+    required double weightKg,
+    required int reps,
+    double? pulleyRatio,
+    double? rpe,
+  }) => _guard(
+    () => _db.transaction(() async {
+      final active = await _requireActive();
+      final before = await _readEntries(active.sessionId);
+      final index = before.indexWhere((e) => e.id == entryId);
+      if (index < 0) throw const WorkoutException(WorkoutFailure.setNotFound);
+      final entry = before[index];
+      final setId = _uuid.v4();
+      await _db
+          .into(_db.workoutSets)
+          .insert(
+            WorkoutSetsCompanion.insert(
+              id: setId,
+              entryId: entryId,
+              position: entry.sets.isEmpty ? 0 : entry.sets.last.position + 1,
+              weightKg: weightKg,
+              pulleyRatio: Value(pulleyRatio),
+              reps: reps,
+              rpe: Value(rpe),
+            ),
+          );
+      final entries = await _readEntries(active.sessionId);
+      final noted = entries[index];
+      final String? next = noted.isComplete ? _nextAfter(entries, index)?.id : noted.id;
+      if (next != active.currentEntryId) {
+        await _updateActive(ActiveWorkoutsCompanion(currentEntryId: Value(next)));
+      }
+      await _commitPoint('noteSet');
+      return NoteOutcome(setId: setId, nextEntryId: next, restSeconds: next == null ? null : noted.rest);
+    }),
+  );
+
+  /// L'exercice qui suit [index] : le suivant qui reste à faire (un format chronométré s'affiche avec Suivant),
+  /// sinon un exercice resté incomplet plus haut ; null quand tout est fait.
+  WorkoutEntry? _nextAfter(List<WorkoutEntry> entries, int index) {
+    for (final e in entries.skip(index + 1)) {
+      if (e.isTimed || !e.isComplete) return e;
+    }
+    for (final e in entries.take(index)) {
+      if (!e.isTimed && !e.isComplete) return e;
+    }
+    return null;
+  }
+
+  /// L'exercice à faire après [entryId] quand on passe un format chronométré (Suivant).
+  Future<Result<String?>> nextEntryAfter(String entryId) => _guard(() async {
+    final active = await _requireActive();
+    final entries = await _readEntries(active.sessionId);
+    final index = entries.indexWhere((e) => e.id == entryId);
+    return index < 0 ? null : _nextAfter(entries, index)?.id;
+  });
+
+  /// Corrige une série notée (E02-REQ-08).
+  Future<Result<void>> updateSet(String setId, {required double weightKg, required int reps, double? rpe}) =>
+      _guard(() async {
+        final changed = await (_db.update(_db.workoutSets)..where((s) => s.id.equals(setId))).write(
+          WorkoutSetsCompanion(weightKg: Value(weightKg), reps: Value(reps), rpe: Value(rpe)),
+        );
+        if (changed == 0) throw const WorkoutException(WorkoutFailure.setNotFound);
+      });
+
+  /// Retire une série notée (E02-REQ-08).
+  Future<Result<void>> removeSet(String setId) => _guard(() async {
+    final removed = await (_db.delete(_db.workoutSets)..where((s) => s.id.equals(setId))).go();
+    if (removed == 0) throw const WorkoutException(WorkoutFailure.setNotFound);
+  });
+
+  /// Change l'exercice à faire (flèches, Suivant) ; null : plus rien à faire.
+  Future<Result<void>> moveCursor(String? entryId) => _guard(() async {
+    await _requireActive();
+    await _updateActive(ActiveWorkoutsCompanion(currentEntryId: Value(entryId)));
+  });
+
+  // ——— Repos (AD-10)
+
+  /// Lance un repos de [seconds] à partir de maintenant ; renvoie son heure de fin.
+  Future<Result<DateTime>> startRest(int seconds) => _guard(() async {
+    await _requireActive();
+    final endsAt = _now().add(Duration(seconds: seconds));
+    await _updateActive(
+      ActiveWorkoutsCompanion(restEndsAt: Value(endsAt.millisecondsSinceEpoch), restSeconds: Value(seconds)),
+    );
+    return endsAt;
+  });
+
+  /// Allonge ou raccourcit le repos en cours ; renvoie sa nouvelle heure de fin (jamais avant maintenant).
+  Future<Result<DateTime>> adjustRest(int deltaSeconds) => _guard(() async {
+    final active = await _requireActive();
+    final current = active.restEndsAt;
+    if (current == null) throw const WorkoutException(WorkoutFailure.noActiveWorkout);
+    final now = _now();
+    final endsAt = engine.adjustRest(DateTime.fromMillisecondsSinceEpoch(current), deltaSeconds, now);
+    final total = (active.restSeconds ?? 0) + deltaSeconds;
+    await _updateActive(
+      ActiveWorkoutsCompanion(
+        restEndsAt: Value(endsAt.millisecondsSinceEpoch),
+        restSeconds: Value(total < 0 ? 0 : total),
+      ),
+    );
+    return endsAt;
+  });
+
+  /// Termine le repos (Passer, Lancer la série).
+  Future<Result<void>> clearRest() => _guard(() async {
+    await _requireActive();
+    await _updateActive(const ActiveWorkoutsCompanion(restEndsAt: Value(null), restSeconds: Value(null)));
+  });
+
+  // ——— Remplacer (story 2.2 : E02-REQ-13 à 20, INV-2, INV-9)
+
+  Future<(SessionEntry, List<WorkoutEntry>)> _requireEntry(String entryId) async {
+    final active = await _requireActive();
+    final row = await (_db.select(
+      _db.sessionEntries,
+    )..where((e) => e.id.equals(entryId) & e.sessionId.equals(active.sessionId))).getSingleOrNull();
+    if (row == null) throw const WorkoutException(WorkoutFailure.setNotFound);
+    return (row, await _readEntries(active.sessionId));
+  }
+
+  /// La dernière fois que chacun de [exerciseIds] a été fait en séries, dans une séance terminée :
+  /// date, séries notées ce jour-là, charge de la dernière série.
+  Future<Map<String, LastPerformance>> _lastPerformances(Iterable<String> exerciseIds) async {
+    final ids = exerciseIds.toSet();
+    if (ids.isEmpty) return const {};
+    final rows =
+        await (_db.select(_db.workoutSets).join([
+                innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
+                innerJoin(_db.sessions, _db.sessions.id.equalsExp(_db.sessionEntries.sessionId)),
+              ])
+              ..where(
+                _db.sessions.endedAt.isNotNull() &
+                    _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
+                    _db.sessionEntries.exerciseId.isIn(ids),
+              )
+              ..orderBy([
+                OrderingTerm(expression: _db.sessions.startedAt),
+                OrderingTerm(expression: _db.sessionEntries.position),
+                OrderingTerm(expression: _db.workoutSets.position),
+              ]))
+            .get();
+    final latest = <String, (String sessionId, int startedAt, int sets, double weightKg)>{};
+    for (final row in rows) {
+      final set = row.readTable(_db.workoutSets);
+      final entry = row.readTable(_db.sessionEntries);
+      final session = row.readTable(_db.sessions);
+      final id = entry.exerciseId!;
+      final known = latest[id];
+      final sameSession = known != null && known.$1 == session.id;
+      // Lignes rangées dans l'ordre : chaque série remplace la précédente comme dernière série.
+      latest[id] = (session.id, session.startedAt, sameSession ? known.$3 + 1 : 1, set.weightKg);
+    }
+    return {
+      for (final MapEntry(:key, :value) in latest.entries)
+        key: LastPerformance(date: DateTime.fromMillisecondsSinceEpoch(value.$2), sets: value.$3, weightKg: value.$4),
+    };
+  }
+
+  /// Ce que la feuille Remplacer propose pour l'exercice [entryId] de la séance en cours : même mouvement avec un
+  /// autre matériel, puis les autres exercices du muscle, favoris d'abord (le moins récemment fait en tête),
+  /// sans l'exercice en cours ni ceux marqués douleur. Tout vient du catalogue et de la base (INV-5).
+  Future<Result<ReplacementChoices>> replacements(String entryId) => _guard(() async {
+    final (row, entries) = await _requireEntry(entryId);
+    final entry = entries.firstWhere((e) => e.id == entryId);
+    final exerciseId = row.exerciseId;
+    if (exerciseId == null || entry.isTimed) throw const WorkoutException(WorkoutFailure.notReplaceable);
+    final settings = await _db.select(_db.exerciseSettings).get();
+    final favorites = {
+      for (final s in settings)
+        if (s.preference == Preference.favorite) s.exerciseId,
+    };
+    final pain = {
+      for (final s in settings)
+        if (s.preference == Preference.pain) s.exerciseId,
+    };
+    final disliked = {
+      for (final s in settings)
+        if (s.preference == Preference.dislike) s.exerciseId,
+    };
+    final muscle = _catalogue.byId(exerciseId)?.muscle;
+    final last = await _lastPerformances([
+      for (final e in _catalogue.exercises)
+        if (e.muscle == muscle) e.id,
+    ]);
+    final lists = replacementsFor(
+      _catalogue,
+      exerciseId,
+      favorites: favorites,
+      history: {for (final MapEntry(:key, :value) in last.entries) key: value.date},
+      excluded: pain,
+      disliked: disliked,
+    );
+    final equipmentSetting = {for (final s in settings) s.exerciseId: s.equipment};
+    Replacement toReplacement(CatalogueExercise e) => Replacement(
+      exerciseId: e.id,
+      name: e.name,
+      equipment: equipmentSetting[e.id] ?? e.equipment,
+      isFavorite: favorites.contains(e.id),
+      photoAssets: e.photoAssets,
+      last: last[e.id],
+    );
+    final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(row.sessionId))).getSingle();
+    final originId = row.swappedFromExerciseId ?? exerciseId;
+    return ReplacementChoices(
+      entryId: entryId,
+      exerciseName: entry.name,
+      originExerciseId: originId,
+      originName: _catalogue.byId(originId)?.name ?? originId,
+      templateName: session.name,
+      muscle: muscle,
+      sameMovement: [for (final e in lists.sameMovement) toReplacement(e)],
+      sameMuscle: [for (final e in lists.sameMuscle) toReplacement(e)],
+    );
+  });
+
+  /// Remplace l'exercice [entryId] par [exerciseId] pour la raison [reason], en une transaction.
+  /// Seule la Séance change (AD-7) ; « je préfère celui-ci » marque l'entrée à garder, la séance type ne change qu'à
+  /// la fin de la séance (INV-9). Sans série notée, l'entrée prend le nouvel exercice ; avec des séries, elles restent
+  /// sur l'exercice d'origine et une nouvelle entrée juste après reprend les séries restantes, au moins une
+  /// (E02-REQ-18). Revenir à l'exercice de la séance type efface le remplacement. Renvoie l'entrée à faire.
+  Future<Result<String>> replaceExercise(String entryId, String exerciseId, SwapReason reason) => _guard(
+    () => _db.transaction(() async {
+      final (row, entries) = await _requireEntry(entryId);
+      final entry = entries.firstWhere((e) => e.id == entryId);
+      final from = row.exerciseId;
+      if (from == null || entry.isTimed) throw const WorkoutException(WorkoutFailure.notReplaceable);
+      final target = _catalogue.byId(exerciseId);
+      if (target == null) throw const WorkoutException(WorkoutFailure.exerciseNotFound);
+      if (exerciseId == from) return entryId;
+
+      final origin = row.swappedFromExerciseId ?? from;
+      final backToOrigin = exerciseId == origin;
+      // Charge prévue : de retour à l'exercice de la séance type, sa charge de référence, comme au lancement ;
+      // sinon la dernière notée du remplaçant dans une séance terminée ; jamais fait, voir `_freshWeight`.
+      final item = !backToOrigin || row.templateItemId == null
+          ? null
+          : await (_db.select(_db.templateItems)..where((i) => i.id.equals(row.templateItemId!))).getSingleOrNull();
+      final double? plannedWeight;
+      if (item?.exerciseId == exerciseId) {
+        plannedWeight = item!.referenceWeightKg;
+      } else if ((await _lastPerformances([exerciseId]))[exerciseId] case final last?) {
+        plannedWeight = last.weightKg;
+      } else if (backToOrigin) {
+        plannedWeight = null;
+      } else {
+        plannedWeight = await _freshWeight(entry, target);
+      }
+      final swap = SessionEntriesCompanion(
+        exerciseId: Value(exerciseId),
+        equipmentOverride: const Value(null),
+        swappedFromExerciseId: Value(backToOrigin ? null : origin),
+        swapReason: Value(backToOrigin ? null : reason),
+        isKeptInTemplate: Value(!backToOrigin && reason == SwapReason.preferred),
+        plannedWeightKg: Value(plannedWeight),
+        // Les reps de référence sont celles de l'exercice de la séance type : un remplaçant ne les reprend pas.
+        plannedReps: Value(item?.exerciseId == exerciseId ? item!.referenceReps : null),
+      );
+
+      // « Je préfère » l'exercice de la séance type : plus aucun remplaçant de cet élément n'est gardé.
+      if (backToOrigin && reason == SwapReason.preferred && row.templateItemId != null) {
+        await (_db.update(_db.sessionEntries)
+              ..where((e) => e.sessionId.equals(row.sessionId) & e.templateItemId.equals(row.templateItemId!)))
+            .write(const SessionEntriesCompanion(isKeptInTemplate: Value(false)));
+      }
+
+      String toDo = entryId;
+      if (entry.sets.isEmpty) {
+        await (_db.update(_db.sessionEntries)..where((e) => e.id.equals(entryId))).write(swap);
+      } else {
+        // Les séries faites restent sur l'exercice d'origine ; le remplaçant suit avec les séries restantes.
+        final done = entry.sets.length;
+        await (_db.update(
+          _db.sessionEntries,
+        )..where((e) => e.id.equals(entryId))).write(SessionEntriesCompanion(plannedSets: Value(done)));
+        for (final later in entries.where((e) => e.position > row.position).toList().reversed) {
+          await (_db.update(
+            _db.sessionEntries,
+          )..where((e) => e.id.equals(later.id))).write(SessionEntriesCompanion(position: Value(later.position + 1)));
+        }
+        toDo = _uuid.v4();
+        final left = entry.targetSets - done;
+        await _db
+            .into(_db.sessionEntries)
+            .insert(
+              row
+                  .copyWith(
+                    id: toDo,
+                    position: row.position + 1,
+                    plannedSets: Value(left < 1 ? 1 : left),
+                    format: ExerciseFormat.series,
+                  )
+                  .toCompanion(false)
+                  .copyWith(
+                    exerciseId: swap.exerciseId,
+                    equipmentOverride: swap.equipmentOverride,
+                    swappedFromExerciseId: swap.swappedFromExerciseId,
+                    swapReason: swap.swapReason,
+                    isKeptInTemplate: swap.isKeptInTemplate,
+                    plannedWeightKg: swap.plannedWeightKg,
+                    plannedReps: swap.plannedReps,
+                  ),
+            );
+      }
+      await _updateActive(ActiveWorkoutsCompanion(currentEntryId: Value(toDo)));
+      await _commitPoint('replaceExercise');
+      return toDo;
+    }),
+  );
+
+  /// Charge proposée pour un remplaçant jamais fait. Le même mouvement avec un autre matériel reprend la charge en
+  /// cours (dernière série, sinon prévue) convertie pour ce matériel (`convertWeight`) ; un autre exercice part de la
+  /// charge courante de son matériel (`typicalLoad`) : la charge d'une presse à cuisses ne dit rien d'un squat bulgare.
+  /// Rien au poids du corps ; en kettlebell, toujours un poids courant.
+  Future<double?> _freshWeight(WorkoutEntry entry, CatalogueExercise target) async {
+    final setting = await (_db.select(
+      _db.exerciseSettings,
+    )..where((s) => s.exerciseId.equals(target.id))).getSingleOrNull();
+    final equipment = setting?.equipment ?? target.equipment;
+    final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
+    final stack = from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null;
+    final currentName = entry.exerciseId == null ? null : _catalogue.byId(entry.exerciseId!)?.name;
+    final current = entry.lastSet?.weightKg ?? entry.plannedWeightKg;
+    final sameMovement = currentName != null && movementKey(currentName) == movementKey(target.name);
+    if (sameMovement && current != null && equipment != Equipment.kettlebell && equipment != Equipment.bodyweight) {
+      return convertWeight(entry.equipment, equipment, current, stack: stack);
+    }
+    return typicalLoad(equipment, target.muscle, target.name, stack: stack);
+  }
+
+  /// Pose ou retire le favori de l'exercice [entryId], en une transaction. Le favori est une préférence, écrite
+  /// tout de suite (E02-REQ-20). Sur un remplaçant, il vaut accord : l'entrée est gardée dans la séance type à la fin
+  /// de la séance (E02-REQ-19, INV-9) ; retiré, elle ne l'est plus que si la raison était « je préfère celui-ci ».
+  Future<Result<void>> setFavorite(String entryId, bool favorite) => _guard(
+    () => _db.transaction(() async {
+      final (row, _) = await _requireEntry(entryId);
+      final exerciseId = row.exerciseId;
+      if (exerciseId == null) throw const WorkoutException(WorkoutFailure.notReplaceable);
+      final preference = favorite ? Preference.favorite : Preference.neutral;
+      final changed = await (_db.update(
+        _db.exerciseSettings,
+      )..where((s) => s.exerciseId.equals(exerciseId))).write(ExerciseSettingsCompanion(preference: Value(preference)));
+      if (changed == 0) {
+        await _db
+            .into(_db.exerciseSettings)
+            .insert(ExerciseSettingsCompanion.insert(exerciseId: exerciseId, preference: Value(preference)));
+      }
+      if (row.swappedFromExerciseId != null) {
+        await (_db.update(_db.sessionEntries)..where((e) => e.id.equals(entryId))).write(
+          SessionEntriesCompanion(isKeptInTemplate: Value(favorite || row.swapReason == SwapReason.preferred)),
+        );
+      }
+      await _commitPoint('setFavorite');
+    }),
+  );
+
+  // ——— Fin (AD-8)
+
+  /// Termine la Séance en une transaction : date de fin, plus en cours, remplaçants gardés (INV-9), puis charge et
+  /// reps de la prochaine fois de chaque exercice fait en séries, calculées par le moteur pour chaque élément de séance
+  /// type qui le fait en séries, et écrites sans rien demander (E03-REQ-01, 13, 14, INV-7). Le RPE de la dernière série
+  /// est retenu avec elles (E02-REQ-22). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
+  Future<Result<FinishedWorkout>> finish() => _guard(
+    () => _db.transaction(() async {
+      final active = await _requireActive();
+      final endedAt = _now();
+      await (_db.update(_db.sessions)..where((s) => s.id.equals(active.sessionId))).write(
+        SessionsCompanion(endedAt: Value(endedAt.millisecondsSinceEpoch)),
+      );
+      await (_db.delete(_db.activeWorkouts)..where((a) => a.id.equals(_activeId))).go();
+      final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(active.sessionId))).getSingle();
+      final entries = await _readEntries(session.id);
+      // Remplaçants gardés (INV-9) : l'élément de la séance type prend l'exercice, avec sa dernière charge notée,
+      // sinon sa charge prévue ; séries, reps, repos et format ne changent pas (E02-REQ-17.2).
+      // Dans l'ordre de la séance : le dernier remplaçant gardé d'un élément l'emporte. La progression qui suit
+      // part ensuite de ses séries, comme pour tout exercice de la séance type.
+      for (final e in entries) {
+        final itemId = e.templateItemId, exerciseId = e.exerciseId;
+        if (!e.isKeptInTemplate || itemId == null || exerciseId == null) continue;
+        final last = e.lastSet;
+        await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId))).write(
+          TemplateItemsCompanion(
+            exerciseId: Value(exerciseId),
+            referenceWeightKg: Value(last?.weightKg ?? e.plannedWeightKg),
+            referenceReps: Value(e.plannedReps),
+            referenceRpe: Value(last?.rpe),
+          ),
+        );
+      }
+
+      // Séries de la séance par exercice : entrées en séries, hors tempo ; ni circuit ni format chronométré (E07).
+      final done = <String, List<NotedSet>>{};
+      final lastEntry = <String, WorkoutEntry>{};
+      // Ce qui est écrit : par élément de séance type, et le premier élément écrit de chaque exercice.
+      final written = <String, NextLoad>{};
+      final firstWritten = <String, NextLoad>{};
+      final itemExercise = <String, String>{};
+      for (final e in entries) {
+        final exerciseId = e.exerciseId;
+        if (exerciseId == null || e.sets.isEmpty || !progresses(e)) continue;
+        done.putIfAbsent(exerciseId, () => []).addAll(e.sets);
+        lastEntry[exerciseId] = e;
+      }
+      for (final MapEntry(key: exerciseId, value: sets) in done.entries) {
+        final entry = lastEntry[exerciseId]!;
+        final items = await (_db.select(
+          _db.templateItems,
+        )..where((i) => i.exerciseId.equals(exerciseId) & i.format.equalsValue(ExerciseFormat.series))).get();
+        for (final item in items) {
+          final next = nextLoadFor(
+            sets,
+            plannedSets: item.sets,
+            repsMin: item.repsMin,
+            repsMax: item.repsMax,
+            equipment: entry.equipment,
+            stack: entry.stack,
+            pulleyRatio: entry.pulleyRatio,
+          );
+          written[item.id] = next;
+          itemExercise[item.id] = exerciseId;
+          firstWritten.putIfAbsent(exerciseId, () => next);
+          await (_db.update(_db.templateItems)..where((i) => i.id.equals(item.id))).write(
+            TemplateItemsCompanion(
+              referenceWeightKg: Value(next.weightKg),
+              referenceReps: Value(next.reps),
+              referenceRpe: Value(sets.last.rpe),
+            ),
+          );
+        }
+      }
+      await _commitPoint('finish');
+      // Le bilan montre exactement ce qui est écrit : l'élément copié au lancement s'il fait (désormais) cet exercice,
+      // sinon le premier élément de l'exercice ; rien pour un exercice qu'aucune séance type ne fait en séries.
+      NextLoad? writtenFor(WorkoutEntry e) {
+        final itemId = e.templateItemId;
+        if (itemId != null && itemExercise[itemId] == e.exerciseId) return written[itemId];
+        return firstWritten[e.exerciseId];
+      }
+
+      return FinishedWorkout(
+        name: session.name,
+        startedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
+        endedAt: endedAt,
+        entries: [
+          for (final e in entries)
+            if (e.sets.isNotEmpty) e,
+        ],
+        nextLoads: {
+          for (final e in entries)
+            if (e.sets.isNotEmpty && progresses(e)) e.id: ?writtenFor(e),
+        },
+      );
+    }),
+  );
+
+  /// Supprime la séance en cours et ses séries ; séances types et charges ne bougent pas (E02-REQ-24).
+  Future<Result<void>> abandon() => _guard(
+    () => _db.transaction(() async {
+      final active = await _requireActive();
+      await (_db.delete(_db.sessions)..where((s) => s.id.equals(active.sessionId))).go();
+    }),
+  );
+}
+
+/// L'entrée fait-elle progresser la charge de son exercice ? Un exercice en séries, hors tempo lent ; ni circuit ni
+/// format chronométré (E03-REQ-01, E07).
+bool progresses(WorkoutEntry entry) => entry.exerciseId != null && !entry.isTimed && !entry.isTempo;
+
+/// Charge et reps de la prochaine fois (moteur, E03-REQ-01 à 09) d'après les séries [sets] d'un exercice, pour une
+/// prescription telle que la base la garde : séries prévues absentes, 3 ; fourchette absente, l'autre borne, sinon 10.
+/// [pulleyRatio] : le rapport de la poulie réglé sur l'exercice ; chaque série garde le sien pour sa charge réelle.
+NextLoad nextLoadFor(
+  List<NotedSet> sets, {
+  int? plannedSets,
+  int? repsMin,
+  int? repsMax,
+  required Equipment equipment,
+  StackSetting? stack,
+  double? pulleyRatio,
+}) => nextLoad(
+  [for (final s in sets) DoneSet(weightKg: s.weightKg, reps: s.reps, pulleyRatio: s.pulleyRatio, rpe: s.rpe)],
+  plannedSets: plannedSets ?? defaultPlannedSets,
+  repsMin: repsMin ?? repsMax ?? defaultReps,
+  repsMax: repsMax ?? repsMin ?? defaultReps,
+  equipment: equipment,
+  stack: stack,
+  pulleyRatio: pulleyRatio ?? 1,
+);
