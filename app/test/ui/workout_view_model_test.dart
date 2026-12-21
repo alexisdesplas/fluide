@@ -7,6 +7,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/ui/home/home_view_model.dart';
@@ -20,7 +21,7 @@ import '../fixtures/workout_fixtures.dart';
 
 /// Dépôt dont l'écriture des séries échoue.
 class _FailingNoteRepository extends WorkoutRepository {
-  _FailingNoteRepository(super.db, super.catalogue, {super.now});
+  _FailingNoteRepository(super.db, super.catalogue, {super.clock});
 
   @override
   Future<Result<NoteOutcome>> noteSet({
@@ -47,14 +48,14 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     clock = TestClock();
     alarm = FakeRestAlarm();
-    repository = WorkoutRepository(db, catalogue, now: clock.now);
+    repository = WorkoutRepository(db, catalogue, clock: clock.now);
     await seedProgram(db);
   });
   tearDown(() => db.close());
 
   Future<WorkoutViewModel> open({String template = upperId, WorkoutRepository? repo}) async {
     okValue(await repository.launch(template));
-    final vm = WorkoutViewModel(workoutRepository: repo ?? repository, restAlarm: alarm, now: clock.now);
+    final vm = WorkoutViewModel(workoutRepository: repo ?? repository, restAlarm: alarm, clock: clock.now);
     addTearDown(vm.dispose);
     await pumpEventQueue();
     return vm;
@@ -126,7 +127,7 @@ void main() {
   });
 
   test('a failed note keeps the set on screen with a message', () async {
-    final failing = _FailingNoteRepository(db, catalogue, now: clock.now);
+    final failing = _FailingNoteRepository(db, catalogue, clock: clock.now);
     final vm = await open(repo: failing);
     vm.heavier();
     await vm.noteSet.execute();
@@ -383,7 +384,7 @@ void main() {
     await note(vm);
     // L'app se ferme ; elle est rouverte plus tard, le repos écoulé : un nouvel écran relit la base.
     clock.advance(const Duration(minutes: 3));
-    final reopened = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+    final reopened = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, clock: clock.now);
     addTearDown(reopened.dispose);
     await pumpEventQueue();
     expect(reopened.mode, WorkoutMode.toDo);
@@ -525,6 +526,8 @@ void main() {
         programRepository: ProgramRepository(db, catalogue),
         workoutRepository: repository,
         restAlarm: alarm,
+        settingsRepository: SettingsRepository(db),
+        clock: clock.now,
       );
       addTearDown(home.dispose);
       await pumpEventQueue();
@@ -541,6 +544,8 @@ void main() {
         programRepository: ProgramRepository(db, catalogue),
         workoutRepository: repository,
         restAlarm: alarm,
+        settingsRepository: SettingsRepository(db),
+        clock: clock.now,
       );
       addTearDown(home.dispose);
       await home.launch.execute(emptyId);

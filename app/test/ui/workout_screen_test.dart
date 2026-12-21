@@ -9,6 +9,7 @@ import 'package:fluide/app/routes.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
+import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/ui/home/home_screen.dart';
@@ -76,7 +77,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await seedProgram(db);
-      if (running) okValue(await WorkoutRepository(db, catalogue, now: clock.now).launch(template));
+      // Profil rempli : sans lui, l'accueil renverrait vers l'objectif global (E08, après un import).
+      okValue(
+        await SettingsRepository(db)
+            .saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.swimmer, now: clock.now()),
+      );
+      if (running) okValue(await WorkoutRepository(db, catalogue, clock: clock.now).launch(template));
     });
     await tester.pumpWidget(
       DefaultAssetBundle(
@@ -85,7 +91,7 @@ void main() {
           database: db,
           catalogue: catalogue,
           restAlarm: alarm,
-          now: clock.now,
+          clock: clock.now,
           initialLocation: running ? Routes.workout : Routes.home,
         ),
       ),

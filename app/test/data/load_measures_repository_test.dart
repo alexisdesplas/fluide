@@ -26,7 +26,7 @@ void main() {
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     clock = TestClock();
-    workouts = WorkoutRepository(db, catalogue, now: clock.now);
+    workouts = WorkoutRepository(db, catalogue, clock: clock.now);
     measures = LoadMeasuresRepository(db);
     await seedProgram(db);
   });

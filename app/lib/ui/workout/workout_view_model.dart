@@ -67,11 +67,11 @@ class WorkoutViewModel extends ChangeNotifier {
   WorkoutViewModel({
     required WorkoutRepository workoutRepository,
     required RestAlarm restAlarm,
-    Now? now,
+    Clock clock = systemClock,
     this.tick = const Duration(seconds: 1),
   }) : _repository = workoutRepository,
        _alarm = restAlarm,
-       _now = now ?? DateTime.now {
+       _now = clock {
     noteSet = Command0(_noteSet)..addListener(notifyListeners);
     startSet = Command0(_startSet)..addListener(notifyListeners);
     skipRest = Command0(_skipRest)..addListener(notifyListeners);
@@ -90,7 +90,7 @@ class WorkoutViewModel extends ChangeNotifier {
 
   final WorkoutRepository _repository;
   final RestAlarm _alarm;
-  final Now _now;
+  final Clock _now;
 
   /// Cadence de redessin du temps restant pendant un repos.
   final Duration tick;

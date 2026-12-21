@@ -38,11 +38,11 @@ class WorkoutException implements Exception {
 }
 
 class WorkoutRepository {
-  WorkoutRepository(this._db, this._catalogue, {Now? now}) : _now = now ?? DateTime.now;
+  WorkoutRepository(this._db, this._catalogue, {Clock clock = systemClock}) : _now = clock;
 
   final AppDatabase _db;
   final Catalogue _catalogue;
-  final Now _now;
+  final Clock _now;
   static const _uuid = Uuid();
 
   /// Appelé à la fin de chaque transaction, avant qu'elle soit validée : un test y lève une erreur

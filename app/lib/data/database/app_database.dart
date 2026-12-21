@@ -26,17 +26,22 @@ part 'app_database.g.dart';
     SessionEntries,
     WorkoutSets,
     ActiveWorkouts,
+    Profiles,
+    PlannedWeeks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: (m, from, to) async {
+    onUpgrade: (m, version, to) async {
+      // Le numéro 2 a servi deux fois avant l'intégration d'E02 et d'E08 : une base « v2 » sans séance en cours
+      // vient d'E08 (profil seul) et reprend donc la suite depuis la v1.
+      final from = version == 2 && !await _hasTable('active_workouts') ? 1 : version;
       if (from < 2) {
         // v2 (E02) : prescription copiée dans la séance, RPE de référence, séance en cours.
         await m.addColumn(sessionEntries, sessionEntries.plannedSets);
@@ -63,11 +68,24 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(templateItems, templateItems.referenceReps);
         await m.addColumn(sessionEntries, sessionEntries.plannedReps);
       }
+      if (from < 5) {
+        // v5 (E08) : profil et séances prévues par semaine. E08 les avait mises en v2 avant d'être intégré à E02 ;
+        // une base de ce « v2 » les a déjà, et createTable (IF NOT EXISTS) les y laisse telles quelles, données comprises.
+        await m.createTable(profiles);
+        await m.createTable(plannedWeeks);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  Future<bool> _hasTable(String name) async =>
+      await customSelect(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        variables: [Variable.withString(name)],
+      ).getSingleOrNull() !=
+      null;
 
   /// Tables de l'utilisateur, des feuilles vers les racines : l'ordre d'effacement qui respecte les clés étrangères.
   List<TableInfo> get userTablesLeavesFirst => [
@@ -84,6 +102,8 @@ class AppDatabase extends _$AppDatabase {
     exerciseSettings,
     places,
     weekSettings,
+    profiles,
+    plannedWeeks,
   ];
 
   /// L'app contient-elle déjà des données de l'utilisateur ? (confirmation avant un import, E01-REQ-18.1)

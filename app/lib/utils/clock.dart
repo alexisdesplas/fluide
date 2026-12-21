@@ -1,3 +1,5 @@
-// Horloge injectée : les dépôts et ViewModels lisent l'heure par elle, les tests la fixent.
+// Heure du téléphone, injectée : le moteur reçoit la date et ne lit jamais l'horloge (AD-5), et les tests la fixent.
 
-typedef Now = DateTime Function();
+typedef Clock = DateTime Function();
+
+DateTime systemClock() => DateTime.now();

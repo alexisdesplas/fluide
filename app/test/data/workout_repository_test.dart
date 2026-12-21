@@ -27,7 +27,7 @@ void main() {
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     clock = TestClock();
-    repository = WorkoutRepository(db, catalogue, now: clock.now);
+    repository = WorkoutRepository(db, catalogue, clock: clock.now);
     await seedProgram(db);
   });
   tearDown(() => db.close());
@@ -314,7 +314,7 @@ void main() {
     okValue(await repository.startRest(120));
 
     // L'app se ferme : un nouveau dépôt relit la même base.
-    final reopened = WorkoutRepository(db, catalogue, now: clock.now);
+    final reopened = WorkoutRepository(db, catalogue, clock: clock.now);
     expect(okValue(await reopened.hasActive()), isTrue);
     final w = await active(reopened);
     expect(w.currentIndex, 2);
@@ -727,7 +727,7 @@ void main() {
       okValue(await repository.launch(upperId));
       final first = (await active(repository)).entries.first;
       okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
-      final reopened = WorkoutRepository(db, catalogue, now: clock.now);
+      final reopened = WorkoutRepository(db, catalogue, clock: clock.now);
       final e = (await active(reopened)).entries.first;
       expect((e.exerciseId, e.swapReason, e.isKeptInTemplate), (dumbbellBench, SwapReason.preferred, true));
     });
