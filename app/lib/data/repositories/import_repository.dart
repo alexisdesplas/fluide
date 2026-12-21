@@ -1,22 +1,166 @@
-// Écriture d'un import : tout remplacer d'un bloc (E01-REQ-18.3, INV-1, INV-6).
+// Sauvegarde et import des données de l'utilisateur (E01-REQ-18, 20 à 23, INV-1, INV-5, INV-6).
+// Lire un fichier n'écrit rien ; écrire remplace tout d'un bloc, dans une seule transaction.
+// Aucun appel réseau : le fichier exporté ne quitte le téléphone que par la feuille de partage.
 
+import 'package:drift/drift.dart';
+
+import '../../pwa_import/import_issue.dart';
 import '../../pwa_import/pwa_translator.dart';
 import '../../utils/result.dart';
+import '../backup/backup_format.dart';
+import '../backup/backup_format.dart' as format show backupMigrations;
 import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
+import '../models/import_summary.dart';
 import '../models/imported_data.dart';
 
+/// Fichier lu en entier et validé, prêt à remplacer les données de l'app.
+sealed class ImportFile {
+  const ImportFile();
+
+  /// Ce qui sera écrit, compté.
+  ImportSummary get summary;
+
+  /// Ce qui ne sera pas repris, avec sa raison (export PWA seulement).
+  List<ImportIssue> get issues;
+}
+
+/// Export de la PWA, traduit au modèle v1.
+final class PwaImportFile extends ImportFile {
+  PwaImportFile(this.pwa) : summary = ImportSummary.fromData(pwa.data);
+  final PwaImport pwa;
+
+  @override
+  final ImportSummary summary;
+
+  @override
+  List<ImportIssue> get issues => pwa.issues;
+}
+
+/// Sauvegarde v1, migrée au schéma de l'app : ses lignes par table, valeurs SQL exactes.
+final class BackupImportFile extends ImportFile {
+  const BackupImportFile(this.rows, this.summary);
+  final Map<TableInfo, List<Insertable>> rows;
+
+  @override
+  final ImportSummary summary;
+
+  @override
+  List<ImportIssue> get issues => const [];
+}
+
 class ImportRepository {
-  ImportRepository(this._db, this._catalogue);
+  ImportRepository(
+    this._db,
+    this._catalogue, {
+    int? backupSchema,
+    this._backupMigrations = format.backupMigrations,
+    DateTime Function()? now,
+  }) : _backupSchema = backupSchema ?? _db.schemaVersion,
+       _now = now ?? DateTime.now;
+
   final AppDatabase _db;
   final Catalogue _catalogue;
 
-  /// Lit tout l'export PWA, sans rien écrire. Erreur : [PwaImportException] si le fichier est illisible.
-  Result<PwaImport> readPwaExport(String json) {
+  /// Numéro de schéma écrit à l'export et attendu à l'import : celui de la base (AD-12).
+  final int _backupSchema;
+  final Map<int, BackupMigration> _backupMigrations;
+  final DateTime Function() _now;
+
+  /// Écrit toutes les tables de la base dans une sauvegarde (E01-REQ-20.1, 20.2). N'envoie rien.
+  Future<Result<String>> exportBackup() async {
     try {
-      return Result.ok(translatePwaExport(json, _catalogue));
-    } on PwaImportException catch (e) {
+      final BackupTables tables = {};
+      // Une transaction : toutes les tables lues dans le même état.
+      await _db.transaction(() async {
+        for (final table in _db.userTablesLeavesFirst.reversed) {
+          final keys = [for (final c in table.$primaryKey) c.escapedNameFor(SqlDialect.sqlite)];
+          final order = keys.isEmpty ? '' : ' ORDER BY ${keys.join(', ')}';
+          final rows = await _db
+              .customSelect('SELECT * FROM "${table.actualTableName}"$order', readsFrom: {table})
+              .get();
+          tables[table.actualTableName] = [for (final row in rows) row.data];
+        }
+      });
+      return Result.ok(encodeBackup(schema: _backupSchema, exportedAt: _now(), tables: tables));
+    } on Object catch (e) {
       return Result.error(e);
+    }
+  }
+
+  /// Lit tout le fichier choisi, sans rien écrire : sauvegarde v1 ou export de la PWA.
+  /// Erreur : [BackupException] avec la raison du refus (illisible, inconnu, schéma plus récent).
+  Result<ImportFile> readFile(String content) {
+    try {
+      final root = decodeImportJson(content);
+      if (isBackup(root)) return Result.ok(_readBackup(root));
+      try {
+        return Result.ok(PwaImportFile(translatePwaRoot(root, _catalogue)));
+      } on PwaImportException catch (e) {
+        throw BackupException(switch (e.failure) {
+          PwaImportFailure.notPwaExport => BackupFailure.notFluideFile,
+          PwaImportFailure.unreadableFile => BackupFailure.unreadable,
+        }, e.detail);
+      }
+    } on BackupException catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  BackupImportFile _readBackup(Object? root) {
+    final BackupTables tables;
+    try {
+      tables = decodeBackup(root, schema: _backupSchema, migrations: _backupMigrations);
+    } on BackupException {
+      rethrow;
+    } on Object catch (e) {
+      // Une migration qui ne retrouve pas ce qu'elle attend : le fichier est abîmé.
+      throw BackupException(BackupFailure.unreadable, '$e');
+    }
+    final byName = {for (final t in _db.userTablesLeavesFirst) t.actualTableName: t};
+    final rows = <TableInfo, List<Insertable>>{};
+    final dataRows = <String, List<Object>>{};
+    for (final MapEntry(key: name, value: tableRows) in tables.entries) {
+      final table = byName[name];
+      if (table == null) throw BackupException(BackupFailure.unreadable, 'table inconnue : $name');
+      final inserts = rows[table] = [];
+      final data = dataRows[name] = [];
+      for (final row in tableRows) {
+        final Object mapped;
+        try {
+          _checkTypes(table, row);
+          mapped = table.map(row) as Object;
+          // Valeurs relues telles que la base les écrira, `null` compris : `toCompanion(false)` garde chaque colonne
+          // présente. Appel dynamique : drift génère `toCompanion` sur chaque ligne sans le déclarer dans DataClass,
+          // et l'insertion exige le type exact de la table (un RawValuesInsertable non typé est refusé).
+          inserts.add((mapped as dynamic).toCompanion(false) as Insertable);
+        } on Object catch (e) {
+          throw BackupException(BackupFailure.unreadable, '$name : $e');
+        }
+        data.add(mapped);
+      }
+    }
+    return BackupImportFile(rows, ImportSummary.fromRows(_db, dataRows));
+  }
+
+  /// Chaque valeur a le type SQL de sa colonne : pas de nombre à virgule tronqué dans un entier.
+  /// Une colonne que la table n'a pas : fichier abîmé (une colonne retirée se traite dans une migration).
+  static void _checkTypes(TableInfo table, Map<String, Object?> row) {
+    final names = {for (final c in table.$columns) c.name};
+    for (final key in row.keys) {
+      if (!names.contains(key)) throw FormatException('colonne inconnue : $key');
+    }
+    for (final column in table.$columns) {
+      final value = row[column.name];
+      if (value == null) continue;
+      final ok = switch (column.type) {
+        DriftSqlType.string => value is String,
+        DriftSqlType.int || DriftSqlType.bigInt || DriftSqlType.dateTime => value is int,
+        DriftSqlType.double => value is num,
+        DriftSqlType.bool => value == 0 || value == 1,
+        _ => true,
+      };
+      if (!ok) throw FormatException('${column.name} : $value');
     }
   }
 
@@ -29,28 +173,40 @@ class ImportRepository {
     }
   }
 
+  /// Remplace toutes les données par celles d'un fichier lu par [readFile] (E01-REQ-21.1), d'un bloc.
+  Future<Result<void>> replaceWith(ImportFile file) => switch (file) {
+    PwaImportFile(:final pwa) => replaceAll(pwa.data),
+    BackupImportFile(:final rows) => _replaceInTransaction((b) {
+      for (final table in _db.userTablesLeavesFirst.reversed) {
+        if (rows[table] case final tableRows? when tableRows.isNotEmpty) b.insertAll(table, tableRows);
+      }
+    }),
+  };
+
   /// Efface toutes les données de l'utilisateur et écrit celles de l'import, dans une seule transaction :
   /// si une écriture échoue, la base reste celle d'avant.
-  Future<Result<void>> replaceAll(ImportedData data) async {
+  Future<Result<void>> replaceAll(ImportedData data) => _replaceInTransaction((b) {
+    if (data.weekSetting case final week?) b.insert(_db.weekSettings, week);
+    b.insertAll(_db.places, data.places);
+    b.insertAll(_db.circuits, data.circuits);
+    b.insertAll(_db.muscleSettings, data.muscleSettings);
+    b.insertAll(_db.exerciseSettings, data.exerciseSettings);
+    b.insertAll(_db.programs, data.programs);
+    b.insertAll(_db.sessionTemplates, data.sessionTemplates);
+    b.insertAll(_db.programWeekDays, data.programWeekDays);
+    b.insertAll(_db.templateItems, data.templateItems);
+    b.insertAll(_db.sessions, data.sessions);
+    b.insertAll(_db.sessionEntries, data.sessionEntries);
+    b.insertAll(_db.workoutSets, data.sets);
+  });
+
+  Future<Result<void>> _replaceInTransaction(void Function(Batch batch) insert) async {
     try {
       await _db.transaction(() async {
         for (final table in _db.userTablesLeavesFirst) {
           await _db.delete(table).go();
         }
-        await _db.batch((b) {
-          if (data.weekSetting case final week?) b.insert(_db.weekSettings, week);
-          b.insertAll(_db.places, data.places);
-          b.insertAll(_db.circuits, data.circuits);
-          b.insertAll(_db.muscleSettings, data.muscleSettings);
-          b.insertAll(_db.exerciseSettings, data.exerciseSettings);
-          b.insertAll(_db.programs, data.programs);
-          b.insertAll(_db.sessionTemplates, data.sessionTemplates);
-          b.insertAll(_db.programWeekDays, data.programWeekDays);
-          b.insertAll(_db.templateItems, data.templateItems);
-          b.insertAll(_db.sessions, data.sessions);
-          b.insertAll(_db.sessionEntries, data.sessionEntries);
-          b.insertAll(_db.workoutSets, data.sets);
-        });
+        await _db.batch(insert);
       });
       return const Result.ok(null);
     } on Object catch (e) {

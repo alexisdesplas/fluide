@@ -1,4 +1,4 @@
-// Accueil : séances types du programme en cours, ou état vide « Importer depuis la PWA ».
+// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » en barre.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +13,8 @@ class HomeScreen extends StatelessWidget {
   final HomeViewModel viewModel;
 
   void _import(BuildContext context) => context.push(Routes.pwaImportAndPick);
+
+  void _openData(BuildContext context) => context.push(Routes.data);
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +40,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Text(Fr.homeEmptyBody, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 24),
-              FilledButton(onPressed: () => _import(context), child: const Text(Fr.importFromPwa)),
+              FilledButton(onPressed: () => _import(context), child: const Text(Fr.importMyData)),
             ],
           );
         } else {
@@ -57,12 +59,12 @@ class HomeScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text(Fr.homeTitle),
             actions: [
-              if (program != null)
-                IconButton(
-                  tooltip: Fr.importFromPwa,
-                  icon: const Icon(Icons.file_download_outlined),
-                  onPressed: () => _import(context),
-                ),
+              // Toujours là, même app vide ou lecture en échec : l'export peut encore sauver les données.
+              IconButton(
+                tooltip: Fr.myData,
+                icon: const Icon(Icons.import_export),
+                onPressed: () => _openData(context),
+              ),
             ],
           ),
           body: SafeArea(child: body),

@@ -1,9 +1,12 @@
-// ViewModel de l'import : aperçu sans écriture, confirmation, fichier tronqué, aucun appel réseau (INV-5).
+// ViewModel de l'import : aperçu sans écriture, confirmation, fichier tronqué, sauvegarde v1, fichiers refusés,
+// aucun appel réseau (INV-5).
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/imported_data.dart';
@@ -175,5 +178,87 @@ void main() {
     }, createHttpClient: noNetwork.createHttpClient);
     expect(noNetwork.attempts, 0);
     expect(vm.imported, isTrue);
+  });
+
+  group('backup v1', () {
+    Future<String> backupOf(String pwaJson) async {
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      final repo = ImportRepository(other, catalogue);
+      await repo.replaceAll(translatePwaExport(pwaJson, catalogue).data);
+      return ((await repo.exportBackup()) as Ok<String>).value;
+    }
+
+    Future<void> seed(String templateName) => ImportRepository(
+      db,
+      catalogue,
+    ).replaceAll(translatePwaExport(sampleExport(templateName: templateName), catalogue).data);
+
+    test('E01-REQ-21.1 a backup is previewed, then restored after confirmation', () async {
+      await seed('Avant');
+      picker.content = await backupOf(fullExport());
+      await vm.pickFile.execute();
+      expect(vm.error, isNull);
+      expect(vm.preview, isA<BackupImportFile>());
+      expect(vm.summary!.templates, 2);
+      expect(vm.summary!.sessions, 2);
+      expect(vm.issues, isEmpty);
+      expect(vm.hasExistingData, isTrue, reason: 'INV-1 : confirmation avant de remplacer');
+      expect(await templateNames(), ['Avant']);
+
+      await vm.confirmImport.execute();
+      expect(vm.imported, isTrue);
+      expect(await templateNames(), unorderedEquals(['Haut A', 'Full body']));
+      expect(vm.result!.name, 'Haut / Bas');
+      expect(vm.result!.templates.single.items.map((i) => i.referenceWeightKg), [5, 62.5, 45.4]);
+    });
+
+    for (final (name, content, expected) in <(String, String Function(String backup), PwaImportError)>[
+      (
+        'E01-REQ-23.1 a photo',
+        (_) => utf8.decode([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46], allowMalformed: true),
+        PwaImportError.notFluideFile,
+      ),
+      ('E01-REQ-23.1 JSON from elsewhere', (_) => '{"name": "Liste de courses"}', PwaImportError.notFluideFile),
+      (
+        'E01-REQ-23.2 a newer schema',
+        (backup) => jsonEncode({...jsonDecode(backup) as Map<String, Object?>, 'schema': db.schemaVersion + 1}),
+        PwaImportError.newerBackup,
+      ),
+      ('E01-REQ-23.4 a cut backup', (backup) => backup.substring(0, backup.length - 30), PwaImportError.unreadableFile),
+      (
+        'E01-REQ-23.4 an unknown table',
+        (backup) {
+          final root = jsonDecode(backup) as Map<String, dynamic>;
+          root['tables']['habits'] = [];
+          return jsonEncode(root);
+        },
+        PwaImportError.unreadableFile,
+      ),
+    ]) {
+      test('$name is refused with its reason, data unchanged', () async {
+        await seed('Avant');
+        final valid = await backupOf(fullExport());
+        // Un aperçu valide d'abord : le refus l'efface, rien ne peut être confirmé.
+        picker.content = valid;
+        await vm.pickFile.execute();
+        expect(vm.preview, isNotNull);
+
+        picker.content = content(valid);
+        await vm.pickFile.execute();
+        expect(vm.error, expected);
+        expect(vm.pickFile.error, isTrue);
+        expect(vm.preview, isNull);
+        await vm.confirmImport.execute();
+        expect(vm.imported, isFalse);
+        expect(await templateNames(), ['Avant']);
+      });
+    }
+
+    test('a backup written by the app reads back with the same format and schema', () async {
+      final root = jsonDecode(await backupOf(sampleExport())) as Map<String, Object?>;
+      expect(root['format'], backupFormat);
+      expect(root['schema'], db.schemaVersion);
+    });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:fluide/data/services/file_sharer.dart';
 import 'package:fluide/data/services/json_file_picker.dart';
 import 'package:fluide/utils/result.dart';
 
@@ -16,5 +17,20 @@ class FakeJsonFilePicker implements JsonFilePicker {
     calls++;
     if (failure case final error?) return Result.error(error);
     return Result.ok(content);
+  }
+}
+
+/// Feuille de partage simulée : garde le fichier partagé, rien n'est envoyé.
+class FakeFileSharer implements FileSharer {
+  final List<(String fileName, String content)> shared = [];
+
+  /// Si posée, la feuille de partage échoue avec cette erreur.
+  Object? failure;
+
+  @override
+  Future<Result<void>> shareJson(String fileName, String content) async {
+    if (failure case final error?) return Result.error(error);
+    shared.add((fileName, content));
+    return const Result.ok(null);
   }
 }
