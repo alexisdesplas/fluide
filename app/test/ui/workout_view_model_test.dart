@@ -334,6 +334,38 @@ void main() {
     expect(okValue(await repository.loadActive()), isNull);
   });
 
+  test('E03-REQ-15.1 finish: the summary gives the next load and reps of each exercise done in sets', () async {
+    final vm = await open();
+    final bench = vm.entry!;
+    for (var i = 0; i < 3; i++) {
+      okValue(await repository.noteSet(entryId: bench.id, weightKg: 60, reps: 10));
+    }
+    await pumpEventQueue();
+    await vm.finish.execute();
+    await pumpEventQueue();
+    expect(vm.mode, WorkoutMode.summary);
+    final next = vm.summary!.nextLoads[bench.id]!;
+    expect((next.weightKg, next.reps), (62.5, 6), reason: '3 × 10 at the top of 6-10: one step, back to 6');
+  });
+
+  test('E03-REQ-02.1 the next Séance proposes the load and reps of the template, then the last set', () async {
+    final first = await open();
+    for (var i = 0; i < 3; i++) {
+      okValue(await repository.noteSet(entryId: first.entry!.id, weightKg: 60, reps: 10));
+    }
+    await pumpEventQueue();
+    await first.finish.execute();
+    await pumpEventQueue();
+    clock.advance(const Duration(days: 2));
+
+    final vm = await open();
+    expect(vm.entry!.exerciseId, bench);
+    expect((vm.draft!.weightKg, vm.draft!.reps), (62.5, 6));
+    vm.moreReps();
+    await note(vm);
+    expect((vm.draft!.weightKg, vm.draft!.reps), (62.5, 7), reason: 'set 2 starts from set 1');
+  });
+
   test('E02-REQ-24 abandon: nothing left, the screen hands back to home', () async {
     final vm = await open();
     await note(vm);

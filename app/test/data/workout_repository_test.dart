@@ -1,10 +1,12 @@
 // Dépôt de séance : matrice de la story 2.1 (lancement, séries, repos, fin, abandon, reprise), écritures coupées ;
-// matrice de la story 2.2 (remplacer, raison, séries gardées, favori, séance type à la fin).
+// matrice de la story 2.2 (remplacer, raison, séries gardées, favori, séance type à la fin) ;
+// story E03 (charges qui avancent seules : deux séances types, RPE, formats intacts, écriture coupée, reps proposées).
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -32,6 +34,12 @@ void main() {
 
   Future<Map<String, (double?, double?)>> templateLoads() async => {
     for (final i in await db.select(db.templateItems).get()) i.id: (i.referenceWeightKg, i.referenceRpe),
+  };
+
+  /// Charge, reps et RPE de référence de chaque élément de séance type.
+  Future<Map<String, (double?, int?, double?)>> templateNext() async => {
+    for (final i in await db.select(db.templateItems).get())
+      i.id: (i.referenceWeightKg, i.referenceReps, i.referenceRpe),
   };
 
   Future<void> noteAll(String entryId, int count, {double weight = 40, int reps = 10}) async {
@@ -228,7 +236,7 @@ void main() {
   });
 
   group('E02-REQ-21, 22, 26 finish (AD-8)', () {
-    test('dated, no longer running, last load and RPE of each exercise kept in every template', () async {
+    test('dated, no longer running; next load, reps and last RPE of each exercise in every template', () async {
       okValue(await repository.launch(upperId));
       final entries = (await active(repository)).entries;
       okValue(await repository.noteSet(entryId: entries[0].id, weightKg: 60, reps: 10, rpe: 7));
@@ -243,12 +251,13 @@ void main() {
       expect(await db.select(db.activeWorkouts).get(), isEmpty);
       expect(okValue(await repository.loadActive()), isNull);
 
-      final loads = await templateLoads();
-      expect(loads['u1'], (62.5, 8.5));
-      expect(loads['f1'], (62.5, 8.5), reason: 'same exercise in another template');
-      expect(loads['u2'], (lbsToKg(80), null));
-      expect(loads['u3'], (0, 9));
-      expect(loads['f2'], (0, null), reason: 'a Tabata keeps its own load');
+      // Développé couché : la série la plus lourde (62,5 × 8) est la base, dans la fourchette : une rep de plus.
+      final next = await templateNext();
+      expect(next['u1'], (62.5, 9, 8.5));
+      expect(next['f1'], (62.5, 9, 8.5), reason: 'same exercise in another template');
+      expect(next['u2'], (lbsToKg(80), 13, null), reason: 'one set of the two planned: the load stays');
+      expect(next['u3'], (0, 10, 9), reason: 'bodyweight: reps only');
+      expect(next['f2'], (0, null, null), reason: 'a Tabata keeps its own load');
 
       expect(finished.name, 'Haut');
       expect(finished.endedAt, clock.current);
@@ -474,7 +483,8 @@ void main() {
       final u1 = await item('u1');
       expect(u1.exerciseId, dumbbellBench);
       expect((u1.sets, u1.repsMin, u1.repsMax, u1.restSeconds, u1.format), (4, 10, 10, 90, ExerciseFormat.series));
-      expect((u1.referenceWeightKg, u1.referenceRpe), (28, 9));
+      // 28 × 9 sur 4 × 10 : sous le bas de la fourchette, la charge redescend (pas d'en dessous, recalage : 26 kg).
+      expect((u1.referenceWeightKg, u1.referenceReps, u1.referenceRpe), (26, 10, 9));
       expect((u1.templateId, u1.position), (upperId, 0));
       expect((await item('f1')).exerciseId, bench, reason: 'only the template of this Séance changes');
     });
@@ -720,6 +730,138 @@ void main() {
       final reopened = WorkoutRepository(db, catalogue, now: clock.now);
       final e = (await active(reopened)).entries.first;
       expect((e.exerciseId, e.swapReason, e.isKeptInTemplate), (dumbbellBench, SwapReason.preferred, true));
+    });
+  });
+
+  group('story E03 loads that move on their own (AD-8, INV-7)', () {
+    /// Lance [template], note chaque série de [done] sur son premier exercice (charge, reps, RPE), puis termine.
+    Future<FinishedWorkout> doBench(String template, List<(double, int, double?)> done) async {
+      okValue(await repository.launch(template));
+      final first = (await active(repository)).entries.first;
+      for (final (w, r, rpe) in done) {
+        okValue(await repository.noteSet(entryId: first.id, weightKg: w, reps: r, rpe: rpe));
+      }
+      return okValue(await repository.finish());
+    }
+
+    test(
+      'E03-REQ-13.1, 13.2, 14.1 bench press in Haut and Full body: both items get their next load and reps',
+      () async {
+        // Haut : 3 × 6-10 ; Full body : 3 × 8-12. 3 × 10 à 60 kg : haut de la fourchette de Haut, pas de Full body.
+        final finished = await doBench(upperId, [(60, 10, null), (60, 10, null), (60, 10, 8)]);
+        final next = await templateNext();
+        expect(next['u1'], (62.5, 6, 8), reason: 'top of 6-10 reached: one step, back to 6');
+        expect(next['f1'], (60, 11, 8), reason: 'within 8-12: same load, one more rep');
+        expect(next['u2'], (lbsToKg(75), null, null), reason: 'not done: unchanged');
+        final bench = finished.entries.single;
+        expect(finished.nextLoads.keys, [bench.id]);
+        expect((finished.nextLoads[bench.id]!.weightKg, finished.nextLoads[bench.id]!.reps), (62.5, 6));
+      },
+    );
+
+    test('E03-REQ-15.1 « machine prise » mid-exercise: the summary shows what the template stores', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      await noteAll(first.id, 2, weight: 60, reps: 10);
+      final toDo = okValue(
+        await repository.replaceExercise(first.id, 'developpe-couche-avec-halteres', SwapReason.machineTaken),
+      );
+      okValue(await repository.noteSet(entryId: toDo, weightKg: 24, reps: 10));
+      final finished = okValue(await repository.finish());
+
+      // 2 séries de barre sur les 3 de Haut : la charge reste, une rep de plus (bornée au haut de la fourchette),
+      // et non la montée que donnerait la prescription réduite à 2 séries de l'entrée.
+      final u1 = await (db.select(db.templateItems)..where((i) => i.id.equals('u1'))).getSingle();
+      expect((u1.referenceWeightKg, u1.referenceReps), (60, 10));
+      final next = finished.nextLoads[first.id]!;
+      expect((next.weightKg, next.reps), (u1.referenceWeightKg, u1.referenceReps));
+      expect(
+        finished.nextLoads.containsKey(toDo),
+        isFalse,
+        reason: 'a replacement not kept and in no template: nothing is stored, no next time',
+      );
+    });
+
+    test('E03-REQ-07.1 RPE 10 on a working set: the load is held, reps at the top', () async {
+      await doBench(upperId, [(60, 10, 8), (60, 10, 9), (60, 10, 10)]);
+      final next = await templateNext();
+      expect(next['u1'], (60, 10, 10));
+      expect(next['f1'], (60, 11, 10));
+    });
+
+    test('E03-REQ-08.1 every working set at RPE 7 or less: one step more', () async {
+      await doBench(upperId, [(60, 10, 7), (60, 10, 6), (60, 10, 7)]);
+      expect((await templateNext())['u1'], (65, 6, 7));
+    });
+
+    test('E03-REQ-06.1 heavier than planned: the next load starts from the heaviest set', () async {
+      await doBench(upperId, [(65, 8, null), (65, 8, null), (65, 8, null)]);
+      expect((await templateNext())['u1'], (65, 9, null));
+    });
+
+    test('E03-REQ-01.1 timed formats and circuits do not progress: a Tabata set leaves every item unchanged', () async {
+      okValue(await repository.launch(fullBodyId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries[0].id, 3, weight: 50, reps: 12);
+      okValue(await repository.noteSet(entryId: entries[1].id, weightKg: 0, reps: 8));
+      final finished = okValue(await repository.finish());
+      final next = await templateNext();
+      expect(next['f1'], (52.5, 8, null), reason: '3 × 12 at the top of 8-12: one step');
+      expect(next['u1'], (55, 6, null), reason: '12 > 10 in Haut: fitted on the 1RM, more than one step');
+      expect(next['f2'], (0, null, null), reason: 'the Tabata itself');
+      expect(next['u3'], (0, null, null), reason: 'pull-ups in sets are not moved by a Tabata of pull-ups');
+      expect(finished.entries.map((e) => e.exerciseId), [bench, pullUp]);
+      expect(finished.nextLoads.keys, [entries[0].id], reason: 'no next time for the Tabata');
+    });
+
+    test('E03-REQ-13.1 a cut write: still running, no template changed (load, reps, RPE)', () async {
+      final before = await db.select(db.templateItems).get();
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      await noteAll(first.id, 3, weight: 60, reps: 10);
+      repository.beforeCommit = (op) async {
+        if (op == 'finish') throw StateError('coupure');
+      };
+      expect(await repository.finish(), isA<Error<FinishedWorkout>>());
+      expect((await db.select(db.sessions).getSingle()).endedAt, isNull);
+      expect(okValue(await repository.hasActive()), isTrue);
+      expect(await db.select(db.templateItems).get(), before);
+    });
+
+    test('E03-REQ-02.1 the next launch proposes the load and reps written in the template', () async {
+      await doBench(upperId, [(60, 10, null), (60, 10, null), (60, 10, null)]);
+      clock.advance(const Duration(days: 2));
+      okValue(await repository.launch(upperId));
+      final bench = (await active(repository)).entries.first;
+      expect((bench.plannedWeightKg, bench.plannedReps), (62.5, 6));
+      final row = await (db.select(db.sessionEntries)..where((e) => e.id.equals(bench.id))).getSingle();
+      expect(row.plannedReps, 6);
+    });
+
+    test('a replacement does not take the reps of the template exercise; going back to it does', () async {
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals('u1'))).write(const TemplateItemsCompanion(referenceReps: Value(7)));
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      expect(first.plannedReps, 7);
+      okValue(await repository.replaceExercise(first.id, 'developpe-couche-avec-halteres', SwapReason.machineTaken));
+      expect((await active(repository)).entries.first.plannedReps, isNull);
+      okValue(await repository.replaceExercise(first.id, bench, SwapReason.machineTaken));
+      expect((await active(repository)).entries.first.plannedReps, 7);
+    });
+
+    test('a kept replacement without a set takes the planned load and no reps', () async {
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals('u1'))).write(const TemplateItemsCompanion(referenceReps: Value(7)));
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, 'developpe-couche-avec-halteres', SwapReason.preferred));
+      okValue(await repository.noteSet(entryId: (await active(repository)).entries[1].id, weightKg: 40, reps: 10));
+      okValue(await repository.finish());
+      final u1 = await (db.select(db.templateItems)..where((i) => i.id.equals('u1'))).getSingle();
+      expect((u1.exerciseId, u1.referenceWeightKg, u1.referenceReps), ('developpe-couche-avec-halteres', 30, null));
     });
   });
 }

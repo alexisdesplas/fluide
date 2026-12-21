@@ -3351,6 +3351,17 @@ class $TemplateItemsTable extends TemplateItems
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _referenceRepsMeta = const VerificationMeta(
+    'referenceReps',
+  );
+  @override
+  late final GeneratedColumn<int> referenceReps = GeneratedColumn<int>(
+    'reference_reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3371,6 +3382,7 @@ class $TemplateItemsTable extends TemplateItems
     workSeconds,
     offSeconds,
     timeSeconds,
+    referenceReps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3507,6 +3519,15 @@ class $TemplateItemsTable extends TemplateItems
         ),
       );
     }
+    if (data.containsKey('reference_reps')) {
+      context.handle(
+        _referenceRepsMeta,
+        referenceReps.isAcceptableOrUnknown(
+          data['reference_reps']!,
+          _referenceRepsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3590,6 +3611,10 @@ class $TemplateItemsTable extends TemplateItems
         DriftSqlType.int,
         data['${effectivePrefix}time_seconds'],
       ),
+      referenceReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reference_reps'],
+      ),
     );
   }
 
@@ -3625,6 +3650,10 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
   final int? workSeconds;
   final int? offSeconds;
   final int? timeSeconds;
+
+  /// Reps à viser la prochaine fois, écrites avec la charge de référence en fin de séance (E03). `null` : pas encore
+  /// calculées ; la séance propose alors le haut de la fourchette.
+  final int? referenceReps;
   const TemplateItem({
     required this.id,
     required this.templateId,
@@ -3644,6 +3673,7 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     this.workSeconds,
     this.offSeconds,
     this.timeSeconds,
+    this.referenceReps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3698,6 +3728,9 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     if (!nullToAbsent || timeSeconds != null) {
       map['time_seconds'] = Variable<int>(timeSeconds);
     }
+    if (!nullToAbsent || referenceReps != null) {
+      map['reference_reps'] = Variable<int>(referenceReps);
+    }
     return map;
   }
 
@@ -3747,6 +3780,9 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       timeSeconds: timeSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(timeSeconds),
+      referenceReps: referenceReps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(referenceReps),
     );
   }
 
@@ -3776,6 +3812,7 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       workSeconds: serializer.fromJson<int?>(json['workSeconds']),
       offSeconds: serializer.fromJson<int?>(json['offSeconds']),
       timeSeconds: serializer.fromJson<int?>(json['timeSeconds']),
+      referenceReps: serializer.fromJson<int?>(json['referenceReps']),
     );
   }
   @override
@@ -3800,6 +3837,7 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       'workSeconds': serializer.toJson<int?>(workSeconds),
       'offSeconds': serializer.toJson<int?>(offSeconds),
       'timeSeconds': serializer.toJson<int?>(timeSeconds),
+      'referenceReps': serializer.toJson<int?>(referenceReps),
     };
   }
 
@@ -3822,6 +3860,7 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     Value<int?> workSeconds = const Value.absent(),
     Value<int?> offSeconds = const Value.absent(),
     Value<int?> timeSeconds = const Value.absent(),
+    Value<int?> referenceReps = const Value.absent(),
   }) => TemplateItem(
     id: id ?? this.id,
     templateId: templateId ?? this.templateId,
@@ -3843,6 +3882,9 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     workSeconds: workSeconds.present ? workSeconds.value : this.workSeconds,
     offSeconds: offSeconds.present ? offSeconds.value : this.offSeconds,
     timeSeconds: timeSeconds.present ? timeSeconds.value : this.timeSeconds,
+    referenceReps: referenceReps.present
+        ? referenceReps.value
+        : this.referenceReps,
   );
   TemplateItem copyWithCompanion(TemplateItemsCompanion data) {
     return TemplateItem(
@@ -3882,6 +3924,9 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       timeSeconds: data.timeSeconds.present
           ? data.timeSeconds.value
           : this.timeSeconds,
+      referenceReps: data.referenceReps.present
+          ? data.referenceReps.value
+          : this.referenceReps,
     );
   }
 
@@ -3905,7 +3950,8 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
           ..write('everySeconds: $everySeconds, ')
           ..write('workSeconds: $workSeconds, ')
           ..write('offSeconds: $offSeconds, ')
-          ..write('timeSeconds: $timeSeconds')
+          ..write('timeSeconds: $timeSeconds, ')
+          ..write('referenceReps: $referenceReps')
           ..write(')'))
         .toString();
   }
@@ -3930,6 +3976,7 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     workSeconds,
     offSeconds,
     timeSeconds,
+    referenceReps,
   );
   @override
   bool operator ==(Object other) =>
@@ -3952,7 +3999,8 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
           other.everySeconds == this.everySeconds &&
           other.workSeconds == this.workSeconds &&
           other.offSeconds == this.offSeconds &&
-          other.timeSeconds == this.timeSeconds);
+          other.timeSeconds == this.timeSeconds &&
+          other.referenceReps == this.referenceReps);
 }
 
 class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
@@ -3974,6 +4022,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
   final Value<int?> workSeconds;
   final Value<int?> offSeconds;
   final Value<int?> timeSeconds;
+  final Value<int?> referenceReps;
   final Value<int> rowid;
   const TemplateItemsCompanion({
     this.id = const Value.absent(),
@@ -3994,6 +4043,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     this.workSeconds = const Value.absent(),
     this.offSeconds = const Value.absent(),
     this.timeSeconds = const Value.absent(),
+    this.referenceReps = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TemplateItemsCompanion.insert({
@@ -4015,6 +4065,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     this.workSeconds = const Value.absent(),
     this.offSeconds = const Value.absent(),
     this.timeSeconds = const Value.absent(),
+    this.referenceReps = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        templateId = Value(templateId),
@@ -4039,6 +4090,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     Expression<int>? workSeconds,
     Expression<int>? offSeconds,
     Expression<int>? timeSeconds,
+    Expression<int>? referenceReps,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4060,6 +4112,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
       if (workSeconds != null) 'work_seconds': workSeconds,
       if (offSeconds != null) 'off_seconds': offSeconds,
       if (timeSeconds != null) 'time_seconds': timeSeconds,
+      if (referenceReps != null) 'reference_reps': referenceReps,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4083,6 +4136,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     Value<int?>? workSeconds,
     Value<int?>? offSeconds,
     Value<int?>? timeSeconds,
+    Value<int?>? referenceReps,
     Value<int>? rowid,
   }) {
     return TemplateItemsCompanion(
@@ -4104,6 +4158,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
       workSeconds: workSeconds ?? this.workSeconds,
       offSeconds: offSeconds ?? this.offSeconds,
       timeSeconds: timeSeconds ?? this.timeSeconds,
+      referenceReps: referenceReps ?? this.referenceReps,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4167,6 +4222,9 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     if (timeSeconds.present) {
       map['time_seconds'] = Variable<int>(timeSeconds.value);
     }
+    if (referenceReps.present) {
+      map['reference_reps'] = Variable<int>(referenceReps.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4194,6 +4252,7 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
           ..write('workSeconds: $workSeconds, ')
           ..write('offSeconds: $offSeconds, ')
           ..write('timeSeconds: $timeSeconds, ')
+          ..write('referenceReps: $referenceReps, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5003,6 +5062,17 @@ class $SessionEntriesTable extends SessionEntries
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _plannedRepsMeta = const VerificationMeta(
+    'plannedReps',
+  );
+  @override
+  late final GeneratedColumn<int> plannedReps = GeneratedColumn<int>(
+    'planned_reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5029,6 +5099,7 @@ class $SessionEntriesTable extends SessionEntries
     templateItemId,
     swapReason,
     isKeptInTemplate,
+    plannedReps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5198,6 +5269,15 @@ class $SessionEntriesTable extends SessionEntries
         ),
       );
     }
+    if (data.containsKey('planned_reps')) {
+      context.handle(
+        _plannedRepsMeta,
+        plannedReps.isAcceptableOrUnknown(
+          data['planned_reps']!,
+          _plannedRepsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5310,6 +5390,10 @@ class $SessionEntriesTable extends SessionEntries
         DriftSqlType.bool,
         data['${effectivePrefix}is_kept_in_template'],
       ),
+      plannedReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}planned_reps'],
+      ),
     );
   }
 
@@ -5363,6 +5447,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
   /// Nullable pour que la reprise PWA, qui construit ses entrées sans cette colonne, n'ait pas à changer :
   /// `null` se lit faux, et une insertion sans valeur prend le défaut.
   final bool? isKeptInTemplate;
+
+  /// Reps de référence de la séance type au lancement (E03) : la première série les propose.
+  final int? plannedReps;
   const SessionEntry({
     required this.id,
     required this.sessionId,
@@ -5388,6 +5475,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     this.templateItemId,
     this.swapReason,
     this.isKeptInTemplate,
+    this.plannedReps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5462,6 +5550,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     if (!nullToAbsent || isKeptInTemplate != null) {
       map['is_kept_in_template'] = Variable<bool>(isKeptInTemplate);
     }
+    if (!nullToAbsent || plannedReps != null) {
+      map['planned_reps'] = Variable<int>(plannedReps);
+    }
     return map;
   }
 
@@ -5527,6 +5618,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       isKeptInTemplate: isKeptInTemplate == null && nullToAbsent
           ? const Value.absent()
           : Value(isKeptInTemplate),
+      plannedReps: plannedReps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(plannedReps),
     );
   }
 
@@ -5564,6 +5658,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       templateItemId: serializer.fromJson<String?>(json['templateItemId']),
       swapReason: serializer.fromJson<SwapReason?>(json['swapReason']),
       isKeptInTemplate: serializer.fromJson<bool?>(json['isKeptInTemplate']),
+      plannedReps: serializer.fromJson<int?>(json['plannedReps']),
     );
   }
   @override
@@ -5596,6 +5691,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       'templateItemId': serializer.toJson<String?>(templateItemId),
       'swapReason': serializer.toJson<SwapReason?>(swapReason),
       'isKeptInTemplate': serializer.toJson<bool?>(isKeptInTemplate),
+      'plannedReps': serializer.toJson<int?>(plannedReps),
     };
   }
 
@@ -5624,6 +5720,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     Value<String?> templateItemId = const Value.absent(),
     Value<SwapReason?> swapReason = const Value.absent(),
     Value<bool?> isKeptInTemplate = const Value.absent(),
+    Value<int?> plannedReps = const Value.absent(),
   }) => SessionEntry(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -5659,6 +5756,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     isKeptInTemplate: isKeptInTemplate.present
         ? isKeptInTemplate.value
         : this.isKeptInTemplate,
+    plannedReps: plannedReps.present ? plannedReps.value : this.plannedReps,
   );
   SessionEntry copyWithCompanion(SessionEntriesCompanion data) {
     return SessionEntry(
@@ -5712,6 +5810,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       isKeptInTemplate: data.isKeptInTemplate.present
           ? data.isKeptInTemplate.value
           : this.isKeptInTemplate,
+      plannedReps: data.plannedReps.present
+          ? data.plannedReps.value
+          : this.plannedReps,
     );
   }
 
@@ -5741,7 +5842,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           ..write('timeSeconds: $timeSeconds, ')
           ..write('templateItemId: $templateItemId, ')
           ..write('swapReason: $swapReason, ')
-          ..write('isKeptInTemplate: $isKeptInTemplate')
+          ..write('isKeptInTemplate: $isKeptInTemplate, ')
+          ..write('plannedReps: $plannedReps')
           ..write(')'))
         .toString();
   }
@@ -5772,6 +5874,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     templateItemId,
     swapReason,
     isKeptInTemplate,
+    plannedReps,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -5800,7 +5903,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           other.timeSeconds == this.timeSeconds &&
           other.templateItemId == this.templateItemId &&
           other.swapReason == this.swapReason &&
-          other.isKeptInTemplate == this.isKeptInTemplate);
+          other.isKeptInTemplate == this.isKeptInTemplate &&
+          other.plannedReps == this.plannedReps);
 }
 
 class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
@@ -5828,6 +5932,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
   final Value<String?> templateItemId;
   final Value<SwapReason?> swapReason;
   final Value<bool?> isKeptInTemplate;
+  final Value<int?> plannedReps;
   final Value<int> rowid;
   const SessionEntriesCompanion({
     this.id = const Value.absent(),
@@ -5854,6 +5959,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.templateItemId = const Value.absent(),
     this.swapReason = const Value.absent(),
     this.isKeptInTemplate = const Value.absent(),
+    this.plannedReps = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionEntriesCompanion.insert({
@@ -5881,6 +5987,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.templateItemId = const Value.absent(),
     this.swapReason = const Value.absent(),
     this.isKeptInTemplate = const Value.absent(),
+    this.plannedReps = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sessionId = Value(sessionId),
@@ -5911,6 +6018,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Expression<String>? templateItemId,
     Expression<String>? swapReason,
     Expression<bool>? isKeptInTemplate,
+    Expression<int>? plannedReps,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5939,6 +6047,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       if (templateItemId != null) 'template_item_id': templateItemId,
       if (swapReason != null) 'swap_reason': swapReason,
       if (isKeptInTemplate != null) 'is_kept_in_template': isKeptInTemplate,
+      if (plannedReps != null) 'planned_reps': plannedReps,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5968,6 +6077,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Value<String?>? templateItemId,
     Value<SwapReason?>? swapReason,
     Value<bool?>? isKeptInTemplate,
+    Value<int?>? plannedReps,
     Value<int>? rowid,
   }) {
     return SessionEntriesCompanion(
@@ -5996,6 +6106,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       templateItemId: templateItemId ?? this.templateItemId,
       swapReason: swapReason ?? this.swapReason,
       isKeptInTemplate: isKeptInTemplate ?? this.isKeptInTemplate,
+      plannedReps: plannedReps ?? this.plannedReps,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6085,6 +6196,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     if (isKeptInTemplate.present) {
       map['is_kept_in_template'] = Variable<bool>(isKeptInTemplate.value);
     }
+    if (plannedReps.present) {
+      map['planned_reps'] = Variable<int>(plannedReps.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6118,6 +6232,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
           ..write('templateItemId: $templateItemId, ')
           ..write('swapReason: $swapReason, ')
           ..write('isKeptInTemplate: $isKeptInTemplate, ')
+          ..write('plannedReps: $plannedReps, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10151,6 +10266,7 @@ typedef $$TemplateItemsTableCreateCompanionBuilder =
       Value<int?> workSeconds,
       Value<int?> offSeconds,
       Value<int?> timeSeconds,
+      Value<int?> referenceReps,
       Value<int> rowid,
     });
 typedef $$TemplateItemsTableUpdateCompanionBuilder =
@@ -10173,6 +10289,7 @@ typedef $$TemplateItemsTableUpdateCompanionBuilder =
       Value<int?> workSeconds,
       Value<int?> offSeconds,
       Value<int?> timeSeconds,
+      Value<int?> referenceReps,
       Value<int> rowid,
     });
 
@@ -10325,6 +10442,11 @@ class $$TemplateItemsTableFilterComposer
 
   ColumnFilters<int> get timeSeconds => $composableBuilder(
     column: $table.timeSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get referenceReps => $composableBuilder(
+    column: $table.referenceReps,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10489,6 +10611,11 @@ class $$TemplateItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get referenceReps => $composableBuilder(
+    column: $table.referenceReps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionTemplatesTableOrderingComposer get templateId {
     final $$SessionTemplatesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10606,6 +10733,11 @@ class $$TemplateItemsTableAnnotationComposer
 
   GeneratedColumn<int> get timeSeconds => $composableBuilder(
     column: $table.timeSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get referenceReps => $composableBuilder(
+    column: $table.referenceReps,
     builder: (column) => column,
   );
 
@@ -10731,6 +10863,7 @@ class $$TemplateItemsTableTableManager
                 Value<int?> workSeconds = const Value.absent(),
                 Value<int?> offSeconds = const Value.absent(),
                 Value<int?> timeSeconds = const Value.absent(),
+                Value<int?> referenceReps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateItemsCompanion(
                 id: id,
@@ -10751,6 +10884,7 @@ class $$TemplateItemsTableTableManager
                 workSeconds: workSeconds,
                 offSeconds: offSeconds,
                 timeSeconds: timeSeconds,
+                referenceReps: referenceReps,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10773,6 +10907,7 @@ class $$TemplateItemsTableTableManager
                 Value<int?> workSeconds = const Value.absent(),
                 Value<int?> offSeconds = const Value.absent(),
                 Value<int?> timeSeconds = const Value.absent(),
+                Value<int?> referenceReps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateItemsCompanion.insert(
                 id: id,
@@ -10793,6 +10928,7 @@ class $$TemplateItemsTableTableManager
                 workSeconds: workSeconds,
                 offSeconds: offSeconds,
                 timeSeconds: timeSeconds,
+                referenceReps: referenceReps,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -11581,6 +11717,7 @@ typedef $$SessionEntriesTableCreateCompanionBuilder =
       Value<String?> templateItemId,
       Value<SwapReason?> swapReason,
       Value<bool?> isKeptInTemplate,
+      Value<int?> plannedReps,
       Value<int> rowid,
     });
 typedef $$SessionEntriesTableUpdateCompanionBuilder =
@@ -11609,6 +11746,7 @@ typedef $$SessionEntriesTableUpdateCompanionBuilder =
       Value<String?> templateItemId,
       Value<SwapReason?> swapReason,
       Value<bool?> isKeptInTemplate,
+      Value<int?> plannedReps,
       Value<int> rowid,
     });
 
@@ -11823,6 +11961,11 @@ class $$SessionEntriesTableFilterComposer
 
   ColumnFilters<bool> get isKeptInTemplate => $composableBuilder(
     column: $table.isKeptInTemplate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get plannedReps => $composableBuilder(
+    column: $table.plannedReps,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12060,6 +12203,11 @@ class $$SessionEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get plannedReps => $composableBuilder(
+    column: $table.plannedReps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionsTableOrderingComposer get sessionId {
     final $$SessionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -12225,6 +12373,11 @@ class $$SessionEntriesTableAnnotationComposer
 
   GeneratedColumn<bool> get isKeptInTemplate => $composableBuilder(
     column: $table.isKeptInTemplate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get plannedReps => $composableBuilder(
+    column: $table.plannedReps,
     builder: (column) => column,
   );
 
@@ -12408,6 +12561,7 @@ class $$SessionEntriesTableTableManager
                 Value<String?> templateItemId = const Value.absent(),
                 Value<SwapReason?> swapReason = const Value.absent(),
                 Value<bool?> isKeptInTemplate = const Value.absent(),
+                Value<int?> plannedReps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion(
                 id: id,
@@ -12434,6 +12588,7 @@ class $$SessionEntriesTableTableManager
                 templateItemId: templateItemId,
                 swapReason: swapReason,
                 isKeptInTemplate: isKeptInTemplate,
+                plannedReps: plannedReps,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12462,6 +12617,7 @@ class $$SessionEntriesTableTableManager
                 Value<String?> templateItemId = const Value.absent(),
                 Value<SwapReason?> swapReason = const Value.absent(),
                 Value<bool?> isKeptInTemplate = const Value.absent(),
+                Value<int?> plannedReps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion.insert(
                 id: id,
@@ -12488,6 +12644,7 @@ class $$SessionEntriesTableTableManager
                 templateItemId: templateItemId,
                 swapReason: swapReason,
                 isKeptInTemplate: isKeptInTemplate,
+                plannedReps: plannedReps,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

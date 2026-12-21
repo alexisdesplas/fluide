@@ -123,6 +123,7 @@ class WorkoutRepository {
                 repsMax: Value(item.repsMax),
                 restSeconds: Value(item.restSeconds),
                 plannedWeightKg: Value(item.referenceWeightKg),
+                plannedReps: Value(item.referenceReps),
                 groupKey: Value(item.groupKey),
                 rounds: Value(item.rounds),
                 everySeconds: Value(item.everySeconds),
@@ -239,6 +240,7 @@ class WorkoutRepository {
         repsMax: e.repsMax,
         restSeconds: e.restSeconds,
         plannedWeightKg: e.plannedWeightKg,
+        plannedReps: e.plannedReps,
         groupKey: e.groupKey,
         pulleyRatio: setting?.pulleyRatio,
         stack: from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null,
@@ -249,6 +251,7 @@ class WorkoutRepository {
         swapReason: e.swapReason,
         isKeptInTemplate: e.isKeptInTemplate ?? false,
         isFavorite: setting?.preference == Preference.favorite,
+        isTempo: e.isTempo,
         sets: [
           for (final s in sets)
             if (s.entryId == e.id)
@@ -530,6 +533,8 @@ class WorkoutRepository {
         swapReason: Value(backToOrigin ? null : reason),
         isKeptInTemplate: Value(!backToOrigin && reason == SwapReason.preferred),
         plannedWeightKg: Value(plannedWeight),
+        // Les reps de référence sont celles de l'exercice de la séance type : un remplaçant ne les reprend pas.
+        plannedReps: Value(item?.exerciseId == exerciseId ? item!.referenceReps : null),
       );
 
       // « Je préfère » l'exercice de la séance type : plus aucun remplaçant de cet élément n'est gardé.
@@ -573,6 +578,7 @@ class WorkoutRepository {
                     swapReason: swap.swapReason,
                     isKeptInTemplate: swap.isKeptInTemplate,
                     plannedWeightKg: swap.plannedWeightKg,
+                    plannedReps: swap.plannedReps,
                   ),
             );
       }
@@ -630,8 +636,10 @@ class WorkoutRepository {
 
   // ——— Fin (AD-8)
 
-  /// Termine la Séance en une transaction : date de fin, plus en cours, et dernière charge notée de chaque exercice
-  /// (avec son RPE) retenue comme charge de référence dans toutes les séances types qui le font en séries.
+  /// Termine la Séance en une transaction : date de fin, plus en cours, remplaçants gardés (INV-9), puis charge et
+  /// reps de la prochaine fois de chaque exercice fait en séries, calculées par le moteur pour chaque élément de séance
+  /// type qui le fait en séries, et écrites sans rien demander (E03-REQ-01, 13, 14, INV-7). Le RPE de la dernière série
+  /// est retenu avec elles (E02-REQ-22). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
       final active = await _requireActive();
@@ -644,7 +652,8 @@ class WorkoutRepository {
       final entries = await _readEntries(session.id);
       // Remplaçants gardés (INV-9) : l'élément de la séance type prend l'exercice, avec sa dernière charge notée,
       // sinon sa charge prévue ; séries, reps, repos et format ne changent pas (E02-REQ-17.2).
-      // Dans l'ordre de la séance : le dernier remplaçant gardé d'un élément l'emporte.
+      // Dans l'ordre de la séance : le dernier remplaçant gardé d'un élément l'emporte. La progression qui suit
+      // part ensuite de ses séries, comme pour tout exercice de la séance type.
       for (final e in entries) {
         final itemId = e.templateItemId, exerciseId = e.exerciseId;
         if (!e.isKeptInTemplate || itemId == null || exerciseId == null) continue;
@@ -653,20 +662,61 @@ class WorkoutRepository {
           TemplateItemsCompanion(
             exerciseId: Value(exerciseId),
             referenceWeightKg: Value(last?.weightKg ?? e.plannedWeightKg),
+            referenceReps: Value(e.plannedReps),
             referenceRpe: Value(last?.rpe),
           ),
         );
       }
-      final lastByExercise = <String, NotedSet>{};
+
+      // Séries de la séance par exercice : entrées en séries, hors tempo ; ni circuit ni format chronométré (E07).
+      final done = <String, List<NotedSet>>{};
+      final lastEntry = <String, WorkoutEntry>{};
+      // Ce qui est écrit : par élément de séance type, et le premier élément écrit de chaque exercice.
+      final written = <String, NextLoad>{};
+      final firstWritten = <String, NextLoad>{};
+      final itemExercise = <String, String>{};
       for (final e in entries) {
-        if (e.exerciseId != null && !e.isTimed && e.lastSet != null) lastByExercise[e.exerciseId!] = e.lastSet!;
+        final exerciseId = e.exerciseId;
+        if (exerciseId == null || e.sets.isEmpty || !progresses(e)) continue;
+        done.putIfAbsent(exerciseId, () => []).addAll(e.sets);
+        lastEntry[exerciseId] = e;
       }
-      for (final MapEntry(key: exerciseId, value: last) in lastByExercise.entries) {
-        await (_db.update(_db.templateItems)
-              ..where((i) => i.exerciseId.equals(exerciseId) & i.format.equalsValue(ExerciseFormat.series)))
-            .write(TemplateItemsCompanion(referenceWeightKg: Value(last.weightKg), referenceRpe: Value(last.rpe)));
+      for (final MapEntry(key: exerciseId, value: sets) in done.entries) {
+        final entry = lastEntry[exerciseId]!;
+        final items = await (_db.select(
+          _db.templateItems,
+        )..where((i) => i.exerciseId.equals(exerciseId) & i.format.equalsValue(ExerciseFormat.series))).get();
+        for (final item in items) {
+          final next = nextLoadFor(
+            sets,
+            plannedSets: item.sets,
+            repsMin: item.repsMin,
+            repsMax: item.repsMax,
+            equipment: entry.equipment,
+            stack: entry.stack,
+            pulleyRatio: entry.pulleyRatio,
+          );
+          written[item.id] = next;
+          itemExercise[item.id] = exerciseId;
+          firstWritten.putIfAbsent(exerciseId, () => next);
+          await (_db.update(_db.templateItems)..where((i) => i.id.equals(item.id))).write(
+            TemplateItemsCompanion(
+              referenceWeightKg: Value(next.weightKg),
+              referenceReps: Value(next.reps),
+              referenceRpe: Value(sets.last.rpe),
+            ),
+          );
+        }
       }
       await _commitPoint('finish');
+      // Le bilan montre exactement ce qui est écrit : l'élément copié au lancement s'il fait (désormais) cet exercice,
+      // sinon le premier élément de l'exercice ; rien pour un exercice qu'aucune séance type ne fait en séries.
+      NextLoad? writtenFor(WorkoutEntry e) {
+        final itemId = e.templateItemId;
+        if (itemId != null && itemExercise[itemId] == e.exerciseId) return written[itemId];
+        return firstWritten[e.exerciseId];
+      }
+
       return FinishedWorkout(
         name: session.name,
         startedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
@@ -675,6 +725,10 @@ class WorkoutRepository {
           for (final e in entries)
             if (e.sets.isNotEmpty) e,
         ],
+        nextLoads: {
+          for (final e in entries)
+            if (e.sets.isNotEmpty && progresses(e)) e.id: ?writtenFor(e),
+        },
       );
     }),
   );
@@ -687,3 +741,28 @@ class WorkoutRepository {
     }),
   );
 }
+
+/// L'entrée fait-elle progresser la charge de son exercice ? Un exercice en séries, hors tempo lent ; ni circuit ni
+/// format chronométré (E03-REQ-01, E07).
+bool progresses(WorkoutEntry entry) => entry.exerciseId != null && !entry.isTimed && !entry.isTempo;
+
+/// Charge et reps de la prochaine fois (moteur, E03-REQ-01 à 09) d'après les séries [sets] d'un exercice, pour une
+/// prescription telle que la base la garde : séries prévues absentes, 3 ; fourchette absente, l'autre borne, sinon 10.
+/// [pulleyRatio] : le rapport de la poulie réglé sur l'exercice ; chaque série garde le sien pour sa charge réelle.
+NextLoad nextLoadFor(
+  List<NotedSet> sets, {
+  int? plannedSets,
+  int? repsMin,
+  int? repsMax,
+  required Equipment equipment,
+  StackSetting? stack,
+  double? pulleyRatio,
+}) => nextLoad(
+  [for (final s in sets) DoneSet(weightKg: s.weightKg, reps: s.reps, pulleyRatio: s.pulleyRatio, rpe: s.rpe)],
+  plannedSets: plannedSets ?? defaultPlannedSets,
+  repsMin: repsMin ?? repsMax ?? defaultReps,
+  repsMax: repsMax ?? repsMin ?? defaultReps,
+  equipment: equipment,
+  stack: stack,
+  pulleyRatio: pulleyRatio ?? 1,
+);
