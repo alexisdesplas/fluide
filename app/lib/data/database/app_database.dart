@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,6 +62,10 @@ class AppDatabase extends _$AppDatabase {
         // v4 (E03) : reps de la prochaine fois dans la séance type, copiées dans la séance au lancement.
         await m.addColumn(templateItems, templateItems.referenceReps);
         await m.addColumn(sessionEntries, sessionEntries.plannedReps);
+      }
+      if (from < 5) {
+        // v5 (E03, story 3.3) : mouvements à faire progresser, un réglage d'exercice.
+        await m.addColumn(exerciseSettings, exerciseSettings.focusedAt);
       }
     },
     beforeOpen: (details) async {

@@ -138,6 +138,42 @@ void main() {
     });
   });
 
+  group('story E03 focus movements: overhead press, 3 × 8-12 (E03-REQ-18)', () {
+    NextLoad press(List<(double, int)> done, {List<double?>? rpe, bool focus = true}) => nextLoad(
+      sets(done, rpe: rpe),
+      plannedSets: 3,
+      repsMin: 8,
+      repsMax: 12,
+      equipment: Equipment.barbell,
+      focus: focus,
+    );
+
+    test('E03-REQ-18.1 one set touches the top (40 × 12, 10, 9): the load goes up, as when every set reaches it', () {
+      expect(summary(press([(40, 12), (40, 10), (40, 9)])), (42.5, 8, ProgressionHint.step));
+      expect(summary(press([(40, 12), (40, 12), (40, 12)], focus: false)), (42.5, 8, ProgressionHint.step));
+    });
+
+    test('E03-REQ-18.1 the set at the top noted RPE 10: the load is held (E03-REQ-07)', () {
+      expect(summary(press([(40, 12), (40, 10), (40, 9)], rpe: [10, null, null])), (40, 12, ProgressionHint.held));
+    });
+
+    test('E03-REQ-16.3 not chosen (or removed): same load, one more rep (story 1 rule)', () {
+      expect(summary(press([(40, 12), (40, 10), (40, 9)], focus: false)), (40, 10, ProgressionHint.reps));
+    });
+
+    test('chosen, but no set at the top: reps first, like any exercise', () {
+      expect(summary(press([(40, 11), (40, 10), (40, 9)])), (40, 10, ProgressionHint.reps));
+    });
+
+    test('chosen, one set touches the top with a single set done: the load goes up', () {
+      expect(press([(40, 12)]).hint, ProgressionHint.step);
+    });
+
+    test('chosen, a lighter set at the top does not count: only working sets', () {
+      expect(summary(press([(30, 12), (40, 10), (40, 9)])), (40, 10, ProgressionHint.reps));
+    });
+  });
+
   group('equipment', () {
     test('a pulley: real load = displayed × ratio; the stack value is proposed (80 → 95 lbs on an 80/15 stack)', () {
       const stack = StackSetting(fromLbs: 80, stepLbs: 15);

@@ -2,6 +2,7 @@
 library;
 
 export 'src/enums.dart';
+export 'src/focus.dart';
 export 'src/load_measures.dart';
 export 'src/loads.dart';
 export 'src/progression.dart';

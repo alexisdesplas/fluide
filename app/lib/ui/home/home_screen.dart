@@ -82,6 +82,11 @@ class HomeScreen extends StatelessWidget {
                   icon: const Icon(Icons.file_download_outlined),
                   onPressed: () => _import(context),
                 ),
+              IconButton(
+                tooltip: Fr.settingsTitle,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => context.push(Routes.settings),
+              ),
             ],
           ),
           body: SafeArea(child: body),
