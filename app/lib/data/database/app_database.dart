@@ -38,7 +38,10 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: (m, from, to) async {
+    onUpgrade: (m, version, to) async {
+      // Le numéro 2 a servi deux fois avant la fusion d'E02 et d'E08 : une base « v2 » sans séance en cours
+      // vient d'E08 (profil seul, première version de la PR #33) et reprend donc la suite depuis la v1.
+      final from = version == 2 && !await _hasTable('active_workouts') ? 1 : version;
       if (from < 2) {
         // v2 (E02) : prescription copiée dans la séance, RPE de référence, séance en cours.
         await m.addColumn(sessionEntries, sessionEntries.plannedSets);
@@ -66,7 +69,8 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(sessionEntries, sessionEntries.plannedReps);
       }
       if (from < 5) {
-        // v5 (E08) : profil et séances prévues par semaine.
+        // v5 (E08) : profil et séances prévues par semaine. Une base « v2 » d'E08 les a déjà : createTable
+        // (IF NOT EXISTS) les y laisse telles quelles, données comprises.
         await m.createTable(profiles);
         await m.createTable(plannedWeeks);
       }
@@ -75,6 +79,13 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  Future<bool> _hasTable(String name) async =>
+      await customSelect(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        variables: [Variable.withString(name)],
+      ).getSingleOrNull() !=
+      null;
 
   /// Tables de l'utilisateur, des feuilles vers les racines : l'ordre d'effacement qui respecte les clés étrangères.
   List<TableInfo> get userTablesLeavesFirst => [
