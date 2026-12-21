@@ -238,6 +238,35 @@ void main() {
     expect(await dump(other), before);
   });
 
+  test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
+    expect(db.schemaVersion, 6);
+    await importPwa(fullExport());
+    await launchWorkout();
+    final settings = SettingsRepository(db);
+    final at = DateTime(2026, 12, 21, 9);
+    expect(
+      await settings.saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.gymnast, now: at),
+      isA<Ok<void>>(),
+    );
+    expect(await settings.recordPlannedWeeks(at), isA<Ok<void>>());
+    final before = await dump(db);
+    expect(before['profiles'], hasLength(1));
+    expect(before['planned_weeks'], isNotEmpty);
+    final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+    // Sauvegarde telle que l'écrivait main au schéma 5 (E08) : sans la colonne des mouvements à faire progresser.
+    root['schema'] = 5;
+    for (final row in (root['tables'] as Map<String, dynamic>)['exercise_settings'] as List) {
+      (row as Map).remove('focused_at');
+    }
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    // Profil, semaines prévues et séance en cours reviennent ; aucun mouvement choisi (focused_at null).
+    expect(await dump(other), before);
+  });
+
   test('a PWA export is still read', () {
     final file = read(repository, sampleExport());
     expect(file, isA<PwaImportFile>());
