@@ -12,6 +12,13 @@ class DataScreen extends StatelessWidget {
   const DataScreen({super.key, required this.viewModel});
   final DataViewModel viewModel;
 
+  /// Zone d'un widget à l'écran, en coordonnées globales ; `null` s'il n'est pas encore dessiné.
+  static Rect? _areaOf(BuildContext context) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -42,12 +49,15 @@ class DataScreen extends StatelessWidget {
                   ),
                 Text(Fr.exportBody, style: theme.textTheme.bodyLarge),
                 const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: exporting ? null : viewModel.exportData.execute,
-                  icon: exporting
-                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.ios_share),
-                  label: Text(exporting ? Fr.exporting : Fr.exportData),
+                // Builder : le contexte du bouton donne sa zone, d'où part la feuille de partage sur iPad.
+                Builder(
+                  builder: (buttonContext) => FilledButton.icon(
+                    onPressed: exporting ? null : () => viewModel.exportData.execute(_areaOf(buttonContext)),
+                    icon: exporting
+                        ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.ios_share),
+                    label: Text(exporting ? Fr.exporting : Fr.exportData),
+                  ),
                 ),
                 const SizedBox(height: 32),
                 Text(Fr.importFileBody, style: theme.textTheme.bodyLarge),

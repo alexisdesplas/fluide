@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Rect;
 
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
@@ -59,8 +60,11 @@ void main() {
   });
 
   test('E01-REQ-20.3 export opens the share sheet with the dated backup file', () async {
-    await vm.exportData.execute();
+    const button = Rect.fromLTWH(16, 120, 358, 40);
+    await vm.exportData.execute(button);
     expect(vm.exportFailed, isFalse);
+    // iPad : la feuille part de la zone du bouton.
+    expect(sharer.origins.single, button);
     final (fileName, content) = sharer.shared.single;
     expect(fileName, 'fluide-sauvegarde-2026-12-21.json');
     final root = jsonDecode(content) as Map<String, Object?>;
@@ -71,14 +75,14 @@ void main() {
   test('E01-REQ-20.3 a failed export shares nothing and says so', () async {
     final failing = DataViewModel(importRepository: _FailingExportRepository(db, catalogue), fileSharer: sharer);
     addTearDown(failing.dispose);
-    await failing.exportData.execute();
+    await failing.exportData.execute(null);
     expect(failing.exportFailed, isTrue);
     expect(sharer.shared, isEmpty);
   });
 
   test('E01-REQ-20.3 a share sheet that cannot open is reported', () async {
     sharer.failure = StateError('feuille indisponible');
-    await vm.exportData.execute();
+    await vm.exportData.execute(null);
     expect(vm.exportFailed, isTrue);
   });
 
@@ -94,7 +98,7 @@ void main() {
     );
     addTearDown(importVm.dispose);
     await HttpOverrides.runZoned(() async {
-      await vm.exportData.execute();
+      await vm.exportData.execute(null);
       picker.content = sharer.shared.single.$2;
       await importVm.pickFile.execute();
       await importVm.confirmImport.execute();

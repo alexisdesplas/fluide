@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect;
+
 import 'package:fluide/data/services/file_sharer.dart';
 import 'package:fluide/data/services/json_file_picker.dart';
 import 'package:fluide/utils/result.dart';
@@ -24,11 +26,15 @@ class FakeJsonFilePicker implements JsonFilePicker {
 class FakeFileSharer implements FileSharer {
   final List<(String fileName, String content)> shared = [];
 
+  /// Zone d'ancrage reçue à chaque appel (iPad).
+  final List<Rect?> origins = [];
+
   /// Si posée, la feuille de partage échoue avec cette erreur.
   Object? failure;
 
   @override
-  Future<Result<void>> shareJson(String fileName, String content) async {
+  Future<Result<void>> shareJson(String fileName, String content, {Rect? origin}) async {
+    origins.add(origin);
     if (failure case final error?) return Result.error(error);
     shared.add((fileName, content));
     return const Result.ok(null);

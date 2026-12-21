@@ -231,6 +231,11 @@ void main() {
     });
     await tester.pumpAndSettle();
     final (fileName, content) = sharer.shared.single;
+    // iPad : la feuille part de la zone du bouton.
+    final origin = sharer.origins.single;
+    expect(origin, isNotNull);
+    expect(origin!.isEmpty, isFalse);
+    expect(origin, tester.getRect(find.widgetWithText(FilledButton, Fr.exportData)));
     expect(fileName, startsWith('fluide-sauvegarde-'));
     expect((jsonDecode(content) as Map)['format'], 'fluide-backup');
     expect(find.text(Fr.exportError), findsNothing);
