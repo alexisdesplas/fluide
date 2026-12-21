@@ -1,4 +1,4 @@
-// Accueil : séances types du programme en cours, ou état vide « Importer depuis la PWA ».
+// Accueil : séances types du programme en cours, ou état vide « Importer depuis la PWA » ; accès aux Réglages.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,6 +63,11 @@ class HomeScreen extends StatelessWidget {
                   icon: const Icon(Icons.file_download_outlined),
                   onPressed: () => _import(context),
                 ),
+              IconButton(
+                tooltip: Fr.settingsTitle,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => context.push(Routes.settings),
+              ),
             ],
           ),
           body: SafeArea(child: body),

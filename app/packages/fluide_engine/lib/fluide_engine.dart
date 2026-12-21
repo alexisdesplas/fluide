@@ -2,4 +2,5 @@
 library;
 
 export 'src/enums.dart';
+export 'src/place.dart';
 export 'src/units.dart';
