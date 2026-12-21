@@ -141,6 +141,10 @@ class TemplateItems extends Table {
   IntColumn get offSeconds => integer().nullable()();
   IntColumn get timeSeconds => integer().nullable()();
 
+  /// Reps à viser la prochaine fois, écrites avec la charge de référence en fin de séance (E03). `null` : pas encore
+  /// calculées ; la séance propose alors le haut de la fourchette.
+  IntColumn get referenceReps => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -204,6 +208,9 @@ class SessionEntries extends Table {
   /// Nullable pour que la reprise PWA, qui construit ses entrées sans cette colonne, n'ait pas à changer :
   /// `null` se lit faux, et une insertion sans valeur prend le défaut.
   BoolColumn get isKeptInTemplate => boolean().nullable().withDefault(const Constant(false))();
+
+  /// Reps de référence de la séance type au lancement (E03) : la première série les propose.
+  IntColumn get plannedReps => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

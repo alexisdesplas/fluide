@@ -46,6 +46,7 @@ class WorkoutEntry {
     this.repsMax,
     this.restSeconds,
     this.plannedWeightKg,
+    this.plannedReps,
     this.groupKey,
     this.pulleyRatio,
     this.stack,
@@ -56,6 +57,7 @@ class WorkoutEntry {
     this.swapReason,
     this.isKeptInTemplate = false,
     this.isFavorite = false,
+    this.isTempo = false,
   });
 
   final String id;
@@ -72,6 +74,9 @@ class WorkoutEntry {
   final int? repsMax;
   final int? restSeconds;
   final double? plannedWeightKg;
+
+  /// Reps de référence de la séance type au lancement (E03) ; null : pas encore calculées.
+  final int? plannedReps;
   final String? groupKey;
 
   /// Rapport de la poulie réglé sur l'exercice ; null : 1.
@@ -101,6 +106,9 @@ class WorkoutEntry {
 
   /// L'exercice est en favori (préférence de l'utilisateur).
   final bool isFavorite;
+
+  /// Tempo lent (charge trop légère pour le lieu, séances importées) : ses séries ne font pas progresser la charge.
+  final bool isTempo;
 
   /// Exercice pris à la place d'un autre pendant la séance.
   bool get isReplacement => swappedFromExerciseId != null;
@@ -167,7 +175,13 @@ class NoteOutcome {
 
 /// Une séance terminée, pour le bilan (E02-REQ-23).
 class FinishedWorkout {
-  const FinishedWorkout({required this.name, required this.startedAt, required this.endedAt, required this.entries});
+  const FinishedWorkout({
+    required this.name,
+    required this.startedAt,
+    required this.endedAt,
+    required this.entries,
+    this.nextLoads = const {},
+  });
 
   final String name;
   final DateTime startedAt;
@@ -175,6 +189,9 @@ class FinishedWorkout {
 
   /// Exercices qui ont au moins une série notée.
   final List<WorkoutEntry> entries;
+
+  /// Charge et reps de la prochaine fois de chaque exercice fait en séries, par id d'entrée (E03-REQ-15).
+  final Map<String, NextLoad> nextLoads;
 }
 
 /// La dernière fois qu'un exercice a été fait, dans une séance terminée.

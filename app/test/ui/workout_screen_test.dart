@@ -213,6 +213,8 @@ void main() {
     expect(find.text(Fr.date(clock.current)), findsOneWidget);
     expect(find.text('Développé couché avec barre'), findsOneWidget);
     expect(find.text('60 kg × 10 · RPE 8'), findsOneWidget);
+    // E03-REQ-15.1 : 1 série sur 3 prévues, dans la fourchette 6-10 : même charge, reps au haut de la fourchette.
+    expect(find.text(Fr.nextTime('60 kg', 10)), findsOneWidget);
     expectOnWorkoutRoute();
     await tester.tap(find.text(Fr.backHome));
     await tester.pumpAndSettle();

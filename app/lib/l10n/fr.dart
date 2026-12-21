@@ -233,7 +233,7 @@ abstract final class Fr {
   static const finish = 'Terminer la séance';
   static const finishTitle = 'Terminer la séance ?';
   static const finishBody =
-      'La séance est enregistrée, et la dernière charge de chaque exercice devient sa charge de référence.';
+      'La séance est enregistrée, et Fluide écrit dans tes séances types la charge et les reps de la prochaine fois.';
   static const finishNoSets = 'Aucune série notée : il n\'y a rien à enregistrer. Abandonne la séance pour en sortir.';
   static const keepGoing = 'Continuer la séance';
   static const finishError = 'La séance n\'a pas pu être enregistrée. Elle est toujours en cours, rien n\'est perdu.';
@@ -246,6 +246,9 @@ abstract final class Fr {
 
   // ——— Bilan (E02-REQ-23)
   static const summaryTitle = 'Séance terminée';
+
+  /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Prochaine fois : 42,5 kg × 8 ».
+  static String nextTime(String load, int reps) => 'Prochaine fois : $load × $reps';
   static const backHome = 'Retour à l\'accueil';
   static const months = [
     'janvier',

@@ -181,19 +181,21 @@ class WorkoutViewModel extends ChangeNotifier {
   int get setNumber => (entry?.sets.length ?? 0) + 1;
 
   /// Brouillon de la série à faire, proposé à chaque nouvelle série : la dernière série de l'exercice,
-  /// sinon sa charge prévue calée sur le matériel et le haut de sa fourchette de reps.
+  /// sinon sa charge prévue calée sur le matériel et les reps de la séance type (E03-REQ-02.1), à défaut le haut de
+  /// sa fourchette de reps.
   SetDraft? get draft {
     final e = entry;
     if (e == null || e.isTimed) return null;
     final last = e.lastSet;
     // La correction de la dernière série change aussi la proposition.
-    final key = '${e.id}:${e.exerciseId}:${e.plannedWeightKg}:${e.sets.length}:${last?.weightKg}:${last?.reps}';
+    final key =
+        '${e.id}:${e.exerciseId}:${e.plannedWeightKg}:${e.plannedReps}:${e.sets.length}:${last?.weightKg}:${last?.reps}';
     if (key != _draftKey || _draft == null) {
       _draftKey = key;
       final planned = e.plannedWeightKg;
       _draft = SetDraft(
         weightKg: last?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
-        reps: last?.reps ?? e.repsMax ?? e.repsMin ?? defaultReps,
+        reps: last?.reps ?? e.plannedReps ?? e.repsMax ?? e.repsMin ?? defaultReps,
       );
     }
     return _draft;

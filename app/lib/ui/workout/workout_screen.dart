@@ -2,6 +2,7 @@
 // Structure des maquettes A‴ (Série à faire, Repos, Corriger une série, Terminer, Abandon, Bilan) dans le thème
 // Material ; la DA pop viendra avec le design system, une barre de progression tient lieu de règle graduée.
 
+import 'package:fluide_engine/fluide_engine.dart' show NextLoad;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -407,7 +408,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         Text(Fr.summaryTitle, style: theme.textTheme.headlineSmall),
         Text(Fr.date(summary.startedAt), style: theme.textTheme.bodyLarge),
         const SizedBox(height: 16),
-        for (final e in summary.entries) SummaryEntry(entry: e),
+        for (final e in summary.entries) SummaryEntry(entry: e, next: summary.nextLoads[e.id]),
         const SizedBox(height: 24),
         SizedBox(
           height: 56,
@@ -418,10 +419,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   }
 }
 
-/// Exercice du bilan : son nom, puis une ligne par série (charge × reps, RPE).
+/// Exercice du bilan : son nom, une ligne par série (charge × reps, RPE), puis la charge et les reps de la prochaine
+/// fois pour un exercice fait en séries (E03-REQ-15).
 class SummaryEntry extends StatelessWidget {
-  const SummaryEntry({super.key, required this.entry});
+  const SummaryEntry({super.key, required this.entry, this.next});
   final WorkoutEntry entry;
+
+  /// null : circuit ou format chronométré, qui ne progresse pas ici (E07).
+  final NextLoad? next;
 
   @override
   Widget build(BuildContext context) {
@@ -434,6 +439,14 @@ class SummaryEntry extends StatelessWidget {
           Text(entry.name, style: theme.textTheme.titleMedium),
           Text(Fr.summarySets(entry.sets.length), style: theme.textTheme.bodySmall),
           for (final s in entry.sets) Text(formatNotedSet(s, entry.equipment), style: theme.textTheme.bodyLarge),
+          if (next case final next?)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                Fr.nextTime(formatLoad(next.weightKg, entry.equipment), next.reps),
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
+              ),
+            ),
         ],
       ),
     );
