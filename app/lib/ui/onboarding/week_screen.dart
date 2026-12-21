@@ -1,10 +1,11 @@
 // Ta semaine : séances par semaine (2 à 6) et temps par séance (30 à 90 min), en steppers bornés (E01-REQ-01.2, 01.3).
+// Première page d'une regénération : elle attend les réglages en base avant de les montrer (E01-REQ-14.1).
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/routes.dart';
 import '../../l10n/fr.dart';
+import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
 
@@ -15,36 +16,53 @@ class WeekScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: viewModel,
-      builder: (context, _) => OnboardingScaffold(
-        title: Fr.weekTitle,
-        intro: Fr.weekIntro,
-        actions: [
-          FilledButton(onPressed: () => context.push(Routes.onboardingGoal), child: const Text(Fr.continueButton)),
-        ],
-        children: [
-          ValueStepper(
-            label: Fr.sessionsPerWeekLabel,
-            value: Fr.sessionsValue(viewModel.sessionsPerWeek),
-            decreaseLabel: Fr.fewerSessions,
-            increaseLabel: Fr.moreSessions,
-            onDecrease: viewModel.canRemoveSession ? viewModel.removeSession : null,
-            onIncrease: viewModel.canAddSession ? viewModel.addSession : null,
-          ),
-          const SizedBox(height: 16),
-          ValueStepper(
-            label: Fr.minutesPerSessionLabel,
-            hint: Fr.minutesPerSessionHint,
-            value: Fr.minutesValue(viewModel.minutesPerSession),
-            decreaseLabel: Fr.lessTime,
-            increaseLabel: Fr.moreTime,
-            onDecrease: viewModel.canRemoveTime ? viewModel.removeTime : null,
-            onIncrease: viewModel.canAddTime ? viewModel.addTime : null,
-          ),
-        ],
-      ),
+      listenable: Listenable.merge([viewModel, viewModel.load]),
+      builder: (context, _) {
+        if (viewModel.load.error) {
+          return OnboardingScaffold(
+            title: Fr.weekTitle,
+            actions: const [],
+            children: const [OnboardingError(message: Fr.regenerateLoadError)],
+          );
+        }
+        if (viewModel.loading) {
+          return Scaffold(
+            appBar: AppBar(title: const Text(Fr.weekTitle)),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _form(context);
+      },
     );
   }
+
+  Widget _form(BuildContext context) => OnboardingScaffold(
+    title: Fr.weekTitle,
+    intro: viewModel.regenerating ? Fr.regenerateWeekIntro : Fr.weekIntro,
+    actions: [
+      FilledButton(onPressed: () => context.push(viewModel.mode.paths.goal), child: const Text(Fr.continueButton)),
+    ],
+    children: [
+      ValueStepper(
+        label: Fr.sessionsPerWeekLabel,
+        value: Fr.sessionsValue(viewModel.sessionsPerWeek),
+        decreaseLabel: Fr.fewerSessions,
+        increaseLabel: Fr.moreSessions,
+        onDecrease: viewModel.canRemoveSession ? viewModel.removeSession : null,
+        onIncrease: viewModel.canAddSession ? viewModel.addSession : null,
+      ),
+      const SizedBox(height: 16),
+      ValueStepper(
+        label: Fr.minutesPerSessionLabel,
+        hint: Fr.minutesPerSessionHint,
+        value: Fr.minutesValue(viewModel.minutesPerSession),
+        decreaseLabel: Fr.lessTime,
+        increaseLabel: Fr.moreTime,
+        onDecrease: viewModel.canRemoveTime ? viewModel.removeTime : null,
+        onIncrease: viewModel.canAddTime ? viewModel.addTime : null,
+      ),
+    ],
+  );
 }
 
 /// Valeur réglée par − et + ; un bouton nul est désactivé (borne atteinte).

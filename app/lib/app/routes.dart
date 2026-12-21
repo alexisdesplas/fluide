@@ -17,6 +17,19 @@ abstract final class Routes {
   static const onboardingMuscleGoals = '/onboarding/muscle-goals';
   static const onboardingProgram = '/onboarding/program';
 
+  // Regénération du programme (mêmes écrans, préremplis avec les réglages en base) : hors de la redirection
+  // de la mise en route, qui ne vaut que pour une app vide.
+  static const regenerateWeek = '/program/edit/week';
+  static const regenerateGoal = '/program/edit/goal';
+  static const regeneratePhysique = '/program/edit/physique';
+  static const regeneratePoints = '/program/edit/points';
+  static const regenerateMuscleGoals = '/program/edit/muscle-goals';
+  static const regenerateProgram = '/program/edit/program';
+
+  /// Changer l'exercice d'une ligne de séance type.
+  static const replaceExercisePattern = '/program/items/:itemId/replace';
+  static String replaceExercise(String itemId) => '/program/items/${Uri.encodeComponent(itemId)}/replace';
+
   // Après un import PWA : objectif global et physique visé seulement.
   static const profileGoal = '/profile/goal';
   static const profilePhysique = '/profile/physique';

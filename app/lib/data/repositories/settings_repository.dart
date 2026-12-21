@@ -6,6 +6,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 
 import '../../utils/result.dart';
 import '../database/app_database.dart';
+import '../models/current_settings.dart';
 
 /// Où l'app démarre.
 enum StartState {
@@ -36,6 +37,28 @@ class SettingsRepository {
       if (active.isEmpty) return const Result.ok(StartState.empty);
       final profile = await _db.select(_db.profiles).getSingleOrNull();
       return Result.ok(profile == null ? StartState.needsProfile : StartState.ready);
+    } on Object catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  /// Ta semaine, les Réglages Fluide et le profil tels qu'ils sont en base (lecture seule).
+  Future<Result<CurrentSettings>> currentSettings() async {
+    try {
+      final week = await _db.select(_db.weekSettings).getSingleOrNull();
+      final profile = await _db.select(_db.profiles).getSingleOrNull();
+      return Result.ok(
+        CurrentSettings(
+          sessionsPerWeek: week?.sessionsPerWeek,
+          minutesPerSession: week?.minutesPerSession,
+          muscles: {
+            for (final m in await _db.select(_db.muscleSettings).get())
+              m.muscle: MuscleTarget(status: m.status, targetSets: m.targetSets, goal: m.goal),
+          },
+          goal: profile?.globalGoal,
+          physique: profile?.physiqueTarget,
+        ),
+      );
     } on Object catch (e) {
       return Result.error(e);
     }

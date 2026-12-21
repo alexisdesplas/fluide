@@ -1,4 +1,6 @@
 // Accueil : séances types du programme en cours, ou état vide « Importer depuis la PWA ».
+// Un exercice se touche pour le changer (E01-REQ-13) ; « Modifier mon programme » lance une regénération (E01-REQ-14).
+// Tant qu'aucun nouveau programme n'est validé, l'accueil montre celui en base.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,7 +51,16 @@ class HomeScreen extends StatelessWidget {
               if (program.otherProgramCount > 0)
                 Text(Fr.otherPrograms(program.otherProgramCount), style: theme.textTheme.bodySmall),
               const SizedBox(height: 16),
-              for (final t in program.templates) TemplateCard(template: t),
+              OutlinedButton.icon(
+                onPressed: () => context.push(Routes.regenerateWeek),
+                icon: const Icon(Icons.tune),
+                label: const Text(Fr.editProgram),
+              ),
+              const SizedBox(height: 16),
+              Text(Fr.tapExerciseHint, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 8),
+              for (final t in program.templates)
+                TemplateCard(template: t, onItemTap: (item) => context.push(Routes.replaceExercise(item.id!))),
             ],
           );
         }

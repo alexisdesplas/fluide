@@ -215,6 +215,51 @@ void main() {
     expect([for (final s in p.sessions) s.weekday], [0, 1, 2, 4, 5]);
   });
 
+  group('E01-REQ-14.5, 14.6 programOptions (decision 3)', () {
+    test('the first option is the program of generateProgram, every week from 2 × 30 to 6 × 90', () {
+      for (final goal in GlobalGoal.values) {
+        for (var n = minSessionsPerWeek; n <= maxSessionsPerWeek; n++) {
+          for (var min = minMinutesPerSession; min <= maxMinutesPerSession; min += minutesStep) {
+            final i = input(n, min, goal, strong: {Muscle.glutes}, weak: {Muscle.shoulders});
+            final options = programOptions(i);
+            final expected = generateProgram(i);
+            expect(options.first.split, expected.split, reason: '$n × $min, $goal');
+            expect(options.first.score, expected.score);
+            expect(
+              [for (final s in options.first.sessions) s.items.map((it) => (it.exerciseId, it.sets)).toList()],
+              [for (final s in expected.sessions) s.items.map((it) => (it.exerciseId, it.sets)).toList()],
+            );
+            for (final p in options) {
+              expectWellFormed(p, i);
+            }
+          }
+        }
+      }
+    });
+
+    test('each option has another split; the story 1 candidates, then full body; then by decreasing score', () {
+      for (var n = minSessionsPerWeek; n <= maxSessionsPerWeek; n++) {
+        final options = programOptions(input(n, 60, GlobalGoal.muscleGain));
+        final splits = [for (final p in options) p.split];
+        expect(splits.toSet(), {...candidateSplits(n), SplitKind.fullBody}, reason: '$n séances');
+        expect(splits, hasLength(splits.toSet().length), reason: 'pas deux fois le même split');
+        final rest = options.skip(1).map((p) => p.score).toList();
+        expect(rest, [...rest]..sort((a, b) => b.compareTo(a)), reason: 'score décroissant après la première');
+      }
+    });
+
+    test('2 sessions: full body alone, no other option', () {
+      expect([for (final p in programOptions(input(2, 60, GlobalGoal.muscleGain))) p.split], [SplitKind.fullBody]);
+    });
+
+    test('4 sessions: upper / lower first, then full body with 4 sessions', () {
+      final options = programOptions(input(4, 60, GlobalGoal.muscleGain));
+      expect([for (final p in options) p.split], [SplitKind.upperLower, SplitKind.fullBody]);
+      expect([for (final s in options[1].sessions) s.letter], ['A', 'B', 'C', 'D']);
+      expect([for (final s in options[1].sessions) s.weekday], [0, 1, 3, 4]);
+    });
+  });
+
   test('E01-REQ-01.2, 01.3 Ta semaine out of bounds is refused', () {
     expect(() => input(1, 60, GlobalGoal.muscleGain), throwsRangeError);
     expect(() => input(7, 60, GlobalGoal.muscleGain), throwsRangeError);

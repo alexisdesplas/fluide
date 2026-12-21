@@ -44,15 +44,18 @@ class ProgramRepository {
     }
   }
 
-  /// Enregistre le programme validé à l'onboarding, avec Ta semaine, les Réglages Fluide, le profil, les séances types,
-  /// la semaine type et les séances prévues de la semaine en cours, dans une seule transaction (E01-REQ-10.1, 24.1) :
-  /// si une écriture échoue, la base reste celle d'avant. Le programme validé devient le programme en cours.
+  /// Enregistre le programme validé à l'onboarding ou à une regénération, avec Ta semaine, les Réglages Fluide,
+  /// le profil, les séances types, la semaine type et les séances prévues de la semaine en cours, dans une seule
+  /// transaction (E01-REQ-10.1, 14.3, 24.1) : si une écriture échoue, la base reste celle d'avant. Le programme validé
+  /// devient le programme en cours ; l'ancien reste en base, inactif. Un exercice déjà dans l'ancien programme en cours
+  /// garde sa charge de référence (E01-REQ-14.4).
   Future<Result<void>> adoptProgram(ProgramAdoption adoption) async {
     const uuid = Uuid();
     final programId = uuid.v4();
     final templateIds = [for (final _ in adoption.program.sessions) uuid.v4()];
     try {
       await _db.transaction(() async {
+        final loads = await _activeProgramLoads();
         await _db
             .into(_db.weekSettings)
             .insertOnConflictUpdate(
@@ -111,6 +114,7 @@ class ProgramRepository {
                     repsMin: Value(item.repsMin),
                     repsMax: Value(item.repsMax),
                     restSeconds: Value(item.restSeconds),
+                    referenceWeightKg: Value(loads[item.exerciseId]),
                   ),
                 );
           }
@@ -139,6 +143,51 @@ class ProgramRepository {
     }
   }
 
+  /// Remplace l'exercice d'une ligne de séance type par [exerciseId], un exercice du catalogue (E01-REQ-13.4) :
+  /// séries, reps, repos, format et superset restent ceux de la ligne ; la charge de référence repart de zéro.
+  /// Une ligne introuvable, un circuit ou un exercice hors catalogue : une erreur, et la base ne change pas.
+  Future<Result<void>> replaceTemplateExercise(String itemId, String exerciseId) async {
+    try {
+      if (_catalogue.byId(exerciseId) == null) {
+        return Result.error(ArgumentError.value(exerciseId, 'exerciseId', 'exercice absent du catalogue'));
+      }
+      final updated =
+          await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId) & i.exerciseId.isNotNull())).write(
+            TemplateItemsCompanion(exerciseId: Value(exerciseId), referenceWeightKg: const Value(null)),
+          );
+      if (updated != 1) return Result.error(StateError('exercice de séance type introuvable : $itemId'));
+      return const Result.ok(null);
+    } on Object catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  /// Charge de référence de chaque exercice du programme en cours : la première non nulle, dans l'ordre des séances
+  /// types puis de leurs exercices.
+  Future<Map<String, double>> _activeProgramLoads() async {
+    final active = await (_db.select(_db.programs)..where((p) => p.isActive.equals(true))).get();
+    if (active.isEmpty) return const {};
+    final query =
+        _db.select(_db.templateItems).join([
+            innerJoin(_db.sessionTemplates, _db.sessionTemplates.id.equalsExp(_db.templateItems.templateId)),
+          ])
+          ..where(
+            _db.sessionTemplates.programId.isIn([for (final p in active) p.id]) &
+                _db.templateItems.exerciseId.isNotNull() &
+                _db.templateItems.referenceWeightKg.isNotNull(),
+          )
+          ..orderBy([
+            OrderingTerm(expression: _db.sessionTemplates.position),
+            OrderingTerm(expression: _db.templateItems.position),
+          ]);
+    final loads = <String, double>{};
+    for (final row in await query.get()) {
+      final item = row.readTable(_db.templateItems);
+      loads.putIfAbsent(item.exerciseId!, () => item.referenceWeightKg!);
+    }
+    return loads;
+  }
+
   Future<ProgramOverview?> _readActiveProgram() async {
     final programs = await _db.select(_db.programs).get();
     final active = programs.where((p) => p.isActive).firstOrNull;
@@ -163,6 +212,8 @@ class ProgramRepository {
       final circuit = item.circuitId == null ? null : circuits[item.circuitId!];
       final setting = settings[item.exerciseId];
       return TemplateItemOverview(
+        id: item.id,
+        exerciseId: item.exerciseId,
         // Un id absent du catalogue (catalogue plus ancien que les données) s'affiche tel quel, sans planter.
         name: exercise?.name ?? circuit?.name ?? item.exerciseId ?? '',
         // Matériel choisi par l'utilisateur d'abord : la charge de référence est exprimée pour lui.

@@ -25,6 +25,8 @@ class TemplateOverview {
 
 class TemplateItemOverview {
   const TemplateItemOverview({
+    this.id,
+    this.exerciseId,
     required this.name,
     required this.equipment,
     required this.format,
@@ -41,6 +43,12 @@ class TemplateItemOverview {
     this.offSeconds,
     this.timeSeconds,
   });
+
+  /// Ligne de la séance type en base ; null dans l'aperçu d'un programme proposé.
+  final String? id;
+
+  /// Exercice du catalogue (AD-9) ; null pour un circuit et dans l'aperçu d'un programme proposé.
+  final String? exerciseId;
 
   /// Nom affiché : fiche du catalogue, ou nom du circuit.
   final String name;

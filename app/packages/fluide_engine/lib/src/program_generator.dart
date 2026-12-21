@@ -233,6 +233,32 @@ GeneratedProgram generateProgram(ProgramInput input) {
   return best!;
 }
 
+/// Propositions successives d'une regénération (E01-REQ-14.5, 14.6) : chaque proposition a un autre split.
+/// Candidats : ceux de [candidateSplits], puis le full body s'il n'y est pas. La première est celle de
+/// [generateProgram] ; les suivantes viennent par score décroissant (à égalité, dans l'ordre des candidats).
+/// Avec 2 séances, le full body est seul : il n'y a pas d'autre proposition.
+List<GeneratedProgram> programOptions(ProgramInput input) {
+  final splits = candidateSplits(input.sessionsPerWeek);
+  final programs = [
+    for (final split in [...splits, if (!splits.contains(SplitKind.fullBody)) SplitKind.fullBody])
+      generateSplit(split, input),
+  ];
+  // Même choix que generateProgram : le meilleur score parmi les candidats de la story 1, le premier à égalité.
+  final first = programs.take(splits.length).reduce((best, p) => p.score > best.score ? p : best);
+  // À égalité de score, l'ordre des candidats est gardé (List.sort n'est pas stable).
+  final rest =
+      [
+        for (final (i, p) in programs.indexed)
+          if (p != first) (i, p),
+      ]..sort(
+        (a, b) => switch (b.$2.score.compareTo(a.$2.score)) {
+          0 => a.$1.compareTo(b.$1),
+          final c => c,
+        },
+      );
+  return List.unmodifiable([first, for (final (_, p) in rest) p]);
+}
+
 /// Génère les séances types d'un split pour Ta semaine.
 GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   final kinds = split.sessionsFor(input.sessionsPerWeek);
