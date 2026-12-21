@@ -117,6 +117,19 @@ enum Preference implements KeyedEnum {
   static Preference? fromKey(String? key) => _fromKey(values, key);
 }
 
+/// Raison d'un remplacement en séance (E02-REQ-15) : « machine prise » ne touche que la Séance (INV-2),
+/// « je préfère celui-ci » remplace l'exercice dans sa séance type à la fin de la séance (INV-9).
+enum SwapReason implements KeyedEnum {
+  machineTaken('machine_taken'),
+  preferred('preferred');
+
+  const SwapReason(this.key);
+  @override
+  final String key;
+
+  static SwapReason? fromKey(String? key) => _fromKey(values, key);
+}
+
 /// Lieu d'une séance.
 enum PlaceKind implements KeyedEnum {
   gym('gym'),

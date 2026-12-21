@@ -1,5 +1,6 @@
 // Écran de séance : photo, pas de la pile, double tap, exercice suivant, sans photo sans cadre,
-// correction, fin et abandon, sans quitter la route /workout (E02-REQ-02.1).
+// correction, fin et abandon ; feuille Remplacer et favori (story 2.2) ; sans quitter la route /workout
+// (E02-REQ-02.1).
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -7,10 +8,15 @@ import 'package:fluide/app/app.dart';
 import 'package:fluide/app/routes.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/ui/home/home_screen.dart';
+import 'package:fluide/ui/workout/replace_sheet.dart';
+import 'package:fluide/ui/workout/workout_view_model.dart';
 import 'package:fluide/ui/workout/workout_screen.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +47,9 @@ class _PhotoBundle extends CachingAssetBundle {
   }
 }
 
+const _dumbbellBench = 'developpe-couche-avec-halteres';
+const _dumbbellBenchName = 'Développé couché avec haltères';
+
 void main() {
   late Catalogue catalogue;
   late AppDatabase db;
@@ -49,7 +58,7 @@ void main() {
   late _PhotoBundle bundle;
 
   setUpAll(() {
-    catalogue = loadWorkoutCatalogue();
+    catalogue = loadWorkoutCatalogue(photos: {_dumbbellBench: 'Dumbbell_Bench_Press'});
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   });
 
@@ -253,5 +262,169 @@ void main() {
     await tester.pumpAndSettle();
     expectOnWorkoutRoute();
     expect(find.text(Fr.setOf(1, 3)), findsOneWidget);
+  });
+
+  group('story 2.2 the Remplacer sheet and the star', () {
+    Future<String?> entryExercise(WidgetTester tester) async =>
+        (await tester.runAsync(() => db.select(db.sessionEntries).get()))!
+            .firstWhere((e) => e.position == 0)
+            .exerciseId;
+
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.tap(find.byKey(const ValueKey('replace')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('E02-REQ-13.1, 14.1, INV-5 sections, favorite first, thumbnails from the assets', (tester) async {
+      await pumpApp(tester);
+      await tester.runAsync(
+        () => db
+            .into(db.exerciseSettings)
+            .insert(
+              ExerciseSettingsCompanion.insert(exerciseId: 'pompe', preference: const Value(Preference.favorite)),
+            ),
+      );
+      await openSheet(tester);
+      expect(find.text(Fr.replaceExerciseTitle), findsOneWidget);
+      expect(find.text(Fr.replaceSubtitle('Développé couché avec barre')), findsOneWidget);
+      expect(find.text(Fr.sameMovementTitle), findsOneWidget);
+      expect(find.text('Autres exercices pour les pecs'), findsOneWidget);
+      double top(String id) => tester.getTopLeft(find.byKey(ValueKey('replacement:$id'))).dy;
+      expect(top(_dumbbellBench), lessThan(top('developpe-couche-a-la-machine')));
+      expect(top('developpe-couche-au-cable'), lessThan(top('pompe')), reason: 'same movement first');
+      expect(top('pompe'), lessThan(top('developpe-incline-avec-halteres')), reason: 'the favorite heads the chest');
+      expect(find.byKey(const ValueKey('replacement:$bench')), findsNothing);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('replacement:pompe')), matching: find.byIcon(Icons.star)),
+        findsOneWidget,
+      );
+      expect(find.text('Poids du corps · ${Fr.favorite}'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('replacement:$_dumbbellBench')),
+          matching: find.text('Haltères · ${Fr.neverDone}'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('thumb:assets/photos/Dumbbell_Bench_Press-0.jpg')), findsOneWidget);
+      expect(bundle.requested, contains('assets/photos/Dumbbell_Bench_Press-0.jpg'));
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('replacement:pompe')), matching: find.byType(Image)),
+        findsNothing,
+        reason: 'no photo, no frame',
+      );
+      expectOnWorkoutRoute();
+    });
+
+    testWidgets('E02-REQ-15.1, 16.1 nothing changes before the reason; Retour brings the list back; machine taken', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openSheet(tester);
+      await tester.tap(find.byKey(const ValueKey('replacement:$_dumbbellBench')));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.whyTitle), findsOneWidget);
+      expect(find.text(Fr.reasonMachineTakenBody), findsOneWidget);
+      expect(find.text(Fr.reasonPreferredBody('Développé couché avec barre', 'Haut')), findsOneWidget);
+      expect(await entryExercise(tester), bench);
+
+      await tester.tap(find.text(Fr.back));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.sameMovementTitle), findsOneWidget);
+      expect(await entryExercise(tester), bench);
+
+      await tester.tap(find.byKey(const ValueKey('replacement:$_dumbbellBench')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('reason:machine_taken')));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.replaceExerciseTitle), findsNothing);
+      expect(await entryExercise(tester), _dumbbellBench);
+      expect(find.text(_dumbbellBenchName), findsOneWidget);
+      expect(find.text(Fr.replacedForSession(_dumbbellBenchName)), findsOneWidget);
+      expect(find.text(Fr.setOf(1, 3)), findsOneWidget);
+      expectOnWorkoutRoute();
+    });
+
+    testWidgets('closed with « Attendre la machine »: nothing replaced', (tester) async {
+      await pumpApp(tester);
+      await openSheet(tester);
+      await tester.tap(find.text(Fr.waitForMachine));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.replaceExerciseTitle), findsNothing);
+      expect(await entryExercise(tester), bench);
+      expect(find.text('Développé couché avec barre'), findsOneWidget);
+    });
+
+    testWidgets('E02-REQ-17, 19 « je préfère », then the star on the replacement', (tester) async {
+      await pumpApp(tester);
+      await openSheet(tester);
+      await tester.tap(find.byKey(const ValueKey('replacement:$_dumbbellBench')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('reason:preferred')));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(Fr.replacedInTemplate(_dumbbellBenchName, 'Développé couché avec barre', 'Haut')),
+        findsOneWidget,
+      );
+      expect(find.byTooltip(Fr.addFavorite), findsOneWidget);
+      clock.advance(const Duration(seconds: 1)); // passé le verrou de 700 ms
+      await tester.tap(find.byKey(const ValueKey('favorite')));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(Fr.removeFavorite), findsOneWidget);
+      expect(find.text(Fr.favoriteKept(_dumbbellBenchName, 'Haut')), findsOneWidget);
+      final setting = await tester.runAsync(() => db.select(db.exerciseSettings).get());
+      expect(setting!.where((s) => s.exerciseId == _dumbbellBench).single.preference, Preference.favorite);
+    });
+
+    testWidgets('no Remplacer row during the rest', (tester) async {
+      await pumpApp(tester);
+      expect(find.byKey(const ValueKey('replace')), findsOneWidget);
+      await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+      expect(find.text(Fr.rest), findsOneWidget);
+      expect(find.byKey(const ValueKey('replace')), findsNothing);
+      expect(find.byKey(const ValueKey('favorite')), findsNothing);
+    });
+
+    testWidgets('nothing else for the muscle: « Rien d\'autre ici » and « Attendre la machine »', (tester) async {
+      ReplaceChoice? picked;
+      var closed = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                picked = await showReplaceSheet(
+                  context,
+                  const ReplacementChoices(
+                    entryId: 'e1',
+                    exerciseName: 'Crunch à la poulie à genoux',
+                    originExerciseId: cableCrunch,
+                    originName: 'Crunch à la poulie à genoux',
+                    templateName: 'Haut',
+                    muscle: Muscle.abs,
+                    sameMovement: [],
+                    sameMuscle: [],
+                  ),
+                );
+                closed = true;
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.nothingElseTitle), findsOneWidget);
+      expect(find.text(Fr.nothingElseBody(Muscle.abs)), findsOneWidget);
+      expect(find.text(Fr.sameMovementTitle), findsNothing);
+      await tester.tap(find.text(Fr.waitForMachine));
+      await tester.pumpAndSettle();
+      expect(closed, isTrue);
+      expect(picked, isNull);
+    });
   });
 }

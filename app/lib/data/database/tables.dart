@@ -193,6 +193,18 @@ class SessionEntries extends Table {
   IntColumn get offSeconds => integer().nullable()();
   IntColumn get timeSeconds => integer().nullable()();
 
+  // Remplacer un exercice (E02, story 2.2). L'élément de séance type copié au lancement : la fin de séance
+  // y écrit le remplaçant gardé (INV-9). `null` pour les séances importées, ou si l'élément a été supprimé.
+  TextColumn get templateItemId => text().nullable().references(TemplateItems, #id, onDelete: KeyAction.setNull)();
+
+  /// Raison du remplacement : « machine prise » ou « je préfère celui-ci » ; `null` sans remplacement.
+  TextColumn get swapReason => text().nullable().map(const EnumKeyConverter(SwapReason.values))();
+
+  /// Le remplaçant prend la place de l'exercice dans sa séance type à la fin de la séance (INV-9).
+  /// Nullable pour que la reprise PWA, qui construit ses entrées sans cette colonne, n'ait pas à changer :
+  /// `null` se lit faux, et une insertion sans valeur prend le défaut.
+  BoolColumn get isKeptInTemplate => boolean().nullable().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 

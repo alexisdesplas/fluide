@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +51,12 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(sessionEntries, sessionEntries.timeSeconds);
         await m.addColumn(templateItems, templateItems.referenceRpe);
         await m.createTable(activeWorkouts);
+      }
+      if (from < 3) {
+        // v3 (E02, story 2.2) : remplacer un exercice, et garder le remplaçant dans sa séance type.
+        await m.addColumn(sessionEntries, sessionEntries.templateItemId);
+        await m.addColumn(sessionEntries, sessionEntries.swapReason);
+        await m.addColumn(sessionEntries, sessionEntries.isKeptInTemplate);
       }
     },
     beforeOpen: (details) async {

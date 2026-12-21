@@ -1,6 +1,7 @@
-// Dépôt de séance : matrice de la story 2.1 (lancement, séries, repos, fin, abandon, reprise), écritures coupées.
+// Dépôt de séance : matrice de la story 2.1 (lancement, séries, repos, fin, abandon, reprise), écritures coupées ;
+// matrice de la story 2.2 (remplacer, raison, séries gardées, favori, séance type à la fin).
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -326,5 +327,399 @@ void main() {
     expect(seen.last, 1);
     // Pas d'attente : l'annulation d'un flux async* attend la prochaine mise à jour de la base.
     sub.cancel().ignore();
+  });
+
+  group('story 2.2 replace an exercise', () {
+    const dumbbellBench = 'developpe-couche-avec-halteres';
+    const smithBench = 'developpe-couche-a-la-smith-machine';
+    const pushUp = 'pompe';
+    const chinUp = 'traction-en-supination';
+
+    Future<TemplateItem> item(String id) => (db.select(db.templateItems)..where((i) => i.id.equals(id))).getSingle();
+
+    Future<SessionEntry> row(String id) => (db.select(db.sessionEntries)..where((e) => e.id.equals(id))).getSingle();
+
+    Future<Preference?> preferenceOf(String exerciseId) async => (await (db.select(
+      db.exerciseSettings,
+    )..where((s) => s.exerciseId.equals(exerciseId))).getSingleOrNull())?.preference;
+
+    Future<void> setPreference(String exerciseId, Preference preference) => db
+        .into(db.exerciseSettings)
+        .insertOnConflictUpdate(
+          ExerciseSettingsCompanion.insert(exerciseId: exerciseId, preference: Value(preference)),
+        );
+
+    /// Une séance Full body terminée où le développé couché aux haltères est fait 2 × 24 kg, la dernière à RPE 8.
+    Future<DateTime> doneWithDumbbells() async {
+      okValue(await repository.launch(fullBodyId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      final replaced = (await active(repository)).entries.first;
+      okValue(await repository.noteSet(entryId: replaced.id, weightKg: 22, reps: 10));
+      okValue(await repository.noteSet(entryId: replaced.id, weightKg: 24, reps: 9, rpe: 8));
+      final day = clock.current;
+      okValue(await repository.finish());
+      clock.advance(const Duration(days: 3));
+      return day;
+    }
+
+    Matcher failure(WorkoutFailure f) =>
+        isA<Error<Object?>>().having((e) => (e.error as WorkoutException).failure, 'failure', f);
+
+    test('the launch copies the template item of each entry', () async {
+      okValue(await repository.launch(upperId));
+      expect((await active(repository)).entries.map((e) => e.templateItemId), ['u1', 'u2', 'u3']);
+    });
+
+    test('E02-REQ-13.1, 13.2, 14.1 the sheet: same movement, then the chest with the favorite first', () async {
+      await setPreference(pushUp, Preference.favorite);
+      await setPreference(smithBench, Preference.pain);
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      final choices = okValue(await repository.replacements(first.id));
+      expect(choices.entryId, first.id);
+      expect(choices.exerciseName, 'Développé couché avec barre');
+      expect((choices.originExerciseId, choices.originName), (bench, 'Développé couché avec barre'));
+      expect(choices.templateName, 'Haut');
+      expect(choices.muscle, Muscle.chest);
+      expect(choices.sameMovement.map((r) => r.exerciseId), [
+        dumbbellBench,
+        'developpe-couche-a-la-machine',
+        'developpe-couche-au-cable',
+      ]);
+      expect(choices.sameMovement.map((r) => r.equipment), [Equipment.dumbbell, Equipment.machine, Equipment.cable]);
+      expect(choices.sameMuscle.first.exerciseId, pushUp);
+      expect(choices.sameMuscle.first.isFavorite, isTrue);
+      final all = [...choices.sameMovement, ...choices.sameMuscle].map((r) => r.exerciseId);
+      expect(all, isNot(contains(bench)));
+      expect(all, isNot(contains(smithBench)), reason: 'marked pain');
+      expect(choices.sameMovement.first.last, isNull, reason: 'never done');
+    });
+
+    test('the sheet shows the last time each exercise was done, in a finished Séance', () async {
+      final day = await doneWithDumbbells();
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      final dumbbells = okValue(await repository.replacements(first.id)).sameMovement.first;
+      expect(dumbbells.exerciseId, dumbbellBench);
+      expect((dumbbells.last!.date, dumbbells.last!.sets, dumbbells.last!.weightKg), (day, 2, 24));
+    });
+
+    test('a timed entry or an unknown exercise cannot be replaced', () async {
+      okValue(await repository.launch(fullBodyId));
+      final entries = (await active(repository)).entries;
+      expect(await repository.replacements(entries[1].id), failure(WorkoutFailure.notReplaceable));
+      expect(
+        await repository.replaceExercise(entries[1].id, pushUp, SwapReason.machineTaken),
+        failure(WorkoutFailure.notReplaceable),
+      );
+      expect(
+        await repository.replaceExercise(entries[0].id, 'nope', SwapReason.machineTaken),
+        failure(WorkoutFailure.exerciseNotFound),
+      );
+      expect((await row(entries[0].id)).exerciseId, bench);
+    });
+
+    test('E02-REQ-16.1 machine taken: the Séance shows the replacement, the template keeps its exercise', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      expect(okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken)), first.id);
+      final w = await active(repository);
+      final replaced = w.entries.first;
+      expect(replaced.id, first.id);
+      expect(replaced.exerciseId, dumbbellBench);
+      expect(replaced.name, 'Développé couché avec haltères');
+      expect(replaced.equipment, Equipment.dumbbell);
+      expect((replaced.swappedFromExerciseId, replaced.swapReason), (bench, SwapReason.machineTaken));
+      expect(replaced.isKeptInTemplate, isFalse);
+      expect((replaced.plannedSets, replaced.repsMin, replaced.repsMax, replaced.restSeconds), (3, 6, 10, 90));
+      expect(replaced.plannedWeightKg, 30, reason: 'never done: 60 kg at the bar, half per dumbbell');
+      expect(w.currentEntryId, first.id);
+
+      okValue(await repository.noteSet(entryId: replaced.id, weightKg: 24, reps: 10));
+      okValue(await repository.finish());
+      final u1 = await item('u1');
+      expect((u1.exerciseId, u1.referenceWeightKg), (bench, 60));
+      expect((await item('f1')).exerciseId, bench);
+    });
+
+    test('a cut write keeps the original exercise', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 60, reps: 8));
+      repository.beforeCommit = (op) async {
+        if (op == 'replaceExercise') throw StateError('disque plein');
+      };
+      expect(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred), isA<Error<String>>());
+      final w = await active(repository);
+      expect(w.entries.map((e) => e.exerciseId), [bench, cableCrunch, pullUp]);
+      expect(w.entries.first.plannedSets, 3);
+      expect(w.currentEntryId, first.id);
+    });
+
+    test('E02-REQ-17.1, 17.2 « je préfère » on a 4 × 10 item: the template shows it in 4 × 10, last load', () async {
+      await (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
+        const TemplateItemsCompanion(sets: Value(4), repsMin: Value(10), repsMax: Value(10)),
+      );
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
+      final replaced = (await active(repository)).entries.first;
+      expect((replaced.swapReason, replaced.isKeptInTemplate), (SwapReason.preferred, true));
+      expect(await item('u1'), isA<TemplateItem>().having((i) => i.exerciseId, 'exerciseId', bench));
+      okValue(await repository.noteSet(entryId: replaced.id, weightKg: 26, reps: 10, rpe: 8));
+      okValue(await repository.noteSet(entryId: replaced.id, weightKg: 28, reps: 9, rpe: 9));
+      okValue(await repository.finish());
+
+      final u1 = await item('u1');
+      expect(u1.exerciseId, dumbbellBench);
+      expect((u1.sets, u1.repsMin, u1.repsMax, u1.restSeconds, u1.format), (4, 10, 10, 90, ExerciseFormat.series));
+      expect((u1.referenceWeightKg, u1.referenceRpe), (28, 9));
+      expect((u1.templateId, u1.position), (upperId, 0));
+      expect((await item('f1')).exerciseId, bench, reason: 'only the template of this Séance changes');
+    });
+
+    test('« je préfère » without a set: the template takes the planned load (the last one noted)', () async {
+      await doneWithDumbbells();
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
+      expect((await active(repository)).entries.first.plannedWeightKg, 24);
+      okValue(await repository.noteSet(entryId: (await active(repository)).entries[1].id, weightKg: 40, reps: 10));
+      okValue(await repository.finish());
+      final u1 = await item('u1');
+      expect((u1.exerciseId, u1.referenceWeightKg, u1.referenceRpe), (dumbbellBench, 24, null));
+    });
+
+    test('E02-REQ-24 abandon after « je préfère »: the template is unchanged', () async {
+      final before = await db.select(db.templateItems).get();
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 26, reps: 10));
+      okValue(await repository.abandon());
+      expect(await db.select(db.templateItems).get(), before);
+    });
+
+    test(
+      'E02-REQ-18.1 2 sets of 4 done, then replaced: 2 / 2 on the original, the replacement takes the other 2',
+      () async {
+        okValue(await repository.launch(upperId));
+        final entries = (await active(repository)).entries;
+        okValue(await repository.moveCursor(entries[2].id));
+        await noteAll(entries[2].id, 2, weight: 0, reps: 8);
+        final toDo = okValue(await repository.replaceExercise(entries[2].id, chinUp, SwapReason.machineTaken));
+
+        final w = await active(repository);
+        expect(w.entries.map((e) => e.exerciseId), [bench, cableCrunch, pullUp, chinUp]);
+        expect(w.entries.map((e) => e.position), [0, 1, 2, 3]);
+        final original = w.entries[2], replacement = w.entries[3];
+        expect(
+          (original.id, original.sets.length, original.targetSets, original.isComplete),
+          (entries[2].id, 2, 2, true),
+        );
+        expect(original.swappedFromExerciseId, isNull);
+        expect(replacement.id, toDo);
+        expect(w.currentEntryId, toDo);
+        expect(replacement.sets, isEmpty);
+        expect((replacement.targetSets, replacement.repsMin, replacement.repsMax, replacement.rest), (2, 6, 10, 120));
+        expect((replacement.swappedFromExerciseId, replacement.templateItemId), (pullUp, 'u3'));
+      },
+    );
+
+    test('a replacement in the middle shifts the following entries', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 60, reps: 8));
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      final w = await active(repository);
+      expect(w.entries.map((e) => (e.exerciseId, e.position, e.targetSets)), [
+        (bench, 0, 1),
+        (dumbbellBench, 1, 2),
+        (cableCrunch, 2, 2),
+        (pullUp, 3, 4),
+      ]);
+    });
+
+    test('all sets done, then replaced: the replacement still gets one set', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      await noteAll(first.id, 3);
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      expect((await active(repository)).entries[1].targetSets, 1);
+    });
+
+    test('never done: the current load converted for the new equipment (PWA swapExercise)', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 60, reps: 8));
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      final w = await active(repository);
+      expect(w.entries[1].exerciseId, dumbbellBench);
+      expect(w.entries[1].plannedWeightKg, 30);
+      expect(w.entries[0].plannedWeightKg, 60, reason: 'the original keeps its own');
+
+      final pullUps = w.entries[3];
+      okValue(await repository.moveCursor(pullUps.id));
+      okValue(await repository.replaceExercise(pullUps.id, 'traction-en-supination', SwapReason.machineTaken));
+      expect((await active(repository)).entries[3].plannedWeightKg, 0, reason: 'bodyweight');
+      okValue(await repository.replaceExercise(first.id, pushUp, SwapReason.machineTaken));
+      expect((await active(repository)).entries[1].plannedWeightKg, 0);
+    });
+
+    test('never done, no load at all: no planned load', () async {
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals('u1'))).write(const TemplateItemsCompanion(referenceWeightKg: Value(null)));
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      expect(
+        (await active(repository)).entries.first.plannedWeightKg,
+        20,
+        reason: 'nothing to convert: the usual load of a dumbbell press on a big muscle',
+      );
+    });
+
+    test('never done, another movement: its usual load, not the converted one (leg press ≠ squat bulgare)', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 100, reps: 8));
+      okValue(await repository.replaceExercise(first.id, 'developpe-incline-avec-halteres', SwapReason.machineTaken));
+      expect((await active(repository)).entries[1].plannedWeightKg, 20, reason: 'not 100 / 2');
+      okValue(
+        await repository.replaceExercise(
+          (await active(repository)).entries[1].id,
+          'ecarte-couche-avec-halteres',
+          SwapReason.machineTaken,
+        ),
+      );
+      expect((await active(repository)).entries[1].plannedWeightKg, 8, reason: 'isolation');
+    });
+
+    test('« je préfère » back to the original after sets on a kept replacement: the template keeps it', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
+      await noteAll(first.id, 2, weight: 26);
+      final toDo = okValue(await repository.replaceExercise(first.id, bench, SwapReason.preferred));
+      final w = await active(repository);
+      expect(w.entries.map((e) => (e.exerciseId, e.isKeptInTemplate)).take(2), [
+        (dumbbellBench, false),
+        (bench, false),
+      ]);
+      expect(w.entries[1].id, toDo);
+      await noteAll(toDo, 1, weight: 62.5);
+      okValue(await repository.finish());
+      final u1 = await item('u1');
+      expect((u1.exerciseId, u1.referenceWeightKg), (bench, 62.5));
+    });
+
+    test('a second replacement keeps the original; going back to it clears the replacement', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
+      okValue(await repository.replaceExercise(first.id, smithBench, SwapReason.machineTaken));
+      var e = (await active(repository)).entries.first;
+      expect(
+        (e.exerciseId, e.swappedFromExerciseId, e.swapReason, e.isKeptInTemplate),
+        (smithBench, bench, SwapReason.machineTaken, false),
+      );
+      final choices = okValue(await repository.replacements(first.id));
+      expect(choices.originName, 'Développé couché avec barre');
+      final back = choices.sameMovement.firstWhere((r) => r.exerciseId == bench);
+      expect(back.photoAssets.first, 'assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg');
+
+      okValue(await repository.replaceExercise(first.id, bench, SwapReason.preferred));
+      e = (await active(repository)).entries.first;
+      expect((e.exerciseId, e.swappedFromExerciseId, e.swapReason, e.isKeptInTemplate), (bench, null, null, false));
+      expect(e.plannedWeightKg, 60, reason: 'back to the template load');
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 62.5, reps: 8));
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, bench);
+    });
+
+    test('E02-REQ-19.1 a star on a « machine prise » replacement: favorite, kept in the template', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      okValue(await repository.setFavorite(first.id, true));
+      final e = (await active(repository)).entries.first;
+      expect((e.isFavorite, e.isKeptInTemplate), (true, true));
+      expect(await preferenceOf(dumbbellBench), Preference.favorite);
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 24, reps: 10));
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, dumbbellBench);
+    });
+
+    test('E02-REQ-19.1 star removed before the end: the template keeps the original exercise', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      okValue(await repository.setFavorite(first.id, true));
+      okValue(await repository.setFavorite(first.id, false));
+      final e = (await active(repository)).entries.first;
+      expect((e.isFavorite, e.isKeptInTemplate), (false, false));
+      expect(await preferenceOf(dumbbellBench), Preference.neutral);
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 24, reps: 10));
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, bench);
+    });
+
+    test('star removed from a « je préfère » replacement: still kept', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
+      okValue(await repository.setFavorite(first.id, true));
+      okValue(await repository.setFavorite(first.id, false));
+      expect((await active(repository)).entries.first.isKeptInTemplate, isTrue);
+    });
+
+    test('a favorite picked with « machine prise » is not kept: only the star in the Séance counts', () async {
+      await setPreference(dumbbellBench, Preference.favorite);
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      final e = (await active(repository)).entries.first;
+      expect((e.isFavorite, e.isKeptInTemplate), (true, false));
+    });
+
+    test('E02-REQ-20.1 a star on a program exercise: favorite, not kept, template unchanged', () async {
+      final before = await db.select(db.templateItems).get();
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      okValue(await repository.setFavorite(entries[0].id, true));
+      okValue(await repository.setFavorite(entries[1].id, true));
+      final w = await active(repository);
+      expect(w.entries.map((e) => (e.isFavorite, e.isKeptInTemplate)).take(2), [(true, false), (true, false)]);
+      expect((await row(entries[0].id)).isKeptInTemplate, isFalse);
+      expect(await preferenceOf(bench), Preference.favorite);
+      final crunch = await (db.select(db.exerciseSettings)..where((s) => s.exerciseId.equals(cableCrunch))).getSingle();
+      expect((crunch.preference, crunch.pulleyRatio, crunch.stackStepLbs), (Preference.favorite, 0.5, 15));
+      okValue(await repository.abandon());
+      expect(await db.select(db.templateItems).get(), before);
+      expect(await preferenceOf(bench), Preference.favorite, reason: 'a preference, kept after an abandon');
+    });
+
+    test('a cut write leaves the favorite unchanged', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
+      repository.beforeCommit = (op) async {
+        if (op == 'setFavorite') throw StateError('disque plein');
+      };
+      expect(await repository.setFavorite(first.id, true), isA<Error<void>>());
+      expect(await preferenceOf(dumbbellBench), isNull);
+      expect((await row(first.id)).isKeptInTemplate, isFalse);
+    });
+
+    test('the kept replacement survives a reopening of the app (INV-3)', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
+      final reopened = WorkoutRepository(db, catalogue, now: clock.now);
+      final e = (await active(reopened)).entries.first;
+      expect((e.exerciseId, e.swapReason, e.isKeptInTemplate), (dumbbellBench, SwapReason.preferred, true));
+    });
   });
 }

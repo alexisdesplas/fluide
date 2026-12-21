@@ -129,6 +129,82 @@ abstract final class Fr {
       rpe == null ? '$load × $reps' : '$load × $reps · RPE ${_rpe(rpe)}';
   static String exerciseProgress(int done, int total) => '$done / $total';
 
+  // ——— Séance : remplacer un exercice et favori (story 2.2)
+  static const replaceExercise = 'Remplacer';
+  static const replaceExerciseTitle = 'Remplacer l\'exercice';
+  static String replaceSubtitle(String name) => 'À la place de $name. Tu diras ensuite pourquoi.';
+  static const sameMovementTitle = 'Même mouvement, autre matériel';
+  static String otherExercisesFor(Muscle? muscle) =>
+      muscle == null ? 'Autres exercices' : 'Autres exercices pour ${musclePhrase(muscle)}';
+  static const nothingElseTitle = 'Rien d\'autre ici';
+  static String nothingElseBody(Muscle? muscle) =>
+      'Aucun autre exercice${muscle == null ? '' : ' pour ${musclePhrase(muscle)}'}, hors ceux marqués douleur. '
+      'Attends que la machine se libère.';
+  static const waitForMachine = 'Attendre la machine';
+  static const favorite = 'favori';
+  static const neverDone = 'jamais fait';
+  static String doneOn(DateTime date, int sets, String load) =>
+      'fait le ${date.day} ${months[date.month - 1]}, $sets × $load';
+  static const whyTitle = 'Pourquoi ?';
+  static String whySubtitle(String name) => '$name à la place.';
+  static const reasonMachineTaken = 'Machine prise';
+  static const reasonMachineTakenBody = 'Pour cette séance seulement.';
+  static const reasonPreferred = 'Je préfère celui-ci';
+  static String reasonPreferredBody(String origin, String template) =>
+      'Il remplace $origin dans $template dès la prochaine fois.';
+  static String reasonPreferredBackBody(String template) => 'Il reste dans $template, comme prévu.';
+  static const back = 'Retour';
+  static String replacedForSession(String name) => '$name à la place, pour cette séance seulement';
+  static String replacedInTemplate(String name, String origin, String template) =>
+      '$name remplace $origin dans $template dès la prochaine fois';
+  static String replacedBack(String name) => 'Retour à $name';
+  static const addFavorite = 'Mettre en favori';
+  static const removeFavorite = 'Retirer des favoris';
+  static String favoriteOn(String name) => '$name en favori';
+  static String favoriteKept(String name, String template) => '$name en favori, gardé dans $template';
+  static String favoriteOff(String name) => '$name retiré des favoris';
+  static String favoriteOffNotKept(String name, String template) =>
+      '$name retiré des favoris : $template garde son exercice';
+  static const replaceError =
+      'Le remplacement n\'a pas pu être enregistré. L\'exercice d\'origine est gardé, réessaie.';
+  static const replacementsError = 'Les exercices de remplacement n\'ont pas pu être lus. Réessaie.';
+
+  // ——— Matériel et muscles
+  static String equipmentName(Equipment e) => switch (e) {
+    Equipment.barbell => 'Barre',
+    Equipment.dumbbell => 'Haltères',
+    Equipment.cable => 'Poulie',
+    Equipment.machine => 'Machine',
+    Equipment.smith => 'Smith',
+    Equipment.kettlebell => 'Kettlebell',
+    Equipment.band => 'Élastique',
+    Equipment.bodyweight => 'Poids du corps',
+  };
+
+  static String muscleName(Muscle m) => switch (m) {
+    Muscle.chest => 'Pecs',
+    Muscle.back => 'Dos',
+    Muscle.shoulders => 'Épaules',
+    Muscle.biceps => 'Biceps',
+    Muscle.triceps => 'Triceps',
+    Muscle.quads => 'Quadris',
+    Muscle.hamstrings => 'Ischios',
+    Muscle.glutes => 'Fessiers',
+    Muscle.calves => 'Mollets',
+    Muscle.abs => 'Abdos',
+    Muscle.forearms => 'Avant-bras',
+    Muscle.warmup => 'Échauffement',
+    Muscle.mobility => 'Mobilité',
+  };
+
+  /// Le muscle avec son article : « les pecs », « le dos », « l'échauffement ».
+  static String musclePhrase(Muscle m) => switch (m) {
+    Muscle.back => 'le dos',
+    Muscle.warmup => 'l\'échauffement',
+    Muscle.mobility => 'la mobilité',
+    _ => 'les ${muscleName(m).toLowerCase()}',
+  };
+
   // ——— Séance : repos (AD-10)
   static const rest = 'Repos';
   static String thenExercise(String name) => 'Ensuite $name';

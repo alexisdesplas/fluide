@@ -59,4 +59,44 @@ void main() {
       }
     }
   });
+
+  group('convertWeight (PWA convertWeight)', () {
+    test('towards dumbbells: half the load, one dumbbell', () {
+      expect(convertWeight(Equipment.barbell, Equipment.dumbbell, 60), 30);
+      expect(convertWeight(Equipment.machine, Equipment.dumbbell, 45.4), 22);
+    });
+
+    test('from dumbbells: twice the load', () {
+      expect(convertWeight(Equipment.dumbbell, Equipment.barbell, 24), 47.5);
+    });
+
+    test('otherwise the same load, on the target equipment and its stack', () {
+      expect(convertWeight(Equipment.barbell, Equipment.smith, 61), 60);
+      expect(convertWeight(Equipment.barbell, Equipment.machine, 60), lbsToKg(130));
+      const stack = StackSetting(fromLbs: 80, stepLbs: 15);
+      expect(
+        kgToLbs(convertWeight(Equipment.barbell, Equipment.cable, 40, stack: stack)),
+        95,
+      ); // 88 lbs : 95 plutôt que 80
+      expect(convertWeight(Equipment.dumbbell, Equipment.dumbbell, 13), 12);
+    });
+  });
+
+  group('typicalLoad (PWA typicalLoad)', () {
+    test('the usual load of a never-done exercise, by equipment, muscle and movement', () {
+      expect(typicalLoad(Equipment.bodyweight, Muscle.chest, 'Pompe'), 0);
+      expect(typicalLoad(Equipment.kettlebell, Muscle.glutes, 'Swing'), 16);
+      expect(typicalLoad(Equipment.kettlebell, Muscle.shoulders, 'Développé'), 12);
+      expect(typicalLoad(Equipment.barbell, Muscle.quads, 'Squat avec barre'), 40);
+      expect(typicalLoad(Equipment.barbell, Muscle.biceps, 'Curl à la barre'), 20);
+      expect(typicalLoad(Equipment.barbell, Muscle.shoulders, 'Développé militaire'), 30);
+      expect(typicalLoad(Equipment.dumbbell, Muscle.quads, 'Squat bulgare avec haltères'), 20);
+      expect(typicalLoad(Equipment.dumbbell, Muscle.shoulders, 'Élévation latérale'), 8);
+      expect(typicalLoad(Equipment.dumbbell, Muscle.triceps, 'Développé serré'), 14);
+    });
+
+    test('snapped on the machine stack', () {
+      expect(typicalLoad(Equipment.machine, Muscle.quads, 'Presse à cuisses'), nearestWeight(Equipment.machine, 20));
+    });
+  });
 }
