@@ -18,6 +18,156 @@ abstract final class Fr {
   static const homeLoadError = 'Tes séances types n\'ont pas pu être lues.';
   static String otherPrograms(int n) => n == 1 ? '1 autre programme enregistré' : '$n autres programmes enregistrés';
 
+  // ——— Bienvenue (E01-REQ-01.1, 01.4)
+  static const welcomeTitle = 'Bienvenue dans Fluide';
+  static const welcomeBody =
+      'Fluide construit ton programme à partir de ta semaine, de ton objectif et de tes muscles. '
+      'Tout reste sur ton téléphone, même sans connexion.';
+  static const createProgram = 'Créer mon programme';
+  static const importBackup = 'Importer une sauvegarde';
+  static const welcomeImportHint = 'Tu utilisais la PWA Fluide ? Reprends tes données au lieu de repartir de zéro.';
+
+  // ——— Onboarding : Ta semaine (E01-REQ-01.2, 01.3)
+  static const continueButton = 'Continuer';
+  static const weekTitle = 'Ta semaine';
+  static const weekIntro = 'Combien de séances de muscu peux-tu faire par semaine, et combien de temps dure chacune ?';
+  static const sessionsPerWeekLabel = 'Séances par semaine';
+  static const minutesPerSessionLabel = 'Temps par séance';
+  static const minutesPerSessionHint = 'Échauffement compris';
+  static String sessionsValue(int n) => _count(n, 'séance', 'séances');
+  static String minutesValue(int m) => '$m min';
+  static const fewerSessions = 'Une séance de moins';
+  static const moreSessions = 'Une séance de plus';
+  static const lessTime = 'Moins de temps';
+  static const moreTime = 'Plus de temps';
+
+  // ——— Onboarding : objectif global (E01-REQ-02.1)
+  static const globalGoalTitle = 'Ton objectif';
+  static const globalGoalIntro = 'Il place la cible de séries de chaque muscle dans sa fourchette.';
+  static String globalGoalName(GlobalGoal g) => switch (g) {
+    GlobalGoal.weightLoss => 'Perte de poids',
+    GlobalGoal.muscleGain => 'Prise de volume',
+  };
+  static String globalGoalDescription(GlobalGoal g) => switch (g) {
+    GlobalGoal.weightLoss => 'Cibles au milieu de la fourchette : 6, 13 ou 19 séries par semaine.',
+    GlobalGoal.muscleGain => 'Cibles en haut de la fourchette : 8, 16 ou 22 séries par semaine.',
+  };
+
+  // ——— Onboarding : physique visé (E01-REQ-03.1)
+  static const physiqueTitle = 'Ton physique visé';
+  static const physiqueIntro = 'La silhouette que tu vises. Elle guidera la progression de tes charges.';
+  static String physiqueName(PhysiqueTarget p) => switch (p) {
+    PhysiqueTarget.sprinter => 'Sprinter',
+    PhysiqueTarget.gymnast => 'Gymnaste',
+    PhysiqueTarget.swimmer => 'Nageur',
+    PhysiqueTarget.climber => 'Grimpeur',
+    PhysiqueTarget.boxer => 'Boxeur',
+    PhysiqueTarget.classicBodybuilder => 'Bodybuilder classique',
+    PhysiqueTarget.rugbyPlayer => 'Rugbyman',
+    PhysiqueTarget.weightlifter => 'Haltérophile',
+  };
+  static const saveProfile = 'Enregistrer';
+  static const profileAfterImport =
+      'Tes données sont reprises. Il reste ton objectif et ton physique visé : '
+      'ton programme ne change pas.';
+  static const profileSaveError = 'Ton profil n\'a pas pu être enregistré. Rien n\'a changé, réessaie.';
+
+  // ——— Onboarding : points forts et faibles (E01-REQ-04)
+  static const pointsTitle = 'Tes points forts et faibles';
+  static const pointsIntro =
+      'Un point fort prend vite : il reste en Maintenir. Un point faible suit moins : il passe en Point faible. '
+      'Les autres muscles progressent.';
+  static const strongPoints = 'Points forts';
+  static const weakPoints = 'Points faibles';
+  static const pointTakenHint = 'Un muscle déjà point fort ne peut pas être point faible, et inversement.';
+
+  // ——— Onboarding : objectif par muscle (E01-REQ-05)
+  static const muscleGoalsTitle = 'Objectif par muscle';
+  static const muscleGoalsIntro = 'Il fixe les reps et le repos de chaque exercice. Hypertrophie par défaut.';
+  static String muscleGoalSheetTitle(Muscle m) => 'Objectif · ${muscleName(m)}';
+  static const seeProgram = 'Voir mon programme';
+  static String trainingGoalName(TrainingGoal g) => switch (g) {
+    TrainingGoal.strength => 'Force',
+    TrainingGoal.hypertrophy => 'Hypertrophie',
+    TrainingGoal.endurance => 'Endurance',
+  };
+  static String trainingGoalDescription(TrainingGoal g) => switch (g) {
+    TrainingGoal.strength => 'Charges lourdes, 4 à 8 reps, 2 min 30 à 3 min de repos.',
+    TrainingGoal.hypertrophy => '6 à 15 reps selon l\'exercice, 1 min 15 à 2 min 30 de repos.',
+    TrainingGoal.endurance => 'Séries longues, 15 à 20 reps, 45 s de repos.',
+  };
+  static String muscleSetting(MuscleStatus status, int target, TrainingGoal goal) =>
+      '${statusName(status)} · ${_count(target, 'série', 'séries')} par semaine · ${trainingGoalName(goal)}';
+
+  // ——— Onboarding : programme proposé (E01-REQ-08 à 12)
+  static const proposedTitle = 'Ton programme';
+  static const proposedIntro = 'Le programme que Fluide te propose. Rien n\'est enregistré avant « Valider ».';
+  static String proposedWeek(int sessions, int minutes) =>
+      '${_count(sessions, 'séance', 'séances')} de $minutes min au plus';
+  static String estimatedMinutes(int minutes) => 'environ $minutes min';
+  static String loweredWarning(List<Muscle> muscles) =>
+      'Temps court : ${_list(muscles)} ${muscles.length > 1 ? 'descendent' : 'descend'} vers le bas de '
+      '${muscles.length > 1 ? 'leur' : 'sa'} fourchette.';
+  static String belowRangeWarning(List<Muscle> muscles) =>
+      'Sous ${muscles.length > 1 ? 'leur' : 'sa'} fourchette : ${_list(muscles)}. Ta semaine est trop courte '
+      'pour ${muscles.length > 1 ? 'eux' : 'lui'}. Tu peux valider quand même, ou allonger ta semaine.';
+  static const plannedVolumeTitle = 'Séries par semaine';
+  static String plannedVolume(int planned, int target) => '$planned / $target';
+  static const validateProgram = 'Valider ce programme';
+  static const refuseProgram = 'Refuser';
+  static const adoptError = 'Le programme n\'a pas pu être enregistré. Rien n\'a changé, réessaie.';
+  static String sessionName(SessionKind kind, String? letter) {
+    final name = switch (kind) {
+      SessionKind.fullBody => 'Full body',
+      SessionKind.upper => 'Haut',
+      SessionKind.lower || SessionKind.legs => 'Jambes',
+      SessionKind.push => 'Push',
+      SessionKind.pull => 'Pull',
+      SessionKind.chestAbs => 'Pecs et abdos',
+      SessionKind.back => 'Dos',
+      SessionKind.shoulders => 'Épaules',
+      SessionKind.arms => 'Bras',
+    };
+    return letter == null ? name : '$name $letter';
+  }
+
+  static String programName(SplitKind split) => switch (split) {
+    SplitKind.fullBody => 'Full body',
+    SplitKind.pushPullLegs => 'Push / Pull / Jambes',
+    SplitKind.upperLower => 'Haut / Jambes',
+    SplitKind.upperLowerPushPullLegs => 'Haut / Jambes + Push / Pull / Jambes',
+    SplitKind.musclePerSession => 'Un muscle par séance',
+    SplitKind.pushPullLegsTwice => 'Push / Pull / Jambes × 2',
+  };
+
+  // ——— Muscles et statuts
+  static String muscleName(Muscle m) => switch (m) {
+    Muscle.chest => 'Pecs',
+    Muscle.back => 'Dos',
+    Muscle.shoulders => 'Épaules',
+    Muscle.biceps => 'Biceps',
+    Muscle.triceps => 'Triceps',
+    Muscle.quads => 'Quadris',
+    Muscle.hamstrings => 'Ischios',
+    Muscle.glutes => 'Fessiers',
+    Muscle.calves => 'Mollets',
+    Muscle.abs => 'Abdos',
+    Muscle.forearms => 'Avant-bras',
+    Muscle.warmup => 'Échauffement',
+    Muscle.mobility => 'Mobilité',
+  };
+  static String statusName(MuscleStatus s) => switch (s) {
+    MuscleStatus.maintain => 'Maintenir',
+    MuscleStatus.progress => 'Progresser',
+    MuscleStatus.weakPoint => 'Point faible',
+  };
+
+  static String _list(List<Muscle> muscles) {
+    final names = [for (final m in muscles) muscleName(m)];
+    if (names.length < 2) return names.join();
+    return '${names.sublist(0, names.length - 1).join(', ')} et ${names.last}';
+  }
+
   // ——— Import : aperçu
   static const importTitle = 'Importer depuis la PWA';
   static const importIntro =

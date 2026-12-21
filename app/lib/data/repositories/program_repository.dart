@@ -3,10 +3,14 @@
 import 'package:drift/drift.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 
+import 'package:uuid/uuid.dart';
+
 import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
+import '../models/program_adoption.dart';
 import '../models/program_overview.dart';
+import 'settings_repository.dart';
 
 class ProgramRepository {
   ProgramRepository(this._db, this._catalogue);
@@ -37,6 +41,101 @@ class ProgramRepository {
     );
     await for (final _ in updates) {
       yield await loadActiveProgram();
+    }
+  }
+
+  /// Enregistre le programme validé à l'onboarding, avec Ta semaine, les Réglages Fluide, le profil, les séances types,
+  /// la semaine type et les séances prévues de la semaine en cours, dans une seule transaction (E01-REQ-10.1, 24.1) :
+  /// si une écriture échoue, la base reste celle d'avant. Le programme validé devient le programme en cours.
+  Future<Result<void>> adoptProgram(ProgramAdoption adoption) async {
+    const uuid = Uuid();
+    final programId = uuid.v4();
+    final templateIds = [for (final _ in adoption.program.sessions) uuid.v4()];
+    try {
+      await _db.transaction(() async {
+        await _db
+            .into(_db.weekSettings)
+            .insertOnConflictUpdate(
+              WeekSettingsCompanion.insert(
+                id: const Value(1),
+                sessionsPerWeek: adoption.sessionsPerWeek,
+                minutesPerSession: adoption.minutesPerSession,
+              ),
+            );
+        for (final MapEntry(key: muscle, value: setting) in adoption.muscles.entries) {
+          await _db
+              .into(_db.muscleSettings)
+              .insertOnConflictUpdate(
+                MuscleSettingsCompanion.insert(
+                  muscle: muscle,
+                  status: setting.status,
+                  targetSets: setting.targetSets,
+                  goal: setting.goal,
+                ),
+              );
+        }
+        await _db.into(_db.profiles).insertOnConflictUpdate(profileRow(adoption.goal, adoption.physique, adoption.now));
+        await _db.update(_db.programs).write(const ProgramsCompanion(isActive: Value(false)));
+        await _db
+            .into(_db.programs)
+            .insert(
+              ProgramsCompanion.insert(
+                id: programId,
+                name: adoption.programName,
+                isActive: true,
+                createdAt: Value(adoption.now.millisecondsSinceEpoch),
+              ),
+            );
+        for (final (i, session) in adoption.program.sessions.indexed) {
+          await _db
+              .into(_db.sessionTemplates)
+              .insert(
+                SessionTemplatesCompanion.insert(
+                  id: templateIds[i],
+                  programId: programId,
+                  name: adoption.templateNames[i],
+                  position: i,
+                ),
+              );
+          for (final (j, item) in session.items.indexed) {
+            await _db
+                .into(_db.templateItems)
+                .insert(
+                  TemplateItemsCompanion.insert(
+                    id: uuid.v4(),
+                    templateId: templateIds[i],
+                    position: j,
+                    exerciseId: Value(item.exerciseId),
+                    format: item.format,
+                    sets: Value(item.sets),
+                    repsMin: Value(item.repsMin),
+                    repsMax: Value(item.repsMax),
+                    restSeconds: Value(item.restSeconds),
+                  ),
+                );
+          }
+          await _db
+              .into(_db.programWeekDays)
+              .insert(
+                ProgramWeekDaysCompanion.insert(
+                  programId: programId,
+                  weekday: session.weekday,
+                  templateId: templateIds[i],
+                ),
+              );
+        }
+        await _db
+            .into(_db.plannedWeeks)
+            .insertOnConflictUpdate(
+              PlannedWeeksCompanion.insert(
+                weekStart: plannedWeekKey(adoption.now),
+                plannedSessions: adoption.sessionsPerWeek,
+              ),
+            );
+      });
+      return const Result.ok(null);
+    } on Object catch (e) {
+      return Result.error(e);
     }
   }
 

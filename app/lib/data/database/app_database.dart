@@ -25,16 +25,25 @@ part 'app_database.g.dart';
     Sessions,
     SessionEntries,
     WorkoutSets,
+    Profiles,
+    PlannedWeeks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      // v2 (E08) : profil et séances prévues par semaine.
+      if (from < 2) {
+        await m.createTable(profiles);
+        await m.createTable(plannedWeeks);
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
@@ -54,6 +63,8 @@ class AppDatabase extends _$AppDatabase {
     exerciseSettings,
     places,
     weekSettings,
+    profiles,
+    plannedWeeks,
   ];
 
   /// L'app contient-elle déjà des données de l'utilisateur ? (confirmation avant un import, E01-REQ-18.1)
