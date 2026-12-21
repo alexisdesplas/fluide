@@ -1,4 +1,5 @@
-// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » en barre.
+// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » et
+// Réglages en barre.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,6 +84,11 @@ class HomeScreen extends StatelessWidget {
                 tooltip: Fr.myData,
                 icon: const Icon(Icons.import_export),
                 onPressed: () => _openData(context),
+              ),
+              IconButton(
+                tooltip: Fr.settingsTitle,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => context.push(Routes.settings),
               ),
             ],
           ),

@@ -18,6 +18,70 @@ abstract final class Fr {
   static const homeLoadError = 'Tes séances types n\'ont pas pu être lues.';
   static String otherPrograms(int n) => n == 1 ? '1 autre programme enregistré' : '$n autres programmes enregistrés';
 
+  // ——— Réglages
+  static const settingsTitle = 'Réglages';
+  static const myPlaces = 'Mes lieux';
+  static const myPlacesSubtitle = 'Le matériel de la salle, de chez toi et du street';
+
+  // ——— Mes lieux (E05)
+  static const placesIntro = 'La séance s\'adapte à ce que tu as sur place.';
+  static const placesGymNote = 'La salle a tout le matériel : ton programme s\'y fait tel quel.';
+  static const placesLoadError = 'Tes lieux n\'ont pas pu être lus.';
+  static const placeAllEquipment = 'Tout le matériel';
+  static const placeToDescribe = 'À décrire';
+  static String placeName(PlaceKind kind) => switch (kind) {
+    PlaceKind.gym => 'Salle',
+    PlaceKind.home => 'Chez moi',
+    PlaceKind.street => 'Street',
+  };
+
+  // ——— Écran d'un lieu
+  static const placeEquipment = 'Matériel';
+  static const placeEquipmentCaption = 'Ce que tu as sur place : la séance ne propose que ça.';
+  static const placeDumbbells = 'Tes haltères, par paire';
+  static const placeDumbbellsCaption = 'Les charges que tu as, en kg par haltère.';
+  static const placeKettlebells = 'Tes kettlebells';
+  static const placeKettlebellsCaption = 'Les charges que tu as, en kg.';
+  static const allLoads = 'Toutes';
+  static const barbellMax = 'Barre chargée jusqu\'à';
+  static const noLimit = 'Sans limite';
+  static const placeAround = 'Autour';
+  static const placeAroundCaption =
+      'Un développé couché demande un banc, une traction une barre : sans eux, l\'exercice n\'est pas proposé.';
+  static const placeReadError = 'Ce lieu n\'a pas pu être lu.';
+  static const placeWriteError = 'Le lieu n\'a pas pu être enregistré. Réessaie.';
+  static String placeProblem(PlaceProblem p) => switch (p) {
+    PlaceProblem.noEquipment => 'Garde au moins un matériel',
+    PlaceProblem.noDumbbellLoad => 'Coche au moins une charge d\'haltères',
+    PlaceProblem.noKettlebellLoad => 'Coche au moins une charge de kettlebell',
+  };
+  static String familyName(EquipmentFamily f) => switch (f) {
+    EquipmentFamily.machines => 'Machines et poulies',
+    EquipmentFamily.barbell => 'Barres',
+    EquipmentFamily.dumbbell => 'Haltères',
+    EquipmentFamily.kettlebell => 'Kettlebells',
+    EquipmentFamily.band => 'Élastiques',
+    EquipmentFamily.bodyweight => 'Poids du corps',
+  };
+  static String extraName(PlaceExtra x) => switch (x) {
+    PlaceExtra.bench => 'Banc plat',
+    PlaceExtra.incline => 'Banc inclinable',
+    PlaceExtra.pullup => 'Barre de traction',
+    PlaceExtra.dips => 'Barres à dips',
+    PlaceExtra.rings => 'Anneaux ou sangles',
+    PlaceExtra.chair => 'Chaise solide',
+  };
+
+  // ——— Résumé d'un lieu : « Haltères de 5 et 10 kg, poids du corps, banc plat »
+  static String pairOfDumbbells(String kg) => '2 haltères de $kg kg';
+  static String dumbbellLoads(String loads) => 'Haltères de $loads kg';
+  static String oneKettlebell(String kg) => 'Kettlebell de $kg kg';
+  static String kettlebellLoads(String loads) => 'Kettlebells de $loads kg';
+  static String barbellUpTo(String kg) => 'Barre jusqu\'à $kg kg';
+  static String loadRange(String from, String to) => '$from à $to';
+  static String loadList(List<String> loads) =>
+      loads.length < 2 ? loads.join() : '${loads.sublist(0, loads.length - 1).join(', ')} et ${loads.last}';
+
   // ——— Bienvenue (E01-REQ-01.1, 01.4)
   static const welcomeTitle = 'Bienvenue dans Fluide';
   static const welcomeBody =
@@ -474,9 +538,7 @@ abstract final class Fr {
   }
 
   static String _placeName(String key) => switch (PlaceKind.fromKey(key)) {
-    PlaceKind.gym => 'Salle',
-    PlaceKind.home => 'Chez moi',
-    PlaceKind.street => 'Street',
+    final kind? => placeName(kind),
     null => key,
   };
 
