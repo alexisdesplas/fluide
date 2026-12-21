@@ -12,11 +12,13 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/pwa_import/import_issue.dart';
 import 'package:fluide/pwa_import/legacy_names.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/result.dart';
+import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/pwa_export.dart';
@@ -187,5 +189,29 @@ void main() {
     expect(await db.select(db.sessions).get(), hasLength(result.data.sessions.length));
     expect(await db.select(db.workoutSets).get(), hasLength(result.data.sets.length));
     expect(await db.select(db.templateItems).get(), hasLength(result.data.templateItems.length));
+  }, skip: skip);
+
+  test('E05-REQ-05.1 Mes lieux reads home and street as described, with their loads and extras', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await ImportRepository(db, catalogue).replaceAll(result.data);
+    final places = ((await PlacesRepository(db).loadAll()) as Ok<Map<PlaceKind, PlaceDescription?>>).value;
+    expect(places[PlaceKind.gym], PlaceDescription.gym);
+    final rawPlaces = (raw['profile'] as Map<String, dynamic>?)?['places'] as Map<String, dynamic>?;
+    for (final kind in [PlaceKind.home, PlaceKind.street]) {
+      final place = places[kind];
+      expect(place, isNotNull, reason: '${kind.key} décrit sans rien demander');
+      final rawPlace = rawPlaces?[kind.key] as Map<String, dynamic>?;
+      if (rawPlace == null) continue;
+      expect(place!.extras.map((x) => x.key).toSet(), (rawPlace['extras'] as List).toSet(), reason: kind.key);
+      final dumbbells = rawPlace['dumbbells'] as List?;
+      if ((rawPlace['gear'] as List).contains('halteres')) {
+        expect(place.has(EquipmentFamily.dumbbell), isTrue, reason: kind.key);
+        expect(
+          place.dumbbellsKg,
+          dumbbells == null ? isNull : ([for (final w in dumbbells) (w as num).toDouble()]..sort()),
+        );
+      }
+    }
   }, skip: skip);
 }

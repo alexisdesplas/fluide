@@ -1,4 +1,4 @@
-// Réglages : pour l'instant une ligne, les mouvements à faire progresser (E03, story 3.3).
+// Réglages : Mes lieux (E05) et les mouvements à faire progresser (E03, story 3.3).
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +19,15 @@ class SettingsScreen extends StatelessWidget {
         child: ListenableBuilder(
           listenable: viewModel,
           builder: (context, _) => ListView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             children: [
+              ListTile(
+                leading: const Icon(Icons.place_outlined),
+                title: const Text(Fr.myPlaces),
+                subtitle: const Text(Fr.myPlacesSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(Routes.places),
+              ),
               ListTile(
                 leading: const Icon(Icons.trending_up),
                 title: const Text(Fr.focusSettingsRow),

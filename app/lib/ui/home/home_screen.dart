@@ -1,4 +1,5 @@
-// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » en barre.
+// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » et
+// Réglages en barre.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';

@@ -5,6 +5,7 @@ export 'src/enums.dart';
 export 'src/focus.dart';
 export 'src/load_measures.dart';
 export 'src/loads.dart';
+export 'src/place.dart';
 export 'src/profile.dart';
 export 'src/program_generator.dart';
 export 'src/progression.dart';
