@@ -32,6 +32,30 @@ class WeekSettings extends Table {
   List<String> get customConstraints => ['CHECK (id = 1)'];
 }
 
+/// Profil : objectif global et physique visé (E01-REQ-02, 03). Une seule ligne (id 1).
+class Profiles extends Table {
+  IntColumn get id => integer()();
+  TextColumn get globalGoal => text().map(const EnumKeyConverter(GlobalGoal.values))();
+  TextColumn get physiqueTarget => text().map(const EnumKeyConverter(PhysiqueTarget.values))();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => ['CHECK (id = 1)'];
+}
+
+/// Séances prévues par Ta semaine, semaine par semaine (E01-REQ-24.1, OKR-1).
+/// Une semaine est désignée par son lundi, jour local `AAAA-MM-JJ` (AD-5).
+class PlannedWeeks extends Table {
+  TextColumn get weekStart => text()();
+  IntColumn get plannedSessions => integer()();
+
+  @override
+  Set<Column> get primaryKey => {weekStart};
+}
+
 /// Lieu d'entraînement : matériel par famille et charges disponibles (`null` : sans limite).
 class Places extends Table {
   TextColumn get id => text()();

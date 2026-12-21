@@ -7,6 +7,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/ui/home/home_view_model.dart';
@@ -523,6 +524,7 @@ void main() {
     test('launching asks for notifications and shows the running Séance', () async {
       final home = HomeViewModel(
         programRepository: ProgramRepository(db, catalogue),
+        settingsRepository: SettingsRepository(db),
         workoutRepository: repository,
         restAlarm: alarm,
       );
@@ -539,6 +541,7 @@ void main() {
     test('an empty template is refused with its message', () async {
       final home = HomeViewModel(
         programRepository: ProgramRepository(db, catalogue),
+        settingsRepository: SettingsRepository(db),
         workoutRepository: repository,
         restAlarm: alarm,
       );
