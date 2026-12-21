@@ -1,21 +1,32 @@
-// Import depuis la PWA : choisir le fichier, voir ce qui sera repris et rejeté, confirmer, voir le résultat.
+// Import d'un fichier : sauvegarde v1 ou export de la PWA. Choisir le fichier, voir ce qui sera repris et rejeté,
+// confirmer, voir le résultat. Le nom date de la story 1 (reprise PWA) ; il lit désormais les deux formats.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../data/models/imported_data.dart';
+import '../../data/backup/backup_format.dart';
+import '../../data/models/import_summary.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/repositories/import_repository.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/services/json_file_picker.dart';
 import '../../pwa_import/import_issue.dart';
-import '../../pwa_import/pwa_translator.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
 
 /// Pourquoi le fichier n'est pas importé. Les données de l'app ne changent pas.
-enum PwaImportError { pickerFailed, unreadableFile, notPwaExport, writeFailed }
+enum PwaImportError {
+  pickerFailed,
+  unreadableFile,
+
+  /// Ni une sauvegarde Fluide ni un export de la PWA (E01-REQ-23.1).
+  notFluideFile,
+
+  /// Sauvegarde d'une version plus récente de l'app (E01-REQ-23.2).
+  newerBackup,
+  writeFailed,
+}
 
 class PwaImportViewModel extends ChangeNotifier {
   PwaImportViewModel({required this._importRepository, required this._programRepository, required this._filePicker}) {
@@ -34,15 +45,17 @@ class PwaImportViewModel extends ChangeNotifier {
   /// Remplace les données de l'app par celles de l'aperçu, d'un bloc.
   late final Command0<void> confirmImport;
 
-  PwaImport? _preview;
+  ImportFile? _preview;
   bool _hasExistingData = false;
   PwaImportError? _error;
   ProgramOverview? _result;
   bool _imported = false;
 
-  /// Lecture de l'export, en attente de confirmation.
-  PwaImport? get preview => _preview;
-  ImportedData? get data => _preview?.data;
+  /// Fichier lu et validé, en attente de confirmation.
+  ImportFile? get preview => _preview;
+
+  /// Ce qui sera écrit, compté.
+  ImportSummary? get summary => _preview?.summary;
   List<ImportIssue> get issues => _preview?.issues ?? const [];
 
   /// L'app a déjà des données : « Importer » demande confirmation (INV-1).
@@ -67,9 +80,11 @@ class PwaImportViewModel extends ChangeNotifier {
         _error = null;
         _imported = false;
         _result = null;
-        switch (_importRepository.readPwaExport(json)) {
-          case Error(error: final PwaImportException e) when e.failure == PwaImportFailure.notPwaExport:
-            return _fail(PwaImportError.notPwaExport, e);
+        switch (_importRepository.readFile(json)) {
+          case Error(error: BackupException(failure: BackupFailure.notFluideFile) && final error):
+            return _fail(PwaImportError.notFluideFile, error);
+          case Error(error: BackupException(failure: BackupFailure.newerSchema) && final error):
+            return _fail(PwaImportError.newerBackup, error);
           case Error(:final error):
             return _fail(PwaImportError.unreadableFile, error);
           case Ok(:final value):
@@ -87,9 +102,9 @@ class PwaImportViewModel extends ChangeNotifier {
   }
 
   Future<Result<void>> _confirmImport() async {
-    final data = _preview?.data;
-    if (data == null) return const Result.ok(null);
-    final written = await _importRepository.replaceAll(data);
+    final file = _preview;
+    if (file == null) return const Result.ok(null);
+    final written = await _importRepository.replaceWith(file);
     if (written case Error(:final error)) return _fail(PwaImportError.writeFailed, error);
     _imported = true;
     _hasExistingData = true;
@@ -111,8 +126,10 @@ class PwaImportViewModel extends ChangeNotifier {
 
   Result<void> _fail(PwaImportError error, Object cause) {
     _error = error;
-    // Seul un fichier illisible efface l'aperçu ; un sélecteur ou une écriture en échec garde l'aperçu valide.
-    if (error == PwaImportError.unreadableFile || error == PwaImportError.notPwaExport) _preview = null;
+    // Seul un fichier refusé efface l'aperçu ; un sélecteur ou une écriture en échec garde l'aperçu valide.
+    if (error case PwaImportError.unreadableFile || PwaImportError.notFluideFile || PwaImportError.newerBackup) {
+      _preview = null;
+    }
     notifyListeners();
     return Result.error(cause);
   }

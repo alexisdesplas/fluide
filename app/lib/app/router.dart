@@ -5,6 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../data/repositories/import_repository.dart';
 import '../data/repositories/program_repository.dart';
+import '../data/services/file_sharer.dart';
+import '../ui/data/data_screen.dart';
+import '../ui/data/data_view_model.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
@@ -30,6 +33,17 @@ GoRouter createRouter({String initialLocation = Routes.home}) => GoRouter(
           restAlarm: context.read<RestAlarm>(),
         ),
         child: Consumer<HomeViewModel>(builder: (context, vm, _) => HomeScreen(viewModel: vm)),
+      ),
+    ),
+    GoRoute(
+      path: Routes.data,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (context) => DataViewModel(
+          importRepository: context.read<ImportRepository>(),
+          fileSharer: context.read<FileSharer>(),
+          workoutRepository: context.read<WorkoutRepository>(),
+        ),
+        child: Consumer<DataViewModel>(builder: (context, vm, _) => DataScreen(viewModel: vm)),
       ),
     ),
     GoRoute(

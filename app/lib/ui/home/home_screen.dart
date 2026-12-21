@@ -1,4 +1,4 @@
-// Accueil : séances types du programme en cours, ou état vide « Importer depuis la PWA ».
+// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » en barre.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +13,8 @@ class HomeScreen extends StatelessWidget {
   final HomeViewModel viewModel;
 
   void _import(BuildContext context) => context.push(Routes.pwaImportAndPick);
+
+  void _openData(BuildContext context) => context.push(Routes.data);
 
   Future<void> _launch(BuildContext context, String templateId) async {
     await viewModel.launch.execute(templateId);
@@ -43,7 +45,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Text(Fr.homeEmptyBody, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 24),
-              FilledButton(onPressed: () => _import(context), child: const Text(Fr.importFromPwa)),
+              FilledButton(onPressed: () => _import(context), child: const Text(Fr.importMyData)),
             ],
           );
         } else {
@@ -75,13 +77,13 @@ class HomeScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text(Fr.homeTitle),
             actions: [
-              // Pas d'import pendant une séance : il remplacerait tout, séance en cours comprise.
-              if (program != null && viewModel.activeWorkout == null)
-                IconButton(
-                  tooltip: Fr.importFromPwa,
-                  icon: const Icon(Icons.file_download_outlined),
-                  onPressed: () => _import(context),
-                ),
+              // Toujours là, même app vide, lecture en échec ou séance en cours : l'export peut encore sauver les
+              // données. L'import, lui, est fermé pendant une séance, dans Mes données (il remplacerait tout).
+              IconButton(
+                tooltip: Fr.myData,
+                icon: const Icon(Icons.import_export),
+                onPressed: () => _openData(context),
+              ),
             ],
           ),
           body: SafeArea(child: body),

@@ -259,7 +259,14 @@ void main() {
     await tester.tap(find.byTooltip(Fr.workoutClose));
     await tester.pumpAndSettle();
     expect(find.text(Fr.workoutInProgress), findsOneWidget);
-    expect(find.byTooltip(Fr.importFromPwa), findsNothing, reason: 'an import would delete the running Séance');
+    // Mes données reste ouvert pour exporter, mais l'import y est fermé : il effacerait la séance en cours.
+    await tester.tap(find.byTooltip(Fr.myData));
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.exportData), findsOneWidget);
+    expect(find.text(Fr.importDuringWorkout), findsOneWidget);
+    expect(find.text(Fr.importFile), findsNothing, reason: 'an import would delete the running Séance');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text(Fr.resume));
     await tester.pumpAndSettle();
     expectOnWorkoutRoute();
