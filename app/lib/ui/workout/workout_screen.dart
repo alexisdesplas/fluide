@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/routes.dart';
 import '../../data/models/workout.dart';
 import '../../l10n/fr.dart';
+import '../../utils/result.dart';
 import '../core/formatters.dart';
+import 'replace_sheet.dart';
 import 'workout_view_model.dart';
 import 'workout_widgets.dart';
 
@@ -137,6 +139,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         const SizedBox(height: 4),
         Text(entry.name, style: theme.textTheme.headlineSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
         Text(Fr.plannedReps(formatEntryPrescription(entry)), style: theme.textTheme.bodyMedium),
+        if (vm.canReplace) ...[const SizedBox(height: 8), _actions(entry)],
         const SizedBox(height: 24),
         ValueStepper(
           label: Fr.load,
@@ -172,6 +175,56 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         ..._endButtons(),
       ],
     );
+  }
+
+  // ——— Remplacer et favori (E02-REQ-13 à 20) : rangée d'actions sous le nom (maquette 392:27672)
+
+  Widget _actions(WorkoutEntry entry) => Row(
+    children: [
+      OutlinedButton.icon(
+        key: const ValueKey('replace'),
+        onPressed: vm.loadReplacements.running || vm.replace.running ? null : _openReplace,
+        icon: const Icon(Icons.swap_horiz),
+        label: const Text(Fr.replaceExercise),
+      ),
+      const SizedBox(width: 8),
+      IconButton.outlined(
+        key: const ValueKey('favorite'),
+        tooltip: entry.isFavorite ? Fr.removeFavorite : Fr.addFavorite,
+        isSelected: entry.isFavorite,
+        icon: const Icon(Icons.star_border),
+        selectedIcon: const Icon(Icons.star),
+        onPressed: vm.toggleFavorite.running ? null : _toggleFavorite,
+      ),
+    ],
+  );
+
+  Future<void> _openReplace() async {
+    await vm.loadReplacements.execute();
+    if (!mounted) return;
+    final choices = switch (vm.loadReplacements.result) {
+      Ok(:final value?) => value,
+      _ => null,
+    };
+    if (choices == null) return;
+    final choice = await showReplaceSheet(context, choices);
+    if (choice == null || !mounted) return;
+    await vm.replace.execute(choice);
+    _showConfirmation();
+  }
+
+  Future<void> _toggleFavorite() async {
+    await vm.toggleFavorite.execute();
+    _showConfirmation();
+  }
+
+  void _showConfirmation() {
+    final text = vm.confirmation;
+    if (text == null || !mounted) return;
+    vm.clearConfirmation();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   // ——— Format chronométré : mené plus tard (E07)

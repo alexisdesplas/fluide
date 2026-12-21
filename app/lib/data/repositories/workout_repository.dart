@@ -10,11 +10,24 @@ import 'package:uuid/uuid.dart';
 import '../../utils/clock.dart';
 import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
+import '../catalogue/replacements.dart';
 import '../database/app_database.dart';
 import '../models/workout.dart';
 
 /// Ce qui empêche une action de séance, hors panne d'écriture.
-enum WorkoutFailure { alreadyRunning, templateNotFound, emptyTemplate, noActiveWorkout, setNotFound }
+enum WorkoutFailure {
+  alreadyRunning,
+  templateNotFound,
+  emptyTemplate,
+  noActiveWorkout,
+  setNotFound,
+
+  /// Circuit ou format chronométré : il ne se remplace pas (E07).
+  notReplaceable,
+
+  /// Exercice absent du catalogue.
+  exerciseNotFound,
+}
 
 class WorkoutException implements Exception {
   const WorkoutException(this.failure);
@@ -115,6 +128,7 @@ class WorkoutRepository {
                 everySeconds: Value(item.everySeconds),
                 offSeconds: Value(item.offSeconds),
                 timeSeconds: Value(item.timeSeconds),
+                templateItemId: Value(item.id),
               ),
             );
       }
@@ -229,6 +243,12 @@ class WorkoutRepository {
         pulleyRatio: setting?.pulleyRatio,
         stack: from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null,
         photoAssets: exercise?.photoAssets ?? const [],
+        muscle: exercise?.muscle,
+        templateItemId: e.templateItemId,
+        swappedFromExerciseId: e.swappedFromExerciseId,
+        swapReason: e.swapReason,
+        isKeptInTemplate: e.isKeptInTemplate ?? false,
+        isFavorite: setting?.preference == Preference.favorite,
         sets: [
           for (final s in sets)
             if (s.entryId == e.id)
@@ -365,6 +385,253 @@ class WorkoutRepository {
     await _updateActive(const ActiveWorkoutsCompanion(restEndsAt: Value(null), restSeconds: Value(null)));
   });
 
+  // ——— Remplacer (story 2.2 : E02-REQ-13 à 20, INV-2, INV-9)
+
+  Future<(SessionEntry, List<WorkoutEntry>)> _requireEntry(String entryId) async {
+    final active = await _requireActive();
+    final row = await (_db.select(
+      _db.sessionEntries,
+    )..where((e) => e.id.equals(entryId) & e.sessionId.equals(active.sessionId))).getSingleOrNull();
+    if (row == null) throw const WorkoutException(WorkoutFailure.setNotFound);
+    return (row, await _readEntries(active.sessionId));
+  }
+
+  /// La dernière fois que chacun de [exerciseIds] a été fait en séries, dans une séance terminée :
+  /// date, séries notées ce jour-là, charge de la dernière série.
+  Future<Map<String, LastPerformance>> _lastPerformances(Iterable<String> exerciseIds) async {
+    final ids = exerciseIds.toSet();
+    if (ids.isEmpty) return const {};
+    final rows =
+        await (_db.select(_db.workoutSets).join([
+                innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
+                innerJoin(_db.sessions, _db.sessions.id.equalsExp(_db.sessionEntries.sessionId)),
+              ])
+              ..where(
+                _db.sessions.endedAt.isNotNull() &
+                    _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
+                    _db.sessionEntries.exerciseId.isIn(ids),
+              )
+              ..orderBy([
+                OrderingTerm(expression: _db.sessions.startedAt),
+                OrderingTerm(expression: _db.sessionEntries.position),
+                OrderingTerm(expression: _db.workoutSets.position),
+              ]))
+            .get();
+    final latest = <String, (String sessionId, int startedAt, int sets, double weightKg)>{};
+    for (final row in rows) {
+      final set = row.readTable(_db.workoutSets);
+      final entry = row.readTable(_db.sessionEntries);
+      final session = row.readTable(_db.sessions);
+      final id = entry.exerciseId!;
+      final known = latest[id];
+      final sameSession = known != null && known.$1 == session.id;
+      // Lignes rangées dans l'ordre : chaque série remplace la précédente comme dernière série.
+      latest[id] = (session.id, session.startedAt, sameSession ? known.$3 + 1 : 1, set.weightKg);
+    }
+    return {
+      for (final MapEntry(:key, :value) in latest.entries)
+        key: LastPerformance(date: DateTime.fromMillisecondsSinceEpoch(value.$2), sets: value.$3, weightKg: value.$4),
+    };
+  }
+
+  /// Ce que la feuille Remplacer propose pour l'exercice [entryId] de la séance en cours : même mouvement avec un
+  /// autre matériel, puis les autres exercices du muscle, favoris d'abord (le moins récemment fait en tête),
+  /// sans l'exercice en cours ni ceux marqués douleur. Tout vient du catalogue et de la base (INV-5).
+  Future<Result<ReplacementChoices>> replacements(String entryId) => _guard(() async {
+    final (row, entries) = await _requireEntry(entryId);
+    final entry = entries.firstWhere((e) => e.id == entryId);
+    final exerciseId = row.exerciseId;
+    if (exerciseId == null || entry.isTimed) throw const WorkoutException(WorkoutFailure.notReplaceable);
+    final settings = await _db.select(_db.exerciseSettings).get();
+    final favorites = {
+      for (final s in settings)
+        if (s.preference == Preference.favorite) s.exerciseId,
+    };
+    final pain = {
+      for (final s in settings)
+        if (s.preference == Preference.pain) s.exerciseId,
+    };
+    final disliked = {
+      for (final s in settings)
+        if (s.preference == Preference.dislike) s.exerciseId,
+    };
+    final muscle = _catalogue.byId(exerciseId)?.muscle;
+    final last = await _lastPerformances([
+      for (final e in _catalogue.exercises)
+        if (e.muscle == muscle) e.id,
+    ]);
+    final lists = replacementsFor(
+      _catalogue,
+      exerciseId,
+      favorites: favorites,
+      history: {for (final MapEntry(:key, :value) in last.entries) key: value.date},
+      excluded: pain,
+      disliked: disliked,
+    );
+    final equipmentSetting = {for (final s in settings) s.exerciseId: s.equipment};
+    Replacement toReplacement(CatalogueExercise e) => Replacement(
+      exerciseId: e.id,
+      name: e.name,
+      equipment: equipmentSetting[e.id] ?? e.equipment,
+      isFavorite: favorites.contains(e.id),
+      photoAssets: e.photoAssets,
+      last: last[e.id],
+    );
+    final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(row.sessionId))).getSingle();
+    final originId = row.swappedFromExerciseId ?? exerciseId;
+    return ReplacementChoices(
+      entryId: entryId,
+      exerciseName: entry.name,
+      originExerciseId: originId,
+      originName: _catalogue.byId(originId)?.name ?? originId,
+      templateName: session.name,
+      muscle: muscle,
+      sameMovement: [for (final e in lists.sameMovement) toReplacement(e)],
+      sameMuscle: [for (final e in lists.sameMuscle) toReplacement(e)],
+    );
+  });
+
+  /// Remplace l'exercice [entryId] par [exerciseId] pour la raison [reason], en une transaction.
+  /// Seule la Séance change (AD-7) ; « je préfère celui-ci » marque l'entrée à garder, la séance type ne change qu'à
+  /// la fin de la séance (INV-9). Sans série notée, l'entrée prend le nouvel exercice ; avec des séries, elles restent
+  /// sur l'exercice d'origine et une nouvelle entrée juste après reprend les séries restantes, au moins une
+  /// (E02-REQ-18). Revenir à l'exercice de la séance type efface le remplacement. Renvoie l'entrée à faire.
+  Future<Result<String>> replaceExercise(String entryId, String exerciseId, SwapReason reason) => _guard(
+    () => _db.transaction(() async {
+      final (row, entries) = await _requireEntry(entryId);
+      final entry = entries.firstWhere((e) => e.id == entryId);
+      final from = row.exerciseId;
+      if (from == null || entry.isTimed) throw const WorkoutException(WorkoutFailure.notReplaceable);
+      final target = _catalogue.byId(exerciseId);
+      if (target == null) throw const WorkoutException(WorkoutFailure.exerciseNotFound);
+      if (exerciseId == from) return entryId;
+
+      final origin = row.swappedFromExerciseId ?? from;
+      final backToOrigin = exerciseId == origin;
+      // Charge prévue : de retour à l'exercice de la séance type, sa charge de référence, comme au lancement ;
+      // sinon la dernière notée du remplaçant dans une séance terminée ; jamais fait, la charge en cours convertie
+      // pour son matériel (port de `swapExercise`, js/store.js).
+      final item = !backToOrigin || row.templateItemId == null
+          ? null
+          : await (_db.select(_db.templateItems)..where((i) => i.id.equals(row.templateItemId!))).getSingleOrNull();
+      final double? plannedWeight;
+      if (item?.exerciseId == exerciseId) {
+        plannedWeight = item!.referenceWeightKg;
+      } else if ((await _lastPerformances([exerciseId]))[exerciseId] case final last?) {
+        plannedWeight = last.weightKg;
+      } else if (backToOrigin) {
+        plannedWeight = null;
+      } else {
+        plannedWeight = await _freshWeight(entry, target);
+      }
+      final swap = SessionEntriesCompanion(
+        exerciseId: Value(exerciseId),
+        equipmentOverride: const Value(null),
+        swappedFromExerciseId: Value(backToOrigin ? null : origin),
+        swapReason: Value(backToOrigin ? null : reason),
+        isKeptInTemplate: Value(!backToOrigin && reason == SwapReason.preferred),
+        plannedWeightKg: Value(plannedWeight),
+      );
+
+      // « Je préfère » l'exercice de la séance type : plus aucun remplaçant de cet élément n'est gardé.
+      if (backToOrigin && reason == SwapReason.preferred && row.templateItemId != null) {
+        await (_db.update(_db.sessionEntries)
+              ..where((e) => e.sessionId.equals(row.sessionId) & e.templateItemId.equals(row.templateItemId!)))
+            .write(const SessionEntriesCompanion(isKeptInTemplate: Value(false)));
+      }
+
+      String toDo = entryId;
+      if (entry.sets.isEmpty) {
+        await (_db.update(_db.sessionEntries)..where((e) => e.id.equals(entryId))).write(swap);
+      } else {
+        // Les séries faites restent sur l'exercice d'origine ; le remplaçant suit avec les séries restantes.
+        final done = entry.sets.length;
+        await (_db.update(
+          _db.sessionEntries,
+        )..where((e) => e.id.equals(entryId))).write(SessionEntriesCompanion(plannedSets: Value(done)));
+        for (final later in entries.where((e) => e.position > row.position).toList().reversed) {
+          await (_db.update(
+            _db.sessionEntries,
+          )..where((e) => e.id.equals(later.id))).write(SessionEntriesCompanion(position: Value(later.position + 1)));
+        }
+        toDo = _uuid.v4();
+        final left = entry.targetSets - done;
+        await _db
+            .into(_db.sessionEntries)
+            .insert(
+              row
+                  .copyWith(
+                    id: toDo,
+                    position: row.position + 1,
+                    plannedSets: Value(left < 1 ? 1 : left),
+                    format: ExerciseFormat.series,
+                  )
+                  .toCompanion(false)
+                  .copyWith(
+                    exerciseId: swap.exerciseId,
+                    equipmentOverride: swap.equipmentOverride,
+                    swappedFromExerciseId: swap.swappedFromExerciseId,
+                    swapReason: swap.swapReason,
+                    isKeptInTemplate: swap.isKeptInTemplate,
+                    plannedWeightKg: swap.plannedWeightKg,
+                  ),
+            );
+      }
+      await _updateActive(ActiveWorkoutsCompanion(currentEntryId: Value(toDo)));
+      await _commitPoint('replaceExercise');
+      return toDo;
+    }),
+  );
+
+  /// Muscles dont un kettlebell jamais fait part de 16 kg (12 kg sinon), comme `BIG` dans la PWA.
+  static const _bigMuscles = {Muscle.chest, Muscle.back, Muscle.quads, Muscle.hamstrings, Muscle.glutes};
+
+  /// Charge proposée pour un remplaçant jamais fait : au poids du corps rien, en kettlebell un poids courant,
+  /// sinon la charge en cours (dernière série, sinon prévue) convertie pour le matériel du remplaçant ; null sans charge.
+  Future<double?> _freshWeight(WorkoutEntry entry, CatalogueExercise target) async {
+    final setting = await (_db.select(
+      _db.exerciseSettings,
+    )..where((s) => s.exerciseId.equals(target.id))).getSingleOrNull();
+    final equipment = setting?.equipment ?? target.equipment;
+    if (equipment == Equipment.bodyweight) return 0;
+    if (equipment == Equipment.kettlebell) return _bigMuscles.contains(target.muscle) ? 16 : 12;
+    final current = entry.lastSet?.weightKg ?? entry.plannedWeightKg;
+    if (current == null) return null;
+    final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
+    return convertWeight(
+      entry.equipment,
+      equipment,
+      current,
+      stack: from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null,
+    );
+  }
+
+  /// Pose ou retire le favori de l'exercice [entryId], en une transaction. Le favori est une préférence, écrite
+  /// tout de suite (E02-REQ-20). Sur un remplaçant, il vaut accord : l'entrée est gardée dans la séance type à la fin
+  /// de la séance (E02-REQ-19, INV-9) ; retiré, elle ne l'est plus que si la raison était « je préfère celui-ci ».
+  Future<Result<void>> setFavorite(String entryId, bool favorite) => _guard(
+    () => _db.transaction(() async {
+      final (row, _) = await _requireEntry(entryId);
+      final exerciseId = row.exerciseId;
+      if (exerciseId == null) throw const WorkoutException(WorkoutFailure.notReplaceable);
+      final preference = favorite ? Preference.favorite : Preference.neutral;
+      final changed = await (_db.update(
+        _db.exerciseSettings,
+      )..where((s) => s.exerciseId.equals(exerciseId))).write(ExerciseSettingsCompanion(preference: Value(preference)));
+      if (changed == 0) {
+        await _db
+            .into(_db.exerciseSettings)
+            .insert(ExerciseSettingsCompanion.insert(exerciseId: exerciseId, preference: Value(preference)));
+      }
+      if (row.swappedFromExerciseId != null) {
+        await (_db.update(_db.sessionEntries)..where((e) => e.id.equals(entryId))).write(
+          SessionEntriesCompanion(isKeptInTemplate: Value(favorite || row.swapReason == SwapReason.preferred)),
+        );
+      }
+      await _commitPoint('setFavorite');
+    }),
+  );
+
   // ——— Fin (AD-8)
 
   /// Termine la Séance en une transaction : date de fin, plus en cours, et dernière charge notée de chaque exercice
@@ -379,6 +646,21 @@ class WorkoutRepository {
       await (_db.delete(_db.activeWorkouts)..where((a) => a.id.equals(_activeId))).go();
       final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(active.sessionId))).getSingle();
       final entries = await _readEntries(session.id);
+      // Remplaçants gardés (INV-9) : l'élément de la séance type prend l'exercice, avec sa dernière charge notée,
+      // sinon sa charge prévue ; séries, reps, repos et format ne changent pas (E02-REQ-17.2).
+      // Dans l'ordre de la séance : le dernier remplaçant gardé d'un élément l'emporte.
+      for (final e in entries) {
+        final itemId = e.templateItemId, exerciseId = e.exerciseId;
+        if (!e.isKeptInTemplate || itemId == null || exerciseId == null) continue;
+        final last = e.lastSet;
+        await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId))).write(
+          TemplateItemsCompanion(
+            exerciseId: Value(exerciseId),
+            referenceWeightKg: Value(last?.weightKg ?? e.plannedWeightKg),
+            referenceRpe: Value(last?.rpe),
+          ),
+        );
+      }
       final lastByExercise = <String, NotedSet>{};
       for (final e in entries) {
         if (e.exerciseId != null && !e.isTimed && e.lastSet != null) lastByExercise[e.exerciseId!] = e.lastSet!;

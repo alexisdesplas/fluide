@@ -52,6 +52,17 @@ class SetDraft {
 /// RPE proposés en puces.
 const rpeChoices = [6, 7, 8, 9, 10];
 
+/// Choix fait dans la feuille Remplacer : l'exercice, puis la raison (E02-REQ-15).
+class ReplaceChoice {
+  const ReplaceChoice({required this.exerciseId, required this.name, required this.reason, required this.originName});
+  final String exerciseId;
+  final String name;
+  final SwapReason reason;
+
+  /// L'exercice de la séance type, que « je préfère celui-ci » remplace.
+  final String originName;
+}
+
 class WorkoutViewModel extends ChangeNotifier {
   WorkoutViewModel({
     required WorkoutRepository workoutRepository,
@@ -71,6 +82,9 @@ class WorkoutViewModel extends ChangeNotifier {
     removeCorrectedSet = Command0(_removeCorrectedSet)..addListener(notifyListeners);
     finish = Command0(_finish)..addListener(notifyListeners);
     abandon = Command0(_abandon)..addListener(notifyListeners);
+    loadReplacements = Command0(_loadReplacements)..addListener(notifyListeners);
+    replace = Command1(_replace)..addListener(notifyListeners);
+    toggleFavorite = Command0(_toggleFavorite)..addListener(notifyListeners);
     _subscription = _repository.watchActive().listen(_onWorkout);
   }
 
@@ -92,6 +106,7 @@ class WorkoutViewModel extends ChangeNotifier {
   CurrentWorkout? _workout;
   FinishedWorkout? _summary;
   String? _message;
+  String? _confirmation;
 
   String? _draftKey;
   SetDraft? _draft;
@@ -112,6 +127,13 @@ class WorkoutViewModel extends ChangeNotifier {
   late final Command0<void> finish;
   late final Command0<void> abandon;
 
+  /// Ouvre la feuille Remplacer : ses propositions pour l'exercice à faire (Ok(null) pendant le verrou de 700 ms).
+  late final Command0<ReplacementChoices?> loadReplacements;
+  late final Command1<void, ReplaceChoice> replace;
+
+  /// Étoile : pose ou retire le favori de l'exercice à faire.
+  late final Command0<void> toggleFavorite;
+
   CurrentWorkout? get workout => _workout;
   FinishedWorkout? get summary => _summary;
 
@@ -122,6 +144,11 @@ class WorkoutViewModel extends ChangeNotifier {
     _message = null;
     notifyListeners();
   }
+
+  /// Ce qu'un remplacement ou un favori vient de faire, à montrer une fois (SnackBar) ; null sinon.
+  String? get confirmation => _confirmation;
+
+  void clearConfirmation() => _confirmation = null;
 
   WorkoutMode get mode {
     if (_summary != null) return WorkoutMode.summary;
@@ -160,7 +187,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (e == null || e.isTimed) return null;
     final last = e.lastSet;
     // La correction de la dernière série change aussi la proposition.
-    final key = '${e.id}:${e.sets.length}:${last?.weightKg}:${last?.reps}';
+    final key = '${e.id}:${e.exerciseId}:${e.plannedWeightKg}:${e.sets.length}:${last?.weightKg}:${last?.reps}';
     if (key != _draftKey || _draft == null) {
       _draftKey = key;
       final planned = e.plannedWeightKg;
@@ -341,6 +368,70 @@ class WorkoutViewModel extends ChangeNotifier {
     return next;
   }
 
+  // ——— Remplacer et favori (E02-REQ-13 à 20)
+
+  /// Remplacer et l'étoile se montrent sur la série à faire d'un exercice en séries pas encore terminé.
+  bool get canReplace {
+    final e = entry;
+    return mode == WorkoutMode.toDo && e != null && e.exerciseId != null && !e.isTimed && !e.isComplete;
+  }
+
+  Future<Result<ReplacementChoices?>> _loadReplacements() async {
+    final e = entry;
+    if (_locked || e == null || !canReplace) return const Result.ok(null);
+    final result = await _repository.replacements(e.id);
+    switch (result) {
+      case Ok(:final value):
+        _message = null;
+        return Result.ok(value);
+      case Error(:final error):
+        _message = Fr.replacementsError;
+        return Result.error(error);
+    }
+  }
+
+  Future<Result<void>> _replace(ReplaceChoice choice) async {
+    final e = entry, w = _workout;
+    if (_locked || e == null || w == null) return const Result.ok(null);
+    final result = await _repository.replaceExercise(e.id, choice.exerciseId, choice.reason);
+    switch (result) {
+      case Ok():
+        _lock();
+        _message = null;
+        final backToOrigin = choice.exerciseId == e.swappedFromExerciseId;
+        _confirmation = backToOrigin
+            ? Fr.replacedBack(choice.name)
+            : switch (choice.reason) {
+                SwapReason.machineTaken => Fr.replacedForSession(choice.name),
+                SwapReason.preferred => Fr.replacedInTemplate(choice.name, choice.originName, w.name),
+              };
+        return const Result.ok(null);
+      case Error(:final error):
+        _message = Fr.replaceError;
+        return Result.error(error);
+    }
+  }
+
+  Future<Result<void>> _toggleFavorite() async {
+    final e = entry, w = _workout;
+    if (_locked || e == null || w == null || e.exerciseId == null) return const Result.ok(null);
+    final favorite = !e.isFavorite;
+    final result = await _repository.setFavorite(e.id, favorite);
+    switch (result) {
+      case Ok():
+        _message = null;
+        _confirmation = favorite
+            ? (e.isReplacement ? Fr.favoriteKept(e.name, w.name) : Fr.favoriteOn(e.name))
+            : (e.isReplacement && e.swapReason != SwapReason.preferred
+                  ? Fr.favoriteOffNotKept(e.name, w.name)
+                  : Fr.favoriteOff(e.name));
+        return const Result.ok(null);
+      case Error(:final error):
+        _message = Fr.saveError;
+        return Result.error(error);
+    }
+  }
+
   // ——— Corriger une série (E02-REQ-08)
 
   NotedSet? get correctingSet {
@@ -467,6 +558,9 @@ class WorkoutViewModel extends ChangeNotifier {
       removeCorrectedSet,
       finish,
       abandon,
+      loadReplacements,
+      replace,
+      toggleFavorite,
     ]) {
       c.removeListener(notifyListeners);
     }

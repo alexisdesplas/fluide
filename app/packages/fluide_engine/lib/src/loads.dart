@@ -67,3 +67,14 @@ double previousWeight(Equipment equipment, double kg, {StackSetting? stack}) {
   }
   return kg;
 }
+
+/// Charge d'un exercice passé d'un matériel à un autre (port de `convertWeight`, js/store.js) : les haltères se
+/// comptent à l'unité, donc la moitié de la barre, et inversement ; sinon la même charge. Calée sur le matériel visé.
+double convertWeight(Equipment from, Equipment to, double kg, {StackSetting? stack}) {
+  final converted = to == Equipment.dumbbell && from != Equipment.dumbbell
+      ? kg / 2
+      : from == Equipment.dumbbell && to != Equipment.dumbbell
+      ? kg * 2
+      : kg;
+  return nearestWeight(to, converted, stack: stack);
+}

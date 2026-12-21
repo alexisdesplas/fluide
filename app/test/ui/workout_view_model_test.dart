@@ -1,5 +1,5 @@
 // ViewModel de séance : charge proposée et pas du matériel, bip programmé, ±15 s, Passer, enchaînement,
-// double tap, correction, fin et abandon.
+// double tap, correction, fin et abandon ; remplacer et favori (story 2.2).
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -358,6 +358,133 @@ void main() {
     expect(reopened.restOver, isTrue);
     expect(reopened.entry!.exerciseId, bench);
     expect(reopened.setNumber, 3);
+  });
+
+  group('story 2.2 replace and favorite', () {
+    const dumbbellBench = 'developpe-couche-avec-halteres';
+    ReplaceChoice choice(String id, String name, SwapReason reason) =>
+        ReplaceChoice(exerciseId: id, name: name, reason: reason, originName: 'Développé couché avec barre');
+
+    test('Remplacer shows on the set to do of an unfinished exercise in sets, not during the rest', () async {
+      final vm = await open(template: fullBodyId);
+      expect(vm.canReplace, isTrue);
+      await note(vm);
+      expect(vm.mode, WorkoutMode.rest);
+      expect(vm.canReplace, isFalse);
+      await skip(vm);
+      expect(vm.canReplace, isTrue);
+      await vm.goToEntry.execute(1);
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.timed);
+      expect(vm.canReplace, isFalse);
+    });
+
+    test('the sheet loads the choices of the exercise to do', () async {
+      final vm = await open();
+      await vm.loadReplacements.execute();
+      final choices = (vm.loadReplacements.result! as Ok<ReplacementChoices?>).value!;
+      expect(choices.entryId, vm.entry!.id);
+      expect(choices.sameMovement.first.exerciseId, dumbbellBench);
+      expect(choices.templateName, 'Haut');
+    });
+
+    test('E02-REQ-07 Remplacer and the star are ignored for 700 ms after « Lancer la série »', () async {
+      final vm = await open();
+      await note(vm);
+      await vm.startSet.execute();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.toDo);
+      await vm.loadReplacements.execute();
+      expect((vm.loadReplacements.result! as Ok<ReplacementChoices?>).value, isNull);
+      await vm.toggleFavorite.execute();
+      await pumpEventQueue();
+      expect(vm.entry!.isFavorite, isFalse);
+      expect(vm.confirmation, isNull);
+      clock.advance(const Duration(seconds: 1));
+      await vm.loadReplacements.execute();
+      expect((vm.loadReplacements.result! as Ok<ReplacementChoices?>).value, isNotNull);
+    });
+
+    test('machine taken: the replacement is the exercise to do, with its own draft and a confirmation', () async {
+      final vm = await open();
+      vm.heavier();
+      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.machineTaken));
+      await pumpEventQueue();
+      expect(vm.confirmation, Fr.replacedForSession('Développé couché avec haltères'));
+      expect(vm.entry!.exerciseId, dumbbellBench);
+      expect(vm.draft!.weightKg, 30, reason: 'never done: 60 kg at the bar, half per dumbbell');
+      expect(vm.draft!.reps, 10);
+      expect(vm.setNumber, 1);
+      vm.clearConfirmation();
+      expect(vm.confirmation, isNull);
+      expect(vm.message, isNull);
+    });
+
+    test('« je préfère », then back to the original: the confirmations say so', () async {
+      final vm = await open();
+      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.preferred));
+      await pumpEventQueue();
+      expect(
+        vm.confirmation,
+        Fr.replacedInTemplate('Développé couché avec haltères', 'Développé couché avec barre', 'Haut'),
+      );
+      expect(vm.entry!.isKeptInTemplate, isTrue);
+      clock.advance(const Duration(seconds: 1));
+      await vm.replace.execute(choice(bench, 'Développé couché avec barre', SwapReason.machineTaken));
+      await pumpEventQueue();
+      expect(vm.confirmation, Fr.replacedBack('Développé couché avec barre'));
+      expect(vm.entry!.exerciseId, bench);
+      expect(vm.draft!.weightKg, 60);
+    });
+
+    test('sets already noted: the replacement comes next with the sets left', () async {
+      final vm = await open();
+      await note(vm);
+      await skip(vm);
+      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.machineTaken));
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, dumbbellBench);
+      expect(vm.entry!.targetSets, 2);
+      expect(vm.setNumber, 1);
+      expect(vm.workout!.entries.first.sets, hasLength(1));
+    });
+
+    test('a cut write keeps the original exercise, with a message', () async {
+      final vm = await open();
+      repository.beforeCommit = (op) async {
+        if (op == 'replaceExercise') throw StateError('disque plein');
+      };
+      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.preferred));
+      await pumpEventQueue();
+      expect(vm.replace.error, isTrue);
+      expect(vm.message, Fr.replaceError);
+      expect(vm.confirmation, isNull);
+      expect(vm.entry!.exerciseId, bench);
+    });
+
+    test('the star: favorite on a program exercise, kept on a replacement, and taken back', () async {
+      final vm = await open();
+      await vm.toggleFavorite.execute();
+      await pumpEventQueue();
+      expect(vm.confirmation, Fr.favoriteOn('Développé couché avec barre'));
+      expect((vm.entry!.isFavorite, vm.entry!.isKeptInTemplate), (true, false));
+      await vm.toggleFavorite.execute();
+      await pumpEventQueue();
+      expect(vm.confirmation, Fr.favoriteOff('Développé couché avec barre'));
+      expect(vm.entry!.isFavorite, isFalse);
+
+      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.machineTaken));
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await vm.toggleFavorite.execute();
+      await pumpEventQueue();
+      expect(vm.confirmation, Fr.favoriteKept('Développé couché avec haltères', 'Haut'));
+      expect((vm.entry!.isFavorite, vm.entry!.isKeptInTemplate), (true, true));
+      await vm.toggleFavorite.execute();
+      await pumpEventQueue();
+      expect(vm.confirmation, Fr.favoriteOffNotKept('Développé couché avec haltères', 'Haut'));
+      expect((vm.entry!.isFavorite, vm.entry!.isKeptInTemplate), (false, false));
+    });
   });
 
   group('home', () {

@@ -26,13 +26,17 @@ const fullBodyId = 't-full';
 /// Séance type sans exercice.
 const emptyId = 't-vide';
 
-/// Le catalogue livré, avec en plus une photo pour le développé couché : les tests ne dépendent pas
-/// des photos téléchargées.
-Catalogue loadWorkoutCatalogue({String benchPhoto = 'Barbell_Bench_Press_-_Medium_Grip'}) {
+/// Le catalogue livré, avec en plus une photo pour le développé couché (et pour chaque exercice de [photos]) :
+/// les tests ne dépendent pas des photos téléchargées.
+Catalogue loadWorkoutCatalogue({
+  String benchPhoto = 'Barbell_Bench_Press_-_Medium_Grip',
+  Map<String, String> photos = const {},
+}) {
   final json = jsonDecode(File('assets/catalogue/exercises.json').readAsStringSync()) as Map<String, Object?>;
+  final all = {bench: benchPhoto, ...photos};
   final exercises = [
     for (final e in (json['exercises'] as List).cast<Map<String, Object?>>())
-      e['id'] == bench ? {...e, 'photo': benchPhoto} : ({...e}..remove('photo')),
+      all.containsKey(e['id']) ? {...e, 'photo': all[e['id']]} : ({...e}..remove('photo')),
   ];
   return Catalogue.fromJson(jsonEncode({...json, 'exercises': exercises}));
 }

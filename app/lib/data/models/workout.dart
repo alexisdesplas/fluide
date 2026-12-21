@@ -50,6 +50,12 @@ class WorkoutEntry {
     this.pulleyRatio,
     this.stack,
     this.photoAssets = const [],
+    this.muscle,
+    this.templateItemId,
+    this.swappedFromExerciseId,
+    this.swapReason,
+    this.isKeptInTemplate = false,
+    this.isFavorite = false,
   });
 
   final String id;
@@ -79,6 +85,25 @@ class WorkoutEntry {
 
   /// Séries notées, dans l'ordre.
   final List<NotedSet> sets;
+
+  /// Muscle de l'exercice dans le catalogue ; null pour un circuit ou un exercice inconnu.
+  final Muscle? muscle;
+
+  /// L'élément de séance type copié au lancement ; null pour une séance importée.
+  final String? templateItemId;
+
+  /// L'exercice de la séance type que celui-ci remplace ; null sans remplacement.
+  final String? swappedFromExerciseId;
+  final SwapReason? swapReason;
+
+  /// Le remplaçant prendra la place de l'exercice dans sa séance type à la fin de la séance (INV-9).
+  final bool isKeptInTemplate;
+
+  /// L'exercice est en favori (préférence de l'utilisateur).
+  final bool isFavorite;
+
+  /// Exercice pris à la place d'un autre pendant la séance.
+  bool get isReplacement => swappedFromExerciseId != null;
 
   /// Circuit ou format chronométré : copié dans la séance, mené avec les formats (E07).
   bool get isTimed => isCircuit || format != ExerciseFormat.series;
@@ -150,4 +175,75 @@ class FinishedWorkout {
 
   /// Exercices qui ont au moins une série notée.
   final List<WorkoutEntry> entries;
+}
+
+/// La dernière fois qu'un exercice a été fait, dans une séance terminée.
+class LastPerformance {
+  const LastPerformance({required this.date, required this.sets, required this.weightKg});
+
+  final DateTime date;
+
+  /// Séries notées ce jour-là.
+  final int sets;
+
+  /// Charge de la dernière série, en kg affichés.
+  final double weightKg;
+}
+
+/// Un exercice proposé par la feuille Remplacer.
+class Replacement {
+  const Replacement({
+    required this.exerciseId,
+    required this.name,
+    required this.equipment,
+    required this.isFavorite,
+    this.photoAssets = const [],
+    this.last,
+  });
+
+  final String exerciseId;
+  final String name;
+  final Equipment equipment;
+  final bool isFavorite;
+
+  /// Photos du mouvement dans les assets ; la feuille montre la première en vignette.
+  final List<String> photoAssets;
+
+  /// null : jamais fait.
+  final LastPerformance? last;
+}
+
+/// Ce que la feuille Remplacer propose pour un exercice de la séance (E02-REQ-13, 14).
+class ReplacementChoices {
+  const ReplacementChoices({
+    required this.entryId,
+    required this.exerciseName,
+    required this.originExerciseId,
+    required this.originName,
+    required this.templateName,
+    required this.sameMovement,
+    required this.sameMuscle,
+    this.muscle,
+  });
+
+  final String entryId;
+
+  /// L'exercice à remplacer.
+  final String exerciseName;
+
+  /// L'exercice de la séance type : celui qu'un « je préfère celui-ci » remplace.
+  final String originExerciseId;
+  final String originName;
+
+  /// Nom de la séance type.
+  final String templateName;
+  final Muscle? muscle;
+
+  /// Même mouvement, autre matériel : un exercice par matériel.
+  final List<Replacement> sameMovement;
+
+  /// Autres exercices du muscle, favoris d'abord.
+  final List<Replacement> sameMuscle;
+
+  bool get isEmpty => sameMovement.isEmpty && sameMuscle.isEmpty;
 }

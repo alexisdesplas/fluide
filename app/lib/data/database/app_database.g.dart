@@ -4965,6 +4965,44 @@ class $SessionEntriesTable extends SessionEntries
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _templateItemIdMeta = const VerificationMeta(
+    'templateItemId',
+  );
+  @override
+  late final GeneratedColumn<String> templateItemId = GeneratedColumn<String>(
+    'template_item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES template_items (id) ON DELETE SET NULL',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SwapReason?, String> swapReason =
+      GeneratedColumn<String>(
+        'swap_reason',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<SwapReason?>($SessionEntriesTable.$converterswapReasonn);
+  static const VerificationMeta _isKeptInTemplateMeta = const VerificationMeta(
+    'isKeptInTemplate',
+  );
+  @override
+  late final GeneratedColumn<bool> isKeptInTemplate = GeneratedColumn<bool>(
+    'is_kept_in_template',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_kept_in_template" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4988,6 +5026,9 @@ class $SessionEntriesTable extends SessionEntries
     everySeconds,
     offSeconds,
     timeSeconds,
+    templateItemId,
+    swapReason,
+    isKeptInTemplate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5139,6 +5180,24 @@ class $SessionEntriesTable extends SessionEntries
         ),
       );
     }
+    if (data.containsKey('template_item_id')) {
+      context.handle(
+        _templateItemIdMeta,
+        templateItemId.isAcceptableOrUnknown(
+          data['template_item_id']!,
+          _templateItemIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_kept_in_template')) {
+      context.handle(
+        _isKeptInTemplateMeta,
+        isKeptInTemplate.isAcceptableOrUnknown(
+          data['is_kept_in_template']!,
+          _isKeptInTemplateMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5237,6 +5296,20 @@ class $SessionEntriesTable extends SessionEntries
         DriftSqlType.int,
         data['${effectivePrefix}time_seconds'],
       ),
+      templateItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_item_id'],
+      ),
+      swapReason: $SessionEntriesTable.$converterswapReasonn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}swap_reason'],
+        ),
+      ),
+      isKeptInTemplate: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_kept_in_template'],
+      ),
     );
   }
 
@@ -5251,6 +5324,10 @@ class $SessionEntriesTable extends SessionEntries
       const EnumKeyConverter(Equipment.values);
   static TypeConverter<Equipment?, String?> $converterequipmentOverriden =
       NullAwareTypeConverter.wrap($converterequipmentOverride);
+  static TypeConverter<SwapReason, String> $converterswapReason =
+      const EnumKeyConverter(SwapReason.values);
+  static TypeConverter<SwapReason?, String?> $converterswapReasonn =
+      NullAwareTypeConverter.wrap($converterswapReason);
 }
 
 class SessionEntry extends DataClass implements Insertable<SessionEntry> {
@@ -5277,6 +5354,15 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
   final int? everySeconds;
   final int? offSeconds;
   final int? timeSeconds;
+  final String? templateItemId;
+
+  /// Raison du remplacement : « machine prise » ou « je préfère celui-ci » ; `null` sans remplacement.
+  final SwapReason? swapReason;
+
+  /// Le remplaçant prend la place de l'exercice dans sa séance type à la fin de la séance (INV-9).
+  /// Nullable pour que la reprise PWA, qui construit ses entrées sans cette colonne, n'ait pas à changer :
+  /// `null` se lit faux, et une insertion sans valeur prend le défaut.
+  final bool? isKeptInTemplate;
   const SessionEntry({
     required this.id,
     required this.sessionId,
@@ -5299,6 +5385,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     this.everySeconds,
     this.offSeconds,
     this.timeSeconds,
+    this.templateItemId,
+    this.swapReason,
+    this.isKeptInTemplate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5362,6 +5451,17 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     if (!nullToAbsent || timeSeconds != null) {
       map['time_seconds'] = Variable<int>(timeSeconds);
     }
+    if (!nullToAbsent || templateItemId != null) {
+      map['template_item_id'] = Variable<String>(templateItemId);
+    }
+    if (!nullToAbsent || swapReason != null) {
+      map['swap_reason'] = Variable<String>(
+        $SessionEntriesTable.$converterswapReasonn.toSql(swapReason),
+      );
+    }
+    if (!nullToAbsent || isKeptInTemplate != null) {
+      map['is_kept_in_template'] = Variable<bool>(isKeptInTemplate);
+    }
     return map;
   }
 
@@ -5418,6 +5518,15 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       timeSeconds: timeSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(timeSeconds),
+      templateItemId: templateItemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(templateItemId),
+      swapReason: swapReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(swapReason),
+      isKeptInTemplate: isKeptInTemplate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isKeptInTemplate),
     );
   }
 
@@ -5452,6 +5561,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       everySeconds: serializer.fromJson<int?>(json['everySeconds']),
       offSeconds: serializer.fromJson<int?>(json['offSeconds']),
       timeSeconds: serializer.fromJson<int?>(json['timeSeconds']),
+      templateItemId: serializer.fromJson<String?>(json['templateItemId']),
+      swapReason: serializer.fromJson<SwapReason?>(json['swapReason']),
+      isKeptInTemplate: serializer.fromJson<bool?>(json['isKeptInTemplate']),
     );
   }
   @override
@@ -5481,6 +5593,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       'everySeconds': serializer.toJson<int?>(everySeconds),
       'offSeconds': serializer.toJson<int?>(offSeconds),
       'timeSeconds': serializer.toJson<int?>(timeSeconds),
+      'templateItemId': serializer.toJson<String?>(templateItemId),
+      'swapReason': serializer.toJson<SwapReason?>(swapReason),
+      'isKeptInTemplate': serializer.toJson<bool?>(isKeptInTemplate),
     };
   }
 
@@ -5506,6 +5621,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     Value<int?> everySeconds = const Value.absent(),
     Value<int?> offSeconds = const Value.absent(),
     Value<int?> timeSeconds = const Value.absent(),
+    Value<String?> templateItemId = const Value.absent(),
+    Value<SwapReason?> swapReason = const Value.absent(),
+    Value<bool?> isKeptInTemplate = const Value.absent(),
   }) => SessionEntry(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -5534,6 +5652,13 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     everySeconds: everySeconds.present ? everySeconds.value : this.everySeconds,
     offSeconds: offSeconds.present ? offSeconds.value : this.offSeconds,
     timeSeconds: timeSeconds.present ? timeSeconds.value : this.timeSeconds,
+    templateItemId: templateItemId.present
+        ? templateItemId.value
+        : this.templateItemId,
+    swapReason: swapReason.present ? swapReason.value : this.swapReason,
+    isKeptInTemplate: isKeptInTemplate.present
+        ? isKeptInTemplate.value
+        : this.isKeptInTemplate,
   );
   SessionEntry copyWithCompanion(SessionEntriesCompanion data) {
     return SessionEntry(
@@ -5578,6 +5703,15 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       timeSeconds: data.timeSeconds.present
           ? data.timeSeconds.value
           : this.timeSeconds,
+      templateItemId: data.templateItemId.present
+          ? data.templateItemId.value
+          : this.templateItemId,
+      swapReason: data.swapReason.present
+          ? data.swapReason.value
+          : this.swapReason,
+      isKeptInTemplate: data.isKeptInTemplate.present
+          ? data.isKeptInTemplate.value
+          : this.isKeptInTemplate,
     );
   }
 
@@ -5604,7 +5738,10 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           ..write('rounds: $rounds, ')
           ..write('everySeconds: $everySeconds, ')
           ..write('offSeconds: $offSeconds, ')
-          ..write('timeSeconds: $timeSeconds')
+          ..write('timeSeconds: $timeSeconds, ')
+          ..write('templateItemId: $templateItemId, ')
+          ..write('swapReason: $swapReason, ')
+          ..write('isKeptInTemplate: $isKeptInTemplate')
           ..write(')'))
         .toString();
   }
@@ -5632,6 +5769,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     everySeconds,
     offSeconds,
     timeSeconds,
+    templateItemId,
+    swapReason,
+    isKeptInTemplate,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -5657,7 +5797,10 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           other.rounds == this.rounds &&
           other.everySeconds == this.everySeconds &&
           other.offSeconds == this.offSeconds &&
-          other.timeSeconds == this.timeSeconds);
+          other.timeSeconds == this.timeSeconds &&
+          other.templateItemId == this.templateItemId &&
+          other.swapReason == this.swapReason &&
+          other.isKeptInTemplate == this.isKeptInTemplate);
 }
 
 class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
@@ -5682,6 +5825,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
   final Value<int?> everySeconds;
   final Value<int?> offSeconds;
   final Value<int?> timeSeconds;
+  final Value<String?> templateItemId;
+  final Value<SwapReason?> swapReason;
+  final Value<bool?> isKeptInTemplate;
   final Value<int> rowid;
   const SessionEntriesCompanion({
     this.id = const Value.absent(),
@@ -5705,6 +5851,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.everySeconds = const Value.absent(),
     this.offSeconds = const Value.absent(),
     this.timeSeconds = const Value.absent(),
+    this.templateItemId = const Value.absent(),
+    this.swapReason = const Value.absent(),
+    this.isKeptInTemplate = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionEntriesCompanion.insert({
@@ -5729,6 +5878,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.everySeconds = const Value.absent(),
     this.offSeconds = const Value.absent(),
     this.timeSeconds = const Value.absent(),
+    this.templateItemId = const Value.absent(),
+    this.swapReason = const Value.absent(),
+    this.isKeptInTemplate = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sessionId = Value(sessionId),
@@ -5756,6 +5908,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Expression<int>? everySeconds,
     Expression<int>? offSeconds,
     Expression<int>? timeSeconds,
+    Expression<String>? templateItemId,
+    Expression<String>? swapReason,
+    Expression<bool>? isKeptInTemplate,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5781,6 +5936,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       if (everySeconds != null) 'every_seconds': everySeconds,
       if (offSeconds != null) 'off_seconds': offSeconds,
       if (timeSeconds != null) 'time_seconds': timeSeconds,
+      if (templateItemId != null) 'template_item_id': templateItemId,
+      if (swapReason != null) 'swap_reason': swapReason,
+      if (isKeptInTemplate != null) 'is_kept_in_template': isKeptInTemplate,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5807,6 +5965,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Value<int?>? everySeconds,
     Value<int?>? offSeconds,
     Value<int?>? timeSeconds,
+    Value<String?>? templateItemId,
+    Value<SwapReason?>? swapReason,
+    Value<bool?>? isKeptInTemplate,
     Value<int>? rowid,
   }) {
     return SessionEntriesCompanion(
@@ -5832,6 +5993,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       everySeconds: everySeconds ?? this.everySeconds,
       offSeconds: offSeconds ?? this.offSeconds,
       timeSeconds: timeSeconds ?? this.timeSeconds,
+      templateItemId: templateItemId ?? this.templateItemId,
+      swapReason: swapReason ?? this.swapReason,
+      isKeptInTemplate: isKeptInTemplate ?? this.isKeptInTemplate,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5910,6 +6074,17 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     if (timeSeconds.present) {
       map['time_seconds'] = Variable<int>(timeSeconds.value);
     }
+    if (templateItemId.present) {
+      map['template_item_id'] = Variable<String>(templateItemId.value);
+    }
+    if (swapReason.present) {
+      map['swap_reason'] = Variable<String>(
+        $SessionEntriesTable.$converterswapReasonn.toSql(swapReason.value),
+      );
+    }
+    if (isKeptInTemplate.present) {
+      map['is_kept_in_template'] = Variable<bool>(isKeptInTemplate.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5940,6 +6115,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
           ..write('everySeconds: $everySeconds, ')
           ..write('offSeconds: $offSeconds, ')
           ..write('timeSeconds: $timeSeconds, ')
+          ..write('templateItemId: $templateItemId, ')
+          ..write('swapReason: $swapReason, ')
+          ..write('isKeptInTemplate: $isKeptInTemplate, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6869,6 +7047,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('session_entries', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'template_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_entries', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -10033,6 +10218,24 @@ final class $$TemplateItemsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<$SessionEntriesTable, List<SessionEntry>>
+  _sessionEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionEntries,
+    aliasName: 'template_items__id__session_entries__template_item_id',
+  );
+
+  $$SessionEntriesTableProcessedTableManager get sessionEntriesRefs {
+    final manager = $$SessionEntriesTableTableManager(
+      $_db,
+      $_db.sessionEntries,
+    ).filter((f) => f.templateItemId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionEntriesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TemplateItemsTableFilterComposer
@@ -10169,6 +10372,31 @@ class $$TemplateItemsTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> sessionEntriesRefs(
+    Expression<bool> Function($$SessionEntriesTableFilterComposer f) f,
+  ) {
+    final $$SessionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.templateItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -10426,6 +10654,31 @@ class $$TemplateItemsTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> sessionEntriesRefs<T extends Object>(
+    Expression<T> Function($$SessionEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$SessionEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.templateItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TemplateItemsTableTableManager
@@ -10441,7 +10694,11 @@ class $$TemplateItemsTableTableManager
           $$TemplateItemsTableUpdateCompanionBuilder,
           (TemplateItem, $$TemplateItemsTableReferences),
           TemplateItem,
-          PrefetchHooks Function({bool templateId, bool circuitId})
+          PrefetchHooks Function({
+            bool templateId,
+            bool circuitId,
+            bool sessionEntriesRefs,
+          })
         > {
   $$TemplateItemsTableTableManager(_$AppDatabase db, $TemplateItemsTable table)
     : super(
@@ -10546,56 +10803,84 @@ class $$TemplateItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({templateId = false, circuitId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (templateId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.templateId,
-                        referencedTable: $$TemplateItemsTableReferences
-                            ._templateIdTable(db),
-                        referencedColumn: $$TemplateItemsTableReferences
-                            ._templateIdTable(db)
-                            .id,
-                      ) as T;
-                    }
-                    if (circuitId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.circuitId,
-                        referencedTable: $$TemplateItemsTableReferences
-                            ._circuitIdTable(db),
-                        referencedColumn: $$TemplateItemsTableReferences
-                            ._circuitIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                templateId = false,
+                circuitId = false,
+                sessionEntriesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (sessionEntriesRefs) db.sessionEntries,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (templateId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.templateId,
+                            referencedTable: $$TemplateItemsTableReferences
+                                ._templateIdTable(db),
+                            referencedColumn: $$TemplateItemsTableReferences
+                                ._templateIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (circuitId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.circuitId,
+                            referencedTable: $$TemplateItemsTableReferences
+                                ._circuitIdTable(db),
+                            referencedColumn: $$TemplateItemsTableReferences
+                                ._circuitIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (sessionEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          TemplateItem,
+                          $TemplateItemsTable,
+                          SessionEntry,
+                          $SessionEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TemplateItemsTableReferences
+                              ._sessionEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TemplateItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'template_item_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -10612,7 +10897,11 @@ typedef $$TemplateItemsTableProcessedTableManager =
       $$TemplateItemsTableUpdateCompanionBuilder,
       (TemplateItem, $$TemplateItemsTableReferences),
       TemplateItem,
-      PrefetchHooks Function({bool templateId, bool circuitId})
+      PrefetchHooks Function({
+        bool templateId,
+        bool circuitId,
+        bool sessionEntriesRefs,
+      })
     >;
 typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
   required String id,
@@ -11289,6 +11578,9 @@ typedef $$SessionEntriesTableCreateCompanionBuilder =
       Value<int?> everySeconds,
       Value<int?> offSeconds,
       Value<int?> timeSeconds,
+      Value<String?> templateItemId,
+      Value<SwapReason?> swapReason,
+      Value<bool?> isKeptInTemplate,
       Value<int> rowid,
     });
 typedef $$SessionEntriesTableUpdateCompanionBuilder =
@@ -11314,6 +11606,9 @@ typedef $$SessionEntriesTableUpdateCompanionBuilder =
       Value<int?> everySeconds,
       Value<int?> offSeconds,
       Value<int?> timeSeconds,
+      Value<String?> templateItemId,
+      Value<SwapReason?> swapReason,
+      Value<bool?> isKeptInTemplate,
       Value<int> rowid,
     });
 
@@ -11353,6 +11648,24 @@ final class $$SessionEntriesTableReferences
       $_db.circuits,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_circuitIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TemplateItemsTable _templateItemIdTable(_$AppDatabase db) => db
+      .templateItems
+      .createAlias('session_entries__template_item_id__template_items__id');
+
+  $$TemplateItemsTableProcessedTableManager? get templateItemId {
+    final $_column = $_itemColumn<String>('template_item_id');
+    if ($_column == null) return null;
+    final manager = $$TemplateItemsTableTableManager(
+      $_db,
+      $_db.templateItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateItemIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -11502,6 +11815,17 @@ class $$SessionEntriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnWithTypeConverterFilters<SwapReason?, SwapReason, String>
+  get swapReason => $composableBuilder(
+    column: $table.swapReason,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get isKeptInTemplate => $composableBuilder(
+    column: $table.isKeptInTemplate,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$SessionsTableFilterComposer get sessionId {
     final $$SessionsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -11539,6 +11863,29 @@ class $$SessionEntriesTableFilterComposer
           }) => $$CircuitsTableFilterComposer(
             $db: $db,
             $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TemplateItemsTableFilterComposer get templateItemId {
+    final $$TemplateItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateItemId,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.templateItems,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11703,6 +12050,16 @@ class $$SessionEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get swapReason => $composableBuilder(
+    column: $table.swapReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isKeptInTemplate => $composableBuilder(
+    column: $table.isKeptInTemplate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionsTableOrderingComposer get sessionId {
     final $$SessionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11740,6 +12097,29 @@ class $$SessionEntriesTableOrderingComposer
           }) => $$CircuitsTableOrderingComposer(
             $db: $db,
             $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TemplateItemsTableOrderingComposer get templateItemId {
+    final $$TemplateItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateItemId,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.templateItems,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11837,6 +12217,17 @@ class $$SessionEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<SwapReason?, String> get swapReason =>
+      $composableBuilder(
+        column: $table.swapReason,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<bool> get isKeptInTemplate => $composableBuilder(
+    column: $table.isKeptInTemplate,
+    builder: (column) => column,
+  );
+
   $$SessionsTableAnnotationComposer get sessionId {
     final $$SessionsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -11874,6 +12265,29 @@ class $$SessionEntriesTableAnnotationComposer
           }) => $$CircuitsTableAnnotationComposer(
             $db: $db,
             $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TemplateItemsTableAnnotationComposer get templateItemId {
+    final $$TemplateItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateItemId,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.templateItems,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11950,6 +12364,7 @@ class $$SessionEntriesTableTableManager
           PrefetchHooks Function({
             bool sessionId,
             bool circuitId,
+            bool templateItemId,
             bool workoutSetsRefs,
             bool activeWorkoutsRefs,
           })
@@ -11990,6 +12405,9 @@ class $$SessionEntriesTableTableManager
                 Value<int?> everySeconds = const Value.absent(),
                 Value<int?> offSeconds = const Value.absent(),
                 Value<int?> timeSeconds = const Value.absent(),
+                Value<String?> templateItemId = const Value.absent(),
+                Value<SwapReason?> swapReason = const Value.absent(),
+                Value<bool?> isKeptInTemplate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion(
                 id: id,
@@ -12013,6 +12431,9 @@ class $$SessionEntriesTableTableManager
                 everySeconds: everySeconds,
                 offSeconds: offSeconds,
                 timeSeconds: timeSeconds,
+                templateItemId: templateItemId,
+                swapReason: swapReason,
+                isKeptInTemplate: isKeptInTemplate,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12038,6 +12459,9 @@ class $$SessionEntriesTableTableManager
                 Value<int?> everySeconds = const Value.absent(),
                 Value<int?> offSeconds = const Value.absent(),
                 Value<int?> timeSeconds = const Value.absent(),
+                Value<String?> templateItemId = const Value.absent(),
+                Value<SwapReason?> swapReason = const Value.absent(),
+                Value<bool?> isKeptInTemplate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion.insert(
                 id: id,
@@ -12061,6 +12485,9 @@ class $$SessionEntriesTableTableManager
                 everySeconds: everySeconds,
                 offSeconds: offSeconds,
                 timeSeconds: timeSeconds,
+                templateItemId: templateItemId,
+                swapReason: swapReason,
+                isKeptInTemplate: isKeptInTemplate,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -12075,6 +12502,7 @@ class $$SessionEntriesTableTableManager
               ({
                 sessionId = false,
                 circuitId = false,
+                templateItemId = false,
                 workoutSetsRefs = false,
                 activeWorkoutsRefs = false,
               }) {
@@ -12119,6 +12547,17 @@ class $$SessionEntriesTableTableManager
                                 ._circuitIdTable(db),
                             referencedColumn: $$SessionEntriesTableReferences
                                 ._circuitIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (templateItemId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.templateItemId,
+                            referencedTable: $$SessionEntriesTableReferences
+                                ._templateItemIdTable(db),
+                            referencedColumn: $$SessionEntriesTableReferences
+                                ._templateItemIdTable(db)
                                 .id,
                           ) as T;
                         }
@@ -12190,6 +12629,7 @@ typedef $$SessionEntriesTableProcessedTableManager =
       PrefetchHooks Function({
         bool sessionId,
         bool circuitId,
+        bool templateItemId,
         bool workoutSetsRefs,
         bool activeWorkoutsRefs,
       })

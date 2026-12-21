@@ -59,4 +59,26 @@ void main() {
       }
     }
   });
+
+  group('convertWeight (PWA convertWeight)', () {
+    test('towards dumbbells: half the load, one dumbbell', () {
+      expect(convertWeight(Equipment.barbell, Equipment.dumbbell, 60), 30);
+      expect(convertWeight(Equipment.machine, Equipment.dumbbell, 45.4), 22);
+    });
+
+    test('from dumbbells: twice the load', () {
+      expect(convertWeight(Equipment.dumbbell, Equipment.barbell, 24), 47.5);
+    });
+
+    test('otherwise the same load, on the target equipment and its stack', () {
+      expect(convertWeight(Equipment.barbell, Equipment.smith, 61), 60);
+      expect(convertWeight(Equipment.barbell, Equipment.machine, 60), lbsToKg(130));
+      const stack = StackSetting(fromLbs: 80, stepLbs: 15);
+      expect(
+        kgToLbs(convertWeight(Equipment.barbell, Equipment.cable, 40, stack: stack)),
+        95,
+      ); // 88 lbs : 95 plutôt que 80
+      expect(convertWeight(Equipment.dumbbell, Equipment.dumbbell, 13), 12);
+    });
+  });
 }
