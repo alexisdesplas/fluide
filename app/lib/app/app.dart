@@ -9,6 +9,7 @@ import '../data/database/app_database.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
 import '../data/repositories/program_repository.dart';
+import '../data/services/file_sharer.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
@@ -23,6 +24,7 @@ class FluideApp extends StatefulWidget {
     required this.database,
     required this.catalogue,
     this.filePicker = const PlatformJsonFilePicker(),
+    this.fileSharer = const PlatformFileSharer(),
     this.restAlarm,
     this.now = DateTime.now,
     this.initialLocation = Routes.home,
@@ -31,6 +33,7 @@ class FluideApp extends StatefulWidget {
   final AppDatabase database;
   final Catalogue catalogue;
   final JsonFilePicker filePicker;
+  final FileSharer fileSharer;
 
   /// Bip de fin de repos ; par défaut une notification locale.
   final RestAlarm? restAlarm;
@@ -59,6 +62,7 @@ class _FluideAppState extends State<FluideApp> {
       providers: [
         Provider.value(value: widget.catalogue),
         Provider.value(value: widget.filePicker),
+        Provider.value(value: widget.fileSharer),
         Provider(create: (_) => ImportRepository(widget.database, widget.catalogue)),
         Provider(create: (_) => ProgramRepository(widget.database, widget.catalogue)),
         Provider(create: (_) => WorkoutRepository(widget.database, widget.catalogue, now: widget.now)),

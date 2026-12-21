@@ -12,16 +12,31 @@ abstract final class Fr {
   static const homeTitle = 'Fluide';
   static const homeEmptyTitle = 'Pas encore de programme';
   static const homeEmptyBody =
-      'Reprends tes réglages, ton programme, tes charges et ton historique depuis la PWA Fluide : '
-      'dans la PWA, Réglages › Exporter mes données, puis choisis ce fichier ici.';
-  static const importFromPwa = 'Importer depuis la PWA';
+      'Reprends tes données depuis une sauvegarde Fluide, ou depuis la PWA : dans la PWA, '
+      'Réglages › Exporter mes données, puis choisis ce fichier ici.';
+  static const importMyData = 'Importer mes données';
   static const homeLoadError = 'Tes séances types n\'ont pas pu être lues.';
   static String otherPrograms(int n) => n == 1 ? '1 autre programme enregistré' : '$n autres programmes enregistrés';
 
+  // ——— Mes données : export et import (E01-REQ-20, INV-6)
+  static const myData = 'Mes données';
+  static const exportData = 'Exporter mes données';
+  static const exportBody =
+      'Toutes tes données dans un seul fichier, que tu enregistres ou envoies où tu veux. '
+      'Rien ne quitte ton téléphone sans ton choix.';
+  static const exporting = 'Préparation du fichier…';
+  static const exportError = 'L\'export n\'a pas pu aller au bout. Rien n\'a été envoyé.';
+  static const importFile = 'Importer un fichier';
+  static const importDuringWorkout =
+      'Une séance est en cours. Termine-la ou abandonne-la pour importer un fichier : l\'import remplacerait tout, '
+      'séance comprise. L\'export reste possible.';
+  static const importFileBody =
+      'Une sauvegarde Fluide ou l\'export de la PWA. Rien n\'est remplacé avant ta confirmation.';
+
   // ——— Import : aperçu
-  static const importTitle = 'Importer depuis la PWA';
+  static const importTitle = 'Importer mes données';
   static const importIntro =
-      'Choisis le fichier exporté depuis la PWA (Réglages › Exporter mes données). '
+      'Choisis une sauvegarde Fluide, ou le fichier exporté depuis la PWA (Réglages › Exporter mes données). '
       'Rien n\'est remplacé avant ta confirmation, et rien ne quitte ton téléphone.';
   static const chooseFile = 'Choisir le fichier';
   static const chooseAnotherFile = 'Choisir un autre fichier';
@@ -52,8 +67,12 @@ abstract final class Fr {
   // ——— Import : erreurs
   static const unreadableFileTitle = 'Fichier illisible';
   static const unreadableFileBody =
-      'Le fichier est coupé ou abîmé. Exporte-le à nouveau depuis la PWA, puis réessaie. Tes données n\'ont pas changé.';
-  static const notPwaExportBody = 'Ce fichier n\'est pas un export de la PWA Fluide. Tes données n\'ont pas changé.';
+      'Le fichier est coupé ou abîmé. Exporte-le à nouveau, puis réessaie. Tes données n\'ont pas changé.';
+  static const notFluideFileTitle = 'Fichier non reconnu';
+  static const notFluideFileBody = 'Ni une sauvegarde Fluide ni un export de la PWA. Tes données n\'ont pas changé.';
+  static const newerBackupTitle = 'Sauvegarde trop récente';
+  static const newerBackupBody =
+      'Sauvegarde d\'une version plus récente : mets l\'app à jour, puis réessaie. Tes données n\'ont pas changé.';
   static const pickerError = 'Le fichier n\'a pas pu être ouvert. Tes données n\'ont pas changé.';
   static const writeError = 'L\'import n\'a pas pu aller au bout. Tes données d\'avant sont gardées.';
 
@@ -68,7 +87,7 @@ abstract final class Fr {
   // ——— Import : résultat
   static const resultTitle = 'Import terminé';
   static const resultBody = 'Tes séances types, avec la charge de référence de chaque exercice :';
-  static const resultNoProgram = 'L\'export ne contenait pas de séance type.';
+  static const resultNoProgram = 'Le fichier ne contenait pas de séance type.';
   static const done = 'Terminé';
 
   // ——— Séances types

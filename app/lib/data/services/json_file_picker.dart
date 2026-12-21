@@ -24,7 +24,8 @@ class PlatformJsonFilePicker implements JsonFilePicker {
       final file = await FilePicker.pickFile(type: fileType, allowedExtensions: allowedExtensions);
       if (file == null) return const Result.ok(null);
       final bytes = await file.readAsBytes();
-      return Result.ok(utf8.decode(bytes));
+      // Un fichier qui n'est pas du texte (une photo) se lit quand même : l'import le refuse avec sa vraie raison.
+      return Result.ok(utf8.decode(bytes, allowMalformed: true));
     } on Object catch (e) {
       return Result.error(e);
     }
