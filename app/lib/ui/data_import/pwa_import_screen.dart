@@ -1,4 +1,5 @@
-// Écrans de l'import PWA : aperçu (ce qui sera repris, ce qui ne le sera pas), confirmation, résultat.
+// Écrans de l'import (sauvegarde v1 ou export PWA) : aperçu (ce qui sera repris, ce qui ne le sera pas),
+// confirmation, résultat. Un fichier refusé affiche sa raison avant toute autre action (E01-REQ-23.3).
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,8 @@ class PwaImportScreen extends StatefulWidget {
 
   final PwaImportViewModel viewModel;
 
-  /// Arrivée depuis « Importer depuis la PWA » : le sélecteur s'ouvre tout de suite (E01-REQ-16.1).
+  /// Arrivée depuis « Importer mes données » ou « Importer un fichier » : le sélecteur s'ouvre tout de suite
+  /// (E01-REQ-16.1).
   final bool openPickerOnStart;
 
   @override
@@ -91,7 +93,8 @@ class _ErrorMessage extends StatelessWidget {
     final theme = Theme.of(context);
     final (title, body) = switch (error) {
       PwaImportError.unreadableFile => (Fr.unreadableFileTitle, Fr.unreadableFileBody),
-      PwaImportError.notPwaExport => (Fr.unreadableFileTitle, Fr.notPwaExportBody),
+      PwaImportError.notFluideFile => (Fr.notFluideFileTitle, Fr.notFluideFileBody),
+      PwaImportError.newerBackup => (Fr.newerBackupTitle, Fr.newerBackupBody),
       PwaImportError.pickerFailed => (null, Fr.pickerError),
       PwaImportError.writeFailed => (null, Fr.writeError),
     };
@@ -140,19 +143,19 @@ class _PreviewView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final data = viewModel.data!;
-    final week = data.weekSetting;
+    final summary = viewModel.summary!;
+    final week = summary.week;
     final counts = [
       if (week != null) Fr.week(week.sessionsPerWeek, week.minutesPerSession),
-      Fr.countMuscles(data.muscleSettings.length),
-      Fr.countPrograms(data.programs.length),
-      Fr.countTemplates(data.sessionTemplates.length),
-      Fr.countTemplateItems(data.templateItems.length),
-      Fr.countSessions(data.sessions.length),
-      Fr.countSets(data.sets.length),
-      Fr.countPlaces(data.places.length),
-      Fr.countExerciseSettings(data.exerciseSettings.length),
-      if (data.circuits.isNotEmpty) Fr.countCircuits(data.circuits.length),
+      Fr.countMuscles(summary.muscles),
+      Fr.countPrograms(summary.programs),
+      Fr.countTemplates(summary.templates),
+      Fr.countTemplateItems(summary.templateItems),
+      Fr.countSessions(summary.sessions),
+      Fr.countSets(summary.sets),
+      Fr.countPlaces(summary.places),
+      Fr.countExerciseSettings(summary.exerciseSettings),
+      if (summary.circuits > 0) Fr.countCircuits(summary.circuits),
     ];
     final issues = viewModel.issues;
     return ListView(

@@ -6,12 +6,16 @@ import 'package:drift/native.dart';
 import 'package:fluide/app/app.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fixtures/fakes.dart';
+import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
 
 void main() {
@@ -34,7 +38,7 @@ void main() {
         database: db,
         catalogue: catalogue,
         filePicker: FakeJsonFilePicker(pwaExport),
-        clock: () => DateTime(2026, 12, 23, 18),
+        now: () => DateTime(2026, 12, 23, 18),
       ),
     );
     await tester.pumpAndSettle();
@@ -67,8 +71,7 @@ void main() {
     await pumpApp(tester);
     expect(find.text(Fr.welcomeTitle), findsOneWidget);
     expect(find.text(Fr.createProgram), findsOneWidget);
-    expect(find.text(Fr.importFromPwa), findsOneWidget);
-    expect(find.text(Fr.importBackup), findsNothing, reason: 'sauvegarde v1 : E01 story 2, pas encore fusionnée');
+    expect(find.text(Fr.importMyData), findsOneWidget);
   });
 
   testWidgets('E01-REQ-01.2, 01.3 steppers stop at 2-6 sessions and 30-90 min', (tester) async {
@@ -210,13 +213,13 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text(Fr.welcomeTitle), findsOneWidget);
-    expect(find.text(Fr.importFromPwa), findsOneWidget);
+    expect(find.text(Fr.importMyData), findsOneWidget);
   });
 
   testWidgets('INV-1, E01-REQ-03.2 import from the welcome screen, go back, « Créer mon programme »: profile asked, '
       'imported program unchanged', (tester) async {
     await pumpApp(tester, pwaExport: sampleExport());
-    await tapText(tester, Fr.importFromPwa);
+    await tapText(tester, Fr.importMyData);
     await tapText(tester, Fr.importButton);
     expect(find.text(Fr.resultTitle), findsOneWidget);
     await tester.pageBack();
@@ -231,5 +234,31 @@ void main() {
     expect(templates!.map((t) => t.name), ['Haut A']);
     final programs = await tester.runAsync(() => db.select(db.programs).get());
     expect([for (final p in programs!) (p.name, p.isActive)], [('Haut / Bas', true)]);
+  });
+
+  testWidgets('E01-REQ-01.4, 24.1 a Fluide backup restored from the welcome screen brings back the profile and '
+      'the planned weeks', (tester) async {
+    final backup = (await tester.runAsync(() async {
+      final other = AppDatabase(NativeDatabase.memory());
+      await ProgramRepository(other, catalogue).adoptProgram(adoptionFor(catalogue, sessions: 4));
+      final exported = await ImportRepository(other, catalogue).exportBackup();
+      await other.close();
+      return (exported as Ok<String>).value;
+    }))!;
+    await pumpApp(tester, pwaExport: backup);
+    expect(find.text(Fr.welcomeTitle), findsOneWidget);
+    await tapText(tester, Fr.importMyData);
+    await tapText(tester, Fr.importButton);
+    expect(find.text(Fr.resultTitle), findsOneWidget);
+
+    final profile = await tester.runAsync(() => db.select(db.profiles).getSingle());
+    expect(profile!.globalGoal, GlobalGoal.muscleGain);
+    final weeks = await tester.runAsync(() => db.select(db.plannedWeeks).get());
+    expect([for (final w in weeks!) (w.weekStart, w.plannedSessions)], [('2026-12-21', 4)]);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tapText(tester, Fr.createProgram);
+    expect(find.text(Fr.weekTitle), findsNothing, reason: 'données restaurées : pas de mise en route');
+    expect(find.text(Fr.globalGoalTitle), findsNothing, reason: 'profil restauré : rien à redemander');
   });
 }

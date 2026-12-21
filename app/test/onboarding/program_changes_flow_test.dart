@@ -38,7 +38,7 @@ void main() {
         database: db,
         catalogue: catalogue,
         filePicker: FakeJsonFilePicker(),
-        clock: () => DateTime(2026, 12, 23, 18),
+        now: () => DateTime(2026, 12, 23, 18),
       ),
     );
     await tester.pumpAndSettle();
@@ -79,7 +79,7 @@ void main() {
 
     // E01-REQ-13.1 : écran dédié, exercices du même muscle, sans l'actuel.
     await tapText(tester, current.name);
-    expect(find.text(Fr.replaceExerciseTitle), findsOneWidget);
+    expect(find.text(Fr.changeExerciseTitle), findsOneWidget);
     expect(find.text(Fr.replaceExerciseIntro(current.name, current.muscle)), findsOneWidget);
     expect(find.text(current.name), findsNothing);
     expect(find.text(replacement.name), findsOneWidget);
@@ -90,7 +90,7 @@ void main() {
     expect(find.text(Fr.replaceConfirmTitle), findsOneWidget);
     await tapText(tester, Fr.cancel);
     expect(find.text(Fr.replaceConfirmTitle), findsNothing);
-    expect(find.text(Fr.replaceExerciseTitle), findsOneWidget);
+    expect(find.text(Fr.changeExerciseTitle), findsOneWidget);
     expect(await dbSnapshot(tester), before);
 
     // Recherche dans tout le catalogue.

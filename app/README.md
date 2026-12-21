@@ -26,6 +26,48 @@ Le catalogue (`assets/catalogue/exercises.json`) est livré avec l'app, en lectu
 est le slug de son nom ; il ne doit plus changer une fois des données importées. Régénérer après toute modification
 de `js/exercices.js` et relire le diff : un id qui change casse les liens des données existantes.
 
+La base a un numéro de schéma (`schemaVersion` dans `lib/data/database/app_database.dart`, 2 depuis la séance) :
+toute table ou colonne ajoutée passe par une migration dans `onUpgrade`, testée dans `test/data/migration_test.dart`.
+
+## Photos des exercices
+
+Les photos du mouvement (départ, arrivée) viennent de [free-exercise-db](https://github.com/yuhonas/free-exercise-db),
+domaine public (Unlicense, voir `tool/PHOTOS_SOURCE.md`). Elles sont livrées dans `assets/photos/` : l'app les montre
+sans connexion. Rien d'autre que les photos dans ce dossier : il est embarqué dans l'app en entier.
+
+```sh
+node tool/fetch_photos.mjs         # télécharge 0.jpg et 1.jpg de chaque dossier, 480 px, JPEG qualité 60 (sips, macOS)
+node tool/build_catalogue.mjs      # écrit le dossier dans le champ « photo » du catalogue
+```
+
+- `tool/photo_sources.json` dit quel dossier de free-exercise-db illustre quel id du catalogue (314 ids, 242 dossiers ;
+  plusieurs ids peuvent partager un dossier, donc un même asset).
+- Les photos s'écrivent à plat, `<Dossier>-0.jpg` et `<Dossier>-1.jpg` : Flutter ne lit pas les sous-dossiers d'assets.
+- `build_catalogue.mjs` ne cite une photo que si ses deux fichiers sont là : le catalogue ne pointe jamais vers une
+  photo absente (`test/data/catalogue_test.dart` le vérifie). Un exercice sans photo s'affiche sans cadre.
+
+## Bip de fin de repos
+
+Le repos est ancré sur son heure de fin, et le bip est une notification locale programmée à cette heure
+(`lib/data/services/rest_alarm.dart`, flutter_local_notifications) : le téléphone le sonne lui-même, app fermée et
+écran verrouillé. La permission est demandée au lancement de la première séance ; refusée, le repos s'affiche quand même.
+
+- iOS : `AppDelegate.swift` pose le délégué des notifications (le bip s'affiche aussi app ouverte).
+- Android : `AndroidManifest.xml` déclare `RECEIVE_BOOT_COMPLETED`, `USE_EXACT_ALARM` (Android 13 et plus, accordée
+  à l'installation, aucun réglage à ouvrir), `SCHEDULE_EXACT_ALARM` jusqu'à Android 12 et les récepteurs du plugin ;
+  le desugaring est activé dans `android/app/build.gradle.kts`. Si l'heure exacte n'est pas permise, le bip passe
+  en alarme inexacte et peut arriver un peu en retard. `USE_EXACT_ALARM` est contrôlée par Google Play à la publication.
+
+## Essais sur iPhone
+
+À faire avant de fusionner la séance : mode avion, puis en salle.
+
+1. `flutter run --release` sur l'iPhone branché (ou `flutter install`), accepter les notifications au lancement d'une séance.
+2. Lancer une séance type, noter une série, verrouiller l'écran : le bip doit sonner à la fin du repos, y compris
+   **bouton silencieux activé** (non vérifié : une notification ordinaire peut rester muette en silencieux).
+3. Fermer l'app depuis le sélecteur pendant la séance, la rouvrir : elle reprend sur l'écran de séance, à la série à faire.
+4. Mener une séance complète, la terminer, relire le bilan puis les charges des séances types sur l'accueil.
+
 ## Tester
 
 ```sh

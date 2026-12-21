@@ -96,7 +96,7 @@ class ReplaceExerciseScreen extends StatelessWidget {
           );
         }
         return Scaffold(
-          appBar: AppBar(title: const Text(Fr.replaceExerciseTitle)),
+          appBar: AppBar(title: const Text(Fr.changeExerciseTitle)),
           body: SafeArea(child: body),
         );
       },

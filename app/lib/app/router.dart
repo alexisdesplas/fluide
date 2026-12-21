@@ -10,7 +10,13 @@ import '../data/catalogue/catalogue.dart';
 import '../data/repositories/import_repository.dart';
 import '../data/repositories/program_repository.dart';
 import '../data/repositories/settings_repository.dart';
+import '../data/repositories/workout_repository.dart';
+import '../data/services/file_sharer.dart';
 import '../data/services/json_file_picker.dart';
+import '../data/services/rest_alarm.dart';
+import '../utils/clock.dart';
+import '../ui/data/data_screen.dart';
+import '../ui/data/data_view_model.dart';
 import '../ui/data_import/pwa_import_screen.dart';
 import '../ui/data_import/pwa_import_view_model.dart';
 import '../ui/home/home_screen.dart';
@@ -25,88 +31,117 @@ import '../ui/onboarding/week_screen.dart';
 import '../ui/onboarding/welcome_screen.dart';
 import '../ui/replace_exercise/replace_exercise_screen.dart';
 import '../ui/replace_exercise/replace_exercise_view_model.dart';
-import '../utils/clock.dart';
+import '../ui/workout/workout_screen.dart';
+import '../ui/workout/workout_view_model.dart';
 import '../utils/result.dart';
 import 'routes.dart';
 
-GoRouter createRouter({required SettingsRepository settingsRepository}) => GoRouter(
-  initialLocation: Routes.home,
-  redirect: (context, state) async {
-    final path = state.uri.path;
-    final creating = path == Routes.welcome || path.startsWith(Routes.onboarding);
-    if (path != Routes.home && !creating) return null;
-    final start = await settingsRepository.startState();
-    // Bienvenue et mise en route complète seulement sans programme : après un import, elles écraseraient
-    // le programme repris (INV-1, E01-REQ-03.2). L'accueil redirige ensuite vers le profil s'il manque.
-    if (creating) return start is Ok<StartState> && start.value == StartState.empty ? null : Routes.home;
-    final target = switch (start) {
-      Ok(value: StartState.empty) => Routes.welcome,
-      Ok(value: StartState.needsProfile) => Routes.profileGoal,
-      // Lecture en échec : l'accueil affiche l'erreur, sans proposer de repartir de zéro.
-      Ok(value: StartState.ready) || Error() => Routes.home,
-    };
-    return target == path ? null : target;
-  },
-  routes: [
-    GoRoute(
-      path: Routes.home,
-      builder: (context, state) => ChangeNotifierProvider(
-        create: (context) => HomeViewModel(
-          programRepository: context.read<ProgramRepository>(),
-          settingsRepository: context.read<SettingsRepository>(),
-          clock: context.read<Clock>(),
+/// [initialLocation] : l'écran de séance quand une séance est en cours au démarrage (E02-REQ-25).
+GoRouter createRouter({required SettingsRepository settingsRepository, String initialLocation = Routes.home}) =>
+    GoRouter(
+      initialLocation: initialLocation,
+      redirect: (context, state) async {
+        final path = state.uri.path;
+        final creating = path == Routes.welcome || path.startsWith(Routes.onboarding);
+        if (path != Routes.home && !creating) return null;
+        final start = await settingsRepository.startState();
+        // Bienvenue et mise en route complète seulement sans programme : après un import, elles écraseraient
+        // le programme repris (INV-1, E01-REQ-03.2). L'accueil redirige ensuite vers le profil s'il manque.
+        if (creating) return start is Ok<StartState> && start.value == StartState.empty ? null : Routes.home;
+        final target = switch (start) {
+          Ok(value: StartState.empty) => Routes.welcome,
+          Ok(value: StartState.needsProfile) => Routes.profileGoal,
+          // Lecture en échec : l'accueil affiche l'erreur, sans proposer de repartir de zéro.
+          Ok(value: StartState.ready) || Error() => Routes.home,
+        };
+        return target == path ? null : target;
+      },
+      routes: [
+        GoRoute(
+          path: Routes.home,
+          builder: (context, state) => ChangeNotifierProvider(
+            create: (context) => HomeViewModel(
+              programRepository: context.read<ProgramRepository>(),
+              settingsRepository: context.read<SettingsRepository>(),
+              workoutRepository: context.read<WorkoutRepository>(),
+              restAlarm: context.read<RestAlarm>(),
+              now: context.read<Now>(),
+            ),
+            child: Consumer<HomeViewModel>(builder: (context, vm, _) => HomeScreen(viewModel: vm)),
+          ),
         ),
-        child: Consumer<HomeViewModel>(builder: (context, vm, _) => HomeScreen(viewModel: vm)),
-      ),
-    ),
-    GoRoute(path: Routes.welcome, builder: (context, state) => const WelcomeScreen()),
-    GoRoute(
-      path: Routes.pwaImport,
-      builder: (context, state) => ChangeNotifierProvider(
-        create: (context) => PwaImportViewModel(
-          importRepository: context.read<ImportRepository>(),
-          programRepository: context.read<ProgramRepository>(),
-          filePicker: context.read<JsonFilePicker>(),
+        GoRoute(
+          path: Routes.data,
+          builder: (context, state) => ChangeNotifierProvider(
+            create: (context) => DataViewModel(
+              importRepository: context.read<ImportRepository>(),
+              fileSharer: context.read<FileSharer>(),
+              workoutRepository: context.read<WorkoutRepository>(),
+            ),
+            child: Consumer<DataViewModel>(builder: (context, vm, _) => DataScreen(viewModel: vm)),
+          ),
         ),
-        child: Consumer<PwaImportViewModel>(
-          builder: (context, vm, _) =>
-              PwaImportScreen(viewModel: vm, openPickerOnStart: state.uri.queryParameters['pick'] == '1'),
+        GoRoute(path: Routes.welcome, builder: (context, state) => const WelcomeScreen()),
+        GoRoute(
+          path: Routes.pwaImport,
+          builder: (context, state) => ChangeNotifierProvider(
+            create: (context) => PwaImportViewModel(
+              importRepository: context.read<ImportRepository>(),
+              programRepository: context.read<ProgramRepository>(),
+              filePicker: context.read<JsonFilePicker>(),
+            ),
+            child: Consumer<PwaImportViewModel>(
+              builder: (context, vm, _) =>
+                  PwaImportScreen(viewModel: vm, openPickerOnStart: state.uri.queryParameters['pick'] == '1'),
+            ),
+          ),
         ),
-      ),
-    ),
-    _onboardingShell(OnboardingMode.full, {
-      Routes.onboardingWeek: (vm) => WeekScreen(viewModel: vm),
-      Routes.onboardingGoal: (vm) => GlobalGoalScreen(viewModel: vm),
-      Routes.onboardingPhysique: (vm) => PhysiqueScreen(viewModel: vm),
-      Routes.onboardingPoints: (vm) => MusclePointsScreen(viewModel: vm),
-      Routes.onboardingMuscleGoals: (vm) => MuscleGoalsScreen(viewModel: vm),
-      Routes.onboardingProgram: (vm) => ProposedProgramScreen(viewModel: vm),
-    }),
-    _onboardingShell(OnboardingMode.profileOnly, {
-      Routes.profileGoal: (vm) => GlobalGoalScreen(viewModel: vm),
-      Routes.profilePhysique: (vm) => PhysiqueScreen(viewModel: vm),
-    }),
-    _onboardingShell(OnboardingMode.regenerate, {
-      Routes.regenerateWeek: (vm) => WeekScreen(viewModel: vm),
-      Routes.regenerateGoal: (vm) => GlobalGoalScreen(viewModel: vm),
-      Routes.regeneratePhysique: (vm) => PhysiqueScreen(viewModel: vm),
-      Routes.regeneratePoints: (vm) => MusclePointsScreen(viewModel: vm),
-      Routes.regenerateMuscleGoals: (vm) => MuscleGoalsScreen(viewModel: vm),
-      Routes.regenerateProgram: (vm) => ProposedProgramScreen(viewModel: vm),
-    }),
-    GoRoute(
-      path: Routes.replaceExercisePattern,
-      builder: (context, state) => ChangeNotifierProvider(
-        create: (context) => ReplaceExerciseViewModel(
-          itemId: state.pathParameters['itemId']!,
-          catalogue: context.read<Catalogue>(),
-          programRepository: context.read<ProgramRepository>(),
+        GoRoute(
+          path: Routes.workout,
+          builder: (context, state) => ChangeNotifierProvider(
+            create: (context) => WorkoutViewModel(
+              workoutRepository: context.read<WorkoutRepository>(),
+              restAlarm: context.read<RestAlarm>(),
+              now: context.read<Now>(),
+            ),
+            child: Consumer<WorkoutViewModel>(builder: (context, vm, _) => WorkoutScreen(viewModel: vm)),
+          ),
         ),
-        child: Consumer<ReplaceExerciseViewModel>(builder: (context, vm, _) => ReplaceExerciseScreen(viewModel: vm)),
-      ),
-    ),
-  ],
-);
+        _onboardingShell(OnboardingMode.full, {
+          Routes.onboardingWeek: (vm) => WeekScreen(viewModel: vm),
+          Routes.onboardingGoal: (vm) => GlobalGoalScreen(viewModel: vm),
+          Routes.onboardingPhysique: (vm) => PhysiqueScreen(viewModel: vm),
+          Routes.onboardingPoints: (vm) => MusclePointsScreen(viewModel: vm),
+          Routes.onboardingMuscleGoals: (vm) => MuscleGoalsScreen(viewModel: vm),
+          Routes.onboardingProgram: (vm) => ProposedProgramScreen(viewModel: vm),
+        }),
+        _onboardingShell(OnboardingMode.profileOnly, {
+          Routes.profileGoal: (vm) => GlobalGoalScreen(viewModel: vm),
+          Routes.profilePhysique: (vm) => PhysiqueScreen(viewModel: vm),
+        }),
+        _onboardingShell(OnboardingMode.regenerate, {
+          Routes.regenerateWeek: (vm) => WeekScreen(viewModel: vm),
+          Routes.regenerateGoal: (vm) => GlobalGoalScreen(viewModel: vm),
+          Routes.regeneratePhysique: (vm) => PhysiqueScreen(viewModel: vm),
+          Routes.regeneratePoints: (vm) => MusclePointsScreen(viewModel: vm),
+          Routes.regenerateMuscleGoals: (vm) => MuscleGoalsScreen(viewModel: vm),
+          Routes.regenerateProgram: (vm) => ProposedProgramScreen(viewModel: vm),
+        }),
+        GoRoute(
+          path: Routes.replaceExercisePattern,
+          builder: (context, state) => ChangeNotifierProvider(
+            create: (context) => ReplaceExerciseViewModel(
+              itemId: state.pathParameters['itemId']!,
+              catalogue: context.read<Catalogue>(),
+              programRepository: context.read<ProgramRepository>(),
+            ),
+            child: Consumer<ReplaceExerciseViewModel>(
+              builder: (context, vm, _) => ReplaceExerciseScreen(viewModel: vm),
+            ),
+          ),
+        ),
+      ],
+    );
 
 /// Un seul ViewModel pour tout le parcours : il vit tant qu'on reste sur ses écrans (réglages gardés au refus).
 ShellRoute _onboardingShell(OnboardingMode mode, Map<String, Widget Function(OnboardingViewModel)> screens) =>
@@ -117,7 +152,7 @@ ShellRoute _onboardingShell(OnboardingMode mode, Map<String, Widget Function(Onb
           catalogue: context.read<Catalogue>(),
           settingsRepository: context.read<SettingsRepository>(),
           programRepository: context.read<ProgramRepository>(),
-          clock: context.read<Clock>(),
+          now: context.read<Now>(),
         ),
         child: child,
       ),

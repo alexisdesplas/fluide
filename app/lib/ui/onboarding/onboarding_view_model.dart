@@ -28,8 +28,8 @@ class OnboardingViewModel extends ChangeNotifier {
     required this._catalogue,
     required this._settingsRepository,
     required this._programRepository,
-    this._clock = systemClock,
-  }) {
+    Now? now,
+  }) : _now = now ?? DateTime.now {
     adopt = Command0(_adopt);
     saveProfile = Command0(_saveProfile);
     load = Command0(_load);
@@ -40,7 +40,7 @@ class OnboardingViewModel extends ChangeNotifier {
   final Catalogue _catalogue;
   final SettingsRepository _settingsRepository;
   final ProgramRepository _programRepository;
-  final Clock _clock;
+  final Now _now;
 
   /// Enregistre le programme proposé et tous les réglages, d'un bloc (E01-REQ-10.1).
   late final Command0<void> adopt;
@@ -288,7 +288,7 @@ class OnboardingViewModel extends ChangeNotifier {
         programName: Fr.programName(program.split),
         templateNames: [for (final s in program.sessions) Fr.sessionName(s.kind, s.letter)],
         program: program,
-        now: _clock(),
+        now: _now(),
       ),
     );
   }
@@ -296,7 +296,7 @@ class OnboardingViewModel extends ChangeNotifier {
   Future<Result<void>> _saveProfile() async {
     final goal = _goal, physique = _physique;
     if (goal == null || physique == null) return Result.error(StateError('profil incomplet'));
-    return _settingsRepository.saveProfile(goal: goal, physique: physique, now: _clock());
+    return _settingsRepository.saveProfile(goal: goal, physique: physique, now: _now());
   }
 
   @override

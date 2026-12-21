@@ -1,4 +1,7 @@
-// Parcours d'import à l'écran : sélecteur, rejets avant « Importer », confirmation, Annuler, résultat.
+// Parcours à l'écran : Mes données (export, import), sélecteur, rejets avant « Importer », confirmation, Annuler,
+// résultat, fichiers refusés avec leur raison.
+
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -12,6 +15,7 @@ import 'package:fluide/data/services/json_file_picker.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide_engine/fluide_engine.dart';
+import 'package:fluide/utils/result.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -47,6 +51,7 @@ void main() {
   late Catalogue catalogue;
   late AppDatabase db;
   late FakeJsonFilePicker picker;
+  late FakeFileSharer sharer;
 
   setUpAll(() {
     catalogue = loadTestCatalogue();
@@ -57,7 +62,7 @@ void main() {
     tester.view.physicalSize = const Size(1170, 6000);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(FluideApp(database: db, catalogue: catalogue, filePicker: picker));
+    await tester.pumpWidget(FluideApp(database: db, catalogue: catalogue, filePicker: picker, fileSharer: sharer));
     await tester.pumpAndSettle();
   }
 
@@ -74,9 +79,18 @@ void main() {
   Future<List<String>> templateNames(WidgetTester tester) async =>
       (await tester.runAsync(() => db.select(db.sessionTemplates).get()))!.map((t) => t.name).toList();
 
+  /// Accueil › Mes données › Importer un fichier.
+  Future<void> openImportFromDataScreen(WidgetTester tester) async {
+    await tester.tap(find.byTooltip(Fr.myData));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Fr.importFile));
+    await tester.pumpAndSettle();
+  }
+
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     picker = FakeJsonFilePicker();
+    sharer = FakeFileSharer();
   });
   tearDown(() => db.close());
 
@@ -88,10 +102,10 @@ void main() {
     expect(platform.allowedExtensions, ['json']);
   });
 
-  testWidgets('E01-REQ-16.1 tapping « Importer depuis la PWA » opens the file picker', (tester) async {
+  testWidgets('E01-REQ-16.1 tapping « Importer mes données » opens the file picker', (tester) async {
     await pumpApp(tester);
     expect(find.text(Fr.welcomeTitle), findsOneWidget, reason: 'app vide : l\'écran de bienvenue propose l\'import');
-    await tester.tap(find.text(Fr.importFromPwa));
+    await tester.tap(find.text(Fr.importMyData));
     await tester.pumpAndSettle();
     expect(picker.calls, 1);
     // Sélecteur fermé : l'écran d'import propose de choisir un fichier.
@@ -133,7 +147,7 @@ void main() {
       },
     );
     await pumpApp(tester);
-    await tester.tap(find.text(Fr.importFromPwa));
+    await tester.tap(find.text(Fr.importMyData));
     await tester.pumpAndSettle();
 
     final import = find.widgetWithText(FilledButton, Fr.importButton);
@@ -178,8 +192,7 @@ void main() {
     await pumpApp(tester);
     expect(find.text('Avant'), findsOneWidget);
 
-    await tester.tap(find.byTooltip(Fr.importFromPwa));
-    await tester.pumpAndSettle();
+    await openImportFromDataScreen(tester);
     await tester.tap(find.widgetWithText(FilledButton, Fr.importButton));
     await tester.pumpAndSettle();
     expect(find.text(Fr.replaceTitle), findsOneWidget);
@@ -203,10 +216,114 @@ void main() {
     final json = sampleExport(templateName: 'Après');
     picker.content = json.substring(0, json.length ~/ 3);
     await pumpApp(tester);
-    await tester.tap(find.byTooltip(Fr.importFromPwa));
-    await tester.pumpAndSettle();
+    await openImportFromDataScreen(tester);
     expect(find.text(Fr.unreadableFileTitle), findsOneWidget);
     expect(find.widgetWithText(FilledButton, Fr.importButton), findsNothing);
     expect(await templateNames(tester), ['Avant']);
   });
+
+  testWidgets('E01-REQ-20.3 Mes données › Exporter mes données opens the share sheet with the backup', (tester) async {
+    await seed(tester, 'Avant');
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip(Fr.myData));
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.myData), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text(Fr.exportData));
+      // L'export lit la base hors de l'horloge simulée des tests.
+      for (var i = 0; i < 50 && sharer.shared.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await tester.pumpAndSettle();
+    final (fileName, content) = sharer.shared.single;
+    // iPad : la feuille part de la zone du bouton.
+    final origin = sharer.origins.single;
+    expect(origin, isNotNull);
+    expect(origin!.isEmpty, isFalse);
+    expect(origin, tester.getRect(find.widgetWithText(FilledButton, Fr.exportData)));
+    expect(fileName, startsWith('fluide-sauvegarde-'));
+    expect((jsonDecode(content) as Map)['format'], 'fluide-backup');
+    expect(find.text(Fr.exportError), findsNothing);
+  });
+
+  testWidgets('E01-REQ-20.3 a failed share shows the error, nothing sent', (tester) async {
+    sharer.failure = StateError('feuille indisponible');
+    await seed(tester, 'Avant');
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip(Fr.myData));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text(Fr.exportData));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.exportError), findsOneWidget);
+    expect(sharer.shared, isEmpty);
+  });
+
+  testWidgets('E01-REQ-21.1, INV-1 a backup is restored after « Remplacer mes données ? »; Annuler changes nothing', (
+    tester,
+  ) async {
+    final backup = (await tester.runAsync(() async {
+      final other = AppDatabase(NativeDatabase.memory());
+      final repo = ImportRepository(other, catalogue);
+      await repo.replaceAll(translatePwaExport(fullExport(), catalogue).data);
+      final exported = await repo.exportBackup();
+      await other.close();
+      return (exported as Ok<String>).value;
+    }))!;
+    await seed(tester, 'Avant');
+    picker.content = backup;
+    await pumpApp(tester);
+    await openImportFromDataScreen(tester);
+    expect(find.text(Fr.countTemplates(2)), findsOneWidget);
+    expect(find.text(Fr.noIssues), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, Fr.importButton));
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.replaceTitle), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, Fr.cancel));
+    await tester.pumpAndSettle();
+    expect(await templateNames(tester), ['Avant']);
+
+    await tester.tap(find.widgetWithText(FilledButton, Fr.importButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, Fr.replace));
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.resultTitle), findsOneWidget);
+    expect(find.text('Haut / Bas'), findsOneWidget);
+    expect(find.text('62,5 kg'), findsOneWidget);
+    expect(await templateNames(tester), unorderedEquals(['Haut A', 'Full body']));
+  });
+
+  for (final (name, content, title, body) in [
+    (
+      'E01-REQ-23.1 a photo',
+      utf8.decode([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46], allowMalformed: true),
+      Fr.notFluideFileTitle,
+      Fr.notFluideFileBody,
+    ),
+    (
+      'E01-REQ-23.2 a newer backup',
+      jsonEncode({'format': 'fluide-backup', 'schema': 99, 'exported_at': 0, 'tables': {}}),
+      Fr.newerBackupTitle,
+      Fr.newerBackupBody,
+    ),
+  ]) {
+    testWidgets('E01-REQ-23.3, 23.4 $name: the reason comes before any other action, data unchanged', (tester) async {
+      await seed(tester, 'Avant');
+      picker.content = content;
+      await pumpApp(tester);
+      await openImportFromDataScreen(tester);
+      expect(find.text(title), findsOneWidget);
+      final reason = find.text(body);
+      expect(reason, findsOneWidget);
+      final choose = find.widgetWithText(FilledButton, Fr.chooseFile);
+      expect(tester.getTopLeft(reason).dy, lessThan(tester.getTopLeft(choose).dy));
+      expect(find.widgetWithText(FilledButton, Fr.importButton), findsNothing);
+      expect(await templateNames(tester), ['Avant']);
+    });
+  }
 }
