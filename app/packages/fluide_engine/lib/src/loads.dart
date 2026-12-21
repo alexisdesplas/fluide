@@ -78,3 +78,26 @@ double convertWeight(Equipment from, Equipment to, double kg, {StackSetting? sta
       : kg;
   return nearestWeight(to, converted, stack: stack);
 }
+
+/// Isolation : un petit mouvement, qui part d'une charge plus légère (`ISOLATION`, js/store.js).
+final _isolation = RegExp(
+  r'élévation|écarté|curl|extension|kickback|oiseau|rotation|haussement|flexion|inclinaison|pull-over|volant|around',
+  caseSensitive: false,
+);
+
+/// Muscles qui partent d'une charge plus lourde (`BIG`, js/store.js).
+const _bigMuscles = {Muscle.chest, Muscle.back, Muscle.quads, Muscle.hamstrings, Muscle.glutes};
+
+/// Charge courante d'un exercice jamais fait, par haltère pour les haltères (port de `typicalLoad`, js/store.js),
+/// calée sur le matériel : rien au poids du corps ; kettlebell 16 kg sur un gros muscle, 12 sinon ;
+/// barre 20 kg en isolation, 40 sur un gros muscle, 30 sinon ; autre matériel 8, 20 ou 14.
+double typicalLoad(Equipment equipment, Muscle muscle, String name, {StackSetting? stack}) {
+  if (equipment == Equipment.bodyweight) return 0;
+  final big = _bigMuscles.contains(muscle), small = _isolation.hasMatch(name);
+  final kg = switch (equipment) {
+    Equipment.kettlebell => big ? 16.0 : 12.0,
+    Equipment.barbell => small ? 20.0 : (big ? 40.0 : 30.0),
+    _ => small ? 8.0 : (big ? 20.0 : 14.0),
+  };
+  return nearestWeight(equipment, kg, stack: stack);
+}

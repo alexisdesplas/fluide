@@ -81,4 +81,22 @@ void main() {
       expect(convertWeight(Equipment.dumbbell, Equipment.dumbbell, 13), 12);
     });
   });
+
+  group('typicalLoad (PWA typicalLoad)', () {
+    test('the usual load of a never-done exercise, by equipment, muscle and movement', () {
+      expect(typicalLoad(Equipment.bodyweight, Muscle.chest, 'Pompe'), 0);
+      expect(typicalLoad(Equipment.kettlebell, Muscle.glutes, 'Swing'), 16);
+      expect(typicalLoad(Equipment.kettlebell, Muscle.shoulders, 'Développé'), 12);
+      expect(typicalLoad(Equipment.barbell, Muscle.quads, 'Squat avec barre'), 40);
+      expect(typicalLoad(Equipment.barbell, Muscle.biceps, 'Curl à la barre'), 20);
+      expect(typicalLoad(Equipment.barbell, Muscle.shoulders, 'Développé militaire'), 30);
+      expect(typicalLoad(Equipment.dumbbell, Muscle.quads, 'Squat bulgare avec haltères'), 20);
+      expect(typicalLoad(Equipment.dumbbell, Muscle.shoulders, 'Élévation latérale'), 8);
+      expect(typicalLoad(Equipment.dumbbell, Muscle.triceps, 'Développé serré'), 14);
+    });
+
+    test('snapped on the machine stack', () {
+      expect(typicalLoad(Equipment.machine, Muscle.quads, 'Presse à cuisses'), nearestWeight(Equipment.machine, 20));
+    });
+  });
 }

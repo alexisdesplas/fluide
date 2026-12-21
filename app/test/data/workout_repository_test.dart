@@ -574,7 +574,27 @@ void main() {
       okValue(await repository.launch(upperId));
       final first = (await active(repository)).entries.first;
       okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.machineTaken));
-      expect((await active(repository)).entries.first.plannedWeightKg, isNull);
+      expect(
+        (await active(repository)).entries.first.plannedWeightKg,
+        20,
+        reason: 'nothing to convert: the usual load of a dumbbell press on a big muscle',
+      );
+    });
+
+    test('never done, another movement: its usual load, not the converted one (leg press ≠ squat bulgare)', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 100, reps: 8));
+      okValue(await repository.replaceExercise(first.id, 'developpe-incline-avec-halteres', SwapReason.machineTaken));
+      expect((await active(repository)).entries[1].plannedWeightKg, 20, reason: 'not 100 / 2');
+      okValue(
+        await repository.replaceExercise(
+          (await active(repository)).entries[1].id,
+          'ecarte-couche-avec-halteres',
+          SwapReason.machineTaken,
+        ),
+      );
+      expect((await active(repository)).entries[1].plannedWeightKg, 8, reason: 'isolation');
     });
 
     test('« je préfère » back to the original after sets on a kept replacement: the template keeps it', () async {

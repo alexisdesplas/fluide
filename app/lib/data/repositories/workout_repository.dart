@@ -509,8 +509,7 @@ class WorkoutRepository {
       final origin = row.swappedFromExerciseId ?? from;
       final backToOrigin = exerciseId == origin;
       // Charge prévue : de retour à l'exercice de la séance type, sa charge de référence, comme au lancement ;
-      // sinon la dernière notée du remplaçant dans une séance terminée ; jamais fait, la charge en cours convertie
-      // pour son matériel (port de `swapExercise`, js/store.js).
+      // sinon la dernière notée du remplaçant dans une séance terminée ; jamais fait, voir `_freshWeight`.
       final item = !backToOrigin || row.templateItemId == null
           ? null
           : await (_db.select(_db.templateItems)..where((i) => i.id.equals(row.templateItemId!))).getSingleOrNull();
@@ -583,27 +582,24 @@ class WorkoutRepository {
     }),
   );
 
-  /// Muscles dont un kettlebell jamais fait part de 16 kg (12 kg sinon), comme `BIG` dans la PWA.
-  static const _bigMuscles = {Muscle.chest, Muscle.back, Muscle.quads, Muscle.hamstrings, Muscle.glutes};
-
-  /// Charge proposée pour un remplaçant jamais fait : au poids du corps rien, en kettlebell un poids courant,
-  /// sinon la charge en cours (dernière série, sinon prévue) convertie pour le matériel du remplaçant ; null sans charge.
+  /// Charge proposée pour un remplaçant jamais fait. Le même mouvement avec un autre matériel reprend la charge en
+  /// cours (dernière série, sinon prévue) convertie pour ce matériel (`convertWeight`) ; un autre exercice part de la
+  /// charge courante de son matériel (`typicalLoad`) : la charge d'une presse à cuisses ne dit rien d'un squat bulgare.
+  /// Rien au poids du corps ; en kettlebell, toujours un poids courant.
   Future<double?> _freshWeight(WorkoutEntry entry, CatalogueExercise target) async {
     final setting = await (_db.select(
       _db.exerciseSettings,
     )..where((s) => s.exerciseId.equals(target.id))).getSingleOrNull();
     final equipment = setting?.equipment ?? target.equipment;
-    if (equipment == Equipment.bodyweight) return 0;
-    if (equipment == Equipment.kettlebell) return _bigMuscles.contains(target.muscle) ? 16 : 12;
-    final current = entry.lastSet?.weightKg ?? entry.plannedWeightKg;
-    if (current == null) return null;
     final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
-    return convertWeight(
-      entry.equipment,
-      equipment,
-      current,
-      stack: from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null,
-    );
+    final stack = from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null;
+    final currentName = entry.exerciseId == null ? null : _catalogue.byId(entry.exerciseId!)?.name;
+    final current = entry.lastSet?.weightKg ?? entry.plannedWeightKg;
+    final sameMovement = currentName != null && movementKey(currentName) == movementKey(target.name);
+    if (sameMovement && current != null && equipment != Equipment.kettlebell && equipment != Equipment.bodyweight) {
+      return convertWeight(entry.equipment, equipment, current, stack: stack);
+    }
+    return typicalLoad(equipment, target.muscle, target.name, stack: stack);
   }
 
   /// Pose ou retire le favori de l'exercice [entryId], en une transaction. Le favori est une préférence, écrite
