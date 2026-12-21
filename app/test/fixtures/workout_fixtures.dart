@@ -1,0 +1,120 @@
+// Programme de test pour la séance (E02) : deux séances types qui partagent le développé couché,
+// une poulie démultipliée à pile réglée, un Tabata.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:fluide/data/catalogue/catalogue.dart';
+import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/workout.dart';
+import 'package:fluide/data/repositories/workout_repository.dart';
+import 'package:fluide/utils/result.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+
+const bench = 'developpe-couche-avec-barre';
+const cableCrunch = 'crunch-a-la-poulie-a-genoux';
+const pullUp = 'traction';
+
+/// Séance type « Haut » : développé couché 60 kg (3 séries), crunch poulie ½ à 75 lbs sur une pile 80/15
+/// (2 séries), tractions (4 séries).
+const upperId = 't-haut';
+
+/// Séance type « Full body » : développé couché 50 kg en séries, tractions en Tabata.
+const fullBodyId = 't-full';
+
+/// Séance type sans exercice.
+const emptyId = 't-vide';
+
+/// Le catalogue livré, avec en plus une photo pour le développé couché : les tests ne dépendent pas
+/// des photos téléchargées.
+Catalogue loadWorkoutCatalogue({String benchPhoto = 'Barbell_Bench_Press_-_Medium_Grip'}) {
+  final json = jsonDecode(File('assets/catalogue/exercises.json').readAsStringSync()) as Map<String, Object?>;
+  final exercises = [
+    for (final e in (json['exercises'] as List).cast<Map<String, Object?>>())
+      e['id'] == bench ? {...e, 'photo': benchPhoto} : ({...e}..remove('photo')),
+  ];
+  return Catalogue.fromJson(jsonEncode({...json, 'exercises': exercises}));
+}
+
+Future<void> seedProgram(AppDatabase db) async {
+  await db.into(db.programs).insert(ProgramsCompanion.insert(id: 'prog', name: 'Haut / Full', isActive: true));
+  await db
+      .into(db.sessionTemplates)
+      .insert(SessionTemplatesCompanion.insert(id: upperId, programId: 'prog', name: 'Haut', position: 0));
+  await db
+      .into(db.sessionTemplates)
+      .insert(SessionTemplatesCompanion.insert(id: fullBodyId, programId: 'prog', name: 'Full body', position: 1));
+  await db
+      .into(db.sessionTemplates)
+      .insert(SessionTemplatesCompanion.insert(id: emptyId, programId: 'prog', name: 'Vide', position: 2));
+
+  Future<void> item(
+    String id,
+    String template,
+    int position,
+    String exercise, {
+    ExerciseFormat format = ExerciseFormat.series,
+    int? sets,
+    int? repsMin,
+    int? repsMax,
+    int? rest,
+    double? weight,
+  }) => db
+      .into(db.templateItems)
+      .insert(
+        TemplateItemsCompanion.insert(
+          id: id,
+          templateId: template,
+          position: position,
+          exerciseId: Value(exercise),
+          format: format,
+          sets: Value(sets),
+          repsMin: Value(repsMin),
+          repsMax: Value(repsMax),
+          restSeconds: Value(rest),
+          referenceWeightKg: Value(weight),
+          // Valeurs factices, toutes différentes : la copie de chaque réglage se vérifie.
+          rounds: Value(format == ExerciseFormat.tabata ? 8 : null),
+          everySeconds: Value(format == ExerciseFormat.tabata ? 60 : null),
+          workSeconds: Value(format == ExerciseFormat.tabata ? 20 : null),
+          offSeconds: Value(format == ExerciseFormat.tabata ? 10 : null),
+          timeSeconds: Value(format == ExerciseFormat.tabata ? 240 : null),
+        ),
+      );
+
+  await item('u1', upperId, 0, bench, sets: 3, repsMin: 6, repsMax: 10, rest: 90, weight: 60);
+  await item('u2', upperId, 1, cableCrunch, sets: 2, repsMin: 10, repsMax: 15, rest: 60, weight: lbsToKg(75));
+  await item('u3', upperId, 2, pullUp, sets: 4, repsMin: 6, repsMax: 10, rest: 120, weight: 0);
+  await item('f1', fullBodyId, 0, bench, sets: 3, repsMin: 8, repsMax: 12, rest: 90, weight: 50);
+  await item('f2', fullBodyId, 1, pullUp, format: ExerciseFormat.tabata, weight: 0);
+
+  await db
+      .into(db.exerciseSettings)
+      .insert(
+        ExerciseSettingsCompanion.insert(
+          exerciseId: cableCrunch,
+          pulleyRatio: const Value(0.5),
+          stackFromLbs: const Value(80),
+          stackStepLbs: const Value(15),
+        ),
+      );
+}
+
+/// Horloge de test qu'on avance à la main.
+class TestClock {
+  TestClock([DateTime? start]) : current = start ?? DateTime(2026, 12, 21, 18, 30);
+  DateTime current;
+  DateTime now() => current;
+  void advance(Duration d) => current = current.add(d);
+}
+
+T okValue<T>(Result<T> result) => switch (result) {
+  Ok(:final value) => value,
+  Error(:final error) => throw StateError('Résultat en échec : $error'),
+};
+
+Future<CurrentWorkout> active(WorkoutRepository repository) async {
+  final CurrentWorkout? workout = okValue<CurrentWorkout?>(await repository.loadActive());
+  return workout!;
+}

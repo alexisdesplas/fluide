@@ -2,4 +2,6 @@
 library;
 
 export 'src/enums.dart';
+export 'src/loads.dart';
+export 'src/rest_timer.dart';
 export 'src/units.dart';

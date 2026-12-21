@@ -93,6 +93,104 @@ abstract final class Fr {
     ExerciseFormat.amrap => 'AMRAP',
   };
 
+  // ——— Lancer une séance (E02)
+  static const launch = 'Lancer';
+  static String launchTemplate(String name) => 'Lancer $name';
+  static const workoutInProgress = 'Séance en cours';
+  static const resume = 'Reprendre';
+  static const launchError = 'La séance n\'a pas pu être lancée. Rien n\'a été créé, réessaie.';
+  static const launchEmptyTemplate = 'Cette séance type n\'a aucun exercice.';
+
+  // ——— Séance : série à faire
+  static const workoutClose = 'Revenir à l\'accueil (la séance reste en cours)';
+  static String setOf(int n, int total) => 'Série $n / $total';
+  static const load = 'Charge';
+  static const repsLabel = 'Reps';
+  static const rpeLabel = 'Effort ressenti (RPE), facultatif';
+  static String rpeChip(int rpe) => 'RPE $rpe';
+  static const lighter = 'Moins lourd';
+  static const heavier = 'Plus lourd';
+  static const fewerReps = 'Une rep de moins';
+  static const moreReps = 'Une rep de plus';
+  static const setDone = 'Série faite';
+  static const previousExercise = 'Exercice précédent';
+  static const nextExercise = 'Exercice suivant';
+  static const doneSetsTitle = 'Séries notées';
+  static const tapToCorrect = 'Touche une série pour la corriger.';
+  static String plannedReps(String reps) => 'Prévu : $reps';
+  static const noteError = 'La série n\'a pas pu être notée. Elle est toujours là, réessaie.';
+  static const saveError = 'Le changement n\'a pas pu être enregistré. Réessaie.';
+  static const formatComingTitle = 'Format à venir';
+  static const formatComingBody =
+      'Les formats chronométrés (Tabata, EMOM, AMRAP, circuits) arrivent dans une prochaine version. '
+      'Fais-le à part pour l\'instant, puis passe à la suite.';
+  static const next = 'Suivant';
+  static String setLine(String load, int reps, double? rpe) =>
+      rpe == null ? '$load × $reps' : '$load × $reps · RPE ${_rpe(rpe)}';
+  static String exerciseProgress(int done, int total) => '$done / $total';
+
+  // ——— Séance : repos (AD-10)
+  static const rest = 'Repos';
+  static String thenExercise(String name) => 'Ensuite $name';
+  static String thenSet(int n, int total) => 'Ensuite série $n / $total';
+  static const restOver = 'À toi';
+  static const minus15 = '−15 s';
+  static const plus15 = '+15 s';
+  static const shortenRest = 'Raccourcir le repos de 15 secondes';
+  static const extendRest = 'Allonger le repos de 15 secondes';
+  static const skipRest = 'Passer';
+  static const startSet = 'Lancer la série';
+  static const restChannelName = 'Fin du repos';
+  static const restChannelDescription = 'Le bip qui annonce la fin du repos pendant une séance.';
+  static const restOverTitle = 'Repos terminé';
+  static const restOverBody = 'À toi : série suivante.';
+
+  // ——— Séance : corriger une série (E02-REQ-08)
+  static const correctSetTitle = 'Corriger la série';
+  static String correctSetSubtitle(String exercise, int n) => '$exercise · série $n';
+  static const save = 'Enregistrer';
+  static const removeSet = 'Retirer la série';
+
+  // ——— Séance : fin
+  static const allSetsDone = 'Toutes les séries faites';
+  static const allSetsDoneBody = 'Termine la séance pour l\'enregistrer et retenir tes charges.';
+  static const finish = 'Terminer la séance';
+  static const finishTitle = 'Terminer la séance ?';
+  static const finishBody =
+      'La séance est enregistrée, et la dernière charge de chaque exercice devient sa charge de référence.';
+  static const finishNoSets = 'Aucune série notée : il n\'y a rien à enregistrer. Abandonne la séance pour en sortir.';
+  static const keepGoing = 'Continuer la séance';
+  static const finishError = 'La séance n\'a pas pu être enregistrée. Elle est toujours en cours, rien n\'est perdu.';
+  static const abandon = 'Abandonner la séance';
+  static const abandonTitle = 'Abandonner la séance ?';
+  static const abandonBody =
+      'La séance et ses séries sont supprimées. Tes séances types et tes charges ne changent pas.';
+  static const abandonConfirm = 'Abandonner';
+  static const abandonError = 'La séance n\'a pas pu être supprimée. Réessaie.';
+
+  // ——— Bilan (E02-REQ-23)
+  static const summaryTitle = 'Séance terminée';
+  static const backHome = 'Retour à l\'accueil';
+  static const months = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ];
+  static String date(DateTime d) => '${weekdays[d.weekday - 1]} ${d.day} ${months[d.month - 1]} ${d.year}';
+  static String summarySets(int n) => _count(n, 'série', 'séries');
+
+  static String _rpe(double rpe) =>
+      rpe == rpe.roundToDouble() ? rpe.toInt().toString() : rpe.toString().replaceAll('.', ',');
+
   // ——— Raisons des rejets (INV-4, E01-REQ-17)
   static String issue(ImportIssue i) => switch (i.kind) {
     ImportIssueKind.unknownExercise => _unknownExercise(i),

@@ -130,6 +130,9 @@ class TemplateItems extends Table {
   IntColumn get restSeconds => integer().nullable()();
   RealColumn get referenceWeightKg => real().nullable()();
 
+  /// RPE de la dernière série qui a fixé la charge de référence (E02-REQ-22). `null` : pas noté.
+  RealColumn get referenceRpe => real().nullable()();
+
   /// Superset, triset ou circuit AMRAP : les éléments qui se suivent avec la même clé s'enchaînent.
   TextColumn get groupKey => text().nullable()();
   IntColumn get rounds => integer().nullable()();
@@ -173,6 +176,23 @@ class SessionEntries extends Table {
   BoolColumn get isTempo => boolean().withDefault(const Constant(false))();
   IntColumn get workSeconds => integer().nullable()();
 
+  // Prescription copiée de la séance type au lancement (AD-7) : la séance type peut changer ensuite
+  // sans toucher à la séance. `null` pour les séances importées de la PWA.
+  IntColumn get plannedSets => integer().nullable()();
+  IntColumn get repsMin => integer().nullable()();
+  IntColumn get repsMax => integer().nullable()();
+  IntColumn get restSeconds => integer().nullable()();
+
+  /// Charge de référence de la séance type au lancement, en kg affichés.
+  RealColumn get plannedWeightKg => real().nullable()();
+  TextColumn get groupKey => text().nullable()();
+
+  // Réglages des formats chronométrés et des circuits, copiés eux aussi : E07 les mène depuis la copie.
+  IntColumn get rounds => integer().nullable()();
+  IntColumn get everySeconds => integer().nullable()();
+  IntColumn get offSeconds => integer().nullable()();
+  IntColumn get timeSeconds => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -196,4 +216,23 @@ class WorkoutSets extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Séance en cours (INV-3) : une seule ligne, qui marque la séance pas encore terminée, l'exercice à faire
+/// et le repos en cours, ancré sur son heure de fin (AD-10). Les séances importées n'en ont pas.
+@DataClassName('ActiveWorkoutRow')
+class ActiveWorkouts extends Table {
+  IntColumn get id => integer()();
+  TextColumn get sessionId => text().references(Sessions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get currentEntryId => text().nullable().references(SessionEntries, #id, onDelete: KeyAction.setNull)();
+  IntColumn get restEndsAt => integer().nullable()();
+
+  /// Durée du repos lancé, en secondes : la barre de progression s'y rapporte.
+  IntColumn get restSeconds => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => ['CHECK (id = 1)'];
 }

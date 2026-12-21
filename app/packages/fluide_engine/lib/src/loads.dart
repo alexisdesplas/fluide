@@ -1,0 +1,69 @@
+// Pas de charge selon le matériel (E02-REQ-04), portés de la PWA (`js/store.js`, `weightScale`).
+// Les charges sont stockées en kg ; machines et poulies avancent par pas de leur pile en lbs.
+
+import 'enums.dart';
+import 'units.dart';
+
+/// Pile réglée sur une machine ou une poulie : par 5 lbs jusqu'à [fromLbs], puis par [stepLbs]
+/// (extension des jambes : 15 en 15 après 80).
+class StackSetting {
+  const StackSetting({required this.fromLbs, required this.stepLbs});
+
+  final int fromLbs;
+  final int stepLbs;
+
+  @override
+  bool operator ==(Object other) => other is StackSetting && other.fromLbs == fromLbs && other.stepLbs == stepLbs;
+
+  @override
+  int get hashCode => Object.hash(fromLbs, stepLbs);
+}
+
+double _round2(num v) => (v * 100).round() / 100;
+
+List<double> _range(num from, num to, num step) => [
+  for (var i = 0; i <= ((to - from) / step).round(); i++) _round2(from + i * step),
+];
+
+List<double> _lbsToKg(List<double> lbs) => [for (final lb in lbs) lbsToKg(lb)];
+
+final Map<Equipment, List<double>> _scales = {
+  Equipment.barbell: _range(0, 300, 2.5),
+  Equipment.smith: _range(0, 300, 2.5),
+  Equipment.bodyweight: _range(0, 100, 2.5),
+  Equipment.band: _range(0, 100, 2.5),
+  Equipment.kettlebell: const [0, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48],
+  Equipment.dumbbell: [0, ..._range(1, 10, 1), ..._range(12, 60, 2)],
+  Equipment.machine: _lbsToKg(_range(0, 300, 5)),
+  Equipment.cable: _lbsToKg(_range(0, 300, 5)),
+};
+
+List<double> _stackScale(StackSetting s) {
+  final from = s.fromLbs, step = s.stepLbs;
+  final top = 300 > from + step * 10 ? 300 : from + step * 10;
+  return _lbsToKg([..._range(0, from, 5), ..._range(from + step, top, step)]);
+}
+
+/// Charges possibles, en kg, croissantes. La pile réglée ne vaut que pour les machines et les poulies.
+List<double> weightScale(Equipment equipment, {StackSetting? stack}) =>
+    stack != null && equipment.readsInLbs ? _stackScale(stack) : _scales[equipment]!;
+
+/// La charge du matériel la plus proche de [kg] (la plus légère en cas d'égalité, comme la PWA).
+double nearestWeight(Equipment equipment, double kg, {StackSetting? stack}) =>
+    weightScale(equipment, stack: stack).reduce((a, b) => (b - kg).abs() < (a - kg).abs() ? b : a);
+
+/// Le pas au-dessus de [kg] ; [kg] si c'est déjà le plus lourd.
+double nextWeight(Equipment equipment, double kg, {StackSetting? stack}) {
+  for (final w in weightScale(equipment, stack: stack)) {
+    if (w > kg + 0.01) return w;
+  }
+  return kg;
+}
+
+/// Le pas en dessous de [kg] ; [kg] si c'est déjà le plus léger.
+double previousWeight(Equipment equipment, double kg, {StackSetting? stack}) {
+  for (final w in weightScale(equipment, stack: stack).reversed) {
+    if (w < kg - 0.01) return w;
+  }
+  return kg;
+}

@@ -3,6 +3,7 @@
 import 'package:fluide_engine/fluide_engine.dart';
 
 import '../../data/models/program_overview.dart';
+import '../../data/models/workout.dart';
 import '../../l10n/fr.dart';
 
 String formatNumber(num value) {
@@ -61,9 +62,31 @@ String formatPrescription(TemplateItemOverview item) {
 String formatItemLoad(TemplateItemOverview item) {
   final kg = item.referenceWeightKg;
   if (kg == null) return Fr.noLoad;
-  final load = formatLoad(kg, item.equipment);
-  final ratio = item.pulleyRatio;
-  return ratio == null ? load : '$load · ${Fr.pulley(ratio == 0.5 ? '½' : formatNumber(ratio))}';
+  return formatLoadWithPulley(kg, item.equipment, item.pulleyRatio);
+}
+
+/// Charge affichée, suivie du rapport de la poulie s'il y en a un (« 80 lbs · poulie ½ »).
+String formatLoadWithPulley(double kg, Equipment equipment, double? pulleyRatio) {
+  final load = formatLoad(kg, equipment);
+  return pulleyRatio == null ? load : '$load · ${Fr.pulley(pulleyRatio == 0.5 ? '½' : formatNumber(pulleyRatio))}';
+}
+
+/// Temps d'un chrono : « 1:30 », « 0:05 ».
+String formatClock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// Une série notée : « 40 kg × 10 · RPE 8 ».
+String formatNotedSet(NotedSet set, Equipment equipment) =>
+    Fr.setLine(formatLoadWithPulley(set.weightKg, equipment, set.pulleyRatio), set.reps, set.rpe);
+
+/// Ce que prévoit la séance type pour un exercice de séance : « 3 × 8–12 reps ».
+String formatEntryPrescription(WorkoutEntry entry) {
+  final lo = entry.repsMin, hi = entry.repsMax;
+  final reps = lo == null && hi == null
+      ? null
+      : (lo == null || hi == null || lo == hi)
+      ? Fr.reps('${lo ?? hi}')
+      : Fr.reps('$lo–$hi');
+  return reps == null ? Fr.summarySets(entry.targetSets) : '${entry.targetSets} × $reps';
 }
 
 String formatWeekdays(List<int> days) => days.map((d) => Fr.weekdays[d]).join(', ');

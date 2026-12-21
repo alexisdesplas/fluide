@@ -1,0 +1,475 @@
+// Écran de séance (E02) : série à faire, repos, correction d'une série, fin et bilan, sur une seule route.
+// Les séries sont écrites par le dépôt dès qu'elles sont notées (INV-3) ; le ViewModel garde seulement le brouillon
+// de la série à l'écran.
+
+import 'dart:async';
+
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../data/models/workout.dart';
+import '../../data/repositories/workout_repository.dart';
+import '../../data/services/rest_alarm.dart';
+import '../../l10n/fr.dart';
+import '../../utils/clock.dart';
+import '../../utils/command.dart';
+import '../../utils/result.dart';
+
+enum WorkoutMode {
+  /// Lecture de la séance en cours.
+  loading,
+
+  /// Série à faire : photo, numéro de série, charge et reps.
+  toDo,
+
+  /// Format chronométré ou circuit, mené plus tard (E07) : « Format à venir » et Suivant.
+  timed,
+
+  /// Repos ancré sur son heure de fin.
+  rest,
+
+  /// Corriger une série notée.
+  correct,
+
+  /// Toutes les séries prévues sont notées.
+  allDone,
+
+  /// Bilan de la séance terminée.
+  summary,
+
+  /// Plus de séance en cours (abandonnée, ou aucune) : l'écran rend la main à l'accueil.
+  gone,
+}
+
+/// Charge, reps et RPE d'une série avant qu'elle soit notée (ou pendant sa correction).
+class SetDraft {
+  SetDraft({required this.weightKg, required this.reps, this.rpe});
+  double weightKg;
+  int reps;
+  double? rpe;
+}
+
+/// RPE proposés en puces.
+const rpeChoices = [6, 7, 8, 9, 10];
+
+class WorkoutViewModel extends ChangeNotifier {
+  WorkoutViewModel({
+    required WorkoutRepository workoutRepository,
+    required RestAlarm restAlarm,
+    Now? now,
+    this.tick = const Duration(seconds: 1),
+  }) : _repository = workoutRepository,
+       _alarm = restAlarm,
+       _now = now ?? DateTime.now {
+    noteSet = Command0(_noteSet)..addListener(notifyListeners);
+    startSet = Command0(_startSet)..addListener(notifyListeners);
+    skipRest = Command0(_skipRest)..addListener(notifyListeners);
+    adjustRest = Command1(_adjustRest)..addListener(notifyListeners);
+    goToEntry = Command1(_goToEntry)..addListener(notifyListeners);
+    passTimed = Command0(_passTimed)..addListener(notifyListeners);
+    saveCorrection = Command0(_saveCorrection)..addListener(notifyListeners);
+    removeCorrectedSet = Command0(_removeCorrectedSet)..addListener(notifyListeners);
+    finish = Command0(_finish)..addListener(notifyListeners);
+    abandon = Command0(_abandon)..addListener(notifyListeners);
+    _subscription = _repository.watchActive().listen(_onWorkout);
+  }
+
+  final WorkoutRepository _repository;
+  final RestAlarm _alarm;
+  final Now _now;
+
+  /// Cadence de redessin du temps restant pendant un repos.
+  final Duration tick;
+  late final StreamSubscription<Result<CurrentWorkout?>> _subscription;
+  Timer? _ticker;
+
+  /// Après une série notée (ou un changement d'écran au même endroit), le bouton principal change de sens :
+  /// pendant 700 ms, un second tap ne fait rien (E02-REQ-07, comme la PWA).
+  static const tapLock = Duration(milliseconds: 700);
+  DateTime? _lockedUntil;
+
+  bool _loading = true;
+  CurrentWorkout? _workout;
+  FinishedWorkout? _summary;
+  String? _message;
+
+  String? _draftKey;
+  SetDraft? _draft;
+  String? _correctingSetId;
+  SetDraft? _correction;
+  String? _lastNotedEntryId;
+
+  late final Command0<void> noteSet;
+  late final Command0<void> startSet;
+  late final Command0<void> skipRest;
+  late final Command1<void, int> adjustRest;
+
+  /// Flèches ‹ › : −1 ou +1.
+  late final Command1<void, int> goToEntry;
+  late final Command0<void> passTimed;
+  late final Command0<void> saveCorrection;
+  late final Command0<void> removeCorrectedSet;
+  late final Command0<void> finish;
+  late final Command0<void> abandon;
+
+  CurrentWorkout? get workout => _workout;
+  FinishedWorkout? get summary => _summary;
+
+  /// Message à montrer, tiré de `fr.dart` ; null sans erreur.
+  String? get message => _message;
+
+  void clearMessage() {
+    _message = null;
+    notifyListeners();
+  }
+
+  WorkoutMode get mode {
+    if (_summary != null) return WorkoutMode.summary;
+    final w = _workout;
+    if (_loading || (w == null && (finish.running || abandon.running))) return WorkoutMode.loading;
+    if (w == null) return WorkoutMode.gone;
+    if (correctingSet != null) return WorkoutMode.correct;
+    // Repos écoulé (fini à l'écran, ou app rouverte plus tard) : la série à faire, avec « À toi » (E02-REQ-25.1).
+    if (w.restEndsAt != null && restRemaining > 0) return WorkoutMode.rest;
+    if (w.allSetsDone) return WorkoutMode.allDone;
+    return (entry?.isTimed ?? false) ? WorkoutMode.timed : WorkoutMode.toDo;
+  }
+
+  /// L'exercice à l'écran : celui à faire, sinon le premier resté incomplet.
+  WorkoutEntry? get entry {
+    final w = _workout;
+    if (w == null) return null;
+    return w.currentEntry ?? w.entries.where((e) => !e.isTimed && !e.isComplete).firstOrNull;
+  }
+
+  int? get entryIndex {
+    final e = entry;
+    return e == null ? null : _workout!.entries.indexOf(e);
+  }
+
+  bool get hasPrevious => (entryIndex ?? 0) > 0;
+  bool get hasNext => entryIndex != null && entryIndex! < _workout!.entries.length - 1;
+
+  /// Numéro de la série à faire.
+  int get setNumber => (entry?.sets.length ?? 0) + 1;
+
+  /// Brouillon de la série à faire, proposé à chaque nouvelle série : la dernière série de l'exercice,
+  /// sinon sa charge prévue calée sur le matériel et le haut de sa fourchette de reps.
+  SetDraft? get draft {
+    final e = entry;
+    if (e == null || e.isTimed) return null;
+    final last = e.lastSet;
+    // La correction de la dernière série change aussi la proposition.
+    final key = '${e.id}:${e.sets.length}:${last?.weightKg}:${last?.reps}';
+    if (key != _draftKey || _draft == null) {
+      _draftKey = key;
+      final planned = e.plannedWeightKg;
+      _draft = SetDraft(
+        weightKg: last?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
+        reps: last?.reps ?? e.repsMax ?? e.repsMin ?? defaultReps,
+      );
+    }
+    return _draft;
+  }
+
+  // ——— Brouillon : charge, reps, RPE (série à faire ou correction)
+
+  SetDraft? get _editing => mode == WorkoutMode.correct ? _correction : draft;
+
+  WorkoutEntry? get _editingEntry => mode == WorkoutMode.correct ? correctingEntry : entry;
+
+  void heavier() => _changeWeight(nextWeight);
+  void lighter() => _changeWeight(previousWeight);
+
+  void _changeWeight(double Function(Equipment, double, {StackSetting? stack}) step) {
+    final d = _editing, e = _editingEntry;
+    if (d == null || e == null) return;
+    d.weightKg = step(e.equipment, d.weightKg, stack: e.stack);
+    notifyListeners();
+  }
+
+  void moreReps() => _changeReps(1);
+  void fewerReps() => _changeReps(-1);
+
+  void _changeReps(int delta) {
+    final d = _editing;
+    if (d == null) return;
+    final reps = d.reps + delta;
+    if (reps < 0) return;
+    d.reps = reps;
+    notifyListeners();
+  }
+
+  /// Un tap choisit le RPE, un second tap sur le même le retire.
+  void toggleRpe(int rpe) {
+    final d = _editing;
+    if (d == null) return;
+    d.rpe = d.rpe == rpe ? null : rpe.toDouble();
+    notifyListeners();
+  }
+
+  // ——— Noter une série (E02-REQ-05, 06, 07, 09, 10)
+
+  bool get _locked {
+    final until = _lockedUntil;
+    return until != null && _now().isBefore(until);
+  }
+
+  void _lock() => _lockedUntil = _now().add(tapLock);
+
+  Future<Result<void>> _noteSet() async {
+    final e = entry, d = draft;
+    if (_locked || e == null || d == null) return const Result.ok(null);
+    final result = await _repository.noteSet(
+      entryId: e.id,
+      weightKg: d.weightKg,
+      reps: d.reps,
+      pulleyRatio: e.pulleyRatio,
+      rpe: d.rpe,
+    );
+    switch (result) {
+      case Error(:final error):
+        _message = Fr.noteError;
+        return Result.error(error);
+      case Ok(:final value):
+        _lock();
+        _message = null;
+        _lastNotedEntryId = e.id;
+        if (value.restSeconds case final seconds?) {
+          if (await _repository.startRest(seconds) case Ok(value: final endsAt)) {
+            await _quietly(() => _alarm.schedule(endsAt));
+          }
+        }
+        return const Result.ok(null);
+    }
+  }
+
+  // ——— Repos (E02-REQ-10, 11, 12)
+
+  /// Secondes restantes du repos, recalculées sur son heure de fin (AD-10).
+  int get restRemaining {
+    final end = _workout?.restEndsAt;
+    return end == null ? 0 : remainingSeconds(end, _now());
+  }
+
+  /// Le repos noté est écoulé : l'écran de la série à faire l'annonce (« À toi ») jusqu'à la série suivante.
+  bool get restOver => _workout?.restEndsAt != null && restRemaining == 0;
+
+  /// Part du repos qui reste, de 1 à 0.
+  double get restProgress {
+    final total = _workout?.restSeconds ?? 0;
+    return total <= 0 ? 0 : (restRemaining / total).clamp(0, 1);
+  }
+
+  /// L'exercice dont la dernière série vient d'être notée : ses séries restent corrigeables pendant le repos.
+  WorkoutEntry? get restedEntry {
+    final w = _workout;
+    if (w == null) return null;
+    return w.entries.where((e) => e.id == _lastNotedEntryId).firstOrNull ?? entry;
+  }
+
+  // « Lancer la série » et « Passer » tombent sous le doigt juste après « Série faite » : ignorés pendant le verrou.
+  Future<Result<void>> _startSet() async {
+    if (_locked) return const Result.ok(null);
+    return _endRest();
+  }
+
+  Future<Result<void>> _skipRest() async {
+    if (_locked) return const Result.ok(null);
+    return _endRest();
+  }
+
+  Future<Result<void>> _endRest() async {
+    final result = await _repository.clearRest();
+    if (result is Ok) {
+      _lock();
+      await _quietly(_alarm.cancel);
+    } else {
+      _message = Fr.saveError;
+    }
+    return result;
+  }
+
+  Future<Result<void>> _adjustRest(int deltaSeconds) async {
+    if (_locked) return const Result.ok(null);
+    final result = await _repository.adjustRest(deltaSeconds);
+    switch (result) {
+      case Ok(value: final endsAt):
+        if (endsAt.isAfter(_now())) {
+          await _quietly(() => _alarm.schedule(endsAt));
+        } else {
+          await _quietly(_alarm.cancel);
+        }
+        return const Result.ok(null);
+      case Error(:final error):
+        _message = Fr.saveError;
+        return Result.error(error);
+    }
+  }
+
+  /// Sans notification (refusée, plateforme en panne), le repos s'affiche quand même.
+  Future<void> _quietly(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object catch (e) {
+      debugPrint('WorkoutViewModel: bip indisponible ($e)');
+    }
+  }
+
+  // ——— Changer d'exercice
+
+  Future<Result<void>> _goToEntry(int delta) async {
+    final w = _workout, i = entryIndex;
+    if (w == null || i == null) return const Result.ok(null);
+    final target = i + delta;
+    if (target < 0 || target >= w.entries.length) return const Result.ok(null);
+    final result = await _repository.moveCursor(w.entries[target].id);
+    if (result is Ok) _lock();
+    return result;
+  }
+
+  Future<Result<void>> _passTimed() async {
+    final e = entry;
+    if (_locked || e == null) return const Result.ok(null);
+    final next = await _repository.nextEntryAfter(e.id);
+    if (next case Ok(:final value)) {
+      final result = await _repository.moveCursor(value);
+      if (result is Ok) _lock();
+      return result;
+    }
+    _message = Fr.saveError;
+    return next;
+  }
+
+  // ——— Corriger une série (E02-REQ-08)
+
+  NotedSet? get correctingSet {
+    final id = _correctingSetId;
+    if (id == null) return null;
+    for (final e in _workout?.entries ?? const <WorkoutEntry>[]) {
+      for (final s in e.sets) {
+        if (s.id == id) return s;
+      }
+    }
+    return null;
+  }
+
+  WorkoutEntry? get correctingEntry {
+    final id = _correctingSetId;
+    return _workout?.entries.where((e) => e.sets.any((s) => s.id == id)).firstOrNull;
+  }
+
+  SetDraft? get correction => mode == WorkoutMode.correct ? _correction : null;
+
+  void startCorrection(String setId) {
+    _correctingSetId = setId;
+    final s = correctingSet;
+    _correction = s == null ? null : SetDraft(weightKg: s.weightKg, reps: s.reps, rpe: s.rpe);
+    if (s == null) _correctingSetId = null;
+    notifyListeners();
+  }
+
+  void cancelCorrection() {
+    _correctingSetId = null;
+    _correction = null;
+    notifyListeners();
+  }
+
+  Future<Result<void>> _saveCorrection() async {
+    final id = _correctingSetId, c = _correction;
+    if (id == null || c == null) return const Result.ok(null);
+    final result = await _repository.updateSet(id, weightKg: c.weightKg, reps: c.reps, rpe: c.rpe);
+    _afterCorrection(result);
+    return result;
+  }
+
+  Future<Result<void>> _removeCorrectedSet() async {
+    final id = _correctingSetId;
+    if (id == null) return const Result.ok(null);
+    final result = await _repository.removeSet(id);
+    _afterCorrection(result);
+    return result;
+  }
+
+  void _afterCorrection(Result<void> result) {
+    if (result is Ok) {
+      _correctingSetId = null;
+      _correction = null;
+      _message = null;
+    } else {
+      _message = Fr.saveError;
+    }
+  }
+
+  // ——— Fin (E02-REQ-21 à 24)
+
+  Future<Result<void>> _finish() async {
+    final result = await _repository.finish();
+    switch (result) {
+      case Ok(:final value):
+        _summary = value;
+        _message = null;
+        await _quietly(_alarm.cancel);
+        return const Result.ok(null);
+      case Error(:final error):
+        _message = Fr.finishError;
+        return Result.error(error);
+    }
+  }
+
+  Future<Result<void>> _abandon() async {
+    final result = await _repository.abandon();
+    if (result is Ok) {
+      await _quietly(_alarm.cancel);
+    } else {
+      _message = Fr.abandonError;
+    }
+    return result;
+  }
+
+  // ——— Lecture
+
+  void _onWorkout(Result<CurrentWorkout?> result) {
+    _loading = false;
+    switch (result) {
+      case Ok(:final value):
+        _workout = value;
+      case Error():
+        _message = Fr.saveError;
+    }
+    _syncTicker();
+    notifyListeners();
+  }
+
+  /// Le temps restant se redessine chaque seconde pendant un repos, et seulement là.
+  void _syncTicker() {
+    final resting = _workout?.restEndsAt != null && _summary == null;
+    if (resting && _ticker == null) {
+      _ticker = Timer.periodic(tick, (_) => notifyListeners());
+    } else if (!resting) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _subscription.cancel();
+    for (final c in [
+      noteSet,
+      startSet,
+      skipRest,
+      adjustRest,
+      goToEntry,
+      passTimed,
+      saveCorrection,
+      removeCorrectedSet,
+      finish,
+      abandon,
+    ]) {
+      c.removeListener(notifyListeners);
+    }
+    super.dispose();
+  }
+}
