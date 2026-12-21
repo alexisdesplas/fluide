@@ -11,6 +11,7 @@ void main() {
     'Preference': Preference.values,
     'PlaceKind': PlaceKind.values,
     'Feeling': Feeling.values,
+    'SwapReason': SwapReason.values,
   };
 
   group('keys', () {
@@ -27,6 +28,12 @@ void main() {
     test('weak point is stored as weak_point', () {
       expect(MuscleStatus.weakPoint.key, 'weak_point');
       expect(MuscleStatus.fromKey('weak_point'), MuscleStatus.weakPoint);
+    });
+
+    test('swap reasons are stored as machine_taken and preferred', () {
+      expect(SwapReason.machineTaken.key, 'machine_taken');
+      expect(SwapReason.fromKey('preferred'), SwapReason.preferred);
+      expect(SwapReason.fromKey('machine prise'), isNull);
     });
 
     test('fromKey round-trips and rejects unknown keys', () {

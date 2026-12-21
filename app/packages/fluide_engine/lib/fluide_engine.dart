@@ -2,8 +2,12 @@
 library;
 
 export 'src/enums.dart';
+export 'src/load_measures.dart';
+export 'src/loads.dart';
 export 'src/profile.dart';
 export 'src/program_generator.dart';
+export 'src/progression.dart';
+export 'src/rest_timer.dart';
 export 'src/units.dart';
 export 'src/volume.dart';
 export 'src/week.dart';

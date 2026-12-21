@@ -5,10 +5,12 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
+import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/ui/home/home_view_model.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fixtures/fakes.dart';
 import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
 
@@ -26,7 +28,9 @@ void main() {
     final vm = HomeViewModel(
       programRepository: programs,
       settingsRepository: SettingsRepository(db),
-      clock: () => DateTime(2027, 1, 5, 7, 30),
+      workoutRepository: WorkoutRepository(db, catalogue),
+      restAlarm: FakeRestAlarm(),
+      now: () => DateTime(2027, 1, 5, 7, 30),
     );
     addTearDown(vm.dispose);
     expect(await vm.plannedWeeksRecorded, isA<Ok<void>>());

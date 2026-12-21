@@ -34,7 +34,7 @@ void main() {
         database: db,
         catalogue: catalogue,
         filePicker: FakeJsonFilePicker(pwaExport),
-        clock: () => DateTime(2026, 12, 23, 18),
+        now: () => DateTime(2026, 12, 23, 18),
       ),
     );
     await tester.pumpAndSettle();

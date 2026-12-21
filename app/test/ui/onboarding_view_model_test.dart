@@ -27,7 +27,7 @@ void main() {
     catalogue: catalogue,
     settingsRepository: SettingsRepository(db),
     programRepository: ProgramRepository(db, catalogue),
-    clock: () => DateTime(2026, 12, 23, 18),
+    now: () => DateTime(2026, 12, 23, 18),
   );
 
   test('E01-REQ-01.2, 01.3 Ta semaine stays within 2-6 sessions and 30-90 min, by steps of 15', () {

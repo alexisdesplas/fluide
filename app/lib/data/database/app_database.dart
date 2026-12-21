@@ -25,6 +25,7 @@ part 'app_database.g.dart';
     Sessions,
     SessionEntries,
     WorkoutSets,
+    ActiveWorkouts,
     Profiles,
     PlannedWeeks,
   ],
@@ -33,13 +34,39 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      // v2 (E08) : profil et séances prévues par semaine.
       if (from < 2) {
+        // v2 (E02) : prescription copiée dans la séance, RPE de référence, séance en cours.
+        await m.addColumn(sessionEntries, sessionEntries.plannedSets);
+        await m.addColumn(sessionEntries, sessionEntries.repsMin);
+        await m.addColumn(sessionEntries, sessionEntries.repsMax);
+        await m.addColumn(sessionEntries, sessionEntries.restSeconds);
+        await m.addColumn(sessionEntries, sessionEntries.plannedWeightKg);
+        await m.addColumn(sessionEntries, sessionEntries.groupKey);
+        await m.addColumn(sessionEntries, sessionEntries.rounds);
+        await m.addColumn(sessionEntries, sessionEntries.everySeconds);
+        await m.addColumn(sessionEntries, sessionEntries.offSeconds);
+        await m.addColumn(sessionEntries, sessionEntries.timeSeconds);
+        await m.addColumn(templateItems, templateItems.referenceRpe);
+        await m.createTable(activeWorkouts);
+      }
+      if (from < 3) {
+        // v3 (E02, story 2.2) : remplacer un exercice, et garder le remplaçant dans sa séance type.
+        await m.addColumn(sessionEntries, sessionEntries.templateItemId);
+        await m.addColumn(sessionEntries, sessionEntries.swapReason);
+        await m.addColumn(sessionEntries, sessionEntries.isKeptInTemplate);
+      }
+      if (from < 4) {
+        // v4 (E03) : reps de la prochaine fois dans la séance type, copiées dans la séance au lancement.
+        await m.addColumn(templateItems, templateItems.referenceReps);
+        await m.addColumn(sessionEntries, sessionEntries.plannedReps);
+      }
+      if (from < 5) {
+        // v5 (E08) : profil et séances prévues par semaine.
         await m.createTable(profiles);
         await m.createTable(plannedWeeks);
       }
@@ -51,6 +78,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Tables de l'utilisateur, des feuilles vers les racines : l'ordre d'effacement qui respecte les clés étrangères.
   List<TableInfo> get userTablesLeavesFirst => [
+    activeWorkouts,
     workoutSets,
     sessionEntries,
     sessions,

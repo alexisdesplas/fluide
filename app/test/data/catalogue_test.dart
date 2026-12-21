@@ -1,5 +1,6 @@
 // Catalogue livré (E01-REQ-15, AD-9).
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fluide/data/catalogue/catalogue.dart';
@@ -23,7 +24,7 @@ void main() {
   test('E01-REQ-15.1 the catalogue ships in the app assets, readable offline', () async {
     final fromAssets = await Catalogue.load();
     expect(fromAssets.exercises, hasLength(catalogue.exercises.length));
-    expect(fromAssets.version, 1);
+    expect(fromAssets.version, 2);
   });
 
   test('E01-REQ-15.2 every exercise has a stable id, a muscle and an equipment', () {
@@ -75,5 +76,69 @@ void main() {
   test('a malformed catalogue file is refused', () {
     expect(() => Catalogue.fromJson('{"format": "other"}'), throwsA(isA<CatalogueFormatException>()));
     expect(() => Catalogue.fromJson('{'), throwsA(isA<CatalogueFormatException>()));
+  });
+
+  group('photos (E02-REQ-27, 28)', () {
+    final sources = (jsonDecode(File('tool/photo_sources.json').readAsStringSync()) as Map).cast<String, String>();
+    bool shipped(String folder) => [0, 1].every((i) => File('assets/photos/$folder-$i.jpg').existsSync());
+
+    test('every photo cited by the catalogue ships in the app assets', () {
+      for (final e in catalogue.exercises.where((e) => e.photo != null)) {
+        expect(e.photoAssets, hasLength(2), reason: e.id);
+        for (final path in e.photoAssets) {
+          expect(File(path).existsSync(), isTrue, reason: '${e.id} → $path');
+        }
+      }
+    });
+
+    test('photo sources cite catalogue ids, and every shipped pair is cited', () {
+      expect(sources.length, greaterThanOrEqualTo(314));
+      for (final MapEntry(key: id, value: folder) in sources.entries) {
+        final exercise = catalogue.byId(id);
+        expect(exercise, isNotNull, reason: id);
+        expect(folder, matches(RegExp(r'^[A-Za-z0-9_-]+$')));
+        expect(exercise!.photo, shipped(folder) ? folder : isNull, reason: id);
+      }
+      expect(sources['rowing-barre-t-buste-penche'], 'T-Bar_Row_with_Handle');
+      expect(sources['souleve-de-terre-jambes-tendues-avec-barre'], 'Stiff-Legged_Barbell_Deadlift');
+      expect(sources['souleve-de-terre-roumain-sur-une-jambe'], 'Kettlebell_One-Legged_Deadlift');
+    });
+
+    test('the photos folder is bundled with the app', () {
+      expect(File('pubspec.yaml').readAsStringSync(), contains('- assets/photos/'));
+      expect(File('tool/PHOTOS_SOURCE.md').readAsStringSync(), contains('Unlicense'));
+      // Le dossier est embarqué en entier : rien d'autre que les photos.
+      for (final f in Directory('assets/photos').listSync()) {
+        expect(f.path, endsWith('.jpg'), reason: f.path);
+      }
+    });
+
+    test('an exercise without photo has no photo asset', () {
+      final e = catalogue.exercises.firstWhere((e) => !sources.containsKey(e.id));
+      expect(e.photo, isNull);
+      expect(e.photoAssets, isEmpty);
+    });
+
+    test('the photo field is read, and a malformed one refused', () {
+      String file(Object? photo) => jsonEncode({
+        'format': catalogueFormat,
+        'version': 2,
+        'exercises': [
+          {
+            'id': 'traction',
+            'name': 'Traction',
+            'muscle': 'back',
+            'equipment': 'bodyweight',
+            'rank': 0,
+            'photo': photo,
+          },
+        ],
+      });
+      final read = Catalogue.fromJson(file('Pullups'));
+      expect(read.byId('traction')!.photoAssets, ['assets/photos/Pullups-0.jpg', 'assets/photos/Pullups-1.jpg']);
+      expect(Catalogue.fromJson(file(null)).byId('traction')!.photoAssets, isEmpty);
+      expect(() => Catalogue.fromJson(file('../etc/passwd')), throwsA(isA<CatalogueFormatException>()));
+      expect(() => Catalogue.fromJson(file(3)), throwsA(isA<CatalogueFormatException>()));
+    });
   });
 }

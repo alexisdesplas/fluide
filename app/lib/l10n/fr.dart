@@ -141,21 +141,6 @@ abstract final class Fr {
   };
 
   // ——— Muscles et statuts
-  static String muscleName(Muscle m) => switch (m) {
-    Muscle.chest => 'Pecs',
-    Muscle.back => 'Dos',
-    Muscle.shoulders => 'Épaules',
-    Muscle.biceps => 'Biceps',
-    Muscle.triceps => 'Triceps',
-    Muscle.quads => 'Quadris',
-    Muscle.hamstrings => 'Ischios',
-    Muscle.glutes => 'Fessiers',
-    Muscle.calves => 'Mollets',
-    Muscle.abs => 'Abdos',
-    Muscle.forearms => 'Avant-bras',
-    Muscle.warmup => 'Échauffement',
-    Muscle.mobility => 'Mobilité',
-  };
   static String statusName(MuscleStatus s) => switch (s) {
     MuscleStatus.maintain => 'Maintenir',
     MuscleStatus.progress => 'Progresser',
@@ -242,6 +227,183 @@ abstract final class Fr {
     ExerciseFormat.tabata => 'Tabata',
     ExerciseFormat.amrap => 'AMRAP',
   };
+
+  // ——— Lancer une séance (E02)
+  static const launch = 'Lancer';
+  static String launchTemplate(String name) => 'Lancer $name';
+  static const workoutInProgress = 'Séance en cours';
+  static const resume = 'Reprendre';
+  static const launchError = 'La séance n\'a pas pu être lancée. Rien n\'a été créé, réessaie.';
+  static const launchEmptyTemplate = 'Cette séance type n\'a aucun exercice.';
+
+  // ——— Séance : série à faire
+  static const workoutClose = 'Revenir à l\'accueil (la séance reste en cours)';
+  static String setOf(int n, int total) => 'Série $n / $total';
+  static const load = 'Charge';
+  static const repsLabel = 'Reps';
+  static const rpeLabel = 'Effort ressenti (RPE), facultatif';
+  static String rpeChip(int rpe) => 'RPE $rpe';
+  static const lighter = 'Moins lourd';
+  static const heavier = 'Plus lourd';
+  static const fewerReps = 'Une rep de moins';
+  static const moreReps = 'Une rep de plus';
+  static const setDone = 'Série faite';
+  static const previousExercise = 'Exercice précédent';
+  static const nextExercise = 'Exercice suivant';
+  static const doneSetsTitle = 'Séries notées';
+  static const tapToCorrect = 'Touche une série pour la corriger.';
+  static String plannedReps(String reps) => 'Prévu : $reps';
+  static const noteError = 'La série n\'a pas pu être notée. Elle est toujours là, réessaie.';
+  static const saveError = 'Le changement n\'a pas pu être enregistré. Réessaie.';
+  static const formatComingTitle = 'Format à venir';
+  static const formatComingBody =
+      'Les formats chronométrés (Tabata, EMOM, AMRAP, circuits) arrivent dans une prochaine version. '
+      'Fais-le à part pour l\'instant, puis passe à la suite.';
+  static const next = 'Suivant';
+  static String setLine(String load, int reps, double? rpe) =>
+      rpe == null ? '$load × $reps' : '$load × $reps · RPE ${_rpe(rpe)}';
+  static String exerciseProgress(int done, int total) => '$done / $total';
+
+  // ——— Séance : remplacer un exercice et favori (story 2.2)
+  static const replaceExercise = 'Remplacer';
+  static const replaceExerciseTitle = 'Remplacer l\'exercice';
+  static String replaceSubtitle(String name) => 'À la place de $name. Tu diras ensuite pourquoi.';
+  static const sameMovementTitle = 'Même mouvement, autre matériel';
+  static String otherExercisesFor(Muscle? muscle) =>
+      muscle == null ? 'Autres exercices' : 'Autres exercices pour ${musclePhrase(muscle)}';
+  static const nothingElseTitle = 'Rien d\'autre ici';
+  static String nothingElseBody(Muscle? muscle) =>
+      'Aucun autre exercice${muscle == null ? '' : ' pour ${musclePhrase(muscle)}'}, hors ceux marqués douleur. '
+      'Attends que la machine se libère.';
+  static const waitForMachine = 'Attendre la machine';
+  static const favorite = 'favori';
+  static const neverDone = 'jamais fait';
+  static String doneOn(DateTime date, int sets, String load) =>
+      'fait le ${date.day} ${months[date.month - 1]}, $sets × $load';
+  static const whyTitle = 'Pourquoi ?';
+  static String whySubtitle(String name) => '$name à la place.';
+  static const reasonMachineTaken = 'Machine prise';
+  static const reasonMachineTakenBody = 'Pour cette séance seulement.';
+  static const reasonPreferred = 'Je préfère celui-ci';
+  static String reasonPreferredBody(String origin, String template) =>
+      'Il remplace $origin dans $template dès la prochaine fois.';
+  static String reasonPreferredBackBody(String template) => 'Il reste dans $template, comme prévu.';
+  static const back = 'Retour';
+  static String replacedForSession(String name) => '$name à la place, pour cette séance seulement';
+  static String replacedInTemplate(String name, String origin, String template) =>
+      '$name remplace $origin dans $template dès la prochaine fois';
+  static String replacedBack(String name) => 'Retour à $name';
+  static const addFavorite = 'Mettre en favori';
+  static const removeFavorite = 'Retirer des favoris';
+  static String favoriteOn(String name) => '$name en favori';
+  static String favoriteKept(String name, String template) => '$name en favori, gardé dans $template';
+  static String favoriteOff(String name) => '$name retiré des favoris';
+  static String favoriteOffNotKept(String name, String template) =>
+      '$name retiré des favoris : $template garde son exercice';
+  static const replaceError =
+      'Le remplacement n\'a pas pu être enregistré. L\'exercice d\'origine est gardé, réessaie.';
+  static const replacementsError = 'Les exercices de remplacement n\'ont pas pu être lus. Réessaie.';
+
+  // ——— Matériel et muscles
+  static String equipmentName(Equipment e) => switch (e) {
+    Equipment.barbell => 'Barre',
+    Equipment.dumbbell => 'Haltères',
+    Equipment.cable => 'Poulie',
+    Equipment.machine => 'Machine',
+    Equipment.smith => 'Smith',
+    Equipment.kettlebell => 'Kettlebell',
+    Equipment.band => 'Élastique',
+    Equipment.bodyweight => 'Poids du corps',
+  };
+
+  static String muscleName(Muscle m) => switch (m) {
+    Muscle.chest => 'Pecs',
+    Muscle.back => 'Dos',
+    Muscle.shoulders => 'Épaules',
+    Muscle.biceps => 'Biceps',
+    Muscle.triceps => 'Triceps',
+    Muscle.quads => 'Quadris',
+    Muscle.hamstrings => 'Ischios',
+    Muscle.glutes => 'Fessiers',
+    Muscle.calves => 'Mollets',
+    Muscle.abs => 'Abdos',
+    Muscle.forearms => 'Avant-bras',
+    Muscle.warmup => 'Échauffement',
+    Muscle.mobility => 'Mobilité',
+  };
+
+  /// Le muscle avec son article : « les pecs », « le dos », « l'échauffement ».
+  static String musclePhrase(Muscle m) => switch (m) {
+    Muscle.back => 'le dos',
+    Muscle.warmup => 'l\'échauffement',
+    Muscle.mobility => 'la mobilité',
+    _ => 'les ${muscleName(m).toLowerCase()}',
+  };
+
+  // ——— Séance : repos (AD-10)
+  static const rest = 'Repos';
+  static String thenExercise(String name) => 'Ensuite $name';
+  static String thenSet(int n, int total) => 'Ensuite série $n / $total';
+  static const restOver = 'À toi';
+  static const minus15 = '−15 s';
+  static const plus15 = '+15 s';
+  static const shortenRest = 'Raccourcir le repos de 15 secondes';
+  static const extendRest = 'Allonger le repos de 15 secondes';
+  static const skipRest = 'Passer';
+  static const startSet = 'Lancer la série';
+  static const restChannelName = 'Fin du repos';
+  static const restChannelDescription = 'Le bip qui annonce la fin du repos pendant une séance.';
+  static const restOverTitle = 'Repos terminé';
+  static const restOverBody = 'À toi : série suivante.';
+
+  // ——— Séance : corriger une série (E02-REQ-08)
+  static const correctSetTitle = 'Corriger la série';
+  static String correctSetSubtitle(String exercise, int n) => '$exercise · série $n';
+  static const save = 'Enregistrer';
+  static const removeSet = 'Retirer la série';
+
+  // ——— Séance : fin
+  static const allSetsDone = 'Toutes les séries faites';
+  static const allSetsDoneBody = 'Termine la séance pour l\'enregistrer et retenir tes charges.';
+  static const finish = 'Terminer la séance';
+  static const finishTitle = 'Terminer la séance ?';
+  static const finishBody =
+      'La séance est enregistrée, et Fluide écrit dans tes séances types la charge et les reps de la prochaine fois.';
+  static const finishNoSets = 'Aucune série notée : il n\'y a rien à enregistrer. Abandonne la séance pour en sortir.';
+  static const keepGoing = 'Continuer la séance';
+  static const finishError = 'La séance n\'a pas pu être enregistrée. Elle est toujours en cours, rien n\'est perdu.';
+  static const abandon = 'Abandonner la séance';
+  static const abandonTitle = 'Abandonner la séance ?';
+  static const abandonBody =
+      'La séance et ses séries sont supprimées. Tes séances types et tes charges ne changent pas.';
+  static const abandonConfirm = 'Abandonner';
+  static const abandonError = 'La séance n\'a pas pu être supprimée. Réessaie.';
+
+  // ——— Bilan (E02-REQ-23)
+  static const summaryTitle = 'Séance terminée';
+
+  /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Prochaine fois : 42,5 kg × 8 ».
+  static String nextTime(String load, int reps) => 'Prochaine fois : $load × $reps';
+  static const backHome = 'Retour à l\'accueil';
+  static const months = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ];
+  static String date(DateTime d) => '${weekdays[d.weekday - 1]} ${d.day} ${months[d.month - 1]} ${d.year}';
+  static String summarySets(int n) => _count(n, 'série', 'séries');
+
+  static String _rpe(double rpe) =>
+      rpe == rpe.roundToDouble() ? rpe.toInt().toString() : rpe.toString().replaceAll('.', ',');
 
   // ——— Raisons des rejets (INV-4, E01-REQ-17)
   static String issue(ImportIssue i) => switch (i.kind) {

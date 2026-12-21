@@ -14,6 +14,11 @@ class HomeScreen extends StatelessWidget {
 
   void _import(BuildContext context) => context.push(Routes.pwaImportAndPick);
 
+  Future<void> _launch(BuildContext context, String templateId) async {
+    await viewModel.launch.execute(templateId);
+    if (viewModel.launch.completed && context.mounted) context.go(Routes.workout);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -42,14 +47,27 @@ class HomeScreen extends StatelessWidget {
             ],
           );
         } else {
+          final active = viewModel.activeWorkout;
+          final canLaunch = active == null && !viewModel.launch.running;
           body = ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (active != null) _ResumeCard(name: active.name, onResume: () => context.go(Routes.workout)),
+              if (viewModel.message case final message?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(message, style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.error)),
+                ),
               Text(program.name, style: theme.textTheme.titleLarge),
               if (program.otherProgramCount > 0)
                 Text(Fr.otherPrograms(program.otherProgramCount), style: theme.textTheme.bodySmall),
               const SizedBox(height: 16),
-              for (final t in program.templates) TemplateCard(template: t),
+              for (final t in program.templates)
+                TemplateCard(
+                  template: t,
+                  onLaunch: canLaunch && t.items.isNotEmpty ? () => _launch(context, t.id) : null,
+                  showLaunch: true,
+                ),
             ],
           );
         }
@@ -57,7 +75,8 @@ class HomeScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text(Fr.homeTitle),
             actions: [
-              if (program != null)
+              // Pas d'import pendant une séance : il remplacerait tout, séance en cours comprise.
+              if (program != null && viewModel.activeWorkout == null)
                 IconButton(
                   tooltip: Fr.importFromPwa,
                   icon: const Icon(Icons.file_download_outlined),
@@ -68,6 +87,39 @@ class HomeScreen extends StatelessWidget {
           body: SafeArea(child: body),
         );
       },
+    );
+  }
+}
+
+/// Séance en cours : un tap la reprend là où elle en était (INV-3).
+class _ResumeCard extends StatelessWidget {
+  const _ResumeCard({required this.name, required this.onResume});
+  final String name;
+  final VoidCallback onResume;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      color: theme.colorScheme.primaryContainer,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(Fr.workoutInProgress, style: theme.textTheme.labelLarge),
+                  Text(name, style: theme.textTheme.titleMedium),
+                ],
+              ),
+            ),
+            FilledButton(onPressed: onResume, child: const Text(Fr.resume)),
+          ],
+        ),
+      ),
     );
   }
 }
