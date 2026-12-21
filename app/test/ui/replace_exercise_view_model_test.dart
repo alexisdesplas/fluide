@@ -90,6 +90,16 @@ void main() {
     );
   });
 
+  test('an exercise missing from the catalogue: the load fails, nothing to choose', () async {
+    await (db.update(db.templateItems)..where((i) => i.id.equals(item.id))).write(
+      const TemplateItemsCompanion(exerciseId: Value('absent-du-catalogue')),
+    );
+    final vm = await loaded(item.id);
+    expect(vm.load.error, isTrue);
+    expect(vm.current, isNull);
+    expect(vm.candidates, isEmpty);
+  });
+
   test('an unknown line: the load fails, nothing to choose', () async {
     final vm = await loaded('nope');
     expect(vm.load.error, isTrue);

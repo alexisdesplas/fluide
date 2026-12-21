@@ -230,6 +230,8 @@ class OnboardingViewModel extends ChangeNotifier {
   /// En regénération, c'est la répartition en cours parmi celles du moteur, la première d'abord (décision 3).
   GeneratedProgram propose() {
     if (!regenerating) return _proposal ??= generateProgram(_input());
+    // L'avertissement « pas d'autre répartition » répond à un refus, pas à un nouvel affichage de l'aperçu.
+    _noOtherOption = false;
     return _proposal ??= (_options ??= programOptions(_input()))[_optionIndex];
   }
 

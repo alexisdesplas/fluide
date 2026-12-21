@@ -77,7 +77,10 @@ class ReplaceExerciseScreen extends StatelessWidget {
                 child: candidates.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Text(Fr.noExerciseFound, style: theme.textTheme.bodyLarge),
+                        child: Text(
+                          viewModel.query.trim().isEmpty ? Fr.noOtherSameMuscle : Fr.noExerciseFound,
+                          style: theme.textTheme.bodyLarge,
+                        ),
                       )
                     : ListView.builder(
                         itemCount: candidates.length,

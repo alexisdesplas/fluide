@@ -199,6 +199,9 @@ void main() {
       vm.refuse();
       expect(vm.noOtherOption, isTrue);
       expect(vm.proposal, same(only));
+      // Retour en arrière puis « Voir mon programme » sans rien changer : l'avertissement ne répond qu'à un refus.
+      expect(vm.propose(), same(only));
+      expect(vm.noOtherOption, isFalse);
       vm.addSession();
       expect(vm.noOtherOption, isFalse);
       expect(vm.proposal, isNull, reason: 'un réglage changé repart de zéro');

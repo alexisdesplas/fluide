@@ -26,9 +26,11 @@ class WeekScreen extends StatelessWidget {
           );
         }
         if (viewModel.loading) {
-          return Scaffold(
-            appBar: AppBar(title: const Text(Fr.weekTitle)),
-            body: const Center(child: CircularProgressIndicator()),
+          // Dans la mise en page du parcours : son bouton retour permet de quitter pendant la lecture.
+          return const OnboardingScaffold(
+            title: Fr.weekTitle,
+            actions: [],
+            children: [Center(child: CircularProgressIndicator())],
           );
         }
         return _form(context);

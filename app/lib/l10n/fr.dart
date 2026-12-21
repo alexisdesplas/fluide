@@ -29,6 +29,8 @@ abstract final class Fr {
       'À la place de « $current ». Les exercices ${muscleName(muscle)} du catalogue, les plus courants d\'abord.';
   static const searchCatalogue = 'Rechercher dans tout le catalogue';
   static const noExerciseFound = 'Aucun exercice du catalogue ne porte ce nom.';
+  static const noOtherSameMuscle =
+      'Le catalogue n\'a pas d\'autre exercice pour ce muscle. La recherche couvre tout le catalogue.';
   static const replaceConfirmTitle = 'Remplacer cet exercice ?';
   static String replaceConfirmBody(String from, String to, String template, String prescription) =>
       '« $to » remplace « $from » dans $template${prescription.isEmpty ? '' : ', en $prescription'}, '

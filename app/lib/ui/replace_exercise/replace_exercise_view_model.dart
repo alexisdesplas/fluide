@@ -79,6 +79,10 @@ class ReplaceExerciseViewModel extends ChangeNotifier {
         for (final t in value?.templates ?? const <TemplateOverview>[]) {
           for (final i in t.items) {
             if (i.id == itemId && i.exerciseId != null) {
+              // Un id absent du catalogue (catalogue plus ancien que les données) : rien à quoi comparer.
+              if (_catalogue.byId(i.exerciseId!) == null) {
+                return Result.error(StateError('exercice absent du catalogue : ${i.exerciseId}'));
+              }
               if (!_disposed) {
                 _item = i;
                 _templateName = t.name;
