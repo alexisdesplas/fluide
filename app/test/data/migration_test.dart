@@ -1,4 +1,4 @@
-// Migrations de la base v1 (E01), v2 (E02, story 2.1), v3 (story 2.2) et v4 (E03, story 3.1) vers v5 (story 3.3) :
+// Migrations de la base v1 (E01), v2 (E02, story 2.1), v3 (story 2.2) et v4 (E03, story 3.1) vers v6 (story 3.3 ; v5 revient à E08) :
 // les données gardées, les nouvelles colonnes vides, le même schéma qu'une base neuve (AD-12).
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -134,12 +134,12 @@ Future<Map<String, List<String>>> _columns(AppDatabase db) async {
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
-  test('v1 → v5 keeps the data and adds the workout columns and table', () async {
+  test('v1 → v6 keeps the data and adds the workout columns and table', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV1));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 5);
+    expect(version.read<int>('user_version'), 6);
 
     final item = await db.select(db.templateItems).getSingle();
     expect(item.referenceWeightKg, 10);
@@ -162,12 +162,12 @@ void main() {
     );
   });
 
-  test('v2 → v5 keeps the running Séance and adds the replacement columns, empty', () async {
+  test('v2 → v6 keeps the running Séance and adds the replacement columns, empty', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV2));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 5);
+    expect(version.read<int>('user_version'), 6);
     final entry = await db.select(db.sessionEntries).getSingle();
     expect([entry.exerciseId, entry.plannedSets, entry.plannedWeightKg], ['traction', 3, 10]);
     expect([entry.swappedFromExerciseId, entry.templateItemId, entry.swapReason], [null, null, null]);
@@ -179,12 +179,12 @@ void main() {
     expect((await db.select(db.workoutSets).getSingle()).rpe, 8.5);
   });
 
-  test('v3 → v5 keeps the running Séance and its kept replacement; next reps empty until the next finish', () async {
+  test('v3 → v6 keeps the running Séance and its kept replacement; next reps empty until the next finish', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV3));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 5);
+    expect(version.read<int>('user_version'), 6);
     final entry = await db.select(db.sessionEntries).getSingle();
     expect(
       [entry.exerciseId, entry.templateItemId, entry.swapReason, entry.isKeptInTemplate, entry.plannedReps],
@@ -201,12 +201,12 @@ void main() {
     expect((await db.select(db.templateItems).getSingle()).referenceReps, 9);
   });
 
-  test('v4 → v5 keeps the settings, the reference reps and the running Séance; nothing chosen to progress', () async {
+  test('v4 → v6 keeps the settings, the reference reps and the running Séance; nothing chosen to progress', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV4));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 5);
+    expect(version.read<int>('user_version'), 6);
     final setting = await db.select(db.exerciseSettings).getSingle();
     expect(
       [setting.exerciseId, setting.preference, setting.pulleyRatio, setting.stackFromLbs, setting.focusedAt],

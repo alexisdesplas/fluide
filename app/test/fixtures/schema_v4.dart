@@ -1,4 +1,4 @@
-// Schéma de la base v4 (E03, story 3.1), relevé sur sqlite_master au commit af71c7e, avant la migration v5 :
+// Schéma de la base v4 (E03, story 3.1), relevé sur sqlite_master au commit af71c7e, avant la migration v6 (story 3.3) :
 // la base d'un téléphone qui a l'app de la story 3.1 installée. Ne pas modifier.
 
 const schemaV4 = <String>[

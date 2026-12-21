@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -63,8 +63,9 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(templateItems, templateItems.referenceReps);
         await m.addColumn(sessionEntries, sessionEntries.plannedReps);
       }
-      if (from < 5) {
-        // v5 (E03, story 3.3) : mouvements à faire progresser, un réglage d'exercice.
+      // v5 : réservée à E08 (#33, profil et semaines prévues), qui arrive dans `main` par sa propre PR.
+      if (from < 6) {
+        // v6 (E03, story 3.3) : mouvements à faire progresser, un réglage d'exercice.
         await m.addColumn(exerciseSettings, exerciseSettings.focusedAt);
       }
     },
