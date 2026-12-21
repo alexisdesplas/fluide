@@ -1,0 +1,52 @@
+// Charges affichées comme sur le matériel : lbs pour les piles, kg sinon, lest au poids du corps.
+
+import 'package:fluide/data/models/program_overview.dart';
+import 'package:fluide/ui/core/formatters.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('loads', () {
+    expect(formatLoad(62.5, Equipment.barbell), '62,5 kg');
+    expect(formatLoad(45.4, Equipment.cable), '100 lbs');
+    expect(formatLoad(45.4, Equipment.machine), '100 lbs');
+    expect(formatLoad(0, Equipment.bodyweight), 'poids du corps');
+    expect(formatLoad(10, Equipment.bodyweight), '+10 kg');
+  });
+
+  test('prescriptions', () {
+    const series = TemplateItemOverview(
+      name: 'x',
+      equipment: Equipment.barbell,
+      format: ExerciseFormat.series,
+      isCircuit: false, //
+      sets: 3,
+      repsMin: 8,
+      repsMax: 12,
+    );
+    expect(formatPrescription(series), '3 × 8–12 reps');
+    const tabata = TemplateItemOverview(
+      name: 'x',
+      equipment: Equipment.dumbbell,
+      format: ExerciseFormat.tabata,
+      isCircuit: true, //
+      rounds: 10,
+      workSeconds: 30,
+      offSeconds: 30,
+      repsMin: 12,
+      repsMax: 12,
+    );
+    expect(formatPrescription(tabata), 'Tabata · 10 rounds · 30 s / 30 s · 12 reps');
+    const emom = TemplateItemOverview(
+      name: 'x',
+      equipment: Equipment.bodyweight,
+      format: ExerciseFormat.emom,
+      isCircuit: false, //
+      rounds: 10,
+      everySeconds: 60,
+      repsMin: 5,
+      repsMax: 5,
+    );
+    expect(formatPrescription(emom), 'EMOM · 10 rounds · toutes les 1 min · 5 reps');
+  });
+}

@@ -1,0 +1,11204 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'app_database.dart';
+
+// ignore_for_file: type=lint
+class $CircuitsTable extends Circuits with TableInfo<$CircuitsTable, Circuit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CircuitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Muscle, String> muscle =
+      GeneratedColumn<String>(
+        'muscle',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Muscle>($CircuitsTable.$convertermuscle);
+  @override
+  late final GeneratedColumnWithTypeConverter<Equipment, String> equipment =
+      GeneratedColumn<String>(
+        'equipment',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Equipment>($CircuitsTable.$converterequipment);
+  @override
+  late final GeneratedColumnWithTypeConverter<List<String>, String> moves =
+      GeneratedColumn<String>(
+        'moves',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<List<String>>($CircuitsTable.$convertermoves);
+  static const VerificationMeta _roundsMeta = const VerificationMeta('rounds');
+  @override
+  late final GeneratedColumn<int> rounds = GeneratedColumn<int>(
+    'rounds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _workSecondsMeta = const VerificationMeta(
+    'workSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> workSeconds = GeneratedColumn<int>(
+    'work_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _restSecondsMeta = const VerificationMeta(
+    'restSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> restSeconds = GeneratedColumn<int>(
+    'rest_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repsMeta = const VerificationMeta('reps');
+  @override
+  late final GeneratedColumn<int> reps = GeneratedColumn<int>(
+    'reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _weightKgMeta = const VerificationMeta(
+    'weightKg',
+  );
+  @override
+  late final GeneratedColumn<double> weightKg = GeneratedColumn<double>(
+    'weight_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    muscle,
+    equipment,
+    moves,
+    rounds,
+    workSeconds,
+    restSeconds,
+    reps,
+    weightKg,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'circuits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Circuit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('rounds')) {
+      context.handle(
+        _roundsMeta,
+        rounds.isAcceptableOrUnknown(data['rounds']!, _roundsMeta),
+      );
+    }
+    if (data.containsKey('work_seconds')) {
+      context.handle(
+        _workSecondsMeta,
+        workSeconds.isAcceptableOrUnknown(
+          data['work_seconds']!,
+          _workSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('rest_seconds')) {
+      context.handle(
+        _restSecondsMeta,
+        restSeconds.isAcceptableOrUnknown(
+          data['rest_seconds']!,
+          _restSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reps')) {
+      context.handle(
+        _repsMeta,
+        reps.isAcceptableOrUnknown(data['reps']!, _repsMeta),
+      );
+    }
+    if (data.containsKey('weight_kg')) {
+      context.handle(
+        _weightKgMeta,
+        weightKg.isAcceptableOrUnknown(data['weight_kg']!, _weightKgMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Circuit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Circuit(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      muscle: $CircuitsTable.$convertermuscle.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}muscle'],
+        )!,
+      ),
+      equipment: $CircuitsTable.$converterequipment.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}equipment'],
+        )!,
+      ),
+      moves: $CircuitsTable.$convertermoves.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}moves'],
+        )!,
+      ),
+      rounds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rounds'],
+      ),
+      workSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}work_seconds'],
+      ),
+      restSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rest_seconds'],
+      ),
+      reps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps'],
+      ),
+      weightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weight_kg'],
+      ),
+    );
+  }
+
+  @override
+  $CircuitsTable createAlias(String alias) {
+    return $CircuitsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Muscle, String> $convertermuscle =
+      const EnumKeyConverter(Muscle.values);
+  static TypeConverter<Equipment, String> $converterequipment =
+      const EnumKeyConverter(Equipment.values);
+  static TypeConverter<List<String>, String> $convertermoves =
+      const StringListConverter();
+}
+
+class Circuit extends DataClass implements Insertable<Circuit> {
+  final String id;
+  final String name;
+  final Muscle muscle;
+  final Equipment equipment;
+  final List<String> moves;
+  final int? rounds;
+  final int? workSeconds;
+  final int? restSeconds;
+  final int? reps;
+  final double? weightKg;
+  const Circuit({
+    required this.id,
+    required this.name,
+    required this.muscle,
+    required this.equipment,
+    required this.moves,
+    this.rounds,
+    this.workSeconds,
+    this.restSeconds,
+    this.reps,
+    this.weightKg,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    {
+      map['muscle'] = Variable<String>(
+        $CircuitsTable.$convertermuscle.toSql(muscle),
+      );
+    }
+    {
+      map['equipment'] = Variable<String>(
+        $CircuitsTable.$converterequipment.toSql(equipment),
+      );
+    }
+    {
+      map['moves'] = Variable<String>(
+        $CircuitsTable.$convertermoves.toSql(moves),
+      );
+    }
+    if (!nullToAbsent || rounds != null) {
+      map['rounds'] = Variable<int>(rounds);
+    }
+    if (!nullToAbsent || workSeconds != null) {
+      map['work_seconds'] = Variable<int>(workSeconds);
+    }
+    if (!nullToAbsent || restSeconds != null) {
+      map['rest_seconds'] = Variable<int>(restSeconds);
+    }
+    if (!nullToAbsent || reps != null) {
+      map['reps'] = Variable<int>(reps);
+    }
+    if (!nullToAbsent || weightKg != null) {
+      map['weight_kg'] = Variable<double>(weightKg);
+    }
+    return map;
+  }
+
+  CircuitsCompanion toCompanion(bool nullToAbsent) {
+    return CircuitsCompanion(
+      id: Value(id),
+      name: Value(name),
+      muscle: Value(muscle),
+      equipment: Value(equipment),
+      moves: Value(moves),
+      rounds: rounds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rounds),
+      workSeconds: workSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workSeconds),
+      restSeconds: restSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(restSeconds),
+      reps: reps == null && nullToAbsent ? const Value.absent() : Value(reps),
+      weightKg: weightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weightKg),
+    );
+  }
+
+  factory Circuit.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Circuit(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      muscle: serializer.fromJson<Muscle>(json['muscle']),
+      equipment: serializer.fromJson<Equipment>(json['equipment']),
+      moves: serializer.fromJson<List<String>>(json['moves']),
+      rounds: serializer.fromJson<int?>(json['rounds']),
+      workSeconds: serializer.fromJson<int?>(json['workSeconds']),
+      restSeconds: serializer.fromJson<int?>(json['restSeconds']),
+      reps: serializer.fromJson<int?>(json['reps']),
+      weightKg: serializer.fromJson<double?>(json['weightKg']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'muscle': serializer.toJson<Muscle>(muscle),
+      'equipment': serializer.toJson<Equipment>(equipment),
+      'moves': serializer.toJson<List<String>>(moves),
+      'rounds': serializer.toJson<int?>(rounds),
+      'workSeconds': serializer.toJson<int?>(workSeconds),
+      'restSeconds': serializer.toJson<int?>(restSeconds),
+      'reps': serializer.toJson<int?>(reps),
+      'weightKg': serializer.toJson<double?>(weightKg),
+    };
+  }
+
+  Circuit copyWith({
+    String? id,
+    String? name,
+    Muscle? muscle,
+    Equipment? equipment,
+    List<String>? moves,
+    Value<int?> rounds = const Value.absent(),
+    Value<int?> workSeconds = const Value.absent(),
+    Value<int?> restSeconds = const Value.absent(),
+    Value<int?> reps = const Value.absent(),
+    Value<double?> weightKg = const Value.absent(),
+  }) => Circuit(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    muscle: muscle ?? this.muscle,
+    equipment: equipment ?? this.equipment,
+    moves: moves ?? this.moves,
+    rounds: rounds.present ? rounds.value : this.rounds,
+    workSeconds: workSeconds.present ? workSeconds.value : this.workSeconds,
+    restSeconds: restSeconds.present ? restSeconds.value : this.restSeconds,
+    reps: reps.present ? reps.value : this.reps,
+    weightKg: weightKg.present ? weightKg.value : this.weightKg,
+  );
+  Circuit copyWithCompanion(CircuitsCompanion data) {
+    return Circuit(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      muscle: data.muscle.present ? data.muscle.value : this.muscle,
+      equipment: data.equipment.present ? data.equipment.value : this.equipment,
+      moves: data.moves.present ? data.moves.value : this.moves,
+      rounds: data.rounds.present ? data.rounds.value : this.rounds,
+      workSeconds: data.workSeconds.present
+          ? data.workSeconds.value
+          : this.workSeconds,
+      restSeconds: data.restSeconds.present
+          ? data.restSeconds.value
+          : this.restSeconds,
+      reps: data.reps.present ? data.reps.value : this.reps,
+      weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Circuit(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('muscle: $muscle, ')
+          ..write('equipment: $equipment, ')
+          ..write('moves: $moves, ')
+          ..write('rounds: $rounds, ')
+          ..write('workSeconds: $workSeconds, ')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('reps: $reps, ')
+          ..write('weightKg: $weightKg')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    muscle,
+    equipment,
+    moves,
+    rounds,
+    workSeconds,
+    restSeconds,
+    reps,
+    weightKg,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Circuit &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.muscle == this.muscle &&
+          other.equipment == this.equipment &&
+          other.moves == this.moves &&
+          other.rounds == this.rounds &&
+          other.workSeconds == this.workSeconds &&
+          other.restSeconds == this.restSeconds &&
+          other.reps == this.reps &&
+          other.weightKg == this.weightKg);
+}
+
+class CircuitsCompanion extends UpdateCompanion<Circuit> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<Muscle> muscle;
+  final Value<Equipment> equipment;
+  final Value<List<String>> moves;
+  final Value<int?> rounds;
+  final Value<int?> workSeconds;
+  final Value<int?> restSeconds;
+  final Value<int?> reps;
+  final Value<double?> weightKg;
+  final Value<int> rowid;
+  const CircuitsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.muscle = const Value.absent(),
+    this.equipment = const Value.absent(),
+    this.moves = const Value.absent(),
+    this.rounds = const Value.absent(),
+    this.workSeconds = const Value.absent(),
+    this.restSeconds = const Value.absent(),
+    this.reps = const Value.absent(),
+    this.weightKg = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CircuitsCompanion.insert({
+    required String id,
+    required String name,
+    required Muscle muscle,
+    required Equipment equipment,
+    required List<String> moves,
+    this.rounds = const Value.absent(),
+    this.workSeconds = const Value.absent(),
+    this.restSeconds = const Value.absent(),
+    this.reps = const Value.absent(),
+    this.weightKg = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       muscle = Value(muscle),
+       equipment = Value(equipment),
+       moves = Value(moves);
+  static Insertable<Circuit> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? muscle,
+    Expression<String>? equipment,
+    Expression<String>? moves,
+    Expression<int>? rounds,
+    Expression<int>? workSeconds,
+    Expression<int>? restSeconds,
+    Expression<int>? reps,
+    Expression<double>? weightKg,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (muscle != null) 'muscle': muscle,
+      if (equipment != null) 'equipment': equipment,
+      if (moves != null) 'moves': moves,
+      if (rounds != null) 'rounds': rounds,
+      if (workSeconds != null) 'work_seconds': workSeconds,
+      if (restSeconds != null) 'rest_seconds': restSeconds,
+      if (reps != null) 'reps': reps,
+      if (weightKg != null) 'weight_kg': weightKg,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CircuitsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<Muscle>? muscle,
+    Value<Equipment>? equipment,
+    Value<List<String>>? moves,
+    Value<int?>? rounds,
+    Value<int?>? workSeconds,
+    Value<int?>? restSeconds,
+    Value<int?>? reps,
+    Value<double?>? weightKg,
+    Value<int>? rowid,
+  }) {
+    return CircuitsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      muscle: muscle ?? this.muscle,
+      equipment: equipment ?? this.equipment,
+      moves: moves ?? this.moves,
+      rounds: rounds ?? this.rounds,
+      workSeconds: workSeconds ?? this.workSeconds,
+      restSeconds: restSeconds ?? this.restSeconds,
+      reps: reps ?? this.reps,
+      weightKg: weightKg ?? this.weightKg,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (muscle.present) {
+      map['muscle'] = Variable<String>(
+        $CircuitsTable.$convertermuscle.toSql(muscle.value),
+      );
+    }
+    if (equipment.present) {
+      map['equipment'] = Variable<String>(
+        $CircuitsTable.$converterequipment.toSql(equipment.value),
+      );
+    }
+    if (moves.present) {
+      map['moves'] = Variable<String>(
+        $CircuitsTable.$convertermoves.toSql(moves.value),
+      );
+    }
+    if (rounds.present) {
+      map['rounds'] = Variable<int>(rounds.value);
+    }
+    if (workSeconds.present) {
+      map['work_seconds'] = Variable<int>(workSeconds.value);
+    }
+    if (restSeconds.present) {
+      map['rest_seconds'] = Variable<int>(restSeconds.value);
+    }
+    if (reps.present) {
+      map['reps'] = Variable<int>(reps.value);
+    }
+    if (weightKg.present) {
+      map['weight_kg'] = Variable<double>(weightKg.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CircuitsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('muscle: $muscle, ')
+          ..write('equipment: $equipment, ')
+          ..write('moves: $moves, ')
+          ..write('rounds: $rounds, ')
+          ..write('workSeconds: $workSeconds, ')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('reps: $reps, ')
+          ..write('weightKg: $weightKg, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MuscleSettingsTable extends MuscleSettings
+    with TableInfo<$MuscleSettingsTable, MuscleSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MuscleSettingsTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<Muscle, String> muscle =
+      GeneratedColumn<String>(
+        'muscle',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Muscle>($MuscleSettingsTable.$convertermuscle);
+  @override
+  late final GeneratedColumnWithTypeConverter<MuscleStatus, String> status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MuscleStatus>($MuscleSettingsTable.$converterstatus);
+  static const VerificationMeta _targetSetsMeta = const VerificationMeta(
+    'targetSets',
+  );
+  @override
+  late final GeneratedColumn<int> targetSets = GeneratedColumn<int>(
+    'target_sets',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<TrainingGoal, String> goal =
+      GeneratedColumn<String>(
+        'goal',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<TrainingGoal>($MuscleSettingsTable.$convertergoal);
+  static const VerificationMeta _circuitIdMeta = const VerificationMeta(
+    'circuitId',
+  );
+  @override
+  late final GeneratedColumn<String> circuitId = GeneratedColumn<String>(
+    'circuit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES circuits (id)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    muscle,
+    status,
+    targetSets,
+    goal,
+    circuitId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'muscle_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MuscleSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('target_sets')) {
+      context.handle(
+        _targetSetsMeta,
+        targetSets.isAcceptableOrUnknown(data['target_sets']!, _targetSetsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetSetsMeta);
+    }
+    if (data.containsKey('circuit_id')) {
+      context.handle(
+        _circuitIdMeta,
+        circuitId.isAcceptableOrUnknown(data['circuit_id']!, _circuitIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {muscle};
+  @override
+  MuscleSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MuscleSetting(
+      muscle: $MuscleSettingsTable.$convertermuscle.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}muscle'],
+        )!,
+      ),
+      status: $MuscleSettingsTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      targetSets: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target_sets'],
+      )!,
+      goal: $MuscleSettingsTable.$convertergoal.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}goal'],
+        )!,
+      ),
+      circuitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}circuit_id'],
+      ),
+    );
+  }
+
+  @override
+  $MuscleSettingsTable createAlias(String alias) {
+    return $MuscleSettingsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Muscle, String> $convertermuscle =
+      const EnumKeyConverter(Muscle.values);
+  static TypeConverter<MuscleStatus, String> $converterstatus =
+      const EnumKeyConverter(MuscleStatus.values);
+  static TypeConverter<TrainingGoal, String> $convertergoal =
+      const EnumKeyConverter(TrainingGoal.values);
+}
+
+class MuscleSetting extends DataClass implements Insertable<MuscleSetting> {
+  final Muscle muscle;
+  final MuscleStatus status;
+  final int targetSets;
+  final TrainingGoal goal;
+  final String? circuitId;
+  const MuscleSetting({
+    required this.muscle,
+    required this.status,
+    required this.targetSets,
+    required this.goal,
+    this.circuitId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['muscle'] = Variable<String>(
+        $MuscleSettingsTable.$convertermuscle.toSql(muscle),
+      );
+    }
+    {
+      map['status'] = Variable<String>(
+        $MuscleSettingsTable.$converterstatus.toSql(status),
+      );
+    }
+    map['target_sets'] = Variable<int>(targetSets);
+    {
+      map['goal'] = Variable<String>(
+        $MuscleSettingsTable.$convertergoal.toSql(goal),
+      );
+    }
+    if (!nullToAbsent || circuitId != null) {
+      map['circuit_id'] = Variable<String>(circuitId);
+    }
+    return map;
+  }
+
+  MuscleSettingsCompanion toCompanion(bool nullToAbsent) {
+    return MuscleSettingsCompanion(
+      muscle: Value(muscle),
+      status: Value(status),
+      targetSets: Value(targetSets),
+      goal: Value(goal),
+      circuitId: circuitId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(circuitId),
+    );
+  }
+
+  factory MuscleSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MuscleSetting(
+      muscle: serializer.fromJson<Muscle>(json['muscle']),
+      status: serializer.fromJson<MuscleStatus>(json['status']),
+      targetSets: serializer.fromJson<int>(json['targetSets']),
+      goal: serializer.fromJson<TrainingGoal>(json['goal']),
+      circuitId: serializer.fromJson<String?>(json['circuitId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'muscle': serializer.toJson<Muscle>(muscle),
+      'status': serializer.toJson<MuscleStatus>(status),
+      'targetSets': serializer.toJson<int>(targetSets),
+      'goal': serializer.toJson<TrainingGoal>(goal),
+      'circuitId': serializer.toJson<String?>(circuitId),
+    };
+  }
+
+  MuscleSetting copyWith({
+    Muscle? muscle,
+    MuscleStatus? status,
+    int? targetSets,
+    TrainingGoal? goal,
+    Value<String?> circuitId = const Value.absent(),
+  }) => MuscleSetting(
+    muscle: muscle ?? this.muscle,
+    status: status ?? this.status,
+    targetSets: targetSets ?? this.targetSets,
+    goal: goal ?? this.goal,
+    circuitId: circuitId.present ? circuitId.value : this.circuitId,
+  );
+  MuscleSetting copyWithCompanion(MuscleSettingsCompanion data) {
+    return MuscleSetting(
+      muscle: data.muscle.present ? data.muscle.value : this.muscle,
+      status: data.status.present ? data.status.value : this.status,
+      targetSets: data.targetSets.present
+          ? data.targetSets.value
+          : this.targetSets,
+      goal: data.goal.present ? data.goal.value : this.goal,
+      circuitId: data.circuitId.present ? data.circuitId.value : this.circuitId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MuscleSetting(')
+          ..write('muscle: $muscle, ')
+          ..write('status: $status, ')
+          ..write('targetSets: $targetSets, ')
+          ..write('goal: $goal, ')
+          ..write('circuitId: $circuitId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(muscle, status, targetSets, goal, circuitId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MuscleSetting &&
+          other.muscle == this.muscle &&
+          other.status == this.status &&
+          other.targetSets == this.targetSets &&
+          other.goal == this.goal &&
+          other.circuitId == this.circuitId);
+}
+
+class MuscleSettingsCompanion extends UpdateCompanion<MuscleSetting> {
+  final Value<Muscle> muscle;
+  final Value<MuscleStatus> status;
+  final Value<int> targetSets;
+  final Value<TrainingGoal> goal;
+  final Value<String?> circuitId;
+  final Value<int> rowid;
+  const MuscleSettingsCompanion({
+    this.muscle = const Value.absent(),
+    this.status = const Value.absent(),
+    this.targetSets = const Value.absent(),
+    this.goal = const Value.absent(),
+    this.circuitId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MuscleSettingsCompanion.insert({
+    required Muscle muscle,
+    required MuscleStatus status,
+    required int targetSets,
+    required TrainingGoal goal,
+    this.circuitId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : muscle = Value(muscle),
+       status = Value(status),
+       targetSets = Value(targetSets),
+       goal = Value(goal);
+  static Insertable<MuscleSetting> custom({
+    Expression<String>? muscle,
+    Expression<String>? status,
+    Expression<int>? targetSets,
+    Expression<String>? goal,
+    Expression<String>? circuitId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (muscle != null) 'muscle': muscle,
+      if (status != null) 'status': status,
+      if (targetSets != null) 'target_sets': targetSets,
+      if (goal != null) 'goal': goal,
+      if (circuitId != null) 'circuit_id': circuitId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MuscleSettingsCompanion copyWith({
+    Value<Muscle>? muscle,
+    Value<MuscleStatus>? status,
+    Value<int>? targetSets,
+    Value<TrainingGoal>? goal,
+    Value<String?>? circuitId,
+    Value<int>? rowid,
+  }) {
+    return MuscleSettingsCompanion(
+      muscle: muscle ?? this.muscle,
+      status: status ?? this.status,
+      targetSets: targetSets ?? this.targetSets,
+      goal: goal ?? this.goal,
+      circuitId: circuitId ?? this.circuitId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (muscle.present) {
+      map['muscle'] = Variable<String>(
+        $MuscleSettingsTable.$convertermuscle.toSql(muscle.value),
+      );
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $MuscleSettingsTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (targetSets.present) {
+      map['target_sets'] = Variable<int>(targetSets.value);
+    }
+    if (goal.present) {
+      map['goal'] = Variable<String>(
+        $MuscleSettingsTable.$convertergoal.toSql(goal.value),
+      );
+    }
+    if (circuitId.present) {
+      map['circuit_id'] = Variable<String>(circuitId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MuscleSettingsCompanion(')
+          ..write('muscle: $muscle, ')
+          ..write('status: $status, ')
+          ..write('targetSets: $targetSets, ')
+          ..write('goal: $goal, ')
+          ..write('circuitId: $circuitId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WeekSettingsTable extends WeekSettings
+    with TableInfo<$WeekSettingsTable, WeekSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WeekSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sessionsPerWeekMeta = const VerificationMeta(
+    'sessionsPerWeek',
+  );
+  @override
+  late final GeneratedColumn<int> sessionsPerWeek = GeneratedColumn<int>(
+    'sessions_per_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _minutesPerSessionMeta = const VerificationMeta(
+    'minutesPerSession',
+  );
+  @override
+  late final GeneratedColumn<int> minutesPerSession = GeneratedColumn<int>(
+    'minutes_per_session',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sessionsPerWeek,
+    minutesPerSession,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'week_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WeekSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('sessions_per_week')) {
+      context.handle(
+        _sessionsPerWeekMeta,
+        sessionsPerWeek.isAcceptableOrUnknown(
+          data['sessions_per_week']!,
+          _sessionsPerWeekMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionsPerWeekMeta);
+    }
+    if (data.containsKey('minutes_per_session')) {
+      context.handle(
+        _minutesPerSessionMeta,
+        minutesPerSession.isAcceptableOrUnknown(
+          data['minutes_per_session']!,
+          _minutesPerSessionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_minutesPerSessionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WeekSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WeekSetting(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      sessionsPerWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sessions_per_week'],
+      )!,
+      minutesPerSession: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes_per_session'],
+      )!,
+    );
+  }
+
+  @override
+  $WeekSettingsTable createAlias(String alias) {
+    return $WeekSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class WeekSetting extends DataClass implements Insertable<WeekSetting> {
+  final int id;
+  final int sessionsPerWeek;
+  final int minutesPerSession;
+  const WeekSetting({
+    required this.id,
+    required this.sessionsPerWeek,
+    required this.minutesPerSession,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['sessions_per_week'] = Variable<int>(sessionsPerWeek);
+    map['minutes_per_session'] = Variable<int>(minutesPerSession);
+    return map;
+  }
+
+  WeekSettingsCompanion toCompanion(bool nullToAbsent) {
+    return WeekSettingsCompanion(
+      id: Value(id),
+      sessionsPerWeek: Value(sessionsPerWeek),
+      minutesPerSession: Value(minutesPerSession),
+    );
+  }
+
+  factory WeekSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WeekSetting(
+      id: serializer.fromJson<int>(json['id']),
+      sessionsPerWeek: serializer.fromJson<int>(json['sessionsPerWeek']),
+      minutesPerSession: serializer.fromJson<int>(json['minutesPerSession']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'sessionsPerWeek': serializer.toJson<int>(sessionsPerWeek),
+      'minutesPerSession': serializer.toJson<int>(minutesPerSession),
+    };
+  }
+
+  WeekSetting copyWith({
+    int? id,
+    int? sessionsPerWeek,
+    int? minutesPerSession,
+  }) => WeekSetting(
+    id: id ?? this.id,
+    sessionsPerWeek: sessionsPerWeek ?? this.sessionsPerWeek,
+    minutesPerSession: minutesPerSession ?? this.minutesPerSession,
+  );
+  WeekSetting copyWithCompanion(WeekSettingsCompanion data) {
+    return WeekSetting(
+      id: data.id.present ? data.id.value : this.id,
+      sessionsPerWeek: data.sessionsPerWeek.present
+          ? data.sessionsPerWeek.value
+          : this.sessionsPerWeek,
+      minutesPerSession: data.minutesPerSession.present
+          ? data.minutesPerSession.value
+          : this.minutesPerSession,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeekSetting(')
+          ..write('id: $id, ')
+          ..write('sessionsPerWeek: $sessionsPerWeek, ')
+          ..write('minutesPerSession: $minutesPerSession')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, sessionsPerWeek, minutesPerSession);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WeekSetting &&
+          other.id == this.id &&
+          other.sessionsPerWeek == this.sessionsPerWeek &&
+          other.minutesPerSession == this.minutesPerSession);
+}
+
+class WeekSettingsCompanion extends UpdateCompanion<WeekSetting> {
+  final Value<int> id;
+  final Value<int> sessionsPerWeek;
+  final Value<int> minutesPerSession;
+  const WeekSettingsCompanion({
+    this.id = const Value.absent(),
+    this.sessionsPerWeek = const Value.absent(),
+    this.minutesPerSession = const Value.absent(),
+  });
+  WeekSettingsCompanion.insert({
+    this.id = const Value.absent(),
+    required int sessionsPerWeek,
+    required int minutesPerSession,
+  }) : sessionsPerWeek = Value(sessionsPerWeek),
+       minutesPerSession = Value(minutesPerSession);
+  static Insertable<WeekSetting> custom({
+    Expression<int>? id,
+    Expression<int>? sessionsPerWeek,
+    Expression<int>? minutesPerSession,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sessionsPerWeek != null) 'sessions_per_week': sessionsPerWeek,
+      if (minutesPerSession != null) 'minutes_per_session': minutesPerSession,
+    });
+  }
+
+  WeekSettingsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? sessionsPerWeek,
+    Value<int>? minutesPerSession,
+  }) {
+    return WeekSettingsCompanion(
+      id: id ?? this.id,
+      sessionsPerWeek: sessionsPerWeek ?? this.sessionsPerWeek,
+      minutesPerSession: minutesPerSession ?? this.minutesPerSession,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sessionsPerWeek.present) {
+      map['sessions_per_week'] = Variable<int>(sessionsPerWeek.value);
+    }
+    if (minutesPerSession.present) {
+      map['minutes_per_session'] = Variable<int>(minutesPerSession.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeekSettingsCompanion(')
+          ..write('id: $id, ')
+          ..write('sessionsPerWeek: $sessionsPerWeek, ')
+          ..write('minutesPerSession: $minutesPerSession')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PlacesTable extends Places with TableInfo<$PlacesTable, Place> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlacesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<PlaceKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+      ).withConverter<PlaceKind>($PlacesTable.$converterkind);
+  @override
+  late final GeneratedColumnWithTypeConverter<List<Equipment>, String>
+  equipmentFamilies = GeneratedColumn<String>(
+    'equipment_families',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<List<Equipment>>($PlacesTable.$converterequipmentFamilies);
+  @override
+  late final GeneratedColumnWithTypeConverter<List<double>?, String>
+  dumbbellsKg = GeneratedColumn<String>(
+    'dumbbells_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<List<double>?>($PlacesTable.$converterdumbbellsKgn);
+  @override
+  late final GeneratedColumnWithTypeConverter<List<double>?, String>
+  kettlebellsKg = GeneratedColumn<String>(
+    'kettlebells_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<List<double>?>($PlacesTable.$converterkettlebellsKgn);
+  static const VerificationMeta _barbellMaxKgMeta = const VerificationMeta(
+    'barbellMaxKg',
+  );
+  @override
+  late final GeneratedColumn<double> barbellMaxKg = GeneratedColumn<double>(
+    'barbell_max_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<List<String>, String> extras =
+      GeneratedColumn<String>(
+        'extras',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<List<String>>($PlacesTable.$converterextras);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    kind,
+    equipmentFamilies,
+    dumbbellsKg,
+    kettlebellsKg,
+    barbellMaxKg,
+    extras,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'places';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Place> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('barbell_max_kg')) {
+      context.handle(
+        _barbellMaxKgMeta,
+        barbellMaxKg.isAcceptableOrUnknown(
+          data['barbell_max_kg']!,
+          _barbellMaxKgMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Place map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Place(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      kind: $PlacesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      equipmentFamilies: $PlacesTable.$converterequipmentFamilies.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}equipment_families'],
+        )!,
+      ),
+      dumbbellsKg: $PlacesTable.$converterdumbbellsKgn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}dumbbells_kg'],
+        ),
+      ),
+      kettlebellsKg: $PlacesTable.$converterkettlebellsKgn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kettlebells_kg'],
+        ),
+      ),
+      barbellMaxKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}barbell_max_kg'],
+      ),
+      extras: $PlacesTable.$converterextras.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}extras'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $PlacesTable createAlias(String alias) {
+    return $PlacesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<PlaceKind, String> $converterkind =
+      const EnumKeyConverter(PlaceKind.values);
+  static TypeConverter<List<Equipment>, String> $converterequipmentFamilies =
+      const EquipmentListConverter();
+  static TypeConverter<List<double>, String> $converterdumbbellsKg =
+      const DoubleListConverter();
+  static TypeConverter<List<double>?, String?> $converterdumbbellsKgn =
+      NullAwareTypeConverter.wrap($converterdumbbellsKg);
+  static TypeConverter<List<double>, String> $converterkettlebellsKg =
+      const DoubleListConverter();
+  static TypeConverter<List<double>?, String?> $converterkettlebellsKgn =
+      NullAwareTypeConverter.wrap($converterkettlebellsKg);
+  static TypeConverter<List<String>, String> $converterextras =
+      const StringListConverter();
+}
+
+class Place extends DataClass implements Insertable<Place> {
+  final String id;
+  final PlaceKind kind;
+  final List<Equipment> equipmentFamilies;
+  final List<double>? dumbbellsKg;
+  final List<double>? kettlebellsKg;
+  final double? barbellMaxKg;
+  final List<String> extras;
+  const Place({
+    required this.id,
+    required this.kind,
+    required this.equipmentFamilies,
+    this.dumbbellsKg,
+    this.kettlebellsKg,
+    this.barbellMaxKg,
+    required this.extras,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    {
+      map['kind'] = Variable<String>($PlacesTable.$converterkind.toSql(kind));
+    }
+    {
+      map['equipment_families'] = Variable<String>(
+        $PlacesTable.$converterequipmentFamilies.toSql(equipmentFamilies),
+      );
+    }
+    if (!nullToAbsent || dumbbellsKg != null) {
+      map['dumbbells_kg'] = Variable<String>(
+        $PlacesTable.$converterdumbbellsKgn.toSql(dumbbellsKg),
+      );
+    }
+    if (!nullToAbsent || kettlebellsKg != null) {
+      map['kettlebells_kg'] = Variable<String>(
+        $PlacesTable.$converterkettlebellsKgn.toSql(kettlebellsKg),
+      );
+    }
+    if (!nullToAbsent || barbellMaxKg != null) {
+      map['barbell_max_kg'] = Variable<double>(barbellMaxKg);
+    }
+    {
+      map['extras'] = Variable<String>(
+        $PlacesTable.$converterextras.toSql(extras),
+      );
+    }
+    return map;
+  }
+
+  PlacesCompanion toCompanion(bool nullToAbsent) {
+    return PlacesCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      equipmentFamilies: Value(equipmentFamilies),
+      dumbbellsKg: dumbbellsKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dumbbellsKg),
+      kettlebellsKg: kettlebellsKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(kettlebellsKg),
+      barbellMaxKg: barbellMaxKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(barbellMaxKg),
+      extras: Value(extras),
+    );
+  }
+
+  factory Place.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Place(
+      id: serializer.fromJson<String>(json['id']),
+      kind: serializer.fromJson<PlaceKind>(json['kind']),
+      equipmentFamilies: serializer.fromJson<List<Equipment>>(
+        json['equipmentFamilies'],
+      ),
+      dumbbellsKg: serializer.fromJson<List<double>?>(json['dumbbellsKg']),
+      kettlebellsKg: serializer.fromJson<List<double>?>(json['kettlebellsKg']),
+      barbellMaxKg: serializer.fromJson<double?>(json['barbellMaxKg']),
+      extras: serializer.fromJson<List<String>>(json['extras']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'kind': serializer.toJson<PlaceKind>(kind),
+      'equipmentFamilies': serializer.toJson<List<Equipment>>(
+        equipmentFamilies,
+      ),
+      'dumbbellsKg': serializer.toJson<List<double>?>(dumbbellsKg),
+      'kettlebellsKg': serializer.toJson<List<double>?>(kettlebellsKg),
+      'barbellMaxKg': serializer.toJson<double?>(barbellMaxKg),
+      'extras': serializer.toJson<List<String>>(extras),
+    };
+  }
+
+  Place copyWith({
+    String? id,
+    PlaceKind? kind,
+    List<Equipment>? equipmentFamilies,
+    Value<List<double>?> dumbbellsKg = const Value.absent(),
+    Value<List<double>?> kettlebellsKg = const Value.absent(),
+    Value<double?> barbellMaxKg = const Value.absent(),
+    List<String>? extras,
+  }) => Place(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    equipmentFamilies: equipmentFamilies ?? this.equipmentFamilies,
+    dumbbellsKg: dumbbellsKg.present ? dumbbellsKg.value : this.dumbbellsKg,
+    kettlebellsKg: kettlebellsKg.present
+        ? kettlebellsKg.value
+        : this.kettlebellsKg,
+    barbellMaxKg: barbellMaxKg.present ? barbellMaxKg.value : this.barbellMaxKg,
+    extras: extras ?? this.extras,
+  );
+  Place copyWithCompanion(PlacesCompanion data) {
+    return Place(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      equipmentFamilies: data.equipmentFamilies.present
+          ? data.equipmentFamilies.value
+          : this.equipmentFamilies,
+      dumbbellsKg: data.dumbbellsKg.present
+          ? data.dumbbellsKg.value
+          : this.dumbbellsKg,
+      kettlebellsKg: data.kettlebellsKg.present
+          ? data.kettlebellsKg.value
+          : this.kettlebellsKg,
+      barbellMaxKg: data.barbellMaxKg.present
+          ? data.barbellMaxKg.value
+          : this.barbellMaxKg,
+      extras: data.extras.present ? data.extras.value : this.extras,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Place(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('equipmentFamilies: $equipmentFamilies, ')
+          ..write('dumbbellsKg: $dumbbellsKg, ')
+          ..write('kettlebellsKg: $kettlebellsKg, ')
+          ..write('barbellMaxKg: $barbellMaxKg, ')
+          ..write('extras: $extras')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    kind,
+    equipmentFamilies,
+    dumbbellsKg,
+    kettlebellsKg,
+    barbellMaxKg,
+    extras,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Place &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.equipmentFamilies == this.equipmentFamilies &&
+          other.dumbbellsKg == this.dumbbellsKg &&
+          other.kettlebellsKg == this.kettlebellsKg &&
+          other.barbellMaxKg == this.barbellMaxKg &&
+          other.extras == this.extras);
+}
+
+class PlacesCompanion extends UpdateCompanion<Place> {
+  final Value<String> id;
+  final Value<PlaceKind> kind;
+  final Value<List<Equipment>> equipmentFamilies;
+  final Value<List<double>?> dumbbellsKg;
+  final Value<List<double>?> kettlebellsKg;
+  final Value<double?> barbellMaxKg;
+  final Value<List<String>> extras;
+  final Value<int> rowid;
+  const PlacesCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.equipmentFamilies = const Value.absent(),
+    this.dumbbellsKg = const Value.absent(),
+    this.kettlebellsKg = const Value.absent(),
+    this.barbellMaxKg = const Value.absent(),
+    this.extras = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlacesCompanion.insert({
+    required String id,
+    required PlaceKind kind,
+    required List<Equipment> equipmentFamilies,
+    this.dumbbellsKg = const Value.absent(),
+    this.kettlebellsKg = const Value.absent(),
+    this.barbellMaxKg = const Value.absent(),
+    required List<String> extras,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       kind = Value(kind),
+       equipmentFamilies = Value(equipmentFamilies),
+       extras = Value(extras);
+  static Insertable<Place> custom({
+    Expression<String>? id,
+    Expression<String>? kind,
+    Expression<String>? equipmentFamilies,
+    Expression<String>? dumbbellsKg,
+    Expression<String>? kettlebellsKg,
+    Expression<double>? barbellMaxKg,
+    Expression<String>? extras,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (equipmentFamilies != null) 'equipment_families': equipmentFamilies,
+      if (dumbbellsKg != null) 'dumbbells_kg': dumbbellsKg,
+      if (kettlebellsKg != null) 'kettlebells_kg': kettlebellsKg,
+      if (barbellMaxKg != null) 'barbell_max_kg': barbellMaxKg,
+      if (extras != null) 'extras': extras,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlacesCompanion copyWith({
+    Value<String>? id,
+    Value<PlaceKind>? kind,
+    Value<List<Equipment>>? equipmentFamilies,
+    Value<List<double>?>? dumbbellsKg,
+    Value<List<double>?>? kettlebellsKg,
+    Value<double?>? barbellMaxKg,
+    Value<List<String>>? extras,
+    Value<int>? rowid,
+  }) {
+    return PlacesCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      equipmentFamilies: equipmentFamilies ?? this.equipmentFamilies,
+      dumbbellsKg: dumbbellsKg ?? this.dumbbellsKg,
+      kettlebellsKg: kettlebellsKg ?? this.kettlebellsKg,
+      barbellMaxKg: barbellMaxKg ?? this.barbellMaxKg,
+      extras: extras ?? this.extras,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $PlacesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (equipmentFamilies.present) {
+      map['equipment_families'] = Variable<String>(
+        $PlacesTable.$converterequipmentFamilies.toSql(equipmentFamilies.value),
+      );
+    }
+    if (dumbbellsKg.present) {
+      map['dumbbells_kg'] = Variable<String>(
+        $PlacesTable.$converterdumbbellsKgn.toSql(dumbbellsKg.value),
+      );
+    }
+    if (kettlebellsKg.present) {
+      map['kettlebells_kg'] = Variable<String>(
+        $PlacesTable.$converterkettlebellsKgn.toSql(kettlebellsKg.value),
+      );
+    }
+    if (barbellMaxKg.present) {
+      map['barbell_max_kg'] = Variable<double>(barbellMaxKg.value);
+    }
+    if (extras.present) {
+      map['extras'] = Variable<String>(
+        $PlacesTable.$converterextras.toSql(extras.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlacesCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('equipmentFamilies: $equipmentFamilies, ')
+          ..write('dumbbellsKg: $dumbbellsKg, ')
+          ..write('kettlebellsKg: $kettlebellsKg, ')
+          ..write('barbellMaxKg: $barbellMaxKg, ')
+          ..write('extras: $extras, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ExerciseSettingsTable extends ExerciseSettings
+    with TableInfo<$ExerciseSettingsTable, ExerciseSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExerciseSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _exerciseIdMeta = const VerificationMeta(
+    'exerciseId',
+  );
+  @override
+  late final GeneratedColumn<String> exerciseId = GeneratedColumn<String>(
+    'exercise_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Preference, String> preference =
+      GeneratedColumn<String>(
+        'preference',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(Preference.neutral.key),
+      ).withConverter<Preference>($ExerciseSettingsTable.$converterpreference);
+  static const VerificationMeta _isAbsentAtGymMeta = const VerificationMeta(
+    'isAbsentAtGym',
+  );
+  @override
+  late final GeneratedColumn<bool> isAbsentAtGym = GeneratedColumn<bool>(
+    'is_absent_at_gym',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_absent_at_gym" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _pulleyRatioMeta = const VerificationMeta(
+    'pulleyRatio',
+  );
+  @override
+  late final GeneratedColumn<double> pulleyRatio = GeneratedColumn<double>(
+    'pulley_ratio',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stackFromLbsMeta = const VerificationMeta(
+    'stackFromLbs',
+  );
+  @override
+  late final GeneratedColumn<int> stackFromLbs = GeneratedColumn<int>(
+    'stack_from_lbs',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stackStepLbsMeta = const VerificationMeta(
+    'stackStepLbs',
+  );
+  @override
+  late final GeneratedColumn<int> stackStepLbs = GeneratedColumn<int>(
+    'stack_step_lbs',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Equipment?, String> equipment =
+      GeneratedColumn<String>(
+        'equipment',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Equipment?>($ExerciseSettingsTable.$converterequipmentn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    exerciseId,
+    preference,
+    isAbsentAtGym,
+    pulleyRatio,
+    stackFromLbs,
+    stackStepLbs,
+    equipment,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'exercise_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ExerciseSetting> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('exercise_id')) {
+      context.handle(
+        _exerciseIdMeta,
+        exerciseId.isAcceptableOrUnknown(data['exercise_id']!, _exerciseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_exerciseIdMeta);
+    }
+    if (data.containsKey('is_absent_at_gym')) {
+      context.handle(
+        _isAbsentAtGymMeta,
+        isAbsentAtGym.isAcceptableOrUnknown(
+          data['is_absent_at_gym']!,
+          _isAbsentAtGymMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pulley_ratio')) {
+      context.handle(
+        _pulleyRatioMeta,
+        pulleyRatio.isAcceptableOrUnknown(
+          data['pulley_ratio']!,
+          _pulleyRatioMeta,
+        ),
+      );
+    }
+    if (data.containsKey('stack_from_lbs')) {
+      context.handle(
+        _stackFromLbsMeta,
+        stackFromLbs.isAcceptableOrUnknown(
+          data['stack_from_lbs']!,
+          _stackFromLbsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('stack_step_lbs')) {
+      context.handle(
+        _stackStepLbsMeta,
+        stackStepLbs.isAcceptableOrUnknown(
+          data['stack_step_lbs']!,
+          _stackStepLbsMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {exerciseId};
+  @override
+  ExerciseSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExerciseSetting(
+      exerciseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exercise_id'],
+      )!,
+      preference: $ExerciseSettingsTable.$converterpreference.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}preference'],
+        )!,
+      ),
+      isAbsentAtGym: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_absent_at_gym'],
+      )!,
+      pulleyRatio: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}pulley_ratio'],
+      ),
+      stackFromLbs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stack_from_lbs'],
+      ),
+      stackStepLbs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stack_step_lbs'],
+      ),
+      equipment: $ExerciseSettingsTable.$converterequipmentn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}equipment'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $ExerciseSettingsTable createAlias(String alias) {
+    return $ExerciseSettingsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Preference, String> $converterpreference =
+      const EnumKeyConverter(Preference.values);
+  static TypeConverter<Equipment, String> $converterequipment =
+      const EnumKeyConverter(Equipment.values);
+  static TypeConverter<Equipment?, String?> $converterequipmentn =
+      NullAwareTypeConverter.wrap($converterequipment);
+}
+
+class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
+  final String exerciseId;
+  final Preference preference;
+  final bool isAbsentAtGym;
+
+  /// Poulie démultipliée : la charge réelle vaut la charge affichée × ce rapport. `null` : 1.
+  final double? pulleyRatio;
+  final int? stackFromLbs;
+  final int? stackStepLbs;
+
+  /// Matériel choisi par l'utilisateur à la place de celui du catalogue (`null` : celui du catalogue).
+  /// Les charges de référence de l'exercice sont exprimées pour ce matériel.
+  final Equipment? equipment;
+  const ExerciseSetting({
+    required this.exerciseId,
+    required this.preference,
+    required this.isAbsentAtGym,
+    this.pulleyRatio,
+    this.stackFromLbs,
+    this.stackStepLbs,
+    this.equipment,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['exercise_id'] = Variable<String>(exerciseId);
+    {
+      map['preference'] = Variable<String>(
+        $ExerciseSettingsTable.$converterpreference.toSql(preference),
+      );
+    }
+    map['is_absent_at_gym'] = Variable<bool>(isAbsentAtGym);
+    if (!nullToAbsent || pulleyRatio != null) {
+      map['pulley_ratio'] = Variable<double>(pulleyRatio);
+    }
+    if (!nullToAbsent || stackFromLbs != null) {
+      map['stack_from_lbs'] = Variable<int>(stackFromLbs);
+    }
+    if (!nullToAbsent || stackStepLbs != null) {
+      map['stack_step_lbs'] = Variable<int>(stackStepLbs);
+    }
+    if (!nullToAbsent || equipment != null) {
+      map['equipment'] = Variable<String>(
+        $ExerciseSettingsTable.$converterequipmentn.toSql(equipment),
+      );
+    }
+    return map;
+  }
+
+  ExerciseSettingsCompanion toCompanion(bool nullToAbsent) {
+    return ExerciseSettingsCompanion(
+      exerciseId: Value(exerciseId),
+      preference: Value(preference),
+      isAbsentAtGym: Value(isAbsentAtGym),
+      pulleyRatio: pulleyRatio == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pulleyRatio),
+      stackFromLbs: stackFromLbs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stackFromLbs),
+      stackStepLbs: stackStepLbs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stackStepLbs),
+      equipment: equipment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(equipment),
+    );
+  }
+
+  factory ExerciseSetting.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExerciseSetting(
+      exerciseId: serializer.fromJson<String>(json['exerciseId']),
+      preference: serializer.fromJson<Preference>(json['preference']),
+      isAbsentAtGym: serializer.fromJson<bool>(json['isAbsentAtGym']),
+      pulleyRatio: serializer.fromJson<double?>(json['pulleyRatio']),
+      stackFromLbs: serializer.fromJson<int?>(json['stackFromLbs']),
+      stackStepLbs: serializer.fromJson<int?>(json['stackStepLbs']),
+      equipment: serializer.fromJson<Equipment?>(json['equipment']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'exerciseId': serializer.toJson<String>(exerciseId),
+      'preference': serializer.toJson<Preference>(preference),
+      'isAbsentAtGym': serializer.toJson<bool>(isAbsentAtGym),
+      'pulleyRatio': serializer.toJson<double?>(pulleyRatio),
+      'stackFromLbs': serializer.toJson<int?>(stackFromLbs),
+      'stackStepLbs': serializer.toJson<int?>(stackStepLbs),
+      'equipment': serializer.toJson<Equipment?>(equipment),
+    };
+  }
+
+  ExerciseSetting copyWith({
+    String? exerciseId,
+    Preference? preference,
+    bool? isAbsentAtGym,
+    Value<double?> pulleyRatio = const Value.absent(),
+    Value<int?> stackFromLbs = const Value.absent(),
+    Value<int?> stackStepLbs = const Value.absent(),
+    Value<Equipment?> equipment = const Value.absent(),
+  }) => ExerciseSetting(
+    exerciseId: exerciseId ?? this.exerciseId,
+    preference: preference ?? this.preference,
+    isAbsentAtGym: isAbsentAtGym ?? this.isAbsentAtGym,
+    pulleyRatio: pulleyRatio.present ? pulleyRatio.value : this.pulleyRatio,
+    stackFromLbs: stackFromLbs.present ? stackFromLbs.value : this.stackFromLbs,
+    stackStepLbs: stackStepLbs.present ? stackStepLbs.value : this.stackStepLbs,
+    equipment: equipment.present ? equipment.value : this.equipment,
+  );
+  ExerciseSetting copyWithCompanion(ExerciseSettingsCompanion data) {
+    return ExerciseSetting(
+      exerciseId: data.exerciseId.present
+          ? data.exerciseId.value
+          : this.exerciseId,
+      preference: data.preference.present
+          ? data.preference.value
+          : this.preference,
+      isAbsentAtGym: data.isAbsentAtGym.present
+          ? data.isAbsentAtGym.value
+          : this.isAbsentAtGym,
+      pulleyRatio: data.pulleyRatio.present
+          ? data.pulleyRatio.value
+          : this.pulleyRatio,
+      stackFromLbs: data.stackFromLbs.present
+          ? data.stackFromLbs.value
+          : this.stackFromLbs,
+      stackStepLbs: data.stackStepLbs.present
+          ? data.stackStepLbs.value
+          : this.stackStepLbs,
+      equipment: data.equipment.present ? data.equipment.value : this.equipment,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExerciseSetting(')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('preference: $preference, ')
+          ..write('isAbsentAtGym: $isAbsentAtGym, ')
+          ..write('pulleyRatio: $pulleyRatio, ')
+          ..write('stackFromLbs: $stackFromLbs, ')
+          ..write('stackStepLbs: $stackStepLbs, ')
+          ..write('equipment: $equipment')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    exerciseId,
+    preference,
+    isAbsentAtGym,
+    pulleyRatio,
+    stackFromLbs,
+    stackStepLbs,
+    equipment,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExerciseSetting &&
+          other.exerciseId == this.exerciseId &&
+          other.preference == this.preference &&
+          other.isAbsentAtGym == this.isAbsentAtGym &&
+          other.pulleyRatio == this.pulleyRatio &&
+          other.stackFromLbs == this.stackFromLbs &&
+          other.stackStepLbs == this.stackStepLbs &&
+          other.equipment == this.equipment);
+}
+
+class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
+  final Value<String> exerciseId;
+  final Value<Preference> preference;
+  final Value<bool> isAbsentAtGym;
+  final Value<double?> pulleyRatio;
+  final Value<int?> stackFromLbs;
+  final Value<int?> stackStepLbs;
+  final Value<Equipment?> equipment;
+  final Value<int> rowid;
+  const ExerciseSettingsCompanion({
+    this.exerciseId = const Value.absent(),
+    this.preference = const Value.absent(),
+    this.isAbsentAtGym = const Value.absent(),
+    this.pulleyRatio = const Value.absent(),
+    this.stackFromLbs = const Value.absent(),
+    this.stackStepLbs = const Value.absent(),
+    this.equipment = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExerciseSettingsCompanion.insert({
+    required String exerciseId,
+    this.preference = const Value.absent(),
+    this.isAbsentAtGym = const Value.absent(),
+    this.pulleyRatio = const Value.absent(),
+    this.stackFromLbs = const Value.absent(),
+    this.stackStepLbs = const Value.absent(),
+    this.equipment = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : exerciseId = Value(exerciseId);
+  static Insertable<ExerciseSetting> custom({
+    Expression<String>? exerciseId,
+    Expression<String>? preference,
+    Expression<bool>? isAbsentAtGym,
+    Expression<double>? pulleyRatio,
+    Expression<int>? stackFromLbs,
+    Expression<int>? stackStepLbs,
+    Expression<String>? equipment,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (exerciseId != null) 'exercise_id': exerciseId,
+      if (preference != null) 'preference': preference,
+      if (isAbsentAtGym != null) 'is_absent_at_gym': isAbsentAtGym,
+      if (pulleyRatio != null) 'pulley_ratio': pulleyRatio,
+      if (stackFromLbs != null) 'stack_from_lbs': stackFromLbs,
+      if (stackStepLbs != null) 'stack_step_lbs': stackStepLbs,
+      if (equipment != null) 'equipment': equipment,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExerciseSettingsCompanion copyWith({
+    Value<String>? exerciseId,
+    Value<Preference>? preference,
+    Value<bool>? isAbsentAtGym,
+    Value<double?>? pulleyRatio,
+    Value<int?>? stackFromLbs,
+    Value<int?>? stackStepLbs,
+    Value<Equipment?>? equipment,
+    Value<int>? rowid,
+  }) {
+    return ExerciseSettingsCompanion(
+      exerciseId: exerciseId ?? this.exerciseId,
+      preference: preference ?? this.preference,
+      isAbsentAtGym: isAbsentAtGym ?? this.isAbsentAtGym,
+      pulleyRatio: pulleyRatio ?? this.pulleyRatio,
+      stackFromLbs: stackFromLbs ?? this.stackFromLbs,
+      stackStepLbs: stackStepLbs ?? this.stackStepLbs,
+      equipment: equipment ?? this.equipment,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (exerciseId.present) {
+      map['exercise_id'] = Variable<String>(exerciseId.value);
+    }
+    if (preference.present) {
+      map['preference'] = Variable<String>(
+        $ExerciseSettingsTable.$converterpreference.toSql(preference.value),
+      );
+    }
+    if (isAbsentAtGym.present) {
+      map['is_absent_at_gym'] = Variable<bool>(isAbsentAtGym.value);
+    }
+    if (pulleyRatio.present) {
+      map['pulley_ratio'] = Variable<double>(pulleyRatio.value);
+    }
+    if (stackFromLbs.present) {
+      map['stack_from_lbs'] = Variable<int>(stackFromLbs.value);
+    }
+    if (stackStepLbs.present) {
+      map['stack_step_lbs'] = Variable<int>(stackStepLbs.value);
+    }
+    if (equipment.present) {
+      map['equipment'] = Variable<String>(
+        $ExerciseSettingsTable.$converterequipmentn.toSql(equipment.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExerciseSettingsCompanion(')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('preference: $preference, ')
+          ..write('isAbsentAtGym: $isAbsentAtGym, ')
+          ..write('pulleyRatio: $pulleyRatio, ')
+          ..write('stackFromLbs: $stackFromLbs, ')
+          ..write('stackStepLbs: $stackStepLbs, ')
+          ..write('equipment: $equipment, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProgramsTable extends Programs with TableInfo<$ProgramsTable, Program> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProgramsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, isActive, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'programs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Program> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_isActiveMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Program map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Program(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      ),
+    );
+  }
+
+  @override
+  $ProgramsTable createAlias(String alias) {
+    return $ProgramsTable(attachedDatabase, alias);
+  }
+}
+
+class Program extends DataClass implements Insertable<Program> {
+  final String id;
+  final String name;
+  final bool isActive;
+  final int? createdAt;
+  const Program({
+    required this.id,
+    required this.name,
+    required this.isActive,
+    this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<int>(createdAt);
+    }
+    return map;
+  }
+
+  ProgramsCompanion toCompanion(bool nullToAbsent) {
+    return ProgramsCompanion(
+      id: Value(id),
+      name: Value(name),
+      isActive: Value(isActive),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+    );
+  }
+
+  factory Program.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Program(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      createdAt: serializer.fromJson<int?>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'isActive': serializer.toJson<bool>(isActive),
+      'createdAt': serializer.toJson<int?>(createdAt),
+    };
+  }
+
+  Program copyWith({
+    String? id,
+    String? name,
+    bool? isActive,
+    Value<int?> createdAt = const Value.absent(),
+  }) => Program(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    isActive: isActive ?? this.isActive,
+    createdAt: createdAt.present ? createdAt.value : this.createdAt,
+  );
+  Program copyWithCompanion(ProgramsCompanion data) {
+    return Program(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Program(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, isActive, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Program &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.isActive == this.isActive &&
+          other.createdAt == this.createdAt);
+}
+
+class ProgramsCompanion extends UpdateCompanion<Program> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<bool> isActive;
+  final Value<int?> createdAt;
+  final Value<int> rowid;
+  const ProgramsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProgramsCompanion.insert({
+    required String id,
+    required String name,
+    required bool isActive,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       isActive = Value(isActive);
+  static Insertable<Program> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<bool>? isActive,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (isActive != null) 'is_active': isActive,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProgramsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<bool>? isActive,
+    Value<int?>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return ProgramsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProgramsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SessionTemplatesTable extends SessionTemplates
+    with TableInfo<$SessionTemplatesTable, SessionTemplate> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionTemplatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _programIdMeta = const VerificationMeta(
+    'programId',
+  );
+  @override
+  late final GeneratedColumn<String> programId = GeneratedColumn<String>(
+    'program_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES programs (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, programId, name, position];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_templates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionTemplate> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('program_id')) {
+      context.handle(
+        _programIdMeta,
+        programId.isAcceptableOrUnknown(data['program_id']!, _programIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_programIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SessionTemplate map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionTemplate(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      programId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}program_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $SessionTemplatesTable createAlias(String alias) {
+    return $SessionTemplatesTable(attachedDatabase, alias);
+  }
+}
+
+class SessionTemplate extends DataClass implements Insertable<SessionTemplate> {
+  final String id;
+  final String programId;
+  final String name;
+  final int position;
+  const SessionTemplate({
+    required this.id,
+    required this.programId,
+    required this.name,
+    required this.position,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['program_id'] = Variable<String>(programId);
+    map['name'] = Variable<String>(name);
+    map['position'] = Variable<int>(position);
+    return map;
+  }
+
+  SessionTemplatesCompanion toCompanion(bool nullToAbsent) {
+    return SessionTemplatesCompanion(
+      id: Value(id),
+      programId: Value(programId),
+      name: Value(name),
+      position: Value(position),
+    );
+  }
+
+  factory SessionTemplate.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionTemplate(
+      id: serializer.fromJson<String>(json['id']),
+      programId: serializer.fromJson<String>(json['programId']),
+      name: serializer.fromJson<String>(json['name']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'programId': serializer.toJson<String>(programId),
+      'name': serializer.toJson<String>(name),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  SessionTemplate copyWith({
+    String? id,
+    String? programId,
+    String? name,
+    int? position,
+  }) => SessionTemplate(
+    id: id ?? this.id,
+    programId: programId ?? this.programId,
+    name: name ?? this.name,
+    position: position ?? this.position,
+  );
+  SessionTemplate copyWithCompanion(SessionTemplatesCompanion data) {
+    return SessionTemplate(
+      id: data.id.present ? data.id.value : this.id,
+      programId: data.programId.present ? data.programId.value : this.programId,
+      name: data.name.present ? data.name.value : this.name,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionTemplate(')
+          ..write('id: $id, ')
+          ..write('programId: $programId, ')
+          ..write('name: $name, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, programId, name, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionTemplate &&
+          other.id == this.id &&
+          other.programId == this.programId &&
+          other.name == this.name &&
+          other.position == this.position);
+}
+
+class SessionTemplatesCompanion extends UpdateCompanion<SessionTemplate> {
+  final Value<String> id;
+  final Value<String> programId;
+  final Value<String> name;
+  final Value<int> position;
+  final Value<int> rowid;
+  const SessionTemplatesCompanion({
+    this.id = const Value.absent(),
+    this.programId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.position = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SessionTemplatesCompanion.insert({
+    required String id,
+    required String programId,
+    required String name,
+    required int position,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       programId = Value(programId),
+       name = Value(name),
+       position = Value(position);
+  static Insertable<SessionTemplate> custom({
+    Expression<String>? id,
+    Expression<String>? programId,
+    Expression<String>? name,
+    Expression<int>? position,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (programId != null) 'program_id': programId,
+      if (name != null) 'name': name,
+      if (position != null) 'position': position,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SessionTemplatesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? programId,
+    Value<String>? name,
+    Value<int>? position,
+    Value<int>? rowid,
+  }) {
+    return SessionTemplatesCompanion(
+      id: id ?? this.id,
+      programId: programId ?? this.programId,
+      name: name ?? this.name,
+      position: position ?? this.position,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (programId.present) {
+      map['program_id'] = Variable<String>(programId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionTemplatesCompanion(')
+          ..write('id: $id, ')
+          ..write('programId: $programId, ')
+          ..write('name: $name, ')
+          ..write('position: $position, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProgramWeekDaysTable extends ProgramWeekDays
+    with TableInfo<$ProgramWeekDaysTable, ProgramWeekDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProgramWeekDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _programIdMeta = const VerificationMeta(
+    'programId',
+  );
+  @override
+  late final GeneratedColumn<String> programId = GeneratedColumn<String>(
+    'program_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES programs (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _weekdayMeta = const VerificationMeta(
+    'weekday',
+  );
+  @override
+  late final GeneratedColumn<int> weekday = GeneratedColumn<int>(
+    'weekday',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES session_templates (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [programId, weekday, templateId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'program_week_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProgramWeekDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('program_id')) {
+      context.handle(
+        _programIdMeta,
+        programId.isAcceptableOrUnknown(data['program_id']!, _programIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_programIdMeta);
+    }
+    if (data.containsKey('weekday')) {
+      context.handle(
+        _weekdayMeta,
+        weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekdayMeta);
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {programId, weekday};
+  @override
+  ProgramWeekDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProgramWeekDay(
+      programId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}program_id'],
+      )!,
+      weekday: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+    );
+  }
+
+  @override
+  $ProgramWeekDaysTable createAlias(String alias) {
+    return $ProgramWeekDaysTable(attachedDatabase, alias);
+  }
+}
+
+class ProgramWeekDay extends DataClass implements Insertable<ProgramWeekDay> {
+  final String programId;
+  final int weekday;
+  final String templateId;
+  const ProgramWeekDay({
+    required this.programId,
+    required this.weekday,
+    required this.templateId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['program_id'] = Variable<String>(programId);
+    map['weekday'] = Variable<int>(weekday);
+    map['template_id'] = Variable<String>(templateId);
+    return map;
+  }
+
+  ProgramWeekDaysCompanion toCompanion(bool nullToAbsent) {
+    return ProgramWeekDaysCompanion(
+      programId: Value(programId),
+      weekday: Value(weekday),
+      templateId: Value(templateId),
+    );
+  }
+
+  factory ProgramWeekDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProgramWeekDay(
+      programId: serializer.fromJson<String>(json['programId']),
+      weekday: serializer.fromJson<int>(json['weekday']),
+      templateId: serializer.fromJson<String>(json['templateId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'programId': serializer.toJson<String>(programId),
+      'weekday': serializer.toJson<int>(weekday),
+      'templateId': serializer.toJson<String>(templateId),
+    };
+  }
+
+  ProgramWeekDay copyWith({
+    String? programId,
+    int? weekday,
+    String? templateId,
+  }) => ProgramWeekDay(
+    programId: programId ?? this.programId,
+    weekday: weekday ?? this.weekday,
+    templateId: templateId ?? this.templateId,
+  );
+  ProgramWeekDay copyWithCompanion(ProgramWeekDaysCompanion data) {
+    return ProgramWeekDay(
+      programId: data.programId.present ? data.programId.value : this.programId,
+      weekday: data.weekday.present ? data.weekday.value : this.weekday,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProgramWeekDay(')
+          ..write('programId: $programId, ')
+          ..write('weekday: $weekday, ')
+          ..write('templateId: $templateId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(programId, weekday, templateId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProgramWeekDay &&
+          other.programId == this.programId &&
+          other.weekday == this.weekday &&
+          other.templateId == this.templateId);
+}
+
+class ProgramWeekDaysCompanion extends UpdateCompanion<ProgramWeekDay> {
+  final Value<String> programId;
+  final Value<int> weekday;
+  final Value<String> templateId;
+  final Value<int> rowid;
+  const ProgramWeekDaysCompanion({
+    this.programId = const Value.absent(),
+    this.weekday = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProgramWeekDaysCompanion.insert({
+    required String programId,
+    required int weekday,
+    required String templateId,
+    this.rowid = const Value.absent(),
+  }) : programId = Value(programId),
+       weekday = Value(weekday),
+       templateId = Value(templateId);
+  static Insertable<ProgramWeekDay> custom({
+    Expression<String>? programId,
+    Expression<int>? weekday,
+    Expression<String>? templateId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (programId != null) 'program_id': programId,
+      if (weekday != null) 'weekday': weekday,
+      if (templateId != null) 'template_id': templateId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProgramWeekDaysCompanion copyWith({
+    Value<String>? programId,
+    Value<int>? weekday,
+    Value<String>? templateId,
+    Value<int>? rowid,
+  }) {
+    return ProgramWeekDaysCompanion(
+      programId: programId ?? this.programId,
+      weekday: weekday ?? this.weekday,
+      templateId: templateId ?? this.templateId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (programId.present) {
+      map['program_id'] = Variable<String>(programId.value);
+    }
+    if (weekday.present) {
+      map['weekday'] = Variable<int>(weekday.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProgramWeekDaysCompanion(')
+          ..write('programId: $programId, ')
+          ..write('weekday: $weekday, ')
+          ..write('templateId: $templateId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TemplateItemsTable extends TemplateItems
+    with TableInfo<$TemplateItemsTable, TemplateItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TemplateItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES session_templates (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _exerciseIdMeta = const VerificationMeta(
+    'exerciseId',
+  );
+  @override
+  late final GeneratedColumn<String> exerciseId = GeneratedColumn<String>(
+    'exercise_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _circuitIdMeta = const VerificationMeta(
+    'circuitId',
+  );
+  @override
+  late final GeneratedColumn<String> circuitId = GeneratedColumn<String>(
+    'circuit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES circuits (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ExerciseFormat, String> format =
+      GeneratedColumn<String>(
+        'format',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ExerciseFormat>($TemplateItemsTable.$converterformat);
+  static const VerificationMeta _setsMeta = const VerificationMeta('sets');
+  @override
+  late final GeneratedColumn<int> sets = GeneratedColumn<int>(
+    'sets',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repsMinMeta = const VerificationMeta(
+    'repsMin',
+  );
+  @override
+  late final GeneratedColumn<int> repsMin = GeneratedColumn<int>(
+    'reps_min',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repsMaxMeta = const VerificationMeta(
+    'repsMax',
+  );
+  @override
+  late final GeneratedColumn<int> repsMax = GeneratedColumn<int>(
+    'reps_max',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _restSecondsMeta = const VerificationMeta(
+    'restSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> restSeconds = GeneratedColumn<int>(
+    'rest_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _referenceWeightKgMeta = const VerificationMeta(
+    'referenceWeightKg',
+  );
+  @override
+  late final GeneratedColumn<double> referenceWeightKg =
+      GeneratedColumn<double>(
+        'reference_weight_kg',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _groupKeyMeta = const VerificationMeta(
+    'groupKey',
+  );
+  @override
+  late final GeneratedColumn<String> groupKey = GeneratedColumn<String>(
+    'group_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _roundsMeta = const VerificationMeta('rounds');
+  @override
+  late final GeneratedColumn<int> rounds = GeneratedColumn<int>(
+    'rounds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _everySecondsMeta = const VerificationMeta(
+    'everySeconds',
+  );
+  @override
+  late final GeneratedColumn<int> everySeconds = GeneratedColumn<int>(
+    'every_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _workSecondsMeta = const VerificationMeta(
+    'workSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> workSeconds = GeneratedColumn<int>(
+    'work_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _offSecondsMeta = const VerificationMeta(
+    'offSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> offSeconds = GeneratedColumn<int>(
+    'off_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeSecondsMeta = const VerificationMeta(
+    'timeSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> timeSeconds = GeneratedColumn<int>(
+    'time_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    templateId,
+    position,
+    exerciseId,
+    circuitId,
+    format,
+    sets,
+    repsMin,
+    repsMax,
+    restSeconds,
+    referenceWeightKg,
+    groupKey,
+    rounds,
+    everySeconds,
+    workSeconds,
+    offSeconds,
+    timeSeconds,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'template_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TemplateItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('exercise_id')) {
+      context.handle(
+        _exerciseIdMeta,
+        exerciseId.isAcceptableOrUnknown(data['exercise_id']!, _exerciseIdMeta),
+      );
+    }
+    if (data.containsKey('circuit_id')) {
+      context.handle(
+        _circuitIdMeta,
+        circuitId.isAcceptableOrUnknown(data['circuit_id']!, _circuitIdMeta),
+      );
+    }
+    if (data.containsKey('sets')) {
+      context.handle(
+        _setsMeta,
+        sets.isAcceptableOrUnknown(data['sets']!, _setsMeta),
+      );
+    }
+    if (data.containsKey('reps_min')) {
+      context.handle(
+        _repsMinMeta,
+        repsMin.isAcceptableOrUnknown(data['reps_min']!, _repsMinMeta),
+      );
+    }
+    if (data.containsKey('reps_max')) {
+      context.handle(
+        _repsMaxMeta,
+        repsMax.isAcceptableOrUnknown(data['reps_max']!, _repsMaxMeta),
+      );
+    }
+    if (data.containsKey('rest_seconds')) {
+      context.handle(
+        _restSecondsMeta,
+        restSeconds.isAcceptableOrUnknown(
+          data['rest_seconds']!,
+          _restSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reference_weight_kg')) {
+      context.handle(
+        _referenceWeightKgMeta,
+        referenceWeightKg.isAcceptableOrUnknown(
+          data['reference_weight_kg']!,
+          _referenceWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('group_key')) {
+      context.handle(
+        _groupKeyMeta,
+        groupKey.isAcceptableOrUnknown(data['group_key']!, _groupKeyMeta),
+      );
+    }
+    if (data.containsKey('rounds')) {
+      context.handle(
+        _roundsMeta,
+        rounds.isAcceptableOrUnknown(data['rounds']!, _roundsMeta),
+      );
+    }
+    if (data.containsKey('every_seconds')) {
+      context.handle(
+        _everySecondsMeta,
+        everySeconds.isAcceptableOrUnknown(
+          data['every_seconds']!,
+          _everySecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('work_seconds')) {
+      context.handle(
+        _workSecondsMeta,
+        workSeconds.isAcceptableOrUnknown(
+          data['work_seconds']!,
+          _workSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('off_seconds')) {
+      context.handle(
+        _offSecondsMeta,
+        offSeconds.isAcceptableOrUnknown(data['off_seconds']!, _offSecondsMeta),
+      );
+    }
+    if (data.containsKey('time_seconds')) {
+      context.handle(
+        _timeSecondsMeta,
+        timeSeconds.isAcceptableOrUnknown(
+          data['time_seconds']!,
+          _timeSecondsMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TemplateItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TemplateItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      exerciseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exercise_id'],
+      ),
+      circuitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}circuit_id'],
+      ),
+      format: $TemplateItemsTable.$converterformat.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}format'],
+        )!,
+      ),
+      sets: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sets'],
+      ),
+      repsMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps_min'],
+      ),
+      repsMax: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps_max'],
+      ),
+      restSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rest_seconds'],
+      ),
+      referenceWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}reference_weight_kg'],
+      ),
+      groupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_key'],
+      ),
+      rounds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rounds'],
+      ),
+      everySeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}every_seconds'],
+      ),
+      workSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}work_seconds'],
+      ),
+      offSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}off_seconds'],
+      ),
+      timeSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_seconds'],
+      ),
+    );
+  }
+
+  @override
+  $TemplateItemsTable createAlias(String alias) {
+    return $TemplateItemsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<ExerciseFormat, String> $converterformat =
+      const EnumKeyConverter(ExerciseFormat.values);
+}
+
+class TemplateItem extends DataClass implements Insertable<TemplateItem> {
+  final String id;
+  final String templateId;
+  final int position;
+  final String? exerciseId;
+  final String? circuitId;
+  final ExerciseFormat format;
+  final int? sets;
+  final int? repsMin;
+  final int? repsMax;
+  final int? restSeconds;
+  final double? referenceWeightKg;
+
+  /// Superset, triset ou circuit AMRAP : les éléments qui se suivent avec la même clé s'enchaînent.
+  final String? groupKey;
+  final int? rounds;
+  final int? everySeconds;
+  final int? workSeconds;
+  final int? offSeconds;
+  final int? timeSeconds;
+  const TemplateItem({
+    required this.id,
+    required this.templateId,
+    required this.position,
+    this.exerciseId,
+    this.circuitId,
+    required this.format,
+    this.sets,
+    this.repsMin,
+    this.repsMax,
+    this.restSeconds,
+    this.referenceWeightKg,
+    this.groupKey,
+    this.rounds,
+    this.everySeconds,
+    this.workSeconds,
+    this.offSeconds,
+    this.timeSeconds,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['template_id'] = Variable<String>(templateId);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || exerciseId != null) {
+      map['exercise_id'] = Variable<String>(exerciseId);
+    }
+    if (!nullToAbsent || circuitId != null) {
+      map['circuit_id'] = Variable<String>(circuitId);
+    }
+    {
+      map['format'] = Variable<String>(
+        $TemplateItemsTable.$converterformat.toSql(format),
+      );
+    }
+    if (!nullToAbsent || sets != null) {
+      map['sets'] = Variable<int>(sets);
+    }
+    if (!nullToAbsent || repsMin != null) {
+      map['reps_min'] = Variable<int>(repsMin);
+    }
+    if (!nullToAbsent || repsMax != null) {
+      map['reps_max'] = Variable<int>(repsMax);
+    }
+    if (!nullToAbsent || restSeconds != null) {
+      map['rest_seconds'] = Variable<int>(restSeconds);
+    }
+    if (!nullToAbsent || referenceWeightKg != null) {
+      map['reference_weight_kg'] = Variable<double>(referenceWeightKg);
+    }
+    if (!nullToAbsent || groupKey != null) {
+      map['group_key'] = Variable<String>(groupKey);
+    }
+    if (!nullToAbsent || rounds != null) {
+      map['rounds'] = Variable<int>(rounds);
+    }
+    if (!nullToAbsent || everySeconds != null) {
+      map['every_seconds'] = Variable<int>(everySeconds);
+    }
+    if (!nullToAbsent || workSeconds != null) {
+      map['work_seconds'] = Variable<int>(workSeconds);
+    }
+    if (!nullToAbsent || offSeconds != null) {
+      map['off_seconds'] = Variable<int>(offSeconds);
+    }
+    if (!nullToAbsent || timeSeconds != null) {
+      map['time_seconds'] = Variable<int>(timeSeconds);
+    }
+    return map;
+  }
+
+  TemplateItemsCompanion toCompanion(bool nullToAbsent) {
+    return TemplateItemsCompanion(
+      id: Value(id),
+      templateId: Value(templateId),
+      position: Value(position),
+      exerciseId: exerciseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(exerciseId),
+      circuitId: circuitId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(circuitId),
+      format: Value(format),
+      sets: sets == null && nullToAbsent ? const Value.absent() : Value(sets),
+      repsMin: repsMin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repsMin),
+      repsMax: repsMax == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repsMax),
+      restSeconds: restSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(restSeconds),
+      referenceWeightKg: referenceWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(referenceWeightKg),
+      groupKey: groupKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupKey),
+      rounds: rounds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rounds),
+      everySeconds: everySeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(everySeconds),
+      workSeconds: workSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workSeconds),
+      offSeconds: offSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(offSeconds),
+      timeSeconds: timeSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeSeconds),
+    );
+  }
+
+  factory TemplateItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TemplateItem(
+      id: serializer.fromJson<String>(json['id']),
+      templateId: serializer.fromJson<String>(json['templateId']),
+      position: serializer.fromJson<int>(json['position']),
+      exerciseId: serializer.fromJson<String?>(json['exerciseId']),
+      circuitId: serializer.fromJson<String?>(json['circuitId']),
+      format: serializer.fromJson<ExerciseFormat>(json['format']),
+      sets: serializer.fromJson<int?>(json['sets']),
+      repsMin: serializer.fromJson<int?>(json['repsMin']),
+      repsMax: serializer.fromJson<int?>(json['repsMax']),
+      restSeconds: serializer.fromJson<int?>(json['restSeconds']),
+      referenceWeightKg: serializer.fromJson<double?>(
+        json['referenceWeightKg'],
+      ),
+      groupKey: serializer.fromJson<String?>(json['groupKey']),
+      rounds: serializer.fromJson<int?>(json['rounds']),
+      everySeconds: serializer.fromJson<int?>(json['everySeconds']),
+      workSeconds: serializer.fromJson<int?>(json['workSeconds']),
+      offSeconds: serializer.fromJson<int?>(json['offSeconds']),
+      timeSeconds: serializer.fromJson<int?>(json['timeSeconds']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'templateId': serializer.toJson<String>(templateId),
+      'position': serializer.toJson<int>(position),
+      'exerciseId': serializer.toJson<String?>(exerciseId),
+      'circuitId': serializer.toJson<String?>(circuitId),
+      'format': serializer.toJson<ExerciseFormat>(format),
+      'sets': serializer.toJson<int?>(sets),
+      'repsMin': serializer.toJson<int?>(repsMin),
+      'repsMax': serializer.toJson<int?>(repsMax),
+      'restSeconds': serializer.toJson<int?>(restSeconds),
+      'referenceWeightKg': serializer.toJson<double?>(referenceWeightKg),
+      'groupKey': serializer.toJson<String?>(groupKey),
+      'rounds': serializer.toJson<int?>(rounds),
+      'everySeconds': serializer.toJson<int?>(everySeconds),
+      'workSeconds': serializer.toJson<int?>(workSeconds),
+      'offSeconds': serializer.toJson<int?>(offSeconds),
+      'timeSeconds': serializer.toJson<int?>(timeSeconds),
+    };
+  }
+
+  TemplateItem copyWith({
+    String? id,
+    String? templateId,
+    int? position,
+    Value<String?> exerciseId = const Value.absent(),
+    Value<String?> circuitId = const Value.absent(),
+    ExerciseFormat? format,
+    Value<int?> sets = const Value.absent(),
+    Value<int?> repsMin = const Value.absent(),
+    Value<int?> repsMax = const Value.absent(),
+    Value<int?> restSeconds = const Value.absent(),
+    Value<double?> referenceWeightKg = const Value.absent(),
+    Value<String?> groupKey = const Value.absent(),
+    Value<int?> rounds = const Value.absent(),
+    Value<int?> everySeconds = const Value.absent(),
+    Value<int?> workSeconds = const Value.absent(),
+    Value<int?> offSeconds = const Value.absent(),
+    Value<int?> timeSeconds = const Value.absent(),
+  }) => TemplateItem(
+    id: id ?? this.id,
+    templateId: templateId ?? this.templateId,
+    position: position ?? this.position,
+    exerciseId: exerciseId.present ? exerciseId.value : this.exerciseId,
+    circuitId: circuitId.present ? circuitId.value : this.circuitId,
+    format: format ?? this.format,
+    sets: sets.present ? sets.value : this.sets,
+    repsMin: repsMin.present ? repsMin.value : this.repsMin,
+    repsMax: repsMax.present ? repsMax.value : this.repsMax,
+    restSeconds: restSeconds.present ? restSeconds.value : this.restSeconds,
+    referenceWeightKg: referenceWeightKg.present
+        ? referenceWeightKg.value
+        : this.referenceWeightKg,
+    groupKey: groupKey.present ? groupKey.value : this.groupKey,
+    rounds: rounds.present ? rounds.value : this.rounds,
+    everySeconds: everySeconds.present ? everySeconds.value : this.everySeconds,
+    workSeconds: workSeconds.present ? workSeconds.value : this.workSeconds,
+    offSeconds: offSeconds.present ? offSeconds.value : this.offSeconds,
+    timeSeconds: timeSeconds.present ? timeSeconds.value : this.timeSeconds,
+  );
+  TemplateItem copyWithCompanion(TemplateItemsCompanion data) {
+    return TemplateItem(
+      id: data.id.present ? data.id.value : this.id,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      position: data.position.present ? data.position.value : this.position,
+      exerciseId: data.exerciseId.present
+          ? data.exerciseId.value
+          : this.exerciseId,
+      circuitId: data.circuitId.present ? data.circuitId.value : this.circuitId,
+      format: data.format.present ? data.format.value : this.format,
+      sets: data.sets.present ? data.sets.value : this.sets,
+      repsMin: data.repsMin.present ? data.repsMin.value : this.repsMin,
+      repsMax: data.repsMax.present ? data.repsMax.value : this.repsMax,
+      restSeconds: data.restSeconds.present
+          ? data.restSeconds.value
+          : this.restSeconds,
+      referenceWeightKg: data.referenceWeightKg.present
+          ? data.referenceWeightKg.value
+          : this.referenceWeightKg,
+      groupKey: data.groupKey.present ? data.groupKey.value : this.groupKey,
+      rounds: data.rounds.present ? data.rounds.value : this.rounds,
+      everySeconds: data.everySeconds.present
+          ? data.everySeconds.value
+          : this.everySeconds,
+      workSeconds: data.workSeconds.present
+          ? data.workSeconds.value
+          : this.workSeconds,
+      offSeconds: data.offSeconds.present
+          ? data.offSeconds.value
+          : this.offSeconds,
+      timeSeconds: data.timeSeconds.present
+          ? data.timeSeconds.value
+          : this.timeSeconds,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TemplateItem(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('position: $position, ')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('circuitId: $circuitId, ')
+          ..write('format: $format, ')
+          ..write('sets: $sets, ')
+          ..write('repsMin: $repsMin, ')
+          ..write('repsMax: $repsMax, ')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('referenceWeightKg: $referenceWeightKg, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('rounds: $rounds, ')
+          ..write('everySeconds: $everySeconds, ')
+          ..write('workSeconds: $workSeconds, ')
+          ..write('offSeconds: $offSeconds, ')
+          ..write('timeSeconds: $timeSeconds')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    templateId,
+    position,
+    exerciseId,
+    circuitId,
+    format,
+    sets,
+    repsMin,
+    repsMax,
+    restSeconds,
+    referenceWeightKg,
+    groupKey,
+    rounds,
+    everySeconds,
+    workSeconds,
+    offSeconds,
+    timeSeconds,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TemplateItem &&
+          other.id == this.id &&
+          other.templateId == this.templateId &&
+          other.position == this.position &&
+          other.exerciseId == this.exerciseId &&
+          other.circuitId == this.circuitId &&
+          other.format == this.format &&
+          other.sets == this.sets &&
+          other.repsMin == this.repsMin &&
+          other.repsMax == this.repsMax &&
+          other.restSeconds == this.restSeconds &&
+          other.referenceWeightKg == this.referenceWeightKg &&
+          other.groupKey == this.groupKey &&
+          other.rounds == this.rounds &&
+          other.everySeconds == this.everySeconds &&
+          other.workSeconds == this.workSeconds &&
+          other.offSeconds == this.offSeconds &&
+          other.timeSeconds == this.timeSeconds);
+}
+
+class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
+  final Value<String> id;
+  final Value<String> templateId;
+  final Value<int> position;
+  final Value<String?> exerciseId;
+  final Value<String?> circuitId;
+  final Value<ExerciseFormat> format;
+  final Value<int?> sets;
+  final Value<int?> repsMin;
+  final Value<int?> repsMax;
+  final Value<int?> restSeconds;
+  final Value<double?> referenceWeightKg;
+  final Value<String?> groupKey;
+  final Value<int?> rounds;
+  final Value<int?> everySeconds;
+  final Value<int?> workSeconds;
+  final Value<int?> offSeconds;
+  final Value<int?> timeSeconds;
+  final Value<int> rowid;
+  const TemplateItemsCompanion({
+    this.id = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.exerciseId = const Value.absent(),
+    this.circuitId = const Value.absent(),
+    this.format = const Value.absent(),
+    this.sets = const Value.absent(),
+    this.repsMin = const Value.absent(),
+    this.repsMax = const Value.absent(),
+    this.restSeconds = const Value.absent(),
+    this.referenceWeightKg = const Value.absent(),
+    this.groupKey = const Value.absent(),
+    this.rounds = const Value.absent(),
+    this.everySeconds = const Value.absent(),
+    this.workSeconds = const Value.absent(),
+    this.offSeconds = const Value.absent(),
+    this.timeSeconds = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TemplateItemsCompanion.insert({
+    required String id,
+    required String templateId,
+    required int position,
+    this.exerciseId = const Value.absent(),
+    this.circuitId = const Value.absent(),
+    required ExerciseFormat format,
+    this.sets = const Value.absent(),
+    this.repsMin = const Value.absent(),
+    this.repsMax = const Value.absent(),
+    this.restSeconds = const Value.absent(),
+    this.referenceWeightKg = const Value.absent(),
+    this.groupKey = const Value.absent(),
+    this.rounds = const Value.absent(),
+    this.everySeconds = const Value.absent(),
+    this.workSeconds = const Value.absent(),
+    this.offSeconds = const Value.absent(),
+    this.timeSeconds = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       templateId = Value(templateId),
+       position = Value(position),
+       format = Value(format);
+  static Insertable<TemplateItem> custom({
+    Expression<String>? id,
+    Expression<String>? templateId,
+    Expression<int>? position,
+    Expression<String>? exerciseId,
+    Expression<String>? circuitId,
+    Expression<String>? format,
+    Expression<int>? sets,
+    Expression<int>? repsMin,
+    Expression<int>? repsMax,
+    Expression<int>? restSeconds,
+    Expression<double>? referenceWeightKg,
+    Expression<String>? groupKey,
+    Expression<int>? rounds,
+    Expression<int>? everySeconds,
+    Expression<int>? workSeconds,
+    Expression<int>? offSeconds,
+    Expression<int>? timeSeconds,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (templateId != null) 'template_id': templateId,
+      if (position != null) 'position': position,
+      if (exerciseId != null) 'exercise_id': exerciseId,
+      if (circuitId != null) 'circuit_id': circuitId,
+      if (format != null) 'format': format,
+      if (sets != null) 'sets': sets,
+      if (repsMin != null) 'reps_min': repsMin,
+      if (repsMax != null) 'reps_max': repsMax,
+      if (restSeconds != null) 'rest_seconds': restSeconds,
+      if (referenceWeightKg != null) 'reference_weight_kg': referenceWeightKg,
+      if (groupKey != null) 'group_key': groupKey,
+      if (rounds != null) 'rounds': rounds,
+      if (everySeconds != null) 'every_seconds': everySeconds,
+      if (workSeconds != null) 'work_seconds': workSeconds,
+      if (offSeconds != null) 'off_seconds': offSeconds,
+      if (timeSeconds != null) 'time_seconds': timeSeconds,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TemplateItemsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? templateId,
+    Value<int>? position,
+    Value<String?>? exerciseId,
+    Value<String?>? circuitId,
+    Value<ExerciseFormat>? format,
+    Value<int?>? sets,
+    Value<int?>? repsMin,
+    Value<int?>? repsMax,
+    Value<int?>? restSeconds,
+    Value<double?>? referenceWeightKg,
+    Value<String?>? groupKey,
+    Value<int?>? rounds,
+    Value<int?>? everySeconds,
+    Value<int?>? workSeconds,
+    Value<int?>? offSeconds,
+    Value<int?>? timeSeconds,
+    Value<int>? rowid,
+  }) {
+    return TemplateItemsCompanion(
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      position: position ?? this.position,
+      exerciseId: exerciseId ?? this.exerciseId,
+      circuitId: circuitId ?? this.circuitId,
+      format: format ?? this.format,
+      sets: sets ?? this.sets,
+      repsMin: repsMin ?? this.repsMin,
+      repsMax: repsMax ?? this.repsMax,
+      restSeconds: restSeconds ?? this.restSeconds,
+      referenceWeightKg: referenceWeightKg ?? this.referenceWeightKg,
+      groupKey: groupKey ?? this.groupKey,
+      rounds: rounds ?? this.rounds,
+      everySeconds: everySeconds ?? this.everySeconds,
+      workSeconds: workSeconds ?? this.workSeconds,
+      offSeconds: offSeconds ?? this.offSeconds,
+      timeSeconds: timeSeconds ?? this.timeSeconds,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (exerciseId.present) {
+      map['exercise_id'] = Variable<String>(exerciseId.value);
+    }
+    if (circuitId.present) {
+      map['circuit_id'] = Variable<String>(circuitId.value);
+    }
+    if (format.present) {
+      map['format'] = Variable<String>(
+        $TemplateItemsTable.$converterformat.toSql(format.value),
+      );
+    }
+    if (sets.present) {
+      map['sets'] = Variable<int>(sets.value);
+    }
+    if (repsMin.present) {
+      map['reps_min'] = Variable<int>(repsMin.value);
+    }
+    if (repsMax.present) {
+      map['reps_max'] = Variable<int>(repsMax.value);
+    }
+    if (restSeconds.present) {
+      map['rest_seconds'] = Variable<int>(restSeconds.value);
+    }
+    if (referenceWeightKg.present) {
+      map['reference_weight_kg'] = Variable<double>(referenceWeightKg.value);
+    }
+    if (groupKey.present) {
+      map['group_key'] = Variable<String>(groupKey.value);
+    }
+    if (rounds.present) {
+      map['rounds'] = Variable<int>(rounds.value);
+    }
+    if (everySeconds.present) {
+      map['every_seconds'] = Variable<int>(everySeconds.value);
+    }
+    if (workSeconds.present) {
+      map['work_seconds'] = Variable<int>(workSeconds.value);
+    }
+    if (offSeconds.present) {
+      map['off_seconds'] = Variable<int>(offSeconds.value);
+    }
+    if (timeSeconds.present) {
+      map['time_seconds'] = Variable<int>(timeSeconds.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TemplateItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('position: $position, ')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('circuitId: $circuitId, ')
+          ..write('format: $format, ')
+          ..write('sets: $sets, ')
+          ..write('repsMin: $repsMin, ')
+          ..write('repsMax: $repsMax, ')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('referenceWeightKg: $referenceWeightKg, ')
+          ..write('groupKey: $groupKey, ')
+          ..write('rounds: $rounds, ')
+          ..write('everySeconds: $everySeconds, ')
+          ..write('workSeconds: $workSeconds, ')
+          ..write('offSeconds: $offSeconds, ')
+          ..write('timeSeconds: $timeSeconds, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES session_templates (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _placeIdMeta = const VerificationMeta(
+    'placeId',
+  );
+  @override
+  late final GeneratedColumn<String> placeId = GeneratedColumn<String>(
+    'place_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES places (id)',
+    ),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<int> startedAt = GeneratedColumn<int>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<int> endedAt = GeneratedColumn<int>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Feeling?, String> feeling =
+      GeneratedColumn<String>(
+        'feeling',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Feeling?>($SessionsTable.$converterfeelingn);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    templateId,
+    name,
+    placeId,
+    startedAt,
+    endedAt,
+    feeling,
+    note,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sessions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Session> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('place_id')) {
+      context.handle(
+        _placeIdMeta,
+        placeId.isAcceptableOrUnknown(data['place_id']!, _placeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_placeIdMeta);
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Session map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Session(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      placeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place_id'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}started_at'],
+      )!,
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ended_at'],
+      ),
+      feeling: $SessionsTable.$converterfeelingn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}feeling'],
+        ),
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+    );
+  }
+
+  @override
+  $SessionsTable createAlias(String alias) {
+    return $SessionsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Feeling, String> $converterfeeling =
+      const EnumKeyConverter(Feeling.values);
+  static TypeConverter<Feeling?, String?> $converterfeelingn =
+      NullAwareTypeConverter.wrap($converterfeeling);
+}
+
+class Session extends DataClass implements Insertable<Session> {
+  final String id;
+  final String? templateId;
+  final String name;
+  final String placeId;
+  final int startedAt;
+  final int? endedAt;
+  final Feeling? feeling;
+  final String note;
+  const Session({
+    required this.id,
+    this.templateId,
+    required this.name,
+    required this.placeId,
+    required this.startedAt,
+    this.endedAt,
+    this.feeling,
+    required this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || templateId != null) {
+      map['template_id'] = Variable<String>(templateId);
+    }
+    map['name'] = Variable<String>(name);
+    map['place_id'] = Variable<String>(placeId);
+    map['started_at'] = Variable<int>(startedAt);
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<int>(endedAt);
+    }
+    if (!nullToAbsent || feeling != null) {
+      map['feeling'] = Variable<String>(
+        $SessionsTable.$converterfeelingn.toSql(feeling),
+      );
+    }
+    map['note'] = Variable<String>(note);
+    return map;
+  }
+
+  SessionsCompanion toCompanion(bool nullToAbsent) {
+    return SessionsCompanion(
+      id: Value(id),
+      templateId: templateId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(templateId),
+      name: Value(name),
+      placeId: Value(placeId),
+      startedAt: Value(startedAt),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
+      feeling: feeling == null && nullToAbsent
+          ? const Value.absent()
+          : Value(feeling),
+      note: Value(note),
+    );
+  }
+
+  factory Session.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Session(
+      id: serializer.fromJson<String>(json['id']),
+      templateId: serializer.fromJson<String?>(json['templateId']),
+      name: serializer.fromJson<String>(json['name']),
+      placeId: serializer.fromJson<String>(json['placeId']),
+      startedAt: serializer.fromJson<int>(json['startedAt']),
+      endedAt: serializer.fromJson<int?>(json['endedAt']),
+      feeling: serializer.fromJson<Feeling?>(json['feeling']),
+      note: serializer.fromJson<String>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'templateId': serializer.toJson<String?>(templateId),
+      'name': serializer.toJson<String>(name),
+      'placeId': serializer.toJson<String>(placeId),
+      'startedAt': serializer.toJson<int>(startedAt),
+      'endedAt': serializer.toJson<int?>(endedAt),
+      'feeling': serializer.toJson<Feeling?>(feeling),
+      'note': serializer.toJson<String>(note),
+    };
+  }
+
+  Session copyWith({
+    String? id,
+    Value<String?> templateId = const Value.absent(),
+    String? name,
+    String? placeId,
+    int? startedAt,
+    Value<int?> endedAt = const Value.absent(),
+    Value<Feeling?> feeling = const Value.absent(),
+    String? note,
+  }) => Session(
+    id: id ?? this.id,
+    templateId: templateId.present ? templateId.value : this.templateId,
+    name: name ?? this.name,
+    placeId: placeId ?? this.placeId,
+    startedAt: startedAt ?? this.startedAt,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
+    feeling: feeling.present ? feeling.value : this.feeling,
+    note: note ?? this.note,
+  );
+  Session copyWithCompanion(SessionsCompanion data) {
+    return Session(
+      id: data.id.present ? data.id.value : this.id,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      name: data.name.present ? data.name.value : this.name,
+      placeId: data.placeId.present ? data.placeId.value : this.placeId,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
+      feeling: data.feeling.present ? data.feeling.value : this.feeling,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Session(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('name: $name, ')
+          ..write('placeId: $placeId, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('feeling: $feeling, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    templateId,
+    name,
+    placeId,
+    startedAt,
+    endedAt,
+    feeling,
+    note,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Session &&
+          other.id == this.id &&
+          other.templateId == this.templateId &&
+          other.name == this.name &&
+          other.placeId == this.placeId &&
+          other.startedAt == this.startedAt &&
+          other.endedAt == this.endedAt &&
+          other.feeling == this.feeling &&
+          other.note == this.note);
+}
+
+class SessionsCompanion extends UpdateCompanion<Session> {
+  final Value<String> id;
+  final Value<String?> templateId;
+  final Value<String> name;
+  final Value<String> placeId;
+  final Value<int> startedAt;
+  final Value<int?> endedAt;
+  final Value<Feeling?> feeling;
+  final Value<String> note;
+  final Value<int> rowid;
+  const SessionsCompanion({
+    this.id = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.placeId = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.feeling = const Value.absent(),
+    this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SessionsCompanion.insert({
+    required String id,
+    this.templateId = const Value.absent(),
+    required String name,
+    required String placeId,
+    required int startedAt,
+    this.endedAt = const Value.absent(),
+    this.feeling = const Value.absent(),
+    this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       placeId = Value(placeId),
+       startedAt = Value(startedAt);
+  static Insertable<Session> custom({
+    Expression<String>? id,
+    Expression<String>? templateId,
+    Expression<String>? name,
+    Expression<String>? placeId,
+    Expression<int>? startedAt,
+    Expression<int>? endedAt,
+    Expression<String>? feeling,
+    Expression<String>? note,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (templateId != null) 'template_id': templateId,
+      if (name != null) 'name': name,
+      if (placeId != null) 'place_id': placeId,
+      if (startedAt != null) 'started_at': startedAt,
+      if (endedAt != null) 'ended_at': endedAt,
+      if (feeling != null) 'feeling': feeling,
+      if (note != null) 'note': note,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SessionsCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? templateId,
+    Value<String>? name,
+    Value<String>? placeId,
+    Value<int>? startedAt,
+    Value<int?>? endedAt,
+    Value<Feeling?>? feeling,
+    Value<String>? note,
+    Value<int>? rowid,
+  }) {
+    return SessionsCompanion(
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      name: name ?? this.name,
+      placeId: placeId ?? this.placeId,
+      startedAt: startedAt ?? this.startedAt,
+      endedAt: endedAt ?? this.endedAt,
+      feeling: feeling ?? this.feeling,
+      note: note ?? this.note,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (placeId.present) {
+      map['place_id'] = Variable<String>(placeId.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<int>(startedAt.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<int>(endedAt.value);
+    }
+    if (feeling.present) {
+      map['feeling'] = Variable<String>(
+        $SessionsTable.$converterfeelingn.toSql(feeling.value),
+      );
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionsCompanion(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('name: $name, ')
+          ..write('placeId: $placeId, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('feeling: $feeling, ')
+          ..write('note: $note, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SessionEntriesTable extends SessionEntries
+    with TableInfo<$SessionEntriesTable, SessionEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _exerciseIdMeta = const VerificationMeta(
+    'exerciseId',
+  );
+  @override
+  late final GeneratedColumn<String> exerciseId = GeneratedColumn<String>(
+    'exercise_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _circuitIdMeta = const VerificationMeta(
+    'circuitId',
+  );
+  @override
+  late final GeneratedColumn<String> circuitId = GeneratedColumn<String>(
+    'circuit_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES circuits (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ExerciseFormat, String> format =
+      GeneratedColumn<String>(
+        'format',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ExerciseFormat>($SessionEntriesTable.$converterformat);
+  @override
+  late final GeneratedColumnWithTypeConverter<Equipment?, String>
+  equipmentOverride =
+      GeneratedColumn<String>(
+        'equipment_override',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Equipment?>(
+        $SessionEntriesTable.$converterequipmentOverriden,
+      );
+  static const VerificationMeta _swappedFromExerciseIdMeta =
+      const VerificationMeta('swappedFromExerciseId');
+  @override
+  late final GeneratedColumn<String> swappedFromExerciseId =
+      GeneratedColumn<String>(
+        'swapped_from_exercise_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _isExtraMeta = const VerificationMeta(
+    'isExtra',
+  );
+  @override
+  late final GeneratedColumn<bool> isExtra = GeneratedColumn<bool>(
+    'is_extra',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_extra" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isTempoMeta = const VerificationMeta(
+    'isTempo',
+  );
+  @override
+  late final GeneratedColumn<bool> isTempo = GeneratedColumn<bool>(
+    'is_tempo',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_tempo" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _workSecondsMeta = const VerificationMeta(
+    'workSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> workSeconds = GeneratedColumn<int>(
+    'work_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sessionId,
+    position,
+    exerciseId,
+    circuitId,
+    format,
+    equipmentOverride,
+    swappedFromExerciseId,
+    isExtra,
+    isTempo,
+    workSeconds,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('exercise_id')) {
+      context.handle(
+        _exerciseIdMeta,
+        exerciseId.isAcceptableOrUnknown(data['exercise_id']!, _exerciseIdMeta),
+      );
+    }
+    if (data.containsKey('circuit_id')) {
+      context.handle(
+        _circuitIdMeta,
+        circuitId.isAcceptableOrUnknown(data['circuit_id']!, _circuitIdMeta),
+      );
+    }
+    if (data.containsKey('swapped_from_exercise_id')) {
+      context.handle(
+        _swappedFromExerciseIdMeta,
+        swappedFromExerciseId.isAcceptableOrUnknown(
+          data['swapped_from_exercise_id']!,
+          _swappedFromExerciseIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_extra')) {
+      context.handle(
+        _isExtraMeta,
+        isExtra.isAcceptableOrUnknown(data['is_extra']!, _isExtraMeta),
+      );
+    }
+    if (data.containsKey('is_tempo')) {
+      context.handle(
+        _isTempoMeta,
+        isTempo.isAcceptableOrUnknown(data['is_tempo']!, _isTempoMeta),
+      );
+    }
+    if (data.containsKey('work_seconds')) {
+      context.handle(
+        _workSecondsMeta,
+        workSeconds.isAcceptableOrUnknown(
+          data['work_seconds']!,
+          _workSecondsMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SessionEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      exerciseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exercise_id'],
+      ),
+      circuitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}circuit_id'],
+      ),
+      format: $SessionEntriesTable.$converterformat.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}format'],
+        )!,
+      ),
+      equipmentOverride: $SessionEntriesTable.$converterequipmentOverriden
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.string,
+              data['${effectivePrefix}equipment_override'],
+            ),
+          ),
+      swappedFromExerciseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}swapped_from_exercise_id'],
+      ),
+      isExtra: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_extra'],
+      )!,
+      isTempo: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_tempo'],
+      )!,
+      workSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}work_seconds'],
+      ),
+    );
+  }
+
+  @override
+  $SessionEntriesTable createAlias(String alias) {
+    return $SessionEntriesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<ExerciseFormat, String> $converterformat =
+      const EnumKeyConverter(ExerciseFormat.values);
+  static TypeConverter<Equipment, String> $converterequipmentOverride =
+      const EnumKeyConverter(Equipment.values);
+  static TypeConverter<Equipment?, String?> $converterequipmentOverriden =
+      NullAwareTypeConverter.wrap($converterequipmentOverride);
+}
+
+class SessionEntry extends DataClass implements Insertable<SessionEntry> {
+  final String id;
+  final String sessionId;
+  final int position;
+  final String? exerciseId;
+  final String? circuitId;
+  final ExerciseFormat format;
+  final Equipment? equipmentOverride;
+  final String? swappedFromExerciseId;
+  final bool isExtra;
+  final bool isTempo;
+  final int? workSeconds;
+  const SessionEntry({
+    required this.id,
+    required this.sessionId,
+    required this.position,
+    this.exerciseId,
+    this.circuitId,
+    required this.format,
+    this.equipmentOverride,
+    this.swappedFromExerciseId,
+    required this.isExtra,
+    required this.isTempo,
+    this.workSeconds,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['session_id'] = Variable<String>(sessionId);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || exerciseId != null) {
+      map['exercise_id'] = Variable<String>(exerciseId);
+    }
+    if (!nullToAbsent || circuitId != null) {
+      map['circuit_id'] = Variable<String>(circuitId);
+    }
+    {
+      map['format'] = Variable<String>(
+        $SessionEntriesTable.$converterformat.toSql(format),
+      );
+    }
+    if (!nullToAbsent || equipmentOverride != null) {
+      map['equipment_override'] = Variable<String>(
+        $SessionEntriesTable.$converterequipmentOverriden.toSql(
+          equipmentOverride,
+        ),
+      );
+    }
+    if (!nullToAbsent || swappedFromExerciseId != null) {
+      map['swapped_from_exercise_id'] = Variable<String>(swappedFromExerciseId);
+    }
+    map['is_extra'] = Variable<bool>(isExtra);
+    map['is_tempo'] = Variable<bool>(isTempo);
+    if (!nullToAbsent || workSeconds != null) {
+      map['work_seconds'] = Variable<int>(workSeconds);
+    }
+    return map;
+  }
+
+  SessionEntriesCompanion toCompanion(bool nullToAbsent) {
+    return SessionEntriesCompanion(
+      id: Value(id),
+      sessionId: Value(sessionId),
+      position: Value(position),
+      exerciseId: exerciseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(exerciseId),
+      circuitId: circuitId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(circuitId),
+      format: Value(format),
+      equipmentOverride: equipmentOverride == null && nullToAbsent
+          ? const Value.absent()
+          : Value(equipmentOverride),
+      swappedFromExerciseId: swappedFromExerciseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(swappedFromExerciseId),
+      isExtra: Value(isExtra),
+      isTempo: Value(isTempo),
+      workSeconds: workSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workSeconds),
+    );
+  }
+
+  factory SessionEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionEntry(
+      id: serializer.fromJson<String>(json['id']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      position: serializer.fromJson<int>(json['position']),
+      exerciseId: serializer.fromJson<String?>(json['exerciseId']),
+      circuitId: serializer.fromJson<String?>(json['circuitId']),
+      format: serializer.fromJson<ExerciseFormat>(json['format']),
+      equipmentOverride: serializer.fromJson<Equipment?>(
+        json['equipmentOverride'],
+      ),
+      swappedFromExerciseId: serializer.fromJson<String?>(
+        json['swappedFromExerciseId'],
+      ),
+      isExtra: serializer.fromJson<bool>(json['isExtra']),
+      isTempo: serializer.fromJson<bool>(json['isTempo']),
+      workSeconds: serializer.fromJson<int?>(json['workSeconds']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'position': serializer.toJson<int>(position),
+      'exerciseId': serializer.toJson<String?>(exerciseId),
+      'circuitId': serializer.toJson<String?>(circuitId),
+      'format': serializer.toJson<ExerciseFormat>(format),
+      'equipmentOverride': serializer.toJson<Equipment?>(equipmentOverride),
+      'swappedFromExerciseId': serializer.toJson<String?>(
+        swappedFromExerciseId,
+      ),
+      'isExtra': serializer.toJson<bool>(isExtra),
+      'isTempo': serializer.toJson<bool>(isTempo),
+      'workSeconds': serializer.toJson<int?>(workSeconds),
+    };
+  }
+
+  SessionEntry copyWith({
+    String? id,
+    String? sessionId,
+    int? position,
+    Value<String?> exerciseId = const Value.absent(),
+    Value<String?> circuitId = const Value.absent(),
+    ExerciseFormat? format,
+    Value<Equipment?> equipmentOverride = const Value.absent(),
+    Value<String?> swappedFromExerciseId = const Value.absent(),
+    bool? isExtra,
+    bool? isTempo,
+    Value<int?> workSeconds = const Value.absent(),
+  }) => SessionEntry(
+    id: id ?? this.id,
+    sessionId: sessionId ?? this.sessionId,
+    position: position ?? this.position,
+    exerciseId: exerciseId.present ? exerciseId.value : this.exerciseId,
+    circuitId: circuitId.present ? circuitId.value : this.circuitId,
+    format: format ?? this.format,
+    equipmentOverride: equipmentOverride.present
+        ? equipmentOverride.value
+        : this.equipmentOverride,
+    swappedFromExerciseId: swappedFromExerciseId.present
+        ? swappedFromExerciseId.value
+        : this.swappedFromExerciseId,
+    isExtra: isExtra ?? this.isExtra,
+    isTempo: isTempo ?? this.isTempo,
+    workSeconds: workSeconds.present ? workSeconds.value : this.workSeconds,
+  );
+  SessionEntry copyWithCompanion(SessionEntriesCompanion data) {
+    return SessionEntry(
+      id: data.id.present ? data.id.value : this.id,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      position: data.position.present ? data.position.value : this.position,
+      exerciseId: data.exerciseId.present
+          ? data.exerciseId.value
+          : this.exerciseId,
+      circuitId: data.circuitId.present ? data.circuitId.value : this.circuitId,
+      format: data.format.present ? data.format.value : this.format,
+      equipmentOverride: data.equipmentOverride.present
+          ? data.equipmentOverride.value
+          : this.equipmentOverride,
+      swappedFromExerciseId: data.swappedFromExerciseId.present
+          ? data.swappedFromExerciseId.value
+          : this.swappedFromExerciseId,
+      isExtra: data.isExtra.present ? data.isExtra.value : this.isExtra,
+      isTempo: data.isTempo.present ? data.isTempo.value : this.isTempo,
+      workSeconds: data.workSeconds.present
+          ? data.workSeconds.value
+          : this.workSeconds,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionEntry(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('position: $position, ')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('circuitId: $circuitId, ')
+          ..write('format: $format, ')
+          ..write('equipmentOverride: $equipmentOverride, ')
+          ..write('swappedFromExerciseId: $swappedFromExerciseId, ')
+          ..write('isExtra: $isExtra, ')
+          ..write('isTempo: $isTempo, ')
+          ..write('workSeconds: $workSeconds')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sessionId,
+    position,
+    exerciseId,
+    circuitId,
+    format,
+    equipmentOverride,
+    swappedFromExerciseId,
+    isExtra,
+    isTempo,
+    workSeconds,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionEntry &&
+          other.id == this.id &&
+          other.sessionId == this.sessionId &&
+          other.position == this.position &&
+          other.exerciseId == this.exerciseId &&
+          other.circuitId == this.circuitId &&
+          other.format == this.format &&
+          other.equipmentOverride == this.equipmentOverride &&
+          other.swappedFromExerciseId == this.swappedFromExerciseId &&
+          other.isExtra == this.isExtra &&
+          other.isTempo == this.isTempo &&
+          other.workSeconds == this.workSeconds);
+}
+
+class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
+  final Value<String> id;
+  final Value<String> sessionId;
+  final Value<int> position;
+  final Value<String?> exerciseId;
+  final Value<String?> circuitId;
+  final Value<ExerciseFormat> format;
+  final Value<Equipment?> equipmentOverride;
+  final Value<String?> swappedFromExerciseId;
+  final Value<bool> isExtra;
+  final Value<bool> isTempo;
+  final Value<int?> workSeconds;
+  final Value<int> rowid;
+  const SessionEntriesCompanion({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.exerciseId = const Value.absent(),
+    this.circuitId = const Value.absent(),
+    this.format = const Value.absent(),
+    this.equipmentOverride = const Value.absent(),
+    this.swappedFromExerciseId = const Value.absent(),
+    this.isExtra = const Value.absent(),
+    this.isTempo = const Value.absent(),
+    this.workSeconds = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SessionEntriesCompanion.insert({
+    required String id,
+    required String sessionId,
+    required int position,
+    this.exerciseId = const Value.absent(),
+    this.circuitId = const Value.absent(),
+    required ExerciseFormat format,
+    this.equipmentOverride = const Value.absent(),
+    this.swappedFromExerciseId = const Value.absent(),
+    this.isExtra = const Value.absent(),
+    this.isTempo = const Value.absent(),
+    this.workSeconds = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       sessionId = Value(sessionId),
+       position = Value(position),
+       format = Value(format);
+  static Insertable<SessionEntry> custom({
+    Expression<String>? id,
+    Expression<String>? sessionId,
+    Expression<int>? position,
+    Expression<String>? exerciseId,
+    Expression<String>? circuitId,
+    Expression<String>? format,
+    Expression<String>? equipmentOverride,
+    Expression<String>? swappedFromExerciseId,
+    Expression<bool>? isExtra,
+    Expression<bool>? isTempo,
+    Expression<int>? workSeconds,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sessionId != null) 'session_id': sessionId,
+      if (position != null) 'position': position,
+      if (exerciseId != null) 'exercise_id': exerciseId,
+      if (circuitId != null) 'circuit_id': circuitId,
+      if (format != null) 'format': format,
+      if (equipmentOverride != null) 'equipment_override': equipmentOverride,
+      if (swappedFromExerciseId != null)
+        'swapped_from_exercise_id': swappedFromExerciseId,
+      if (isExtra != null) 'is_extra': isExtra,
+      if (isTempo != null) 'is_tempo': isTempo,
+      if (workSeconds != null) 'work_seconds': workSeconds,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SessionEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? sessionId,
+    Value<int>? position,
+    Value<String?>? exerciseId,
+    Value<String?>? circuitId,
+    Value<ExerciseFormat>? format,
+    Value<Equipment?>? equipmentOverride,
+    Value<String?>? swappedFromExerciseId,
+    Value<bool>? isExtra,
+    Value<bool>? isTempo,
+    Value<int?>? workSeconds,
+    Value<int>? rowid,
+  }) {
+    return SessionEntriesCompanion(
+      id: id ?? this.id,
+      sessionId: sessionId ?? this.sessionId,
+      position: position ?? this.position,
+      exerciseId: exerciseId ?? this.exerciseId,
+      circuitId: circuitId ?? this.circuitId,
+      format: format ?? this.format,
+      equipmentOverride: equipmentOverride ?? this.equipmentOverride,
+      swappedFromExerciseId:
+          swappedFromExerciseId ?? this.swappedFromExerciseId,
+      isExtra: isExtra ?? this.isExtra,
+      isTempo: isTempo ?? this.isTempo,
+      workSeconds: workSeconds ?? this.workSeconds,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (exerciseId.present) {
+      map['exercise_id'] = Variable<String>(exerciseId.value);
+    }
+    if (circuitId.present) {
+      map['circuit_id'] = Variable<String>(circuitId.value);
+    }
+    if (format.present) {
+      map['format'] = Variable<String>(
+        $SessionEntriesTable.$converterformat.toSql(format.value),
+      );
+    }
+    if (equipmentOverride.present) {
+      map['equipment_override'] = Variable<String>(
+        $SessionEntriesTable.$converterequipmentOverriden.toSql(
+          equipmentOverride.value,
+        ),
+      );
+    }
+    if (swappedFromExerciseId.present) {
+      map['swapped_from_exercise_id'] = Variable<String>(
+        swappedFromExerciseId.value,
+      );
+    }
+    if (isExtra.present) {
+      map['is_extra'] = Variable<bool>(isExtra.value);
+    }
+    if (isTempo.present) {
+      map['is_tempo'] = Variable<bool>(isTempo.value);
+    }
+    if (workSeconds.present) {
+      map['work_seconds'] = Variable<int>(workSeconds.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('position: $position, ')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('circuitId: $circuitId, ')
+          ..write('format: $format, ')
+          ..write('equipmentOverride: $equipmentOverride, ')
+          ..write('swappedFromExerciseId: $swappedFromExerciseId, ')
+          ..write('isExtra: $isExtra, ')
+          ..write('isTempo: $isTempo, ')
+          ..write('workSeconds: $workSeconds, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WorkoutSetsTable extends WorkoutSets
+    with TableInfo<$WorkoutSetsTable, WorkoutSet> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WorkoutSetsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES session_entries (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _weightKgMeta = const VerificationMeta(
+    'weightKg',
+  );
+  @override
+  late final GeneratedColumn<double> weightKg = GeneratedColumn<double>(
+    'weight_kg',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pulleyRatioMeta = const VerificationMeta(
+    'pulleyRatio',
+  );
+  @override
+  late final GeneratedColumn<double> pulleyRatio = GeneratedColumn<double>(
+    'pulley_ratio',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repsMeta = const VerificationMeta('reps');
+  @override
+  late final GeneratedColumn<int> reps = GeneratedColumn<int>(
+    'reps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rpeMeta = const VerificationMeta('rpe');
+  @override
+  late final GeneratedColumn<double> rpe = GeneratedColumn<double>(
+    'rpe',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    entryId,
+    position,
+    weightKg,
+    pulleyRatio,
+    reps,
+    rpe,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WorkoutSet> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('weight_kg')) {
+      context.handle(
+        _weightKgMeta,
+        weightKg.isAcceptableOrUnknown(data['weight_kg']!, _weightKgMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weightKgMeta);
+    }
+    if (data.containsKey('pulley_ratio')) {
+      context.handle(
+        _pulleyRatioMeta,
+        pulleyRatio.isAcceptableOrUnknown(
+          data['pulley_ratio']!,
+          _pulleyRatioMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reps')) {
+      context.handle(
+        _repsMeta,
+        reps.isAcceptableOrUnknown(data['reps']!, _repsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_repsMeta);
+    }
+    if (data.containsKey('rpe')) {
+      context.handle(
+        _rpeMeta,
+        rpe.isAcceptableOrUnknown(data['rpe']!, _rpeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WorkoutSet map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WorkoutSet(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      weightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weight_kg'],
+      )!,
+      pulleyRatio: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}pulley_ratio'],
+      ),
+      reps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps'],
+      )!,
+      rpe: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rpe'],
+      ),
+    );
+  }
+
+  @override
+  $WorkoutSetsTable createAlias(String alias) {
+    return $WorkoutSetsTable(attachedDatabase, alias);
+  }
+}
+
+class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
+  final String id;
+  final String entryId;
+  final int position;
+  final double weightKg;
+  final double? pulleyRatio;
+  final int reps;
+  final double? rpe;
+  const WorkoutSet({
+    required this.id,
+    required this.entryId,
+    required this.position,
+    required this.weightKg,
+    this.pulleyRatio,
+    required this.reps,
+    this.rpe,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['entry_id'] = Variable<String>(entryId);
+    map['position'] = Variable<int>(position);
+    map['weight_kg'] = Variable<double>(weightKg);
+    if (!nullToAbsent || pulleyRatio != null) {
+      map['pulley_ratio'] = Variable<double>(pulleyRatio);
+    }
+    map['reps'] = Variable<int>(reps);
+    if (!nullToAbsent || rpe != null) {
+      map['rpe'] = Variable<double>(rpe);
+    }
+    return map;
+  }
+
+  WorkoutSetsCompanion toCompanion(bool nullToAbsent) {
+    return WorkoutSetsCompanion(
+      id: Value(id),
+      entryId: Value(entryId),
+      position: Value(position),
+      weightKg: Value(weightKg),
+      pulleyRatio: pulleyRatio == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pulleyRatio),
+      reps: Value(reps),
+      rpe: rpe == null && nullToAbsent ? const Value.absent() : Value(rpe),
+    );
+  }
+
+  factory WorkoutSet.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WorkoutSet(
+      id: serializer.fromJson<String>(json['id']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      position: serializer.fromJson<int>(json['position']),
+      weightKg: serializer.fromJson<double>(json['weightKg']),
+      pulleyRatio: serializer.fromJson<double?>(json['pulleyRatio']),
+      reps: serializer.fromJson<int>(json['reps']),
+      rpe: serializer.fromJson<double?>(json['rpe']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'entryId': serializer.toJson<String>(entryId),
+      'position': serializer.toJson<int>(position),
+      'weightKg': serializer.toJson<double>(weightKg),
+      'pulleyRatio': serializer.toJson<double?>(pulleyRatio),
+      'reps': serializer.toJson<int>(reps),
+      'rpe': serializer.toJson<double?>(rpe),
+    };
+  }
+
+  WorkoutSet copyWith({
+    String? id,
+    String? entryId,
+    int? position,
+    double? weightKg,
+    Value<double?> pulleyRatio = const Value.absent(),
+    int? reps,
+    Value<double?> rpe = const Value.absent(),
+  }) => WorkoutSet(
+    id: id ?? this.id,
+    entryId: entryId ?? this.entryId,
+    position: position ?? this.position,
+    weightKg: weightKg ?? this.weightKg,
+    pulleyRatio: pulleyRatio.present ? pulleyRatio.value : this.pulleyRatio,
+    reps: reps ?? this.reps,
+    rpe: rpe.present ? rpe.value : this.rpe,
+  );
+  WorkoutSet copyWithCompanion(WorkoutSetsCompanion data) {
+    return WorkoutSet(
+      id: data.id.present ? data.id.value : this.id,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      position: data.position.present ? data.position.value : this.position,
+      weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
+      pulleyRatio: data.pulleyRatio.present
+          ? data.pulleyRatio.value
+          : this.pulleyRatio,
+      reps: data.reps.present ? data.reps.value : this.reps,
+      rpe: data.rpe.present ? data.rpe.value : this.rpe,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkoutSet(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('position: $position, ')
+          ..write('weightKg: $weightKg, ')
+          ..write('pulleyRatio: $pulleyRatio, ')
+          ..write('reps: $reps, ')
+          ..write('rpe: $rpe')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, entryId, position, weightKg, pulleyRatio, reps, rpe);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WorkoutSet &&
+          other.id == this.id &&
+          other.entryId == this.entryId &&
+          other.position == this.position &&
+          other.weightKg == this.weightKg &&
+          other.pulleyRatio == this.pulleyRatio &&
+          other.reps == this.reps &&
+          other.rpe == this.rpe);
+}
+
+class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
+  final Value<String> id;
+  final Value<String> entryId;
+  final Value<int> position;
+  final Value<double> weightKg;
+  final Value<double?> pulleyRatio;
+  final Value<int> reps;
+  final Value<double?> rpe;
+  final Value<int> rowid;
+  const WorkoutSetsCompanion({
+    this.id = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.weightKg = const Value.absent(),
+    this.pulleyRatio = const Value.absent(),
+    this.reps = const Value.absent(),
+    this.rpe = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WorkoutSetsCompanion.insert({
+    required String id,
+    required String entryId,
+    required int position,
+    required double weightKg,
+    this.pulleyRatio = const Value.absent(),
+    required int reps,
+    this.rpe = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       entryId = Value(entryId),
+       position = Value(position),
+       weightKg = Value(weightKg),
+       reps = Value(reps);
+  static Insertable<WorkoutSet> custom({
+    Expression<String>? id,
+    Expression<String>? entryId,
+    Expression<int>? position,
+    Expression<double>? weightKg,
+    Expression<double>? pulleyRatio,
+    Expression<int>? reps,
+    Expression<double>? rpe,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (entryId != null) 'entry_id': entryId,
+      if (position != null) 'position': position,
+      if (weightKg != null) 'weight_kg': weightKg,
+      if (pulleyRatio != null) 'pulley_ratio': pulleyRatio,
+      if (reps != null) 'reps': reps,
+      if (rpe != null) 'rpe': rpe,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WorkoutSetsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? entryId,
+    Value<int>? position,
+    Value<double>? weightKg,
+    Value<double?>? pulleyRatio,
+    Value<int>? reps,
+    Value<double?>? rpe,
+    Value<int>? rowid,
+  }) {
+    return WorkoutSetsCompanion(
+      id: id ?? this.id,
+      entryId: entryId ?? this.entryId,
+      position: position ?? this.position,
+      weightKg: weightKg ?? this.weightKg,
+      pulleyRatio: pulleyRatio ?? this.pulleyRatio,
+      reps: reps ?? this.reps,
+      rpe: rpe ?? this.rpe,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (weightKg.present) {
+      map['weight_kg'] = Variable<double>(weightKg.value);
+    }
+    if (pulleyRatio.present) {
+      map['pulley_ratio'] = Variable<double>(pulleyRatio.value);
+    }
+    if (reps.present) {
+      map['reps'] = Variable<int>(reps.value);
+    }
+    if (rpe.present) {
+      map['rpe'] = Variable<double>(rpe.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkoutSetsCompanion(')
+          ..write('id: $id, ')
+          ..write('entryId: $entryId, ')
+          ..write('position: $position, ')
+          ..write('weightKg: $weightKg, ')
+          ..write('pulleyRatio: $pulleyRatio, ')
+          ..write('reps: $reps, ')
+          ..write('rpe: $rpe, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+abstract class _$AppDatabase extends GeneratedDatabase {
+  _$AppDatabase(QueryExecutor e) : super(e);
+  $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $CircuitsTable circuits = $CircuitsTable(this);
+  late final $MuscleSettingsTable muscleSettings = $MuscleSettingsTable(this);
+  late final $WeekSettingsTable weekSettings = $WeekSettingsTable(this);
+  late final $PlacesTable places = $PlacesTable(this);
+  late final $ExerciseSettingsTable exerciseSettings = $ExerciseSettingsTable(
+    this,
+  );
+  late final $ProgramsTable programs = $ProgramsTable(this);
+  late final $SessionTemplatesTable sessionTemplates = $SessionTemplatesTable(
+    this,
+  );
+  late final $ProgramWeekDaysTable programWeekDays = $ProgramWeekDaysTable(
+    this,
+  );
+  late final $TemplateItemsTable templateItems = $TemplateItemsTable(this);
+  late final $SessionsTable sessions = $SessionsTable(this);
+  late final $SessionEntriesTable sessionEntries = $SessionEntriesTable(this);
+  late final $WorkoutSetsTable workoutSets = $WorkoutSetsTable(this);
+  @override
+  Iterable<TableInfo<Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<TableInfo<Table, Object?>>();
+  @override
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    circuits,
+    muscleSettings,
+    weekSettings,
+    places,
+    exerciseSettings,
+    programs,
+    sessionTemplates,
+    programWeekDays,
+    templateItems,
+    sessions,
+    sessionEntries,
+    workoutSets,
+  ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'programs',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_templates', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'programs',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('program_week_days', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'session_templates',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('program_week_days', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'session_templates',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('template_items', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'session_templates',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sessions', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_entries', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'session_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sets', kind: UpdateKind.delete)],
+    ),
+  ]);
+}
+
+typedef $$CircuitsTableCreateCompanionBuilder = CircuitsCompanion Function({
+  required String id,
+  required String name,
+  required Muscle muscle,
+  required Equipment equipment,
+  required List<String> moves,
+  Value<int?> rounds,
+  Value<int?> workSeconds,
+  Value<int?> restSeconds,
+  Value<int?> reps,
+  Value<double?> weightKg,
+  Value<int> rowid,
+});
+typedef $$CircuitsTableUpdateCompanionBuilder = CircuitsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<Muscle> muscle,
+  Value<Equipment> equipment,
+  Value<List<String>> moves,
+  Value<int?> rounds,
+  Value<int?> workSeconds,
+  Value<int?> restSeconds,
+  Value<int?> reps,
+  Value<double?> weightKg,
+  Value<int> rowid,
+});
+
+final class $$CircuitsTableReferences
+    extends BaseReferences<_$AppDatabase, $CircuitsTable, Circuit> {
+  $$CircuitsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$MuscleSettingsTable, List<MuscleSetting>>
+  _muscleSettingsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.muscleSettings,
+    aliasName: 'circuits__id__muscle_settings__circuit_id',
+  );
+
+  $$MuscleSettingsTableProcessedTableManager get muscleSettingsRefs {
+    final manager = $$MuscleSettingsTableTableManager(
+      $_db,
+      $_db.muscleSettings,
+    ).filter((f) => f.circuitId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_muscleSettingsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$TemplateItemsTable, List<TemplateItem>>
+  _templateItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.templateItems,
+    aliasName: 'circuits__id__template_items__circuit_id',
+  );
+
+  $$TemplateItemsTableProcessedTableManager get templateItemsRefs {
+    final manager = $$TemplateItemsTableTableManager(
+      $_db,
+      $_db.templateItems,
+    ).filter((f) => f.circuitId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_templateItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SessionEntriesTable, List<SessionEntry>>
+  _sessionEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionEntries,
+    aliasName: 'circuits__id__session_entries__circuit_id',
+  );
+
+  $$SessionEntriesTableProcessedTableManager get sessionEntriesRefs {
+    final manager = $$SessionEntriesTableTableManager(
+      $_db,
+      $_db.sessionEntries,
+    ).filter((f) => f.circuitId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionEntriesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$CircuitsTableFilterComposer
+    extends Composer<_$AppDatabase, $CircuitsTable> {
+  $$CircuitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Muscle, Muscle, String> get muscle =>
+      $composableBuilder(
+        column: $table.muscle,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<Equipment, Equipment, String> get equipment =>
+      $composableBuilder(
+        column: $table.equipment,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<List<String>, List<String>, String>
+  get moves => $composableBuilder(
+    column: $table.moves,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get rounds => $composableBuilder(
+    column: $table.rounds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reps => $composableBuilder(
+    column: $table.reps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get weightKg => $composableBuilder(
+    column: $table.weightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> muscleSettingsRefs(
+    Expression<bool> Function($$MuscleSettingsTableFilterComposer f) f,
+  ) {
+    final $$MuscleSettingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.muscleSettings,
+      getReferencedColumn: (t) => t.circuitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MuscleSettingsTableFilterComposer(
+            $db: $db,
+            $table: $db.muscleSettings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> templateItemsRefs(
+    Expression<bool> Function($$TemplateItemsTableFilterComposer f) f,
+  ) {
+    final $$TemplateItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.circuitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.templateItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> sessionEntriesRefs(
+    Expression<bool> Function($$SessionEntriesTableFilterComposer f) f,
+  ) {
+    final $$SessionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.circuitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CircuitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CircuitsTable> {
+  $$CircuitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get muscle => $composableBuilder(
+    column: $table.muscle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get equipment => $composableBuilder(
+    column: $table.equipment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get moves => $composableBuilder(
+    column: $table.moves,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rounds => $composableBuilder(
+    column: $table.rounds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reps => $composableBuilder(
+    column: $table.reps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get weightKg => $composableBuilder(
+    column: $table.weightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CircuitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CircuitsTable> {
+  $$CircuitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Muscle, String> get muscle =>
+      $composableBuilder(column: $table.muscle, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Equipment, String> get equipment =>
+      $composableBuilder(column: $table.equipment, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<List<String>, String> get moves =>
+      $composableBuilder(column: $table.moves, builder: (column) => column);
+
+  GeneratedColumn<int> get rounds =>
+      $composableBuilder(column: $table.rounds, builder: (column) => column);
+
+  GeneratedColumn<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reps =>
+      $composableBuilder(column: $table.reps, builder: (column) => column);
+
+  GeneratedColumn<double> get weightKg =>
+      $composableBuilder(column: $table.weightKg, builder: (column) => column);
+
+  Expression<T> muscleSettingsRefs<T extends Object>(
+    Expression<T> Function($$MuscleSettingsTableAnnotationComposer a) f,
+  ) {
+    final $$MuscleSettingsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.muscleSettings,
+      getReferencedColumn: (t) => t.circuitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MuscleSettingsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.muscleSettings,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> templateItemsRefs<T extends Object>(
+    Expression<T> Function($$TemplateItemsTableAnnotationComposer a) f,
+  ) {
+    final $$TemplateItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.circuitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.templateItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> sessionEntriesRefs<T extends Object>(
+    Expression<T> Function($$SessionEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$SessionEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.circuitId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CircuitsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CircuitsTable,
+          Circuit,
+          $$CircuitsTableFilterComposer,
+          $$CircuitsTableOrderingComposer,
+          $$CircuitsTableAnnotationComposer,
+          $$CircuitsTableCreateCompanionBuilder,
+          $$CircuitsTableUpdateCompanionBuilder,
+          (Circuit, $$CircuitsTableReferences),
+          Circuit,
+          PrefetchHooks Function({
+            bool muscleSettingsRefs,
+            bool templateItemsRefs,
+            bool sessionEntriesRefs,
+          })
+        > {
+  $$CircuitsTableTableManager(_$AppDatabase db, $CircuitsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CircuitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CircuitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CircuitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<Muscle> muscle = const Value.absent(),
+                Value<Equipment> equipment = const Value.absent(),
+                Value<List<String>> moves = const Value.absent(),
+                Value<int?> rounds = const Value.absent(),
+                Value<int?> workSeconds = const Value.absent(),
+                Value<int?> restSeconds = const Value.absent(),
+                Value<int?> reps = const Value.absent(),
+                Value<double?> weightKg = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CircuitsCompanion(
+                id: id,
+                name: name,
+                muscle: muscle,
+                equipment: equipment,
+                moves: moves,
+                rounds: rounds,
+                workSeconds: workSeconds,
+                restSeconds: restSeconds,
+                reps: reps,
+                weightKg: weightKg,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required Muscle muscle,
+                required Equipment equipment,
+                required List<String> moves,
+                Value<int?> rounds = const Value.absent(),
+                Value<int?> workSeconds = const Value.absent(),
+                Value<int?> restSeconds = const Value.absent(),
+                Value<int?> reps = const Value.absent(),
+                Value<double?> weightKg = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CircuitsCompanion.insert(
+                id: id,
+                name: name,
+                muscle: muscle,
+                equipment: equipment,
+                moves: moves,
+                rounds: rounds,
+                workSeconds: workSeconds,
+                restSeconds: restSeconds,
+                reps: reps,
+                weightKg: weightKg,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CircuitsTable, Circuit>(table),
+                  $$CircuitsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                muscleSettingsRefs = false,
+                templateItemsRefs = false,
+                sessionEntriesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (muscleSettingsRefs) db.muscleSettings,
+                    if (templateItemsRefs) db.templateItems,
+                    if (sessionEntriesRefs) db.sessionEntries,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (muscleSettingsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Circuit,
+                          $CircuitsTable,
+                          MuscleSetting,
+                          $MuscleSettingsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CircuitsTableReferences
+                              ._muscleSettingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CircuitsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).muscleSettingsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'circuit_id',
+                          typedResults: items,
+                        ),
+                      if (templateItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Circuit,
+                          $CircuitsTable,
+                          TemplateItem,
+                          $TemplateItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CircuitsTableReferences
+                              ._templateItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CircuitsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).templateItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'circuit_id',
+                          typedResults: items,
+                        ),
+                      if (sessionEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Circuit,
+                          $CircuitsTable,
+                          SessionEntry,
+                          $SessionEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CircuitsTableReferences
+                              ._sessionEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CircuitsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'circuit_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$CircuitsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CircuitsTable,
+      Circuit,
+      $$CircuitsTableFilterComposer,
+      $$CircuitsTableOrderingComposer,
+      $$CircuitsTableAnnotationComposer,
+      $$CircuitsTableCreateCompanionBuilder,
+      $$CircuitsTableUpdateCompanionBuilder,
+      (Circuit, $$CircuitsTableReferences),
+      Circuit,
+      PrefetchHooks Function({
+        bool muscleSettingsRefs,
+        bool templateItemsRefs,
+        bool sessionEntriesRefs,
+      })
+    >;
+typedef $$MuscleSettingsTableCreateCompanionBuilder =
+    MuscleSettingsCompanion Function({
+      required Muscle muscle,
+      required MuscleStatus status,
+      required int targetSets,
+      required TrainingGoal goal,
+      Value<String?> circuitId,
+      Value<int> rowid,
+    });
+typedef $$MuscleSettingsTableUpdateCompanionBuilder =
+    MuscleSettingsCompanion Function({
+      Value<Muscle> muscle,
+      Value<MuscleStatus> status,
+      Value<int> targetSets,
+      Value<TrainingGoal> goal,
+      Value<String?> circuitId,
+      Value<int> rowid,
+    });
+
+final class $$MuscleSettingsTableReferences
+    extends BaseReferences<_$AppDatabase, $MuscleSettingsTable, MuscleSetting> {
+  $$MuscleSettingsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CircuitsTable _circuitIdTable(_$AppDatabase db) =>
+      db.circuits.createAlias('muscle_settings__circuit_id__circuits__id');
+
+  $$CircuitsTableProcessedTableManager? get circuitId {
+    final $_column = $_itemColumn<String>('circuit_id');
+    if ($_column == null) return null;
+    final manager = $$CircuitsTableTableManager(
+      $_db,
+      $_db.circuits,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_circuitIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MuscleSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $MuscleSettingsTable> {
+  $$MuscleSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Muscle, Muscle, String> get muscle =>
+      $composableBuilder(
+        column: $table.muscle,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<MuscleStatus, MuscleStatus, String>
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TrainingGoal, TrainingGoal, String> get goal =>
+      $composableBuilder(
+        column: $table.goal,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  $$CircuitsTableFilterComposer get circuitId {
+    final $$CircuitsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableFilterComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MuscleSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MuscleSettingsTable> {
+  $$MuscleSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get muscle => $composableBuilder(
+    column: $table.muscle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get goal => $composableBuilder(
+    column: $table.goal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CircuitsTableOrderingComposer get circuitId {
+    final $$CircuitsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableOrderingComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MuscleSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MuscleSettingsTable> {
+  $$MuscleSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Muscle, String> get muscle =>
+      $composableBuilder(column: $table.muscle, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<MuscleStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<TrainingGoal, String> get goal =>
+      $composableBuilder(column: $table.goal, builder: (column) => column);
+
+  $$CircuitsTableAnnotationComposer get circuitId {
+    final $$CircuitsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MuscleSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MuscleSettingsTable,
+          MuscleSetting,
+          $$MuscleSettingsTableFilterComposer,
+          $$MuscleSettingsTableOrderingComposer,
+          $$MuscleSettingsTableAnnotationComposer,
+          $$MuscleSettingsTableCreateCompanionBuilder,
+          $$MuscleSettingsTableUpdateCompanionBuilder,
+          (MuscleSetting, $$MuscleSettingsTableReferences),
+          MuscleSetting,
+          PrefetchHooks Function({bool circuitId})
+        > {
+  $$MuscleSettingsTableTableManager(
+    _$AppDatabase db,
+    $MuscleSettingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MuscleSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MuscleSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MuscleSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<Muscle> muscle = const Value.absent(),
+                Value<MuscleStatus> status = const Value.absent(),
+                Value<int> targetSets = const Value.absent(),
+                Value<TrainingGoal> goal = const Value.absent(),
+                Value<String?> circuitId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MuscleSettingsCompanion(
+                muscle: muscle,
+                status: status,
+                targetSets: targetSets,
+                goal: goal,
+                circuitId: circuitId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required Muscle muscle,
+                required MuscleStatus status,
+                required int targetSets,
+                required TrainingGoal goal,
+                Value<String?> circuitId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MuscleSettingsCompanion.insert(
+                muscle: muscle,
+                status: status,
+                targetSets: targetSets,
+                goal: goal,
+                circuitId: circuitId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MuscleSettingsTable, MuscleSetting>(table),
+                  $$MuscleSettingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({circuitId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (circuitId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.circuitId,
+                        referencedTable: $$MuscleSettingsTableReferences
+                            ._circuitIdTable(db),
+                        referencedColumn: $$MuscleSettingsTableReferences
+                            ._circuitIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MuscleSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MuscleSettingsTable,
+      MuscleSetting,
+      $$MuscleSettingsTableFilterComposer,
+      $$MuscleSettingsTableOrderingComposer,
+      $$MuscleSettingsTableAnnotationComposer,
+      $$MuscleSettingsTableCreateCompanionBuilder,
+      $$MuscleSettingsTableUpdateCompanionBuilder,
+      (MuscleSetting, $$MuscleSettingsTableReferences),
+      MuscleSetting,
+      PrefetchHooks Function({bool circuitId})
+    >;
+typedef $$WeekSettingsTableCreateCompanionBuilder =
+    WeekSettingsCompanion Function({
+      Value<int> id,
+      required int sessionsPerWeek,
+      required int minutesPerSession,
+    });
+typedef $$WeekSettingsTableUpdateCompanionBuilder =
+    WeekSettingsCompanion Function({
+      Value<int> id,
+      Value<int> sessionsPerWeek,
+      Value<int> minutesPerSession,
+    });
+
+class $$WeekSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $WeekSettingsTable> {
+  $$WeekSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sessionsPerWeek => $composableBuilder(
+    column: $table.sessionsPerWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutesPerSession => $composableBuilder(
+    column: $table.minutesPerSession,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WeekSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WeekSettingsTable> {
+  $$WeekSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sessionsPerWeek => $composableBuilder(
+    column: $table.sessionsPerWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutesPerSession => $composableBuilder(
+    column: $table.minutesPerSession,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WeekSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WeekSettingsTable> {
+  $$WeekSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get sessionsPerWeek => $composableBuilder(
+    column: $table.sessionsPerWeek,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get minutesPerSession => $composableBuilder(
+    column: $table.minutesPerSession,
+    builder: (column) => column,
+  );
+}
+
+class $$WeekSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WeekSettingsTable,
+          WeekSetting,
+          $$WeekSettingsTableFilterComposer,
+          $$WeekSettingsTableOrderingComposer,
+          $$WeekSettingsTableAnnotationComposer,
+          $$WeekSettingsTableCreateCompanionBuilder,
+          $$WeekSettingsTableUpdateCompanionBuilder,
+          (
+            WeekSetting,
+            BaseReferences<_$AppDatabase, $WeekSettingsTable, WeekSetting>,
+          ),
+          WeekSetting,
+          PrefetchHooks Function()
+        > {
+  $$WeekSettingsTableTableManager(_$AppDatabase db, $WeekSettingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WeekSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WeekSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WeekSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> sessionsPerWeek = const Value.absent(),
+                Value<int> minutesPerSession = const Value.absent(),
+              }) => WeekSettingsCompanion(
+                id: id,
+                sessionsPerWeek: sessionsPerWeek,
+                minutesPerSession: minutesPerSession,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int sessionsPerWeek,
+                required int minutesPerSession,
+              }) => WeekSettingsCompanion.insert(
+                id: id,
+                sessionsPerWeek: sessionsPerWeek,
+                minutesPerSession: minutesPerSession,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WeekSettingsTable, WeekSetting>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $WeekSettingsTable,
+                    WeekSetting
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WeekSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WeekSettingsTable,
+      WeekSetting,
+      $$WeekSettingsTableFilterComposer,
+      $$WeekSettingsTableOrderingComposer,
+      $$WeekSettingsTableAnnotationComposer,
+      $$WeekSettingsTableCreateCompanionBuilder,
+      $$WeekSettingsTableUpdateCompanionBuilder,
+      (
+        WeekSetting,
+        BaseReferences<_$AppDatabase, $WeekSettingsTable, WeekSetting>,
+      ),
+      WeekSetting,
+      PrefetchHooks Function()
+    >;
+typedef $$PlacesTableCreateCompanionBuilder = PlacesCompanion Function({
+  required String id,
+  required PlaceKind kind,
+  required List<Equipment> equipmentFamilies,
+  Value<List<double>?> dumbbellsKg,
+  Value<List<double>?> kettlebellsKg,
+  Value<double?> barbellMaxKg,
+  required List<String> extras,
+  Value<int> rowid,
+});
+typedef $$PlacesTableUpdateCompanionBuilder = PlacesCompanion Function({
+  Value<String> id,
+  Value<PlaceKind> kind,
+  Value<List<Equipment>> equipmentFamilies,
+  Value<List<double>?> dumbbellsKg,
+  Value<List<double>?> kettlebellsKg,
+  Value<double?> barbellMaxKg,
+  Value<List<String>> extras,
+  Value<int> rowid,
+});
+
+final class $$PlacesTableReferences
+    extends BaseReferences<_$AppDatabase, $PlacesTable, Place> {
+  $$PlacesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$SessionsTable, List<Session>> _sessionsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.sessions,
+    aliasName: 'places__id__sessions__place_id',
+  );
+
+  $$SessionsTableProcessedTableManager get sessionsRefs {
+    final manager = $$SessionsTableTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.placeId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PlacesTableFilterComposer
+    extends Composer<_$AppDatabase, $PlacesTable> {
+  $$PlacesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PlaceKind, PlaceKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<List<Equipment>, List<Equipment>, String>
+  get equipmentFamilies => $composableBuilder(
+    column: $table.equipmentFamilies,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<List<double>?, List<double>, String>
+  get dumbbellsKg => $composableBuilder(
+    column: $table.dumbbellsKg,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<List<double>?, List<double>, String>
+  get kettlebellsKg => $composableBuilder(
+    column: $table.kettlebellsKg,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<double> get barbellMaxKg => $composableBuilder(
+    column: $table.barbellMaxKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<List<String>, List<String>, String>
+  get extras => $composableBuilder(
+    column: $table.extras,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  Expression<bool> sessionsRefs(
+    Expression<bool> Function($$SessionsTableFilterComposer f) f,
+  ) {
+    final $$SessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.placeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PlacesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlacesTable> {
+  $$PlacesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get equipmentFamilies => $composableBuilder(
+    column: $table.equipmentFamilies,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dumbbellsKg => $composableBuilder(
+    column: $table.dumbbellsKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kettlebellsKg => $composableBuilder(
+    column: $table.kettlebellsKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get barbellMaxKg => $composableBuilder(
+    column: $table.barbellMaxKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get extras => $composableBuilder(
+    column: $table.extras,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlacesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlacesTable> {
+  $$PlacesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PlaceKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<List<Equipment>, String>
+  get equipmentFamilies => $composableBuilder(
+    column: $table.equipmentFamilies,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<List<double>?, String> get dumbbellsKg =>
+      $composableBuilder(
+        column: $table.dumbbellsKg,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<List<double>?, String> get kettlebellsKg =>
+      $composableBuilder(
+        column: $table.kettlebellsKg,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<double> get barbellMaxKg => $composableBuilder(
+    column: $table.barbellMaxKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<List<String>, String> get extras =>
+      $composableBuilder(column: $table.extras, builder: (column) => column);
+
+  Expression<T> sessionsRefs<T extends Object>(
+    Expression<T> Function($$SessionsTableAnnotationComposer a) f,
+  ) {
+    final $$SessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.placeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PlacesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlacesTable,
+          Place,
+          $$PlacesTableFilterComposer,
+          $$PlacesTableOrderingComposer,
+          $$PlacesTableAnnotationComposer,
+          $$PlacesTableCreateCompanionBuilder,
+          $$PlacesTableUpdateCompanionBuilder,
+          (Place, $$PlacesTableReferences),
+          Place,
+          PrefetchHooks Function({bool sessionsRefs})
+        > {
+  $$PlacesTableTableManager(_$AppDatabase db, $PlacesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlacesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlacesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlacesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<PlaceKind> kind = const Value.absent(),
+                Value<List<Equipment>> equipmentFamilies = const Value.absent(),
+                Value<List<double>?> dumbbellsKg = const Value.absent(),
+                Value<List<double>?> kettlebellsKg = const Value.absent(),
+                Value<double?> barbellMaxKg = const Value.absent(),
+                Value<List<String>> extras = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlacesCompanion(
+                id: id,
+                kind: kind,
+                equipmentFamilies: equipmentFamilies,
+                dumbbellsKg: dumbbellsKg,
+                kettlebellsKg: kettlebellsKg,
+                barbellMaxKg: barbellMaxKg,
+                extras: extras,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required PlaceKind kind,
+                required List<Equipment> equipmentFamilies,
+                Value<List<double>?> dumbbellsKg = const Value.absent(),
+                Value<List<double>?> kettlebellsKg = const Value.absent(),
+                Value<double?> barbellMaxKg = const Value.absent(),
+                required List<String> extras,
+                Value<int> rowid = const Value.absent(),
+              }) => PlacesCompanion.insert(
+                id: id,
+                kind: kind,
+                equipmentFamilies: equipmentFamilies,
+                dumbbellsKg: dumbbellsKg,
+                kettlebellsKg: kettlebellsKg,
+                barbellMaxKg: barbellMaxKg,
+                extras: extras,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlacesTable, Place>(table),
+                  $$PlacesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (sessionsRefs) db.sessions],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (sessionsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Place,
+                      $PlacesTable,
+                      Session,
+                      $SessionsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$PlacesTableReferences
+                          ._sessionsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$PlacesTableReferences(db, table, p0).sessionsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'place_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PlacesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlacesTable,
+      Place,
+      $$PlacesTableFilterComposer,
+      $$PlacesTableOrderingComposer,
+      $$PlacesTableAnnotationComposer,
+      $$PlacesTableCreateCompanionBuilder,
+      $$PlacesTableUpdateCompanionBuilder,
+      (Place, $$PlacesTableReferences),
+      Place,
+      PrefetchHooks Function({bool sessionsRefs})
+    >;
+typedef $$ExerciseSettingsTableCreateCompanionBuilder =
+    ExerciseSettingsCompanion Function({
+      required String exerciseId,
+      Value<Preference> preference,
+      Value<bool> isAbsentAtGym,
+      Value<double?> pulleyRatio,
+      Value<int?> stackFromLbs,
+      Value<int?> stackStepLbs,
+      Value<Equipment?> equipment,
+      Value<int> rowid,
+    });
+typedef $$ExerciseSettingsTableUpdateCompanionBuilder =
+    ExerciseSettingsCompanion Function({
+      Value<String> exerciseId,
+      Value<Preference> preference,
+      Value<bool> isAbsentAtGym,
+      Value<double?> pulleyRatio,
+      Value<int?> stackFromLbs,
+      Value<int?> stackStepLbs,
+      Value<Equipment?> equipment,
+      Value<int> rowid,
+    });
+
+class $$ExerciseSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $ExerciseSettingsTable> {
+  $$ExerciseSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Preference, Preference, String>
+  get preference => $composableBuilder(
+    column: $table.preference,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get isAbsentAtGym => $composableBuilder(
+    column: $table.isAbsentAtGym,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get pulleyRatio => $composableBuilder(
+    column: $table.pulleyRatio,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stackFromLbs => $composableBuilder(
+    column: $table.stackFromLbs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stackStepLbs => $composableBuilder(
+    column: $table.stackStepLbs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Equipment?, Equipment, String> get equipment =>
+      $composableBuilder(
+        column: $table.equipment,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$ExerciseSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExerciseSettingsTable> {
+  $$ExerciseSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get preference => $composableBuilder(
+    column: $table.preference,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isAbsentAtGym => $composableBuilder(
+    column: $table.isAbsentAtGym,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get pulleyRatio => $composableBuilder(
+    column: $table.pulleyRatio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stackFromLbs => $composableBuilder(
+    column: $table.stackFromLbs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stackStepLbs => $composableBuilder(
+    column: $table.stackStepLbs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get equipment => $composableBuilder(
+    column: $table.equipment,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ExerciseSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExerciseSettingsTable> {
+  $$ExerciseSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Preference, String> get preference =>
+      $composableBuilder(
+        column: $table.preference,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<bool> get isAbsentAtGym => $composableBuilder(
+    column: $table.isAbsentAtGym,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get pulleyRatio => $composableBuilder(
+    column: $table.pulleyRatio,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get stackFromLbs => $composableBuilder(
+    column: $table.stackFromLbs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get stackStepLbs => $composableBuilder(
+    column: $table.stackStepLbs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Equipment?, String> get equipment =>
+      $composableBuilder(column: $table.equipment, builder: (column) => column);
+}
+
+class $$ExerciseSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExerciseSettingsTable,
+          ExerciseSetting,
+          $$ExerciseSettingsTableFilterComposer,
+          $$ExerciseSettingsTableOrderingComposer,
+          $$ExerciseSettingsTableAnnotationComposer,
+          $$ExerciseSettingsTableCreateCompanionBuilder,
+          $$ExerciseSettingsTableUpdateCompanionBuilder,
+          (
+            ExerciseSetting,
+            BaseReferences<
+              _$AppDatabase,
+              $ExerciseSettingsTable,
+              ExerciseSetting
+            >,
+          ),
+          ExerciseSetting,
+          PrefetchHooks Function()
+        > {
+  $$ExerciseSettingsTableTableManager(
+    _$AppDatabase db,
+    $ExerciseSettingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExerciseSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExerciseSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExerciseSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> exerciseId = const Value.absent(),
+                Value<Preference> preference = const Value.absent(),
+                Value<bool> isAbsentAtGym = const Value.absent(),
+                Value<double?> pulleyRatio = const Value.absent(),
+                Value<int?> stackFromLbs = const Value.absent(),
+                Value<int?> stackStepLbs = const Value.absent(),
+                Value<Equipment?> equipment = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExerciseSettingsCompanion(
+                exerciseId: exerciseId,
+                preference: preference,
+                isAbsentAtGym: isAbsentAtGym,
+                pulleyRatio: pulleyRatio,
+                stackFromLbs: stackFromLbs,
+                stackStepLbs: stackStepLbs,
+                equipment: equipment,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String exerciseId,
+                Value<Preference> preference = const Value.absent(),
+                Value<bool> isAbsentAtGym = const Value.absent(),
+                Value<double?> pulleyRatio = const Value.absent(),
+                Value<int?> stackFromLbs = const Value.absent(),
+                Value<int?> stackStepLbs = const Value.absent(),
+                Value<Equipment?> equipment = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExerciseSettingsCompanion.insert(
+                exerciseId: exerciseId,
+                preference: preference,
+                isAbsentAtGym: isAbsentAtGym,
+                pulleyRatio: pulleyRatio,
+                stackFromLbs: stackFromLbs,
+                stackStepLbs: stackStepLbs,
+                equipment: equipment,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ExerciseSettingsTable, ExerciseSetting>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ExerciseSettingsTable,
+                    ExerciseSetting
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ExerciseSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExerciseSettingsTable,
+      ExerciseSetting,
+      $$ExerciseSettingsTableFilterComposer,
+      $$ExerciseSettingsTableOrderingComposer,
+      $$ExerciseSettingsTableAnnotationComposer,
+      $$ExerciseSettingsTableCreateCompanionBuilder,
+      $$ExerciseSettingsTableUpdateCompanionBuilder,
+      (
+        ExerciseSetting,
+        BaseReferences<_$AppDatabase, $ExerciseSettingsTable, ExerciseSetting>,
+      ),
+      ExerciseSetting,
+      PrefetchHooks Function()
+    >;
+typedef $$ProgramsTableCreateCompanionBuilder = ProgramsCompanion Function({
+  required String id,
+  required String name,
+  required bool isActive,
+  Value<int?> createdAt,
+  Value<int> rowid,
+});
+typedef $$ProgramsTableUpdateCompanionBuilder = ProgramsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<bool> isActive,
+  Value<int?> createdAt,
+  Value<int> rowid,
+});
+
+final class $$ProgramsTableReferences
+    extends BaseReferences<_$AppDatabase, $ProgramsTable, Program> {
+  $$ProgramsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$SessionTemplatesTable, List<SessionTemplate>>
+  _sessionTemplatesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionTemplates,
+    aliasName: 'programs__id__session_templates__program_id',
+  );
+
+  $$SessionTemplatesTableProcessedTableManager get sessionTemplatesRefs {
+    final manager = $$SessionTemplatesTableTableManager(
+      $_db,
+      $_db.sessionTemplates,
+    ).filter((f) => f.programId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _sessionTemplatesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ProgramWeekDaysTable, List<ProgramWeekDay>>
+  _programWeekDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.programWeekDays,
+    aliasName: 'programs__id__program_week_days__program_id',
+  );
+
+  $$ProgramWeekDaysTableProcessedTableManager get programWeekDaysRefs {
+    final manager = $$ProgramWeekDaysTableTableManager(
+      $_db,
+      $_db.programWeekDays,
+    ).filter((f) => f.programId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _programWeekDaysRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$ProgramsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProgramsTable> {
+  $$ProgramsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> sessionTemplatesRefs(
+    Expression<bool> Function($$SessionTemplatesTableFilterComposer f) f,
+  ) {
+    final $$SessionTemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.programId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> programWeekDaysRefs(
+    Expression<bool> Function($$ProgramWeekDaysTableFilterComposer f) f,
+  ) {
+    final $$ProgramWeekDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.programWeekDays,
+      getReferencedColumn: (t) => t.programId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramWeekDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.programWeekDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ProgramsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProgramsTable> {
+  $$ProgramsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProgramsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProgramsTable> {
+  $$ProgramsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> sessionTemplatesRefs<T extends Object>(
+    Expression<T> Function($$SessionTemplatesTableAnnotationComposer a) f,
+  ) {
+    final $$SessionTemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.programId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> programWeekDaysRefs<T extends Object>(
+    Expression<T> Function($$ProgramWeekDaysTableAnnotationComposer a) f,
+  ) {
+    final $$ProgramWeekDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.programWeekDays,
+      getReferencedColumn: (t) => t.programId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramWeekDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.programWeekDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ProgramsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProgramsTable,
+          Program,
+          $$ProgramsTableFilterComposer,
+          $$ProgramsTableOrderingComposer,
+          $$ProgramsTableAnnotationComposer,
+          $$ProgramsTableCreateCompanionBuilder,
+          $$ProgramsTableUpdateCompanionBuilder,
+          (Program, $$ProgramsTableReferences),
+          Program,
+          PrefetchHooks Function({
+            bool sessionTemplatesRefs,
+            bool programWeekDaysRefs,
+          })
+        > {
+  $$ProgramsTableTableManager(_$AppDatabase db, $ProgramsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProgramsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProgramsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProgramsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<int?> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProgramsCompanion(
+                id: id,
+                name: name,
+                isActive: isActive,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required bool isActive,
+                Value<int?> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProgramsCompanion.insert(
+                id: id,
+                name: name,
+                isActive: isActive,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProgramsTable, Program>(table),
+                  $$ProgramsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({sessionTemplatesRefs = false, programWeekDaysRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (sessionTemplatesRefs) db.sessionTemplates,
+                    if (programWeekDaysRefs) db.programWeekDays,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (sessionTemplatesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Program,
+                          $ProgramsTable,
+                          SessionTemplate,
+                          $SessionTemplatesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProgramsTableReferences
+                              ._sessionTemplatesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProgramsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionTemplatesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'program_id',
+                          typedResults: items,
+                        ),
+                      if (programWeekDaysRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Program,
+                          $ProgramsTable,
+                          ProgramWeekDay,
+                          $ProgramWeekDaysTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProgramsTableReferences
+                              ._programWeekDaysRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProgramsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).programWeekDaysRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'program_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$ProgramsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProgramsTable,
+      Program,
+      $$ProgramsTableFilterComposer,
+      $$ProgramsTableOrderingComposer,
+      $$ProgramsTableAnnotationComposer,
+      $$ProgramsTableCreateCompanionBuilder,
+      $$ProgramsTableUpdateCompanionBuilder,
+      (Program, $$ProgramsTableReferences),
+      Program,
+      PrefetchHooks Function({
+        bool sessionTemplatesRefs,
+        bool programWeekDaysRefs,
+      })
+    >;
+typedef $$SessionTemplatesTableCreateCompanionBuilder =
+    SessionTemplatesCompanion Function({
+      required String id,
+      required String programId,
+      required String name,
+      required int position,
+      Value<int> rowid,
+    });
+typedef $$SessionTemplatesTableUpdateCompanionBuilder =
+    SessionTemplatesCompanion Function({
+      Value<String> id,
+      Value<String> programId,
+      Value<String> name,
+      Value<int> position,
+      Value<int> rowid,
+    });
+
+final class $$SessionTemplatesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $SessionTemplatesTable, SessionTemplate> {
+  $$SessionTemplatesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ProgramsTable _programIdTable(_$AppDatabase db) =>
+      db.programs.createAlias('session_templates__program_id__programs__id');
+
+  $$ProgramsTableProcessedTableManager get programId {
+    final $_column = $_itemColumn<String>('program_id')!;
+
+    final manager = $$ProgramsTableTableManager(
+      $_db,
+      $_db.programs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_programIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$ProgramWeekDaysTable, List<ProgramWeekDay>>
+  _programWeekDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.programWeekDays,
+    aliasName: 'session_templates__id__program_week_days__template_id',
+  );
+
+  $$ProgramWeekDaysTableProcessedTableManager get programWeekDaysRefs {
+    final manager = $$ProgramWeekDaysTableTableManager(
+      $_db,
+      $_db.programWeekDays,
+    ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _programWeekDaysRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$TemplateItemsTable, List<TemplateItem>>
+  _templateItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.templateItems,
+    aliasName: 'session_templates__id__template_items__template_id',
+  );
+
+  $$TemplateItemsTableProcessedTableManager get templateItemsRefs {
+    final manager = $$TemplateItemsTableTableManager(
+      $_db,
+      $_db.templateItems,
+    ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_templateItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SessionsTable, List<Session>> _sessionsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.sessions,
+    aliasName: 'session_templates__id__sessions__template_id',
+  );
+
+  $$SessionsTableProcessedTableManager get sessionsRefs {
+    final manager = $$SessionsTableTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SessionTemplatesTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionTemplatesTable> {
+  $$SessionTemplatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProgramsTableFilterComposer get programId {
+    final $$ProgramsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.programId,
+      referencedTable: $db.programs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramsTableFilterComposer(
+            $db: $db,
+            $table: $db.programs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> programWeekDaysRefs(
+    Expression<bool> Function($$ProgramWeekDaysTableFilterComposer f) f,
+  ) {
+    final $$ProgramWeekDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.programWeekDays,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramWeekDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.programWeekDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> templateItemsRefs(
+    Expression<bool> Function($$TemplateItemsTableFilterComposer f) f,
+  ) {
+    final $$TemplateItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.templateItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> sessionsRefs(
+    Expression<bool> Function($$SessionsTableFilterComposer f) f,
+  ) {
+    final $$SessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SessionTemplatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionTemplatesTable> {
+  $$SessionTemplatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProgramsTableOrderingComposer get programId {
+    final $$ProgramsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.programId,
+      referencedTable: $db.programs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramsTableOrderingComposer(
+            $db: $db,
+            $table: $db.programs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionTemplatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionTemplatesTable> {
+  $$SessionTemplatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  $$ProgramsTableAnnotationComposer get programId {
+    final $$ProgramsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.programId,
+      referencedTable: $db.programs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.programs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> programWeekDaysRefs<T extends Object>(
+    Expression<T> Function($$ProgramWeekDaysTableAnnotationComposer a) f,
+  ) {
+    final $$ProgramWeekDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.programWeekDays,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramWeekDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.programWeekDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> templateItemsRefs<T extends Object>(
+    Expression<T> Function($$TemplateItemsTableAnnotationComposer a) f,
+  ) {
+    final $$TemplateItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.templateItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> sessionsRefs<T extends Object>(
+    Expression<T> Function($$SessionsTableAnnotationComposer a) f,
+  ) {
+    final $$SessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SessionTemplatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionTemplatesTable,
+          SessionTemplate,
+          $$SessionTemplatesTableFilterComposer,
+          $$SessionTemplatesTableOrderingComposer,
+          $$SessionTemplatesTableAnnotationComposer,
+          $$SessionTemplatesTableCreateCompanionBuilder,
+          $$SessionTemplatesTableUpdateCompanionBuilder,
+          (SessionTemplate, $$SessionTemplatesTableReferences),
+          SessionTemplate,
+          PrefetchHooks Function({
+            bool programId,
+            bool programWeekDaysRefs,
+            bool templateItemsRefs,
+            bool sessionsRefs,
+          })
+        > {
+  $$SessionTemplatesTableTableManager(
+    _$AppDatabase db,
+    $SessionTemplatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionTemplatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionTemplatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionTemplatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> programId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionTemplatesCompanion(
+                id: id,
+                programId: programId,
+                name: name,
+                position: position,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String programId,
+                required String name,
+                required int position,
+                Value<int> rowid = const Value.absent(),
+              }) => SessionTemplatesCompanion.insert(
+                id: id,
+                programId: programId,
+                name: name,
+                position: position,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionTemplatesTable, SessionTemplate>(table),
+                  $$SessionTemplatesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                programId = false,
+                programWeekDaysRefs = false,
+                templateItemsRefs = false,
+                sessionsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (programWeekDaysRefs) db.programWeekDays,
+                    if (templateItemsRefs) db.templateItems,
+                    if (sessionsRefs) db.sessions,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (programId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.programId,
+                            referencedTable: $$SessionTemplatesTableReferences
+                                ._programIdTable(db),
+                            referencedColumn: $$SessionTemplatesTableReferences
+                                ._programIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (programWeekDaysRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionTemplate,
+                          $SessionTemplatesTable,
+                          ProgramWeekDay,
+                          $ProgramWeekDaysTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionTemplatesTableReferences
+                              ._programWeekDaysRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTemplatesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).programWeekDaysRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'template_id',
+                          typedResults: items,
+                        ),
+                      if (templateItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionTemplate,
+                          $SessionTemplatesTable,
+                          TemplateItem,
+                          $TemplateItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionTemplatesTableReferences
+                              ._templateItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTemplatesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).templateItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'template_id',
+                          typedResults: items,
+                        ),
+                      if (sessionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionTemplate,
+                          $SessionTemplatesTable,
+                          Session,
+                          $SessionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionTemplatesTableReferences
+                              ._sessionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionTemplatesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'template_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SessionTemplatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionTemplatesTable,
+      SessionTemplate,
+      $$SessionTemplatesTableFilterComposer,
+      $$SessionTemplatesTableOrderingComposer,
+      $$SessionTemplatesTableAnnotationComposer,
+      $$SessionTemplatesTableCreateCompanionBuilder,
+      $$SessionTemplatesTableUpdateCompanionBuilder,
+      (SessionTemplate, $$SessionTemplatesTableReferences),
+      SessionTemplate,
+      PrefetchHooks Function({
+        bool programId,
+        bool programWeekDaysRefs,
+        bool templateItemsRefs,
+        bool sessionsRefs,
+      })
+    >;
+typedef $$ProgramWeekDaysTableCreateCompanionBuilder =
+    ProgramWeekDaysCompanion Function({
+      required String programId,
+      required int weekday,
+      required String templateId,
+      Value<int> rowid,
+    });
+typedef $$ProgramWeekDaysTableUpdateCompanionBuilder =
+    ProgramWeekDaysCompanion Function({
+      Value<String> programId,
+      Value<int> weekday,
+      Value<String> templateId,
+      Value<int> rowid,
+    });
+
+final class $$ProgramWeekDaysTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $ProgramWeekDaysTable, ProgramWeekDay> {
+  $$ProgramWeekDaysTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ProgramsTable _programIdTable(_$AppDatabase db) =>
+      db.programs.createAlias('program_week_days__program_id__programs__id');
+
+  $$ProgramsTableProcessedTableManager get programId {
+    final $_column = $_itemColumn<String>('program_id')!;
+
+    final manager = $$ProgramsTableTableManager(
+      $_db,
+      $_db.programs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_programIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $SessionTemplatesTable _templateIdTable(_$AppDatabase db) => db
+      .sessionTemplates
+      .createAlias('program_week_days__template_id__session_templates__id');
+
+  $$SessionTemplatesTableProcessedTableManager get templateId {
+    final $_column = $_itemColumn<String>('template_id')!;
+
+    final manager = $$SessionTemplatesTableTableManager(
+      $_db,
+      $_db.sessionTemplates,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ProgramWeekDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $ProgramWeekDaysTable> {
+  $$ProgramWeekDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProgramsTableFilterComposer get programId {
+    final $$ProgramsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.programId,
+      referencedTable: $db.programs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramsTableFilterComposer(
+            $db: $db,
+            $table: $db.programs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SessionTemplatesTableFilterComposer get templateId {
+    final $$SessionTemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProgramWeekDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProgramWeekDaysTable> {
+  $$ProgramWeekDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProgramsTableOrderingComposer get programId {
+    final $$ProgramsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.programId,
+      referencedTable: $db.programs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramsTableOrderingComposer(
+            $db: $db,
+            $table: $db.programs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SessionTemplatesTableOrderingComposer get templateId {
+    final $$SessionTemplatesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProgramWeekDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProgramWeekDaysTable> {
+  $$ProgramWeekDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get weekday =>
+      $composableBuilder(column: $table.weekday, builder: (column) => column);
+
+  $$ProgramsTableAnnotationComposer get programId {
+    final $$ProgramsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.programId,
+      referencedTable: $db.programs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProgramsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.programs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SessionTemplatesTableAnnotationComposer get templateId {
+    final $$SessionTemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ProgramWeekDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProgramWeekDaysTable,
+          ProgramWeekDay,
+          $$ProgramWeekDaysTableFilterComposer,
+          $$ProgramWeekDaysTableOrderingComposer,
+          $$ProgramWeekDaysTableAnnotationComposer,
+          $$ProgramWeekDaysTableCreateCompanionBuilder,
+          $$ProgramWeekDaysTableUpdateCompanionBuilder,
+          (ProgramWeekDay, $$ProgramWeekDaysTableReferences),
+          ProgramWeekDay,
+          PrefetchHooks Function({bool programId, bool templateId})
+        > {
+  $$ProgramWeekDaysTableTableManager(
+    _$AppDatabase db,
+    $ProgramWeekDaysTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProgramWeekDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProgramWeekDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProgramWeekDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> programId = const Value.absent(),
+                Value<int> weekday = const Value.absent(),
+                Value<String> templateId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProgramWeekDaysCompanion(
+                programId: programId,
+                weekday: weekday,
+                templateId: templateId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String programId,
+                required int weekday,
+                required String templateId,
+                Value<int> rowid = const Value.absent(),
+              }) => ProgramWeekDaysCompanion.insert(
+                programId: programId,
+                weekday: weekday,
+                templateId: templateId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProgramWeekDaysTable, ProgramWeekDay>(table),
+                  $$ProgramWeekDaysTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({programId = false, templateId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (programId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.programId,
+                        referencedTable: $$ProgramWeekDaysTableReferences
+                            ._programIdTable(db),
+                        referencedColumn: $$ProgramWeekDaysTableReferences
+                            ._programIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (templateId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.templateId,
+                        referencedTable: $$ProgramWeekDaysTableReferences
+                            ._templateIdTable(db),
+                        referencedColumn: $$ProgramWeekDaysTableReferences
+                            ._templateIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ProgramWeekDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProgramWeekDaysTable,
+      ProgramWeekDay,
+      $$ProgramWeekDaysTableFilterComposer,
+      $$ProgramWeekDaysTableOrderingComposer,
+      $$ProgramWeekDaysTableAnnotationComposer,
+      $$ProgramWeekDaysTableCreateCompanionBuilder,
+      $$ProgramWeekDaysTableUpdateCompanionBuilder,
+      (ProgramWeekDay, $$ProgramWeekDaysTableReferences),
+      ProgramWeekDay,
+      PrefetchHooks Function({bool programId, bool templateId})
+    >;
+typedef $$TemplateItemsTableCreateCompanionBuilder =
+    TemplateItemsCompanion Function({
+      required String id,
+      required String templateId,
+      required int position,
+      Value<String?> exerciseId,
+      Value<String?> circuitId,
+      required ExerciseFormat format,
+      Value<int?> sets,
+      Value<int?> repsMin,
+      Value<int?> repsMax,
+      Value<int?> restSeconds,
+      Value<double?> referenceWeightKg,
+      Value<String?> groupKey,
+      Value<int?> rounds,
+      Value<int?> everySeconds,
+      Value<int?> workSeconds,
+      Value<int?> offSeconds,
+      Value<int?> timeSeconds,
+      Value<int> rowid,
+    });
+typedef $$TemplateItemsTableUpdateCompanionBuilder =
+    TemplateItemsCompanion Function({
+      Value<String> id,
+      Value<String> templateId,
+      Value<int> position,
+      Value<String?> exerciseId,
+      Value<String?> circuitId,
+      Value<ExerciseFormat> format,
+      Value<int?> sets,
+      Value<int?> repsMin,
+      Value<int?> repsMax,
+      Value<int?> restSeconds,
+      Value<double?> referenceWeightKg,
+      Value<String?> groupKey,
+      Value<int?> rounds,
+      Value<int?> everySeconds,
+      Value<int?> workSeconds,
+      Value<int?> offSeconds,
+      Value<int?> timeSeconds,
+      Value<int> rowid,
+    });
+
+final class $$TemplateItemsTableReferences
+    extends BaseReferences<_$AppDatabase, $TemplateItemsTable, TemplateItem> {
+  $$TemplateItemsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SessionTemplatesTable _templateIdTable(_$AppDatabase db) => db
+      .sessionTemplates
+      .createAlias('template_items__template_id__session_templates__id');
+
+  $$SessionTemplatesTableProcessedTableManager get templateId {
+    final $_column = $_itemColumn<String>('template_id')!;
+
+    final manager = $$SessionTemplatesTableTableManager(
+      $_db,
+      $_db.sessionTemplates,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CircuitsTable _circuitIdTable(_$AppDatabase db) =>
+      db.circuits.createAlias('template_items__circuit_id__circuits__id');
+
+  $$CircuitsTableProcessedTableManager? get circuitId {
+    final $_column = $_itemColumn<String>('circuit_id');
+    if ($_column == null) return null;
+    final manager = $$CircuitsTableTableManager(
+      $_db,
+      $_db.circuits,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_circuitIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TemplateItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $TemplateItemsTable> {
+  $$TemplateItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ExerciseFormat, ExerciseFormat, String>
+  get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get sets => $composableBuilder(
+    column: $table.sets,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repsMin => $composableBuilder(
+    column: $table.repsMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repsMax => $composableBuilder(
+    column: $table.repsMax,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get referenceWeightKg => $composableBuilder(
+    column: $table.referenceWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupKey => $composableBuilder(
+    column: $table.groupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rounds => $composableBuilder(
+    column: $table.rounds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get everySeconds => $composableBuilder(
+    column: $table.everySeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get offSeconds => $composableBuilder(
+    column: $table.offSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeSeconds => $composableBuilder(
+    column: $table.timeSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionTemplatesTableFilterComposer get templateId {
+    final $$SessionTemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CircuitsTableFilterComposer get circuitId {
+    final $$CircuitsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableFilterComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TemplateItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TemplateItemsTable> {
+  $$TemplateItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sets => $composableBuilder(
+    column: $table.sets,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get repsMin => $composableBuilder(
+    column: $table.repsMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get repsMax => $composableBuilder(
+    column: $table.repsMax,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get referenceWeightKg => $composableBuilder(
+    column: $table.referenceWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get groupKey => $composableBuilder(
+    column: $table.groupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rounds => $composableBuilder(
+    column: $table.rounds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get everySeconds => $composableBuilder(
+    column: $table.everySeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get offSeconds => $composableBuilder(
+    column: $table.offSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeSeconds => $composableBuilder(
+    column: $table.timeSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionTemplatesTableOrderingComposer get templateId {
+    final $$SessionTemplatesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CircuitsTableOrderingComposer get circuitId {
+    final $$CircuitsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableOrderingComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TemplateItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TemplateItemsTable> {
+  $$TemplateItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<ExerciseFormat, String> get format =>
+      $composableBuilder(column: $table.format, builder: (column) => column);
+
+  GeneratedColumn<int> get sets =>
+      $composableBuilder(column: $table.sets, builder: (column) => column);
+
+  GeneratedColumn<int> get repsMin =>
+      $composableBuilder(column: $table.repsMin, builder: (column) => column);
+
+  GeneratedColumn<int> get repsMax =>
+      $composableBuilder(column: $table.repsMax, builder: (column) => column);
+
+  GeneratedColumn<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get referenceWeightKg => $composableBuilder(
+    column: $table.referenceWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get groupKey =>
+      $composableBuilder(column: $table.groupKey, builder: (column) => column);
+
+  GeneratedColumn<int> get rounds =>
+      $composableBuilder(column: $table.rounds, builder: (column) => column);
+
+  GeneratedColumn<int> get everySeconds => $composableBuilder(
+    column: $table.everySeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get offSeconds => $composableBuilder(
+    column: $table.offSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get timeSeconds => $composableBuilder(
+    column: $table.timeSeconds,
+    builder: (column) => column,
+  );
+
+  $$SessionTemplatesTableAnnotationComposer get templateId {
+    final $$SessionTemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CircuitsTableAnnotationComposer get circuitId {
+    final $$CircuitsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TemplateItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TemplateItemsTable,
+          TemplateItem,
+          $$TemplateItemsTableFilterComposer,
+          $$TemplateItemsTableOrderingComposer,
+          $$TemplateItemsTableAnnotationComposer,
+          $$TemplateItemsTableCreateCompanionBuilder,
+          $$TemplateItemsTableUpdateCompanionBuilder,
+          (TemplateItem, $$TemplateItemsTableReferences),
+          TemplateItem,
+          PrefetchHooks Function({bool templateId, bool circuitId})
+        > {
+  $$TemplateItemsTableTableManager(_$AppDatabase db, $TemplateItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TemplateItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TemplateItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TemplateItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> templateId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String?> exerciseId = const Value.absent(),
+                Value<String?> circuitId = const Value.absent(),
+                Value<ExerciseFormat> format = const Value.absent(),
+                Value<int?> sets = const Value.absent(),
+                Value<int?> repsMin = const Value.absent(),
+                Value<int?> repsMax = const Value.absent(),
+                Value<int?> restSeconds = const Value.absent(),
+                Value<double?> referenceWeightKg = const Value.absent(),
+                Value<String?> groupKey = const Value.absent(),
+                Value<int?> rounds = const Value.absent(),
+                Value<int?> everySeconds = const Value.absent(),
+                Value<int?> workSeconds = const Value.absent(),
+                Value<int?> offSeconds = const Value.absent(),
+                Value<int?> timeSeconds = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TemplateItemsCompanion(
+                id: id,
+                templateId: templateId,
+                position: position,
+                exerciseId: exerciseId,
+                circuitId: circuitId,
+                format: format,
+                sets: sets,
+                repsMin: repsMin,
+                repsMax: repsMax,
+                restSeconds: restSeconds,
+                referenceWeightKg: referenceWeightKg,
+                groupKey: groupKey,
+                rounds: rounds,
+                everySeconds: everySeconds,
+                workSeconds: workSeconds,
+                offSeconds: offSeconds,
+                timeSeconds: timeSeconds,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String templateId,
+                required int position,
+                Value<String?> exerciseId = const Value.absent(),
+                Value<String?> circuitId = const Value.absent(),
+                required ExerciseFormat format,
+                Value<int?> sets = const Value.absent(),
+                Value<int?> repsMin = const Value.absent(),
+                Value<int?> repsMax = const Value.absent(),
+                Value<int?> restSeconds = const Value.absent(),
+                Value<double?> referenceWeightKg = const Value.absent(),
+                Value<String?> groupKey = const Value.absent(),
+                Value<int?> rounds = const Value.absent(),
+                Value<int?> everySeconds = const Value.absent(),
+                Value<int?> workSeconds = const Value.absent(),
+                Value<int?> offSeconds = const Value.absent(),
+                Value<int?> timeSeconds = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TemplateItemsCompanion.insert(
+                id: id,
+                templateId: templateId,
+                position: position,
+                exerciseId: exerciseId,
+                circuitId: circuitId,
+                format: format,
+                sets: sets,
+                repsMin: repsMin,
+                repsMax: repsMax,
+                restSeconds: restSeconds,
+                referenceWeightKg: referenceWeightKg,
+                groupKey: groupKey,
+                rounds: rounds,
+                everySeconds: everySeconds,
+                workSeconds: workSeconds,
+                offSeconds: offSeconds,
+                timeSeconds: timeSeconds,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TemplateItemsTable, TemplateItem>(table),
+                  $$TemplateItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({templateId = false, circuitId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (templateId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.templateId,
+                        referencedTable: $$TemplateItemsTableReferences
+                            ._templateIdTable(db),
+                        referencedColumn: $$TemplateItemsTableReferences
+                            ._templateIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (circuitId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.circuitId,
+                        referencedTable: $$TemplateItemsTableReferences
+                            ._circuitIdTable(db),
+                        referencedColumn: $$TemplateItemsTableReferences
+                            ._circuitIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TemplateItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TemplateItemsTable,
+      TemplateItem,
+      $$TemplateItemsTableFilterComposer,
+      $$TemplateItemsTableOrderingComposer,
+      $$TemplateItemsTableAnnotationComposer,
+      $$TemplateItemsTableCreateCompanionBuilder,
+      $$TemplateItemsTableUpdateCompanionBuilder,
+      (TemplateItem, $$TemplateItemsTableReferences),
+      TemplateItem,
+      PrefetchHooks Function({bool templateId, bool circuitId})
+    >;
+typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
+  required String id,
+  Value<String?> templateId,
+  required String name,
+  required String placeId,
+  required int startedAt,
+  Value<int?> endedAt,
+  Value<Feeling?> feeling,
+  Value<String> note,
+  Value<int> rowid,
+});
+typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
+  Value<String> id,
+  Value<String?> templateId,
+  Value<String> name,
+  Value<String> placeId,
+  Value<int> startedAt,
+  Value<int?> endedAt,
+  Value<Feeling?> feeling,
+  Value<String> note,
+  Value<int> rowid,
+});
+
+final class $$SessionsTableReferences
+    extends BaseReferences<_$AppDatabase, $SessionsTable, Session> {
+  $$SessionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SessionTemplatesTable _templateIdTable(_$AppDatabase db) => db
+      .sessionTemplates
+      .createAlias('sessions__template_id__session_templates__id');
+
+  $$SessionTemplatesTableProcessedTableManager? get templateId {
+    final $_column = $_itemColumn<String>('template_id');
+    if ($_column == null) return null;
+    final manager = $$SessionTemplatesTableTableManager(
+      $_db,
+      $_db.sessionTemplates,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $PlacesTable _placeIdTable(_$AppDatabase db) =>
+      db.places.createAlias('sessions__place_id__places__id');
+
+  $$PlacesTableProcessedTableManager get placeId {
+    final $_column = $_itemColumn<String>('place_id')!;
+
+    final manager = $$PlacesTableTableManager(
+      $_db,
+      $_db.places,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_placeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$SessionEntriesTable, List<SessionEntry>>
+  _sessionEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionEntries,
+    aliasName: 'sessions__id__session_entries__session_id',
+  );
+
+  $$SessionEntriesTableProcessedTableManager get sessionEntriesRefs {
+    final manager = $$SessionEntriesTableTableManager(
+      $_db,
+      $_db.sessionEntries,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionEntriesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SessionsTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionsTable> {
+  $$SessionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Feeling?, Feeling, String> get feeling =>
+      $composableBuilder(
+        column: $table.feeling,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionTemplatesTableFilterComposer get templateId {
+    final $$SessionTemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PlacesTableFilterComposer get placeId {
+    final $$PlacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.placeId,
+      referencedTable: $db.places,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlacesTableFilterComposer(
+            $db: $db,
+            $table: $db.places,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> sessionEntriesRefs(
+    Expression<bool> Function($$SessionEntriesTableFilterComposer f) f,
+  ) {
+    final $$SessionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SessionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionsTable> {
+  $$SessionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get feeling => $composableBuilder(
+    column: $table.feeling,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionTemplatesTableOrderingComposer get templateId {
+    final $$SessionTemplatesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PlacesTableOrderingComposer get placeId {
+    final $$PlacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.placeId,
+      referencedTable: $db.places,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.places,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionsTable> {
+  $$SessionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Feeling?, String> get feeling =>
+      $composableBuilder(column: $table.feeling, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  $$SessionTemplatesTableAnnotationComposer get templateId {
+    final $$SessionTemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.sessionTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionTemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$PlacesTableAnnotationComposer get placeId {
+    final $$PlacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.placeId,
+      referencedTable: $db.places,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PlacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.places,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> sessionEntriesRefs<T extends Object>(
+    Expression<T> Function($$SessionEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$SessionEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SessionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionsTable,
+          Session,
+          $$SessionsTableFilterComposer,
+          $$SessionsTableOrderingComposer,
+          $$SessionsTableAnnotationComposer,
+          $$SessionsTableCreateCompanionBuilder,
+          $$SessionsTableUpdateCompanionBuilder,
+          (Session, $$SessionsTableReferences),
+          Session,
+          PrefetchHooks Function({
+            bool templateId,
+            bool placeId,
+            bool sessionEntriesRefs,
+          })
+        > {
+  $$SessionsTableTableManager(_$AppDatabase db, $SessionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> templateId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> placeId = const Value.absent(),
+                Value<int> startedAt = const Value.absent(),
+                Value<int?> endedAt = const Value.absent(),
+                Value<Feeling?> feeling = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionsCompanion(
+                id: id,
+                templateId: templateId,
+                name: name,
+                placeId: placeId,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                feeling: feeling,
+                note: note,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> templateId = const Value.absent(),
+                required String name,
+                required String placeId,
+                required int startedAt,
+                Value<int?> endedAt = const Value.absent(),
+                Value<Feeling?> feeling = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionsCompanion.insert(
+                id: id,
+                templateId: templateId,
+                name: name,
+                placeId: placeId,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                feeling: feeling,
+                note: note,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionsTable, Session>(table),
+                  $$SessionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                templateId = false,
+                placeId = false,
+                sessionEntriesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (sessionEntriesRefs) db.sessionEntries,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (templateId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.templateId,
+                            referencedTable: $$SessionsTableReferences
+                                ._templateIdTable(db),
+                            referencedColumn: $$SessionsTableReferences
+                                ._templateIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (placeId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.placeId,
+                            referencedTable: $$SessionsTableReferences
+                                ._placeIdTable(db),
+                            referencedColumn: $$SessionsTableReferences
+                                ._placeIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (sessionEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Session,
+                          $SessionsTable,
+                          SessionEntry,
+                          $SessionEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionsTableReferences
+                              ._sessionEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'session_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SessionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionsTable,
+      Session,
+      $$SessionsTableFilterComposer,
+      $$SessionsTableOrderingComposer,
+      $$SessionsTableAnnotationComposer,
+      $$SessionsTableCreateCompanionBuilder,
+      $$SessionsTableUpdateCompanionBuilder,
+      (Session, $$SessionsTableReferences),
+      Session,
+      PrefetchHooks Function({
+        bool templateId,
+        bool placeId,
+        bool sessionEntriesRefs,
+      })
+    >;
+typedef $$SessionEntriesTableCreateCompanionBuilder =
+    SessionEntriesCompanion Function({
+      required String id,
+      required String sessionId,
+      required int position,
+      Value<String?> exerciseId,
+      Value<String?> circuitId,
+      required ExerciseFormat format,
+      Value<Equipment?> equipmentOverride,
+      Value<String?> swappedFromExerciseId,
+      Value<bool> isExtra,
+      Value<bool> isTempo,
+      Value<int?> workSeconds,
+      Value<int> rowid,
+    });
+typedef $$SessionEntriesTableUpdateCompanionBuilder =
+    SessionEntriesCompanion Function({
+      Value<String> id,
+      Value<String> sessionId,
+      Value<int> position,
+      Value<String?> exerciseId,
+      Value<String?> circuitId,
+      Value<ExerciseFormat> format,
+      Value<Equipment?> equipmentOverride,
+      Value<String?> swappedFromExerciseId,
+      Value<bool> isExtra,
+      Value<bool> isTempo,
+      Value<int?> workSeconds,
+      Value<int> rowid,
+    });
+
+final class $$SessionEntriesTableReferences
+    extends BaseReferences<_$AppDatabase, $SessionEntriesTable, SessionEntry> {
+  $$SessionEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SessionsTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessions.createAlias('session_entries__session_id__sessions__id');
+
+  $$SessionsTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$SessionsTableTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CircuitsTable _circuitIdTable(_$AppDatabase db) =>
+      db.circuits.createAlias('session_entries__circuit_id__circuits__id');
+
+  $$CircuitsTableProcessedTableManager? get circuitId {
+    final $_column = $_itemColumn<String>('circuit_id');
+    if ($_column == null) return null;
+    final manager = $$CircuitsTableTableManager(
+      $_db,
+      $_db.circuits,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_circuitIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$WorkoutSetsTable, List<WorkoutSet>>
+  _workoutSetsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.workoutSets,
+    aliasName: 'session_entries__id__sets__entry_id',
+  );
+
+  $$WorkoutSetsTableProcessedTableManager get workoutSetsRefs {
+    final manager = $$WorkoutSetsTableTableManager(
+      $_db,
+      $_db.workoutSets,
+    ).filter((f) => f.entryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_workoutSetsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SessionEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionEntriesTable> {
+  $$SessionEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ExerciseFormat, ExerciseFormat, String>
+  get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Equipment?, Equipment, String>
+  get equipmentOverride => $composableBuilder(
+    column: $table.equipmentOverride,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get swappedFromExerciseId => $composableBuilder(
+    column: $table.swappedFromExerciseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isExtra => $composableBuilder(
+    column: $table.isExtra,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isTempo => $composableBuilder(
+    column: $table.isTempo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionsTableFilterComposer get sessionId {
+    final $$SessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CircuitsTableFilterComposer get circuitId {
+    final $$CircuitsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableFilterComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> workoutSetsRefs(
+    Expression<bool> Function($$WorkoutSetsTableFilterComposer f) f,
+  ) {
+    final $$WorkoutSetsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.workoutSets,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSetsTableFilterComposer(
+            $db: $db,
+            $table: $db.workoutSets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SessionEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionEntriesTable> {
+  $$SessionEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get equipmentOverride => $composableBuilder(
+    column: $table.equipmentOverride,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get swappedFromExerciseId => $composableBuilder(
+    column: $table.swappedFromExerciseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isExtra => $composableBuilder(
+    column: $table.isExtra,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isTempo => $composableBuilder(
+    column: $table.isTempo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionsTableOrderingComposer get sessionId {
+    final $$SessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CircuitsTableOrderingComposer get circuitId {
+    final $$CircuitsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableOrderingComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionEntriesTable> {
+  $$SessionEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<ExerciseFormat, String> get format =>
+      $composableBuilder(column: $table.format, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Equipment?, String> get equipmentOverride =>
+      $composableBuilder(
+        column: $table.equipmentOverride,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get swappedFromExerciseId => $composableBuilder(
+    column: $table.swappedFromExerciseId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isExtra =>
+      $composableBuilder(column: $table.isExtra, builder: (column) => column);
+
+  GeneratedColumn<bool> get isTempo =>
+      $composableBuilder(column: $table.isTempo, builder: (column) => column);
+
+  GeneratedColumn<int> get workSeconds => $composableBuilder(
+    column: $table.workSeconds,
+    builder: (column) => column,
+  );
+
+  $$SessionsTableAnnotationComposer get sessionId {
+    final $$SessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CircuitsTableAnnotationComposer get circuitId {
+    final $$CircuitsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circuitId,
+      referencedTable: $db.circuits,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CircuitsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.circuits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> workoutSetsRefs<T extends Object>(
+    Expression<T> Function($$WorkoutSetsTableAnnotationComposer a) f,
+  ) {
+    final $$WorkoutSetsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.workoutSets,
+      getReferencedColumn: (t) => t.entryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutSetsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workoutSets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SessionEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionEntriesTable,
+          SessionEntry,
+          $$SessionEntriesTableFilterComposer,
+          $$SessionEntriesTableOrderingComposer,
+          $$SessionEntriesTableAnnotationComposer,
+          $$SessionEntriesTableCreateCompanionBuilder,
+          $$SessionEntriesTableUpdateCompanionBuilder,
+          (SessionEntry, $$SessionEntriesTableReferences),
+          SessionEntry,
+          PrefetchHooks Function({
+            bool sessionId,
+            bool circuitId,
+            bool workoutSetsRefs,
+          })
+        > {
+  $$SessionEntriesTableTableManager(
+    _$AppDatabase db,
+    $SessionEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String?> exerciseId = const Value.absent(),
+                Value<String?> circuitId = const Value.absent(),
+                Value<ExerciseFormat> format = const Value.absent(),
+                Value<Equipment?> equipmentOverride = const Value.absent(),
+                Value<String?> swappedFromExerciseId = const Value.absent(),
+                Value<bool> isExtra = const Value.absent(),
+                Value<bool> isTempo = const Value.absent(),
+                Value<int?> workSeconds = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionEntriesCompanion(
+                id: id,
+                sessionId: sessionId,
+                position: position,
+                exerciseId: exerciseId,
+                circuitId: circuitId,
+                format: format,
+                equipmentOverride: equipmentOverride,
+                swappedFromExerciseId: swappedFromExerciseId,
+                isExtra: isExtra,
+                isTempo: isTempo,
+                workSeconds: workSeconds,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String sessionId,
+                required int position,
+                Value<String?> exerciseId = const Value.absent(),
+                Value<String?> circuitId = const Value.absent(),
+                required ExerciseFormat format,
+                Value<Equipment?> equipmentOverride = const Value.absent(),
+                Value<String?> swappedFromExerciseId = const Value.absent(),
+                Value<bool> isExtra = const Value.absent(),
+                Value<bool> isTempo = const Value.absent(),
+                Value<int?> workSeconds = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionEntriesCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                position: position,
+                exerciseId: exerciseId,
+                circuitId: circuitId,
+                format: format,
+                equipmentOverride: equipmentOverride,
+                swappedFromExerciseId: swappedFromExerciseId,
+                isExtra: isExtra,
+                isTempo: isTempo,
+                workSeconds: workSeconds,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionEntriesTable, SessionEntry>(table),
+                  $$SessionEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                sessionId = false,
+                circuitId = false,
+                workoutSetsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (workoutSetsRefs) db.workoutSets,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (sessionId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.sessionId,
+                            referencedTable: $$SessionEntriesTableReferences
+                                ._sessionIdTable(db),
+                            referencedColumn: $$SessionEntriesTableReferences
+                                ._sessionIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (circuitId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.circuitId,
+                            referencedTable: $$SessionEntriesTableReferences
+                                ._circuitIdTable(db),
+                            referencedColumn: $$SessionEntriesTableReferences
+                                ._circuitIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (workoutSetsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          SessionEntry,
+                          $SessionEntriesTable,
+                          WorkoutSet,
+                          $WorkoutSetsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionEntriesTableReferences
+                              ._workoutSetsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).workoutSetsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'entry_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SessionEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionEntriesTable,
+      SessionEntry,
+      $$SessionEntriesTableFilterComposer,
+      $$SessionEntriesTableOrderingComposer,
+      $$SessionEntriesTableAnnotationComposer,
+      $$SessionEntriesTableCreateCompanionBuilder,
+      $$SessionEntriesTableUpdateCompanionBuilder,
+      (SessionEntry, $$SessionEntriesTableReferences),
+      SessionEntry,
+      PrefetchHooks Function({
+        bool sessionId,
+        bool circuitId,
+        bool workoutSetsRefs,
+      })
+    >;
+typedef $$WorkoutSetsTableCreateCompanionBuilder =
+    WorkoutSetsCompanion Function({
+      required String id,
+      required String entryId,
+      required int position,
+      required double weightKg,
+      Value<double?> pulleyRatio,
+      required int reps,
+      Value<double?> rpe,
+      Value<int> rowid,
+    });
+typedef $$WorkoutSetsTableUpdateCompanionBuilder =
+    WorkoutSetsCompanion Function({
+      Value<String> id,
+      Value<String> entryId,
+      Value<int> position,
+      Value<double> weightKg,
+      Value<double?> pulleyRatio,
+      Value<int> reps,
+      Value<double?> rpe,
+      Value<int> rowid,
+    });
+
+final class $$WorkoutSetsTableReferences
+    extends BaseReferences<_$AppDatabase, $WorkoutSetsTable, WorkoutSet> {
+  $$WorkoutSetsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SessionEntriesTable _entryIdTable(_$AppDatabase db) =>
+      db.sessionEntries.createAlias('sets__entry_id__session_entries__id');
+
+  $$SessionEntriesTableProcessedTableManager get entryId {
+    final $_column = $_itemColumn<String>('entry_id')!;
+
+    final manager = $$SessionEntriesTableTableManager(
+      $_db,
+      $_db.sessionEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_entryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WorkoutSetsTableFilterComposer
+    extends Composer<_$AppDatabase, $WorkoutSetsTable> {
+  $$WorkoutSetsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get weightKg => $composableBuilder(
+    column: $table.weightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get pulleyRatio => $composableBuilder(
+    column: $table.pulleyRatio,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reps => $composableBuilder(
+    column: $table.reps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rpe => $composableBuilder(
+    column: $table.rpe,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionEntriesTableFilterComposer get entryId {
+    final $$SessionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WorkoutSetsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WorkoutSetsTable> {
+  $$WorkoutSetsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get weightKg => $composableBuilder(
+    column: $table.weightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get pulleyRatio => $composableBuilder(
+    column: $table.pulleyRatio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reps => $composableBuilder(
+    column: $table.reps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get rpe => $composableBuilder(
+    column: $table.rpe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionEntriesTableOrderingComposer get entryId {
+    final $$SessionEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WorkoutSetsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WorkoutSetsTable> {
+  $$WorkoutSetsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<double> get weightKg =>
+      $composableBuilder(column: $table.weightKg, builder: (column) => column);
+
+  GeneratedColumn<double> get pulleyRatio => $composableBuilder(
+    column: $table.pulleyRatio,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reps =>
+      $composableBuilder(column: $table.reps, builder: (column) => column);
+
+  GeneratedColumn<double> get rpe =>
+      $composableBuilder(column: $table.rpe, builder: (column) => column);
+
+  $$SessionEntriesTableAnnotationComposer get entryId {
+    final $$SessionEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.entryId,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WorkoutSetsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WorkoutSetsTable,
+          WorkoutSet,
+          $$WorkoutSetsTableFilterComposer,
+          $$WorkoutSetsTableOrderingComposer,
+          $$WorkoutSetsTableAnnotationComposer,
+          $$WorkoutSetsTableCreateCompanionBuilder,
+          $$WorkoutSetsTableUpdateCompanionBuilder,
+          (WorkoutSet, $$WorkoutSetsTableReferences),
+          WorkoutSet,
+          PrefetchHooks Function({bool entryId})
+        > {
+  $$WorkoutSetsTableTableManager(_$AppDatabase db, $WorkoutSetsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WorkoutSetsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WorkoutSetsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WorkoutSetsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<double> weightKg = const Value.absent(),
+                Value<double?> pulleyRatio = const Value.absent(),
+                Value<int> reps = const Value.absent(),
+                Value<double?> rpe = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkoutSetsCompanion(
+                id: id,
+                entryId: entryId,
+                position: position,
+                weightKg: weightKg,
+                pulleyRatio: pulleyRatio,
+                reps: reps,
+                rpe: rpe,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String entryId,
+                required int position,
+                required double weightKg,
+                Value<double?> pulleyRatio = const Value.absent(),
+                required int reps,
+                Value<double?> rpe = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkoutSetsCompanion.insert(
+                id: id,
+                entryId: entryId,
+                position: position,
+                weightKg: weightKg,
+                pulleyRatio: pulleyRatio,
+                reps: reps,
+                rpe: rpe,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WorkoutSetsTable, WorkoutSet>(table),
+                  $$WorkoutSetsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({entryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (entryId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.entryId,
+                        referencedTable: $$WorkoutSetsTableReferences
+                            ._entryIdTable(db),
+                        referencedColumn: $$WorkoutSetsTableReferences
+                            ._entryIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WorkoutSetsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WorkoutSetsTable,
+      WorkoutSet,
+      $$WorkoutSetsTableFilterComposer,
+      $$WorkoutSetsTableOrderingComposer,
+      $$WorkoutSetsTableAnnotationComposer,
+      $$WorkoutSetsTableCreateCompanionBuilder,
+      $$WorkoutSetsTableUpdateCompanionBuilder,
+      (WorkoutSet, $$WorkoutSetsTableReferences),
+      WorkoutSet,
+      PrefetchHooks Function({bool entryId})
+    >;
+
+class $AppDatabaseManager {
+  final _$AppDatabase _db;
+  $AppDatabaseManager(this._db);
+  $$CircuitsTableTableManager get circuits =>
+      $$CircuitsTableTableManager(_db, _db.circuits);
+  $$MuscleSettingsTableTableManager get muscleSettings =>
+      $$MuscleSettingsTableTableManager(_db, _db.muscleSettings);
+  $$WeekSettingsTableTableManager get weekSettings =>
+      $$WeekSettingsTableTableManager(_db, _db.weekSettings);
+  $$PlacesTableTableManager get places =>
+      $$PlacesTableTableManager(_db, _db.places);
+  $$ExerciseSettingsTableTableManager get exerciseSettings =>
+      $$ExerciseSettingsTableTableManager(_db, _db.exerciseSettings);
+  $$ProgramsTableTableManager get programs =>
+      $$ProgramsTableTableManager(_db, _db.programs);
+  $$SessionTemplatesTableTableManager get sessionTemplates =>
+      $$SessionTemplatesTableTableManager(_db, _db.sessionTemplates);
+  $$ProgramWeekDaysTableTableManager get programWeekDays =>
+      $$ProgramWeekDaysTableTableManager(_db, _db.programWeekDays);
+  $$TemplateItemsTableTableManager get templateItems =>
+      $$TemplateItemsTableTableManager(_db, _db.templateItems);
+  $$SessionsTableTableManager get sessions =>
+      $$SessionsTableTableManager(_db, _db.sessions);
+  $$SessionEntriesTableTableManager get sessionEntries =>
+      $$SessionEntriesTableTableManager(_db, _db.sessionEntries);
+  $$WorkoutSetsTableTableManager get workoutSets =>
+      $$WorkoutSetsTableTableManager(_db, _db.workoutSets);
+}

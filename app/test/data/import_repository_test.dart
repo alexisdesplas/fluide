@@ -1,0 +1,155 @@
+// Écriture de l'import en une transaction (E01-REQ-18.3, AD-1, AD-6).
+
+import 'package:drift/native.dart';
+import 'package:fluide/data/catalogue/catalogue.dart';
+import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/imported_data.dart';
+import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/pwa_import/pwa_translator.dart';
+import 'package:fluide/utils/result.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../fixtures/pwa_export.dart';
+
+void main() {
+  late Catalogue catalogue;
+  late AppDatabase db;
+  late ImportRepository repository;
+
+  setUpAll(() => catalogue = loadTestCatalogue());
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    repository = ImportRepository(db, catalogue);
+  });
+  tearDown(() => db.close());
+
+  ImportedData translate(String json) => translatePwaExport(json, catalogue).data;
+
+  test('empty app has no user data', () async {
+    expect(await repository.hasUserData(), isA<Ok<bool>>().having((r) => r.value, 'value', false));
+  });
+
+  test('replaceAll writes every table', () async {
+    final data = translate(sampleExport());
+    expect(await repository.replaceAll(data), isA<Ok<void>>());
+    expect(await db.hasUserData(), isTrue);
+    expect(await db.select(db.muscleSettings).get(), hasLength(1));
+    expect(await db.select(db.weekSettings).get(), hasLength(1));
+    expect(await db.select(db.places).get(), hasLength(3));
+    expect(await db.select(db.exerciseSettings).get(), hasLength(2));
+    expect(await db.select(db.programs).get(), hasLength(1));
+    expect(await db.select(db.programWeekDays).get(), hasLength(1));
+    expect(await db.select(db.sessionTemplates).get(), hasLength(1));
+    expect(await db.select(db.templateItems).get(), hasLength(2));
+    expect(await db.select(db.sessions).get(), hasLength(1));
+    expect(await db.select(db.sessionEntries).get(), hasLength(2));
+    expect(await db.select(db.workoutSets).get(), hasLength(2));
+  });
+
+  test('AD-6: displayed load and pulley ratio stored, no real load column', () async {
+    await repository.replaceAll(translate(sampleExport()));
+    final sets = await db.select(db.workoutSets).get();
+    final pulley = sets.firstWhere((s) => s.pulleyRatio != null);
+    expect(pulley.weightKg, 20);
+    expect(pulley.pulleyRatio, 0.5);
+    final columns = await db.customSelect('PRAGMA table_info(sets)').get();
+    expect(columns.map((c) => c.read<String>('name')), [
+      'id',
+      'entry_id',
+      'position',
+      'weight_kg',
+      'pulley_ratio',
+      'reps',
+      'rpe',
+    ]);
+  });
+
+  test('enum values are stored as English keys', () async {
+    await repository.replaceAll(translate(sampleExport()));
+    final row = await db.customSelect('SELECT muscle, status, goal FROM muscle_settings').getSingle();
+    expect(
+      [row.read<String>('muscle'), row.read<String>('status'), row.read<String>('goal')],
+      ['shoulders', 'weak_point', 'hypertrophy'],
+    );
+    final pref = await db
+        .customSelect("SELECT preference FROM exercise_settings WHERE pulley_ratio IS NULL")
+        .getSingle();
+    expect(pref.read<String>('preference'), Preference.favorite.key);
+  });
+
+  test('a second import replaces everything', () async {
+    await repository.replaceAll(translate(sampleExport(load: 60, templateName: 'Ancienne')));
+    await repository.replaceAll(translate(sampleExport(load: 80, templateName: 'Nouvelle')));
+    final templates = await db.select(db.sessionTemplates).get();
+    expect(templates.map((t) => t.name), ['Nouvelle']);
+    expect(await db.select(db.sessions).get(), hasLength(1));
+    final loads = (await db.select(db.templateItems).get()).map((i) => i.referenceWeightKg);
+    expect(loads, contains(80.0));
+  });
+
+  test('E01-REQ-18.3 a failed write leaves the previous data intact', () async {
+    await repository.replaceAll(translate(sampleExport(templateName: 'Avant')));
+    final good = translate(sampleExport(templateName: 'Après'));
+    // Deux séries avec le même id : la dernière écriture échoue, au milieu de la transaction.
+    final broken = ImportedData(
+      muscleSettings: good.muscleSettings,
+      weekSetting: good.weekSetting,
+      places: good.places,
+      exerciseSettings: good.exerciseSettings,
+      circuits: good.circuits,
+      programs: good.programs,
+      programWeekDays: good.programWeekDays,
+      sessionTemplates: good.sessionTemplates,
+      templateItems: good.templateItems,
+      sessions: good.sessions,
+      sessionEntries: good.sessionEntries,
+      sets: [...good.sets, good.sets.first],
+    );
+    expect(await repository.replaceAll(broken), isA<Error<void>>());
+    expect((await db.select(db.sessionTemplates).get()).map((t) => t.name), ['Avant']);
+    expect(await db.select(db.workoutSets).get(), hasLength(2));
+    expect(await db.select(db.places).get(), hasLength(3));
+  });
+
+  test('ProgramRepository reads the active templates with their loads', () async {
+    await repository.replaceAll(translate(sampleExport(load: 62.5)));
+    final result = await ProgramRepository(db, catalogue).loadActiveProgram();
+    final program = (result as Ok).value!;
+    expect(program.name, 'Haut / Bas');
+    final template = program.templates.single;
+    expect(template.weekdays, [0]);
+    expect(template.items.map((i) => i.name), ['Développé couché avec barre', 'Rowing assis à la poulie']);
+    expect(template.items.first.referenceWeightKg, 62.5);
+    expect(template.items.last.equipment, Equipment.cable);
+    expect(template.items.last.pulleyRatio, 0.5);
+  });
+
+  test('ProgramRepository shows a load in the equipment chosen in the PWA', () async {
+    final json = pwaExport(
+      exercises: [pwaExercise('b', 'Développé couché avec barre', equip: 'halteres')],
+      programs: [
+        {'id': 'p', 'name': 'Haut', 'templates': [], 'week': null},
+      ],
+      programId: 'p',
+      templates: [
+        {
+          'id': 'ta',
+          'name': 'Haut A',
+          'items': [
+            pwaItem('b', extra: {'weight': 24}),
+          ],
+        },
+      ],
+    );
+    await repository.replaceAll(translate(json));
+    final program = ((await ProgramRepository(db, catalogue).loadActiveProgram()) as Ok).value!;
+    expect(program.templates.single.items.single.equipment, Equipment.dumbbell);
+  });
+
+  test('ProgramRepository: empty app has no active program', () async {
+    final result = await ProgramRepository(db, catalogue).loadActiveProgram();
+    expect((result as Ok).value, isNull);
+  });
+}
