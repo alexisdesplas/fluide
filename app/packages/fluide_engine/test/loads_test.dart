@@ -1,0 +1,62 @@
+// Pas de charge du matériel : cas de test de la PWA (test/weights.test.js), puis le pas en dessous.
+
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('barbell: 2.5 kg steps', () {
+    expect(nearestWeight(Equipment.barbell, 61), 60);
+    expect(nearestWeight(Equipment.barbell, 61.4), 62.5);
+    expect(nextWeight(Equipment.barbell, 60), 62.5);
+    expect(previousWeight(Equipment.barbell, 62.5), 60);
+  });
+
+  test('dumbbells: by the kilo up to 10, then by 2', () {
+    expect(nextWeight(Equipment.dumbbell, 9), 10);
+    expect(nextWeight(Equipment.dumbbell, 10), 12);
+    expect(nearestWeight(Equipment.dumbbell, 13.2), 14);
+    expect(previousWeight(Equipment.dumbbell, 12), 10);
+  });
+
+  test('kettlebell: the weights that exist', () {
+    expect(nearestWeight(Equipment.kettlebell, 25), 24);
+    expect(nextWeight(Equipment.kettlebell, 24), 28);
+    expect(previousWeight(Equipment.kettlebell, 28), 24);
+  });
+
+  test('machine and cable: 5 lbs stack, stored in kg', () {
+    expect(nearestWeight(Equipment.machine, 20), 20.4); // 45 lbs
+    expect(kgToLbs(20.4), 45);
+    expect(lbsToKg(45), 20.4);
+    expect(kgToLbs(nextWeight(Equipment.cable, lbsToKg(45))), 50);
+    expect(kgToLbs(previousWeight(Equipment.cable, lbsToKg(45))), 40);
+  });
+
+  test('machine with a set stack: by 5 lbs, then by bigger steps', () {
+    const stack = StackSetting(fromLbs: 80, stepLbs: 15);
+    expect(kgToLbs(nextWeight(Equipment.machine, lbsToKg(75), stack: stack)), 80);
+    expect(kgToLbs(nextWeight(Equipment.machine, lbsToKg(80), stack: stack)), 95);
+    expect(kgToLbs(previousWeight(Equipment.machine, lbsToKg(95), stack: stack)), 80);
+    expect(kgToLbs(previousWeight(Equipment.machine, lbsToKg(80), stack: stack)), 75);
+  });
+
+  test('a stack setting has no effect off machines and cables', () {
+    const stack = StackSetting(fromLbs: 80, stepLbs: 15);
+    expect(weightScale(Equipment.barbell, stack: stack), weightScale(Equipment.barbell));
+  });
+
+  test('the ends of the scale stay put', () {
+    expect(previousWeight(Equipment.barbell, 0), 0);
+    expect(nextWeight(Equipment.barbell, 300), 300);
+    expect(nextWeight(Equipment.kettlebell, 48), 48);
+  });
+
+  test('scales are increasing', () {
+    for (final e in Equipment.values) {
+      final scale = weightScale(e);
+      for (var i = 1; i < scale.length; i++) {
+        expect(scale[i], greaterThan(scale[i - 1]), reason: '$e at $i');
+      }
+    }
+  });
+}

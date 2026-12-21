@@ -25,16 +25,34 @@ part 'app_database.g.dart';
     Sessions,
     SessionEntries,
     WorkoutSets,
+    ActiveWorkouts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // v2 (E02) : prescription copiée dans la séance, RPE de référence, séance en cours.
+        await m.addColumn(sessionEntries, sessionEntries.plannedSets);
+        await m.addColumn(sessionEntries, sessionEntries.repsMin);
+        await m.addColumn(sessionEntries, sessionEntries.repsMax);
+        await m.addColumn(sessionEntries, sessionEntries.restSeconds);
+        await m.addColumn(sessionEntries, sessionEntries.plannedWeightKg);
+        await m.addColumn(sessionEntries, sessionEntries.groupKey);
+        await m.addColumn(sessionEntries, sessionEntries.rounds);
+        await m.addColumn(sessionEntries, sessionEntries.everySeconds);
+        await m.addColumn(sessionEntries, sessionEntries.offSeconds);
+        await m.addColumn(sessionEntries, sessionEntries.timeSeconds);
+        await m.addColumn(templateItems, templateItems.referenceRpe);
+        await m.createTable(activeWorkouts);
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
@@ -42,6 +60,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Tables de l'utilisateur, des feuilles vers les racines : l'ordre d'effacement qui respecte les clés étrangères.
   List<TableInfo> get userTablesLeavesFirst => [
+    activeWorkouts,
     workoutSets,
     sessionEntries,
     sessions,

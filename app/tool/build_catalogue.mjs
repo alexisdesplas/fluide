@@ -3,16 +3,18 @@
 //
 // - id : slug ASCII du nom, stable ; « -2 », « -3 »… si deux noms donnent le même slug (noms qui ne diffèrent que par la casse).
 // - doublons exacts (même nom) retirés : le premier est gardé.
-// - muscle et matériel en anglais ; les photos arrivent avec E02.
+// - muscle et matériel en anglais.
+// - photo : dossier free-exercise-db (tool/photo_sources.json), seulement si ses deux photos sont dans assets/photos
+//   (node tool/fetch_photos.mjs d'abord). Sans photo, pas de champ.
 // L'ordre du fichier source fixe les suffixes : ne pas réordonner js/exercices.js sans regarder le diff du catalogue.
 
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CATALOGUE } from "../../js/exercices.js";
 
 const FORMAT = "fluide-catalogue";
-const VERSION = 1;
+const VERSION = 2;
 
 const MUSCLES = {
   "Pecs": "chest", "Dos": "back", "Épaules": "shoulders", "Biceps": "biceps", "Triceps": "triceps",
@@ -31,7 +33,7 @@ export const slug = name => name
   .replace(/[^a-z0-9]+/g, "-")
   .replace(/^-+|-+$/g, "");
 
-export function buildCatalogue(rows) {
+export function buildCatalogue(rows, photos = {}) {
   const seenNames = new Set();
   const usedIds = new Set();
   const exercises = [];
@@ -45,15 +47,22 @@ export function buildCatalogue(rows) {
     let id = base;
     for (let n = 2; usedIds.has(id); n++) id = `${base}-${n}`;
     usedIds.add(id);
-    exercises.push({ id, name, muscle: MUSCLES[muscle], equipment: EQUIPMENT[equip], rank });
+    exercises.push({ id, name, muscle: MUSCLES[muscle], equipment: EQUIPMENT[equip], rank, ...(photos[id] ? { photo: photos[id] } : {}) });
   }
+  const unknown = Object.keys(photos).filter(id => !usedIds.has(id));
+  if (unknown.length) throw new Error(`Photos pour des ids absents du catalogue : ${unknown.join(", ")}`);
   return { format: FORMAT, version: VERSION, exercises };
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "assets", "catalogue", "exercises.json");
-const catalogue = buildCatalogue(CATALOGUE);
+const photoDir = join(here, "..", "assets", "photos");
+const sources = JSON.parse(readFileSync(join(here, "photo_sources.json"), "utf8"));
+const photos = Object.fromEntries(Object.entries(sources)
+  .filter(([, folder]) => [0, 1].every(i => existsSync(join(photoDir, `${folder}-${i}.jpg`)))));
+const catalogue = buildCatalogue(CATALOGUE, photos);
 // Une ligne par exercice : le diff d'une nouvelle version se lit exercice par exercice.
 const lines = catalogue.exercises.map(e => `  ${JSON.stringify(e)}`).join(",\n");
 writeFileSync(out, `{"format": ${JSON.stringify(catalogue.format)}, "version": ${catalogue.version}, "exercises": [\n${lines}\n]}\n`);
-console.log(`${catalogue.exercises.length} exercices écrits dans ${out} (${CATALOGUE.length - catalogue.exercises.length} doublon retiré)`);
+console.log(`${catalogue.exercises.length} exercices écrits dans ${out} (${CATALOGUE.length - catalogue.exercises.length} doublon retiré), `
+  + `${Object.keys(photos).length} avec photo (${Object.keys(sources).length - Object.keys(photos).length} en attente de fetch_photos)`);
