@@ -9,9 +9,11 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/result.dart';
+import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/pwa_export.dart';
@@ -100,6 +102,14 @@ void main() {
     () async {
       await importPwa(fullExport());
       await launchWorkout();
+      // Profil et séances prévues (E08) : l'import PWA ne les remplit pas.
+      final settings = SettingsRepository(db);
+      final at = DateTime(2026, 12, 21, 9);
+      expect(
+        await settings.saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.gymnast, now: at),
+        isA<Ok<void>>(),
+      );
+      expect(await settings.recordPlannedWeeks(at), isA<Ok<void>>());
       final before = await dump(db);
       expect(before['active_workouts'], hasLength(1), reason: 'la séance en cours part aussi dans la sauvegarde');
       for (final MapEntry(key: table, value: rows) in before.entries) {

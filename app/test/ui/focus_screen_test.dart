@@ -2,7 +2,7 @@
 // absent du programme (ajouté sans question, message qui nomme la séance type), la carte, Retirer, et à trois
 // « Choisir un mouvement » toujours là avec le nom de celui qui partira.
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/app/app.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
@@ -12,6 +12,7 @@ import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/ui/settings/focus_pick_screen.dart';
 import 'package:fluide/ui/settings/focus_screen.dart';
 import 'package:fluide/ui/settings/settings_screen.dart';
+import 'package:fluide_engine/fluide_engine.dart' show GlobalGoal, PhysiqueTarget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +40,17 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await seedProgram(db);
+      // Profil renseigné (E08) : sans lui, l'accueil demanderait l'objectif et le physique visé.
+      await db
+          .into(db.profiles)
+          .insert(
+            ProfilesCompanion.insert(
+              id: const Value(1),
+              globalGoal: GlobalGoal.muscleGain,
+              physiqueTarget: PhysiqueTarget.gymnast,
+              updatedAt: 0,
+            ),
+          );
       final focus = FocusRepository(db, catalogue, now: clock.now);
       for (final id in chosen) {
         okValue(await focus.choose(id));

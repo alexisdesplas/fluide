@@ -26,6 +26,8 @@ part 'app_database.g.dart';
     SessionEntries,
     WorkoutSets,
     ActiveWorkouts,
+    Profiles,
+    PlannedWeeks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -63,7 +65,11 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(templateItems, templateItems.referenceReps);
         await m.addColumn(sessionEntries, sessionEntries.plannedReps);
       }
-      // v5 : réservée à E08 (#33, profil et semaines prévues), qui arrive dans `main` par sa propre PR.
+      if (from < 5) {
+        // v5 (E08) : profil et séances prévues par semaine.
+        await m.createTable(profiles);
+        await m.createTable(plannedWeeks);
+      }
       if (from < 6) {
         // v6 (E03, story 3.3) : mouvements à faire progresser, un réglage d'exercice.
         await m.addColumn(exerciseSettings, exerciseSettings.focusedAt);
@@ -89,6 +95,8 @@ class AppDatabase extends _$AppDatabase {
     exerciseSettings,
     places,
     weekSettings,
+    profiles,
+    plannedWeeks,
   ];
 
   /// L'app contient-elle déjà des données de l'utilisateur ? (confirmation avant un import, E01-REQ-18.1)

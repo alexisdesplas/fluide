@@ -15,4 +15,20 @@ abstract final class Routes {
 
   /// L'import, avec le sélecteur de fichiers ouvert d'entrée.
   static const pwaImportAndPick = '/import?pick=1';
+
+  /// Premier lancement sans données : créer son programme ou importer.
+  static const welcome = '/welcome';
+
+  // Mise en route complète (un ViewModel pour tout le parcours), sous ce préfixe.
+  static const onboarding = '/onboarding/';
+  static const onboardingWeek = '/onboarding/week';
+  static const onboardingGoal = '/onboarding/goal';
+  static const onboardingPhysique = '/onboarding/physique';
+  static const onboardingPoints = '/onboarding/points';
+  static const onboardingMuscleGoals = '/onboarding/muscle-goals';
+  static const onboardingProgram = '/onboarding/program';
+
+  // Après un import PWA : objectif global et physique visé seulement.
+  static const profileGoal = '/profile/goal';
+  static const profilePhysique = '/profile/physique';
 }

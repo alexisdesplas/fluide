@@ -1,5 +1,5 @@
-// Schéma de la base v4 (E03, story 3.1), relevé sur sqlite_master au commit af71c7e, avant la migration v6 (story 3.3) :
-// la base d'un téléphone qui a l'app de la story 3.1 installée. Ne pas modifier.
+// Schéma de la base v4 (E03), relevé sur sqlite_master au commit 1373ea3 de main, avant la migration v5 :
+// la base d'un téléphone qui a l'app d'E03 installée. Ne pas modifier.
 
 const schemaV4 = <String>[
   'CREATE TABLE "circuits" ("id" TEXT NOT NULL, "name" TEXT NOT NULL, "muscle" TEXT NOT NULL, "equipment" TEXT NOT NULL, "moves" TEXT NOT NULL, "rounds" INTEGER NULL, "work_seconds" INTEGER NULL, "rest_seconds" INTEGER NULL, "reps" INTEGER NULL, "weight_kg" REAL NULL, PRIMARY KEY ("id"))',

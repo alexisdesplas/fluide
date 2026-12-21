@@ -1,5 +1,5 @@
-// Migrations de la base v1 (E01), v2 (E02, story 2.1), v3 (story 2.2) et v4 (E03, story 3.1) vers v6 (story 3.3 ; v5 revient à E08) :
-// les données gardées, les nouvelles colonnes vides, le même schéma qu'une base neuve (AD-12).
+// Migrations de la base v1 (E01), v2 (E02, story 2.1), v3 (story 2.2), v4 (E03) et v5 (E08) vers v6 (E03, story 3.3) :
+// les données gardées, les nouvelles colonnes et tables vides, le même schéma qu'une base neuve (AD-12).
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -11,6 +11,7 @@ import '../fixtures/schema_v1.dart';
 import '../fixtures/schema_v2.dart';
 import '../fixtures/schema_v3.dart';
 import '../fixtures/schema_v4.dart';
+import '../fixtures/schema_v5.dart';
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
 void _seedV1(dynamic raw) {
@@ -87,9 +88,39 @@ void _seedV3(dynamic raw) {
   raw.execute('PRAGMA user_version = 3');
 }
 
-/// Une base v4 : un exercice réglé (favori, poulie), une séance type avec ses reps de référence, une séance en cours.
+/// Une base v4 créée par main (E03) : un programme, une séance terminée, des reps pour la prochaine fois.
 void _seedV4(dynamic raw) {
   for (final statement in schemaV4) {
+    raw.execute(statement);
+  }
+  raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
+  raw.execute("INSERT INTO week_settings VALUES (1, 4, 75)");
+  raw.execute("INSERT INTO muscle_settings VALUES ('back', 'progress', 16, 'hypertrophy', NULL)");
+  raw.execute("INSERT INTO programs VALUES ('prog', 'Full body', 1, NULL)");
+  raw.execute("INSERT INTO session_templates VALUES ('t1', 'prog', 'Full body A', 0)");
+  raw.execute("INSERT INTO program_week_days VALUES ('prog', 0, 't1')");
+  raw.execute(
+    "INSERT INTO template_items (id, template_id, position, exercise_id, format, sets, reps_min, reps_max, "
+    "rest_seconds, reference_weight_kg, reference_rpe, reference_reps) "
+    "VALUES ('i1', 't1', 0, 'traction', 'series', 3, 6, 10, 120, 10, 8, 9)",
+  );
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at) "
+    "VALUES ('s1', 't1', 'Full body A', 'p1', 1000, 2000)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, planned_sets, reps_min, reps_max, "
+    "rest_seconds, planned_weight_kg, template_item_id, planned_reps) "
+    "VALUES ('e1', 's1', 0, 'traction', 'series', 3, 6, 10, 120, 10, 'i1', 8)",
+  );
+  raw.execute("INSERT INTO sets VALUES ('x1', 'e1', 0, 10, NULL, 8, 8.5)");
+  raw.execute('PRAGMA user_version = 4');
+}
+
+/// Une base v5 créée par main (E08) : un exercice réglé (favori, poulie), un profil, une semaine prévue, un programme,
+/// une séance en cours.
+void _seedV5(dynamic raw) {
+  for (final statement in schemaV5) {
     raw.execute(statement);
   }
   raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
@@ -97,6 +128,10 @@ void _seedV4(dynamic raw) {
     "INSERT INTO exercise_settings (exercise_id, preference, is_absent_at_gym, pulley_ratio, stack_from_lbs, "
     "stack_step_lbs, equipment) VALUES ('traction', 'favorite', 0, 0.5, 80, 15, NULL)",
   );
+  raw.execute(
+    "INSERT INTO profiles (id, global_goal, physique_target, updated_at) VALUES (1, 'muscle_gain', 'gymnast', 3000)",
+  );
+  raw.execute("INSERT INTO planned_weeks (week_start, planned_sessions) VALUES ('2026-12-21', 4)");
   raw.execute("INSERT INTO programs VALUES ('prog', 'Full body', 1, NULL)");
   raw.execute("INSERT INTO session_templates VALUES ('t1', 'prog', 'Full body A', 0)");
   raw.execute(
@@ -115,7 +150,7 @@ void _seedV4(dynamic raw) {
   );
   raw.execute("INSERT INTO sets VALUES ('x1', 'e1', 0, 10, NULL, 8, 8.5)");
   raw.execute("INSERT INTO active_workouts VALUES (1, 's1', 'e1', NULL, NULL)");
-  raw.execute('PRAGMA user_version = 4');
+  raw.execute('PRAGMA user_version = 5');
 }
 
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
@@ -155,6 +190,8 @@ void main() {
     final set = await db.select(db.workoutSets).getSingle();
     expect([set.weightKg, set.reps, set.rpe], [10, 8, 8.5]);
     expect(await db.select(db.activeWorkouts).get(), isEmpty);
+    expect(await db.select(db.profiles).get(), isEmpty);
+    expect(await db.select(db.plannedWeeks).get(), isEmpty);
     expect((await db.select(db.sessions).getSingle()).endedAt, 2000);
     expect(
       [entry.templateItemId, entry.swapReason, entry.isKeptInTemplate, entry.plannedReps],
@@ -201,28 +238,75 @@ void main() {
     expect((await db.select(db.templateItems).getSingle()).referenceReps, 9);
   });
 
-  test('v4 → v6 keeps the settings, the reference reps and the running Séance; nothing chosen to progress', () async {
+  test('v4 → v6 keeps everything main recorded and adds an empty profile and planned weeks', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV4));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
     expect(version.read<int>('user_version'), 6);
-    final setting = await db.select(db.exerciseSettings).getSingle();
-    expect(
-      [setting.exerciseId, setting.preference, setting.pulleyRatio, setting.stackFromLbs, setting.focusedAt],
-      ['traction', Preference.favorite, 0.5, 80, null],
-    );
+    final week = await db.select(db.weekSettings).getSingle();
+    expect([week.sessionsPerWeek, week.minutesPerSession], [4, 75]);
+    final muscle = await db.select(db.muscleSettings).getSingle();
+    expect([muscle.muscle, muscle.targetSets], [Muscle.back, 16]);
+    final program = await db.select(db.programs).getSingle();
+    expect([program.name, program.isActive], ['Full body', true]);
+    expect((await db.select(db.programWeekDays).getSingle()).templateId, 't1');
     final item = await db.select(db.templateItems).getSingle();
     expect([item.referenceWeightKg, item.referenceRpe, item.referenceReps], [10, 8, 9]);
     final entry = await db.select(db.sessionEntries).getSingle();
-    expect([entry.templateItemId, entry.plannedReps], ['i1', 9]);
-    expect((await db.select(db.activeWorkouts).getSingle()).currentEntryId, 'e1');
+    expect([entry.templateItemId, entry.plannedReps], ['i1', 8]);
+    expect((await db.select(db.sessions).getSingle()).endedAt, 2000);
+    expect((await db.select(db.workoutSets).getSingle()).rpe, 8.5);
+    expect(await db.select(db.profiles).get(), isEmpty);
+    expect(await db.select(db.plannedWeeks).get(), isEmpty);
 
-    await (db.update(
-      db.exerciseSettings,
-    )..where((s) => s.exerciseId.equals('traction'))).write(const ExerciseSettingsCompanion(focusedAt: Value(2000)));
-    expect((await db.select(db.exerciseSettings).getSingle()).focusedAt, 2000);
+    await db
+        .into(db.profiles)
+        .insert(
+          ProfilesCompanion.insert(
+            id: const Value(1),
+            globalGoal: GlobalGoal.muscleGain,
+            physiqueTarget: PhysiqueTarget.gymnast,
+            updatedAt: 3000,
+          ),
+        );
+    await db.into(db.plannedWeeks).insert(PlannedWeeksCompanion.insert(weekStart: '2026-12-21', plannedSessions: 4));
+    expect((await db.select(db.profiles).getSingle()).physiqueTarget, PhysiqueTarget.gymnast);
+    expect((await db.select(db.plannedWeeks).getSingle()).plannedSessions, 4);
   });
+
+  test(
+    'v5 → v6 keeps the settings, the profile, the planned week and the running Séance; nothing chosen to progress',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory(setup: _seedV5));
+      addTearDown(db.close);
+
+      final version = await db.customSelect('PRAGMA user_version').getSingle();
+      expect(version.read<int>('user_version'), 6);
+      final setting = await db.select(db.exerciseSettings).getSingle();
+      expect(
+        [setting.exerciseId, setting.preference, setting.pulleyRatio, setting.stackFromLbs, setting.focusedAt],
+        ['traction', Preference.favorite, 0.5, 80, null],
+      );
+      final profile = await db.select(db.profiles).getSingle();
+      expect(
+        [profile.globalGoal, profile.physiqueTarget, profile.updatedAt],
+        [GlobalGoal.muscleGain, PhysiqueTarget.gymnast, 3000],
+      );
+      expect((await db.select(db.plannedWeeks).getSingle()).plannedSessions, 4);
+      final item = await db.select(db.templateItems).getSingle();
+      expect([item.referenceWeightKg, item.referenceRpe, item.referenceReps], [10, 8, 9]);
+      final entry = await db.select(db.sessionEntries).getSingle();
+      expect([entry.templateItemId, entry.plannedReps], ['i1', 9]);
+      expect((await db.select(db.workoutSets).getSingle()).rpe, 8.5);
+      expect((await db.select(db.activeWorkouts).getSingle()).currentEntryId, 'e1');
+
+      await (db.update(
+        db.exerciseSettings,
+      )..where((s) => s.exerciseId.equals('traction'))).write(const ExerciseSettingsCompanion(focusedAt: Value(2000)));
+      expect((await db.select(db.exerciseSettings).getSingle()).focusedAt, 2000);
+    },
+  );
 
   test('v3 columns work after the migration: swap reason, kept flag, template item set to null on delete', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV2));
@@ -241,22 +325,25 @@ void main() {
     expect(entry.templateItemId, isNull);
   });
 
-  test('a base migrated from v1, v2, v3 or v4 has the same schema as a new one', () async {
+  test('a base migrated from v1, v2, v3, v4 or v5 has the same schema as a new one', () async {
     final fromV1 = AppDatabase(NativeDatabase.memory(setup: _seedV1));
     final fromV2 = AppDatabase(NativeDatabase.memory(setup: _seedV2));
     final fromV3 = AppDatabase(NativeDatabase.memory(setup: _seedV3));
     final fromV4 = AppDatabase(NativeDatabase.memory(setup: _seedV4));
+    final fromV5 = AppDatabase(NativeDatabase.memory(setup: _seedV5));
     final fresh = AppDatabase(NativeDatabase.memory());
     addTearDown(fromV1.close);
     addTearDown(fromV2.close);
     addTearDown(fromV3.close);
     addTearDown(fromV4.close);
+    addTearDown(fromV5.close);
     addTearDown(fresh.close);
     final expected = await _columns(fresh);
     expect(await _columns(fromV1), expected);
     expect(await _columns(fromV2), expected);
     expect(await _columns(fromV3), expected);
     expect(await _columns(fromV4), expected);
+    expect(await _columns(fromV5), expected);
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

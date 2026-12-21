@@ -76,6 +76,17 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await seedProgram(db);
+      // Profil renseigné (E08) : sans lui, l'accueil demanderait l'objectif et le physique visé.
+      await db
+          .into(db.profiles)
+          .insert(
+            ProfilesCompanion.insert(
+              id: const Value(1),
+              globalGoal: GlobalGoal.muscleGain,
+              physiqueTarget: PhysiqueTarget.gymnast,
+              updatedAt: 0,
+            ),
+          );
       if (running) okValue(await WorkoutRepository(db, catalogue, now: clock.now).launch(template));
     });
     await tester.pumpWidget(
