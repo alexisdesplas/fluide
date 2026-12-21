@@ -10,9 +10,11 @@ import 'package:fluide/app/app.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/services/json_file_picker.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
+import 'package:fluide_engine/fluide_engine.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +66,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Données déjà là : un import passé, profil compris (sinon l'accueil demande d'abord le profil, E01-REQ-03.2).
+  Future<void> seed(WidgetTester tester, String templateName) => tester.runAsync(() async {
+    await ImportRepository(
+      db,
+      catalogue,
+    ).replaceAll(translatePwaExport(sampleExport(templateName: templateName), catalogue).data);
+    await SettingsRepository(db)
+        .saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.swimmer, now: DateTime(2026, 12, 21));
+  });
+
   Future<List<String>> templateNames(WidgetTester tester) async =>
       (await tester.runAsync(() => db.select(db.sessionTemplates).get()))!.map((t) => t.name).toList();
 
@@ -92,7 +104,7 @@ void main() {
 
   testWidgets('E01-REQ-16.1 tapping « Importer mes données » opens the file picker', (tester) async {
     await pumpApp(tester);
-    expect(find.text(Fr.homeEmptyTitle), findsOneWidget);
+    expect(find.text(Fr.welcomeTitle), findsOneWidget, reason: 'app vide : l\'écran de bienvenue propose l\'import');
     await tester.tap(find.text(Fr.importMyData));
     await tester.pumpAndSettle();
     expect(picker.calls, 1);
@@ -161,16 +173,21 @@ void main() {
 
     await tester.tap(find.text(Fr.done));
     await tester.pumpAndSettle();
+    // Après un import, objectif global et physique visé sont demandés avant l'accueil (E01-REQ-03.2).
+    expect(find.text(Fr.globalGoalTitle), findsOneWidget);
+    await tester.tap(find.text(Fr.globalGoalName(GlobalGoal.weightLoss)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Fr.continueButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Fr.physiqueName(PhysiqueTarget.climber)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Fr.saveProfile));
+    await tester.pumpAndSettle();
     expect(find.text('Haut A'), findsOneWidget, reason: 'l\'accueil montre les séances types importées');
   });
 
   testWidgets('E01-REQ-18.1, 18.2 existing data: confirmation sheet; Annuler changes nothing', (tester) async {
-    await tester.runAsync(
-      () => ImportRepository(
-        db,
-        catalogue,
-      ).replaceAll(translatePwaExport(sampleExport(templateName: 'Avant'), catalogue).data),
-    );
+    await seed(tester, 'Avant');
     picker.content = sampleExport(templateName: 'Après');
     await pumpApp(tester);
     expect(find.text('Avant'), findsOneWidget);
@@ -195,12 +212,7 @@ void main() {
   });
 
   testWidgets('E01-REQ-18.3 truncated file: « Fichier illisible », data unchanged', (tester) async {
-    await tester.runAsync(
-      () => ImportRepository(
-        db,
-        catalogue,
-      ).replaceAll(translatePwaExport(sampleExport(templateName: 'Avant'), catalogue).data),
-    );
+    await seed(tester, 'Avant');
     final json = sampleExport(templateName: 'Après');
     picker.content = json.substring(0, json.length ~/ 3);
     await pumpApp(tester);
@@ -211,12 +223,7 @@ void main() {
   });
 
   testWidgets('E01-REQ-20.3 Mes données › Exporter mes données opens the share sheet with the backup', (tester) async {
-    await tester.runAsync(
-      () => ImportRepository(
-        db,
-        catalogue,
-      ).replaceAll(translatePwaExport(sampleExport(templateName: 'Avant'), catalogue).data),
-    );
+    await seed(tester, 'Avant');
     await pumpApp(tester);
     await tester.tap(find.byTooltip(Fr.myData));
     await tester.pumpAndSettle();
@@ -243,12 +250,7 @@ void main() {
 
   testWidgets('E01-REQ-20.3 a failed share shows the error, nothing sent', (tester) async {
     sharer.failure = StateError('feuille indisponible');
-    await tester.runAsync(
-      () => ImportRepository(
-        db,
-        catalogue,
-      ).replaceAll(translatePwaExport(sampleExport(templateName: 'Avant'), catalogue).data),
-    );
+    await seed(tester, 'Avant');
     await pumpApp(tester);
     await tester.tap(find.byTooltip(Fr.myData));
     await tester.pumpAndSettle();
@@ -272,12 +274,7 @@ void main() {
       await other.close();
       return (exported as Ok<String>).value;
     }))!;
-    await tester.runAsync(
-      () => ImportRepository(
-        db,
-        catalogue,
-      ).replaceAll(translatePwaExport(sampleExport(templateName: 'Avant'), catalogue).data),
-    );
+    await seed(tester, 'Avant');
     picker.content = backup;
     await pumpApp(tester);
     await openImportFromDataScreen(tester);
@@ -316,12 +313,7 @@ void main() {
     ),
   ]) {
     testWidgets('E01-REQ-23.3, 23.4 $name: the reason comes before any other action, data unchanged', (tester) async {
-      await tester.runAsync(
-        () => ImportRepository(
-          db,
-          catalogue,
-        ).replaceAll(translatePwaExport(sampleExport(templateName: 'Avant'), catalogue).data),
-      );
+      await seed(tester, 'Avant');
       picker.content = content;
       await pumpApp(tester);
       await openImportFromDataScreen(tester);
