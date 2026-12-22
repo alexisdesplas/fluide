@@ -721,14 +721,15 @@ bool _fitTime(
   return shortenRests;
 }
 
-/// Façon de regrouper. [shortRests] : les séries vont où le repos est le plus court, au lieu d'être réparties
-/// également. [keepPairs] : les supersets encore à deux restent, au lieu d'être tous refaits.
+/// Façon de regrouper. [shortRests] : quand le partage ne tombe pas juste, la série de plus va où le repos est le plus
+/// court, au lieu du premier exercice. [keepPairs] : les supersets encore à deux restent, au lieu d'être tous refaits.
 typedef _GroupingWay = ({bool shortRests, bool keepPairs});
 
-/// Regroupe, sur place, les séries que l'ajustement au temps a dispersées : dans la séance, un muscle qui a N séries en
-/// format séries tient sur ceil(N / [maxSetsPerExercise]) exercices, sans perdre une série. Les Tabata et les EMOM ne
-/// changent pas. La séance ne dépasse jamais son temps : si tous les muscles regroupés la font dépasser, on en laisse
-/// de côté, un par un ; ceux-là gardent ensuite un exercice de plus que nécessaire, puis deux, tant que le temps manque.
+/// Regroupe, sur place, les séries que l'ajustement au temps a dispersées (E08-REQ-06) : dans la séance, un muscle qui a
+/// N séries en format séries tient sur ceil(N / [maxSetsPerExercise]) exercices, sans perdre une série. Les Tabata, les
+/// EMOM et les mouvements à faire progresser ne changent pas et ne comptent pas (06.5, 06.6). La séance ne dépasse jamais
+/// son temps (06.3, 06.11) : si tous les muscles regroupés la font dépasser, on en laisse de côté, un par un ; ceux-là
+/// gardent ensuite un exercice de plus que nécessaire, puis deux, tant que le temps manque.
 void _groupSets(List<_Item> items, ProgramInput input, Set<String> focus) {
   const ways = <_GroupingWay>[
     (shortRests: false, keepPairs: false),
@@ -782,22 +783,22 @@ void _groupSets(List<_Item> items, ProgramInput input, Set<String> focus) {
   }
 }
 
-/// Les exercices de [m] en séries, dans l'ordre de la séance.
-List<_Item> _seriesOf(List<_Item> items, Muscle m) => [
+/// Les exercices de [m] à regrouper, dans l'ordre de la séance : en séries, sans les mouvements à faire progresser
+/// ([focus]).
+List<_Item> _groupable(List<_Item> items, Muscle m, Set<String> focus) => [
   for (final it in items)
-    if (it.muscle == m && it.format == ExerciseFormat.series) it,
+    if (it.muscle == m && it.format == ExerciseFormat.series && !focus.contains(it.exerciseId)) it,
 ];
 
-/// Exercices de [m] en trop pour ses séries ; un mouvement à faire progresser ([focus]) ne part jamais.
+/// Exercices de [m] en trop pour ses séries (06.1).
 int _spareExercises(List<_Item> items, Muscle m, Set<String> focus) {
-  final series = _seriesOf(items, m);
-  final needed = (series.fold(0, (a, it) => a + it.sets) / maxSetsPerExercise).ceil();
-  return math.min(series.length - needed, series.where((it) => !focus.contains(it.exerciseId)).length);
+  final series = _groupable(items, m, focus);
+  return series.length - (series.fold(0, (a, it) => a + it.sets) / maxSetsPerExercise).ceil();
 }
 
-/// Regroupe les séries de [m] sur ses premiers exercices, le goût d'abord (E01-REQ-14.14), en gardant [extra] exercices
-/// de plus que nécessaire. Les exercices gardés ne perdent rien : ils reçoivent une à une les séries des autres.
-/// [shortRests] : celui qui a le repos le plus court d'abord, au lieu de celui qui a le moins de séries.
+/// Regroupe les séries de [m] sur ses premiers exercices, le goût d'abord (06.4, 06.10, E01-REQ-14.14), en gardant
+/// [extra] exercices de plus que nécessaire. Les séries se partagent au plus égal (06.9) : 5 donnent 3 et 2.
+/// [shortRests] : voir [_GroupingWay].
 void _groupMuscle(
   List<_Item> items,
   Muscle m,
@@ -806,27 +807,27 @@ void _groupMuscle(
   required int extra,
   required bool shortRests,
 }) {
-  final series = _seriesOf(items, m);
-  bool isFocus(_Item it) => focus.contains(it.exerciseId);
-  final others = series.where((it) => !isFocus(it));
+  final series = _groupable(items, m, focus);
   final kept = [
-    ...series.where(isFocus),
     for (final taste in [Preference.favorite, Preference.neutral, Preference.dislike])
-      ...others.where((it) => options[it.exerciseId]!.preference == taste),
+      ...series.where((it) => options[it.exerciseId]!.preference == taste),
   ].take(series.length - _spareExercises(items, m, focus) + extra).toSet();
   final gone = series.where((it) => !kept.contains(it)).toList();
   final receivers = series.where(kept.contains).toList();
-  for (var left = gone.fold(0, (a, it) => a + it.sets); left > 0; left--) {
+  final sets = series.fold(0, (a, it) => a + it.sets);
+  for (final it in receivers) {
+    it.sets = 0;
+  }
+  for (var left = sets; left > 0; left--) {
     receivers
-        .where((it) => it.sets < maxSetsPerExercise)
-        .reduce((a, b) => (shortRests && a.ownRest != b.ownRest ? b.ownRest < a.ownRest : b.sets < a.sets) ? b : a)
+        .reduce((a, b) => b.sets < a.sets || (shortRests && b.sets == a.sets && b.ownRest < a.ownRest) ? b : a)
         .sets++;
   }
   // Un exercice préféré à l'ouverture lourde, mais placé après elle, la remplace : il ouvre à sa place, en lourd sauf si
-  // c'est un petit mouvement favori (E01-REQ-14.16). Un mouvement à faire progresser garde ses reps et son repos.
+  // c'est un petit mouvement favori (E01-REQ-14.16).
   final opener = gone.where((it) => it.heavy).firstOrNull;
   final heir = receivers.first;
-  if (opener != null && !isFocus(heir)) {
+  if (opener != null) {
     heir.group = null;
     items.remove(heir);
     final option = options[heir.exerciseId]!;

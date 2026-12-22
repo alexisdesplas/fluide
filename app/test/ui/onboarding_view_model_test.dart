@@ -199,7 +199,7 @@ void main() {
       },
     );
 
-    test('an adopted program with scattered sets stays as it is; only the new proposal groups them', () async {
+    test('E08-REQ-06.8 an adopted program with scattered sets stays as it is; only the new proposal groups them', () async {
       // Le programme en cours, tel que l'ancien générateur l'écrivait : le premier exercice coupé en deux fois 1 série.
       final item = (await (db.select(db.templateItems)..orderBy([(i) => OrderingTerm(expression: i.position)])).get())
           .firstWhere((i) => i.format == ExerciseFormat.series);

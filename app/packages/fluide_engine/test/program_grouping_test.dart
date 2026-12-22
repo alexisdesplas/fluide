@@ -1,5 +1,5 @@
-// Séries regroupées après l'ajustement au temps : dans une séance, un muscle qui a N séries en format séries tient sur
-// ceil(N / 4) exercices, sans perdre une série ni dépasser le temps.
+// Séries regroupées après l'ajustement au temps (E08-REQ-06, story 6 d'E08) : dans une séance, un muscle qui a N séries
+// en format séries tient sur ceil(N / 4) exercices, sans perdre une série ni dépasser le temps.
 
 import 'dart:math' as math;
 
@@ -53,13 +53,10 @@ void main() {
   ];
   int setsOf(Iterable<GeneratedItem> items) => items.fold(0, (a, it) => a + it.sets);
 
-  /// Le moins d'exercices possible pour ces séries ; les mouvements à faire progresser restent tous.
-  int fewest(List<GeneratedItem> series, Set<String> focus) => math.max(
-    (setsOf(series) / maxSetsPerExercise).ceil(),
-    series.where((it) => focus.contains(it.exerciseId)).length,
-  );
+  /// Le moins d'exercices possible pour ces séries.
+  int fewest(List<GeneratedItem> series) => (setsOf(series) / maxSetsPerExercise).ceil();
 
-  test('rule 1: three sets left on two exercises become three sets on one', () {
+  test('E08-REQ-06.1 three sets left on two exercises become three sets on one', () {
     // Première séance de 3 × 60 min : avant, 20 exercices ; dos, quadriceps… passaient de 1 + 2 séries à 3.
     final p = generateSplit(SplitKind.fullBody, input(3, 60, GlobalGoal.weightLoss));
     final first = p.sessions.first;
@@ -70,7 +67,7 @@ void main() {
 
   // Exercices par séance avant → après, et séries par muscle de la semaine telles que `main` les prévoyait avant le
   // regroupement (8bd57e2), dans l'ordre de Muscle.tracked.
-  group('rules 1 and 2: fewer exercises, the same sets for every muscle', () {
+  group('E08-REQ-06.1, 06.2 fewer exercises, the same sets for every muscle', () {
     for (final (goal, sessions, minutes, formats, planned, before, after) in [
       (GlobalGoal.weightLoss, 3, 60, FormatStyle.sets, [9, 10, 5, 5, 5, 10, 10, 10, 6, 7], [20, 10, 10], [11, 10, 10]),
       (
@@ -91,7 +88,7 @@ void main() {
         [20, 10, 10],
         [10, 10, 10],
       ),
-      (GlobalGoal.muscleGain, 3, 60, FormatStyle.sets, [10, 15, 8, 10, 10, 4, 6, 8, 4, 4], [12, 8, 20], [8, 7, 8]),
+      (GlobalGoal.muscleGain, 3, 60, FormatStyle.sets, [10, 15, 8, 10, 10, 4, 6, 8, 4, 4], [12, 8, 20], [9, 7, 9]),
       (
         GlobalGoal.muscleGain,
         3,
@@ -119,7 +116,7 @@ void main() {
     }
   });
 
-  test('rule 3: grouped, the chest would take the session over its time; it stays on two exercises', () {
+  test('E08-REQ-06.3, 06.11 grouped, the chest would take the session over its time; it stays on two exercises', () {
     final p = generateSplit(SplitKind.fullBody, input(3, 60, GlobalGoal.weightLoss));
     final first = p.sessions.first;
     final chest = seriesOf(first, Muscle.chest);
@@ -140,7 +137,7 @@ void main() {
     expect(estimateMinutes(onOne), greaterThan(60));
   });
 
-  group('rule 4: the first exercise placed is kept', () {
+  group('E08-REQ-06.4, 06.10 the first exercise placed is kept', () {
     ExerciseOption option(
       String id,
       int rank, {
@@ -237,45 +234,48 @@ void main() {
     });
   });
 
-  group('rule 5: movements to progress', () {
-    test('they stay, keep their sets, and receive those of the others', () {
-      // Le dernier exercice de pecs, absent de la génération, entre en tête avec les séries du premier exercice de pecs.
-      final id = catalogue.where((e) => e.muscle == Muscle.chest).last.id;
-      for (final formats in FormatStyle.values) {
+  group('E08-REQ-06.5 movements to progress', () {
+    // Le dernier exercice de pecs, absent de la génération, entre en tête de la séance.
+    final id = catalogue.where((e) => e.muscle == Muscle.chest).last.id;
+
+    test('they keep their own sets, and the others are grouped without them', () {
+      // 3 × 45 min : 1 série pour le mouvement, 1 + 1 pour les deux autres exercices de pecs, qui n'en font plus qu'un.
+      for (final formats in [FormatStyle.sets, FormatStyle.supersets]) {
         final i = input(3, 45, GlobalGoal.weightLoss, formats: formats, focus: [(id, Muscle.chest)]);
         final p = generateSplit(SplitKind.fullBody, i);
         final host = p.sessions.singleWhere((s) => s.items.any((it) => it.exerciseId == id));
         final it = host.items.first;
         expect((it.exerciseId, it.format, it.groupKey), (id, ExerciseFormat.series, null), reason: formats.key);
-        final chest = seriesOf(host, Muscle.chest);
-        expect(chest, hasLength(fewest(chest, {id})), reason: formats.key);
-        expect(it.sets, greaterThanOrEqualTo(chest.last.sets), reason: formats.key);
+        expect([for (final it in seriesOf(host, Muscle.chest)) it.sets], [1, 2], reason: formats.key);
       }
     });
 
-    test('two of the same muscle both stay, even when their sets would fit on one', () {
+    test('two of the same muscle both stay', () {
       final ids = [for (final e in catalogue.where((e) => e.muscle == Muscle.chest).toList().reversed.take(2)) e.id];
       final i = input(2, 30, GlobalGoal.weightLoss, focus: [for (final id in ids) (id, Muscle.chest)]);
       final p = generateSplit(SplitKind.fullBody, i);
-      for (final id in ids) {
-        expect(p.sessions.expand((s) => s.items).where((it) => it.exerciseId == id), hasLength(1));
-      }
       final host = p.sessions.firstWhere((s) => s.items.any((it) => ids.contains(it.exerciseId)));
       expect(host.items.take(2).map((it) => it.exerciseId), ids.reversed);
     });
   });
 
-  test('rule 6: Tabata and EMOM are left as they are', () {
+  test('E08-REQ-06.9 five sets on three exercises become three and two', () {
+    // Épaules en Point faible, 4 × 30 min : le temps les coupe à 5 séries, avant sur 3 exercices (1, 2 et 2).
+    final p = generateSplit(SplitKind.upperLower, input(4, 30, GlobalGoal.muscleGain, weak: {Muscle.shoulders}));
+    expect([for (final it in seriesOf(p.sessions.first, Muscle.shoulders)) it.sets], [3, 2]);
+  });
+
+  test('E08-REQ-06.6 Tabata and EMOM are left as they are', () {
     final i = input(
       2,
       60,
       GlobalGoal.weightLoss,
       formats: FormatStyle.mix,
       weak: {Muscle.abs},
-      goals: {Muscle.abs: TrainingGoal.endurance, Muscle.back: TrainingGoal.endurance},
+      goals: {Muscle.abs: TrainingGoal.endurance, Muscle.quads: TrainingGoal.endurance},
     );
     final p = generateSplit(SplitKind.fullBody, i);
-    for (final (m, format) in [(Muscle.abs, ExerciseFormat.tabata), (Muscle.back, ExerciseFormat.emom)]) {
+    for (final (m, format) in [(Muscle.abs, ExerciseFormat.tabata), (Muscle.quads, ExerciseFormat.emom)]) {
       for (final s in p.sessions) {
         final timed = s.items.where((it) => it.muscle == m).toList();
         expect(timed.map((it) => it.format).toSet(), {format});
@@ -284,7 +284,7 @@ void main() {
     }
   });
 
-  test('rule 7: the supersets of a grouped session still link two exercises of two muscles', () {
+  test('E08-REQ-06.7 the supersets of a grouped session still link two exercises of two muscles', () {
     final p = generateSplit(SplitKind.fullBody, input(3, 60, GlobalGoal.weightLoss, formats: FormatStyle.supersets));
     final items = p.sessions.first.items;
     expect(items, hasLength(10));
@@ -297,9 +297,9 @@ void main() {
     expect(linked.every((pair) => pair.$1 != pair.$2), isTrue);
   });
 
-  // Un groupe de tests par nombre de séances. La règle 2 se vérifie contre `main`, hors du dépôt : ici, les séries par
+  // Un groupe de tests par nombre de séances. La règle 06.2 se vérifie contre `main`, hors du dépôt : ici, les séries par
   // muscle des cas connus sont plus haut.
-  group('sweep: rules 1, 3, 5 and 7', () {
+  group('sweep: E08-REQ-06.1, 06.3, 06.5, 06.7, 06.9, 06.11', () {
     for (var sessions = minSessionsPerWeek; sessions <= maxSessionsPerWeek; sessions++) {
       test('$sessions sessions, 30 to 90 min, every goal, status and format, with and without focus', () {
         var grouped = 0, scattered = 0;
@@ -354,19 +354,23 @@ void main() {
                         expect({for (final it in members) it.muscle}, hasLength(2), reason: why);
                       }
                       for (final m in {for (final it in s.items) it.muscle}) {
-                        final series = seriesOf(s, m);
+                        final series = [
+                          for (final it in seriesOf(s, m))
+                            if (!focusIds.contains(it.exerciseId)) it,
+                        ];
                         expect(series.every((it) => it.sets <= maxSetsPerExercise), isTrue, reason: why);
-                        if (series.length <= fewest(series, focusIds)) {
+                        if (series.length <= fewest(series)) {
                           grouped++;
+                          final sets = [for (final it in series) it.sets];
+                          if (sets.isNotEmpty) {
+                            expect(sets.reduce(math.max) - sets.reduce(math.min), lessThan(2), reason: '$why : $sets');
+                          }
                           continue;
                         }
                         scattered++;
                         // En séries seules, un muscle reste dispersé seulement si le regrouper dépasse le temps.
-                        if (formats != FormatStyle.sets || fewest(series, focusIds) > 1) continue;
-                        final kept = series.firstWhere(
-                          (it) => focusIds.contains(it.exerciseId),
-                          orElse: () => series.first,
-                        );
+                        if (formats != FormatStyle.sets || fewest(series) > 1) continue;
+                        final kept = series.first;
                         final alone = GeneratedItem(
                           exerciseId: kept.exerciseId,
                           muscle: m,
@@ -376,7 +380,7 @@ void main() {
                           restSeconds: kept.restSeconds,
                         );
                         expect(
-                          estimateMinutes([alone, ...s.items.where((it) => it.muscle != m)]),
+                          estimateMinutes([alone, ...s.items.where((it) => !series.contains(it))]),
                           greaterThan(minutes),
                           reason: '$why : ${m.key} pouvait être regroupé',
                         );
