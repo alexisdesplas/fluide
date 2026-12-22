@@ -288,9 +288,11 @@ class WorkoutViewModel extends ChangeNotifier {
     final w = _workout, last = e.lastSet, planned = e.plannedWeightKg;
     final weightKg = w?.clockWeightKg, reps = w?.clockReps;
     if (w?.clockEntryId == e.id && weightKg != null && reps != null) return SetDraft(weightKg: weightKg, reps: reps);
+    // Un AMRAP garde ses réglages dans la prescription de la Séance : elle passe avant la dernière série notée.
+    final done = e.isAmrap ? null : last;
     return SetDraft(
-      weightKg: last?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
-      reps: last?.reps ?? e.roundReps,
+      weightKg: done?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
+      reps: done?.reps ?? e.roundReps,
     );
   });
 
@@ -439,13 +441,17 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Réglage changé pendant le chrono : gardé tout de suite, pour les rounds finis pendant que l'app est fermée (INV-3).
   void _keepClockDraft(SetDraft d) {
-    if (mode != WorkoutMode.interval || !clockRunsHere) return;
+    final e = entry, isAmrap = mode == WorkoutMode.amrap;
+    if (e == null || !(isAmrap || mode == WorkoutMode.interval) || !clockRunsHere) return;
     unawaited(
-      _repository.updateClockDraft(weightKg: d.weightKg, reps: d.reps).then((result) {
-        if (result is! Error || _disposed) return;
-        _message = Fr.saveError;
-        notifyListeners();
-      }),
+      (isAmrap
+              ? _repository.updateAmrapDraft(e.id, weightKg: d.weightKg, reps: d.reps)
+              : _repository.updateClockDraft(weightKg: d.weightKg, reps: d.reps))
+          .then((result) {
+            if (result is! Error || _disposed) return;
+            _message = Fr.saveError;
+            notifyListeners();
+          }),
     );
   }
 

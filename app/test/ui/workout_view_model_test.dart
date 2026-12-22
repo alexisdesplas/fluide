@@ -1081,6 +1081,29 @@ void main() {
       expect(alarm.pendingBeeps.map((b) => b.at), [endsAt]);
     });
 
+    test('INV-3 load and reps changed during the clock, killed before the exercise is noted: both kept', () async {
+      await seedAmrap(db);
+      okValue(await repository.launch(amrapId));
+      final first = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      await pumpEventQueue();
+      await start(first);
+      for (var i = 0; i < 3; i++) {
+        await note(first);
+      }
+      first.heavier();
+      first.moreReps();
+      final changed = (first.draft!.weightKg, first.draft!.reps);
+      await pumpEventQueue();
+      first.dispose();
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      expect(changed.$1, greaterThan(16));
+      expect((vm.draft!.weightKg, vm.draft!.reps), changed);
+      expect(vm.workout!.entries.first.sets.single.weightKg, 16, reason: 'the noted set does not move');
+      expect((await db.select(db.templateItems).get()).singleWhere((i) => i.id == 'k0').referenceWeightKg, 16);
+    });
+
     test('INV-3 the time ended while the app was closed: the circuit is stopped when it opens again', () async {
       await seedAmrap(db);
       okValue(await repository.launch(amrapId));
@@ -1138,7 +1161,7 @@ void main() {
         await note(vm);
       }
       await vm.finish.execute();
-      expect(vm.summary!.nextAmrapRounds.values, [6, 6, 6]);
+      expect(vm.summary!.nextAmraps.values.map((n) => n.rounds), [6, 6, 6]);
       expect(vm.summary!.entries.map((e) => e.sets.length), [5, 5, 5]);
       expect(alarm.pendingBeeps, isEmpty);
     });

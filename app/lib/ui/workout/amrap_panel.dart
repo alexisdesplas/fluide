@@ -72,7 +72,10 @@ class AmrapPanel extends StatelessWidget {
         Text(Fr.amrapExplained, key: const ValueKey('format-explained'), style: theme.textTheme.bodyMedium),
       ],
       const SizedBox(height: 16),
-      if (amrap.members.length > 1) Text(Fr.amrapSetUp, style: theme.textTheme.bodySmall),
+      if (amrap.members.length > 1) ...[
+        Text(Fr.amrapSetUp, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 8),
+      ],
       for (final (i, tile) in vm.amrapTiles.indexed)
         ListTile(
           key: ValueKey('amrap-member:${tile.entry.id}'),
@@ -135,14 +138,7 @@ class AmrapPanel extends StatelessWidget {
               key: const ValueKey('amrap-round'),
               style: theme.textTheme.titleMedium?.copyWith(color: color),
             ),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                formatClock(vm.amrapRemaining),
-                key: const ValueKey('amrap-clock'),
-                style: theme.textTheme.displayLarge?.copyWith(color: color),
-              ),
-            ),
+            BigClock(formatClock(vm.amrapRemaining), textKey: const ValueKey('amrap-clock'), color: color),
             const SizedBox(height: 8),
             LinearProgressIndicator(value: vm.amrapProgress, minHeight: 8, color: color),
             const SizedBox(height: 16),

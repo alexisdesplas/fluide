@@ -402,7 +402,7 @@ class FinishedWorkout {
     required this.entries,
     this.nextLoads = const {},
     this.nextRoundReps = const {},
-    this.nextAmrapRounds = const {},
+    this.nextAmraps = const {},
   });
 
   final String name;
@@ -419,10 +419,13 @@ class FinishedWorkout {
   /// une de plus quand tous les rounds ont atteint la cible ; la charge ne change pas.
   final Map<String, int> nextRoundReps;
 
-  /// Tours visés la prochaine fois de chaque exercice fait en AMRAP, par id d'entrée (E07-REQ-20) : un de plus que les
-  /// tours faits ; la charge ne change pas.
-  final Map<String, int> nextAmrapRounds;
+  /// La prochaine fois de chaque exercice fait en AMRAP, par id d'entrée (E07-REQ-20).
+  final Map<String, NextAmrap> nextAmraps;
 }
+
+/// La prochaine fois d'un exercice fait en AMRAP (E07-REQ-20) : un tour de plus que les tours faits, à la charge de la
+/// séance type, qui ne change pas même si les tours ont été faits plus lourd ; null sans charge.
+typedef NextAmrap = ({int rounds, double? weightKg});
 
 /// La dernière fois qu'un exercice a été fait, dans une séance terminée.
 class LastPerformance {

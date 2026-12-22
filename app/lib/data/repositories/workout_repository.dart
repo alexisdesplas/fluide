@@ -608,9 +608,7 @@ class WorkoutRepository {
           for (final e in amrap.members) {
             final draft = drafts[e.id];
             if (draft == null) continue;
-            await (_db.update(_db.sessionEntries)..where((s) => s.id.equals(e.id))).write(
-              SessionEntriesCompanion(plannedWeightKg: Value(draft.weightKg), plannedReps: Value(draft.reps)),
-            );
+            await _writePlanned(e.id, weightKg: draft.weightKg, reps: draft.reps);
           }
           return _anchorClock(
             active,
@@ -622,9 +620,23 @@ class WorkoutRepository {
         }),
       );
 
-  /// Note l'exercice [entryId], en cours dans l'AMRAP lancé ; le suivant s'enchaîne sans repos (E07-REQ-12.1). Un
-  /// second appel pour le même exercice ne note rien : ce n'est plus lui l'exercice en cours. Après l'heure de fin, rien n'est
-  /// noté et le circuit s'arrête (E07-REQ-13.2). Renvoie vrai si la série est notée.
+  /// Change la charge et les reps des prochains tours de l'exercice [entryId] pendant son AMRAP (INV-3) : comme au
+  /// départ, dans cette Séance seulement.
+  Future<Result<void>> updateAmrapDraft(String entryId, {required double weightKg, required int reps}) =>
+      _guard(() async {
+        await _requireEntry(entryId);
+        await _writePlanned(entryId, weightKg: weightKg, reps: reps);
+      });
+
+  Future<void> _writePlanned(String entryId, {required double weightKg, required int reps}) =>
+      (_db.update(_db.sessionEntries)..where((s) => s.id.equals(entryId))).write(
+        SessionEntriesCompanion(plannedWeightKg: Value(weightKg), plannedReps: Value(reps)),
+      );
+
+  /// Note l'exercice [entryId], en cours dans l'AMRAP lancé ; le suivant s'enchaîne sans repos (E07-REQ-12.1). Dans
+  /// un circuit, un second appel pour le même exercice ne note rien : ce n'est plus lui l'exercice en cours ; seul dans
+  /// son AMRAP, c'est l'écran qui ignore le double tap. Après l'heure de fin, rien n'est noté et le circuit s'arrête
+  /// (E07-REQ-13.2). Renvoie vrai si la série est notée.
   Future<Result<bool>> noteAmrapSet(String entryId, {required double weightKg, required int reps}) => _guard(
     () => _db.transaction(() async {
       final active = await _requireActive();
@@ -1058,12 +1070,15 @@ class WorkoutRepository {
       }
       // AMRAP (E07-REQ-20) : un tour de plus que les tours faits, dans chaque élément du circuit resté en AMRAP. La
       // charge ne change pas.
-      final amrapTargets = <String, int>{};
+      final amrapTargets = <String, NextAmrap>{};
       for (final e in entries) {
         final roundsDone = amrapIn(entries, e)?.roundsDone ?? 0, itemId = e.templateItemId;
         if (roundsDone == 0) continue;
         final next = nextAmrapRounds(roundsDone);
-        amrapTargets[e.id] = next;
+        final item = itemId == null
+            ? null
+            : await (_db.select(_db.templateItems)..where((i) => i.id.equals(itemId))).getSingleOrNull();
+        amrapTargets[e.id] = (rounds: next, weightKg: item?.referenceWeightKg);
         if (itemId == null) continue;
         await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId) & i.format.equalsValue(e.format))).write(
           TemplateItemsCompanion(rounds: Value(next)),
@@ -1091,7 +1106,7 @@ class WorkoutRepository {
             if (e.sets.isNotEmpty && progresses(e)) e.id: ?writtenFor(e),
         },
         nextRoundReps: roundReps,
-        nextAmrapRounds: amrapTargets,
+        nextAmraps: amrapTargets,
       );
     }),
   );

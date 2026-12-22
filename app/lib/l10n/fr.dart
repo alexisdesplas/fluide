@@ -586,7 +586,8 @@ abstract final class Fr {
   static const removeAmrapRound = 'Retirer ce tour du circuit';
 
   /// Tours visés la prochaine fois sous un exercice d'AMRAP du bilan (E07-REQ-20).
-  static String nextAmrapRounds(int n) => 'Prochaine fois : ${_count(n, 'tour', 'tours')}, même charge';
+  static String nextAmrap(int rounds, String? load) =>
+      'Prochaine fois : ${_count(rounds, 'tour', 'tours')}${load == null ? '' : ' · $load'}';
 
   // ——— Séance : superset (E07-REQ-15, 16)
   static const triset = 'Triset';

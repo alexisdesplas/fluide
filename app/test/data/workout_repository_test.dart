@@ -1118,6 +1118,49 @@ void main() {
       expect(finished.nextLoads.keys.toSet().intersection(rounds.toSet()), isEmpty);
     });
 
+    test('E07-REQ-20.1, 21.1 the rounds of an AMRAP stay out of the group loads and move no load', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      // Développé à 100 × 10 en AMRAP : compté, il mettrait les pecs à 133 et ferait passer la montée du squat.
+      await db
+          .into(db.templateItems)
+          .insert(
+            TemplateItemsCompanion.insert(
+              id: 'r0',
+              templateId: upperId,
+              position: 4,
+              exerciseId: const Value(bench),
+              format: ExerciseFormat.amrap,
+              sets: const Value(3),
+              referenceWeightKg: const Value(100),
+            ),
+          );
+      Future<String> doRounds() async {
+        final id = (await active(repository)).entries.firstWhere((e) => e.isAmrap).id;
+        okValue(await repository.startAmrap(id));
+        for (var i = 0; i < 4; i++) {
+          expect(okValue(await repository.noteAmrapSet(id, weightKg: 100, reps: 10)), isTrue);
+        }
+        return id;
+      }
+
+      // Dans une séance passée de la fenêtre, puis dans la séance qui se termine.
+      okValue(await repository.launch(upperId));
+      await doRounds();
+      okValue(await repository.finish());
+      clock.advance(const Duration(days: 2));
+      okValue(await repository.launch(upperId));
+      final amrapEntry = await doRounds();
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      await noteAll(entries.firstWhere((e) => e.exerciseId == squat).id, 3, weight: 62.5, reps: 8);
+      final finished = okValue(await repository.finish());
+
+      expect(await squatItem(), (62.5, 8), reason: 'chest 80 from the sets alone, the increase is still held');
+      expect(finished.nextLoads.keys, isNot(contains(amrapEntry)));
+      expect(finished.nextAmraps, {amrapEntry: (rounds: 5, weightKg: 100.0)});
+      expect((await templateNext())['r0'], (100, null, null));
+    });
+
     test('an abandoned Séance does not count', () async {
       await setPhysique(PhysiqueTarget.gymnast);
       okValue(await repository.launch(upperId));
@@ -1785,7 +1828,8 @@ void main() {
       await doExercises(16, weight: 20);
       final finished = okValue(await repository.finish());
       expect(finished.entries.map((e) => e.sets.length), [5, 5, 5]);
-      expect(finished.nextAmrapRounds, {for (final e in w.entries.take(3)) e.id: 6});
+      // Fait à 20 kg : la prochaine fois reste à la charge de la séance type.
+      expect(finished.nextAmraps, {for (final e in w.entries.take(3)) e.id: (rounds: 6, weightKg: 16.0)});
       expect(finished.nextLoads, isEmpty);
       expect(finished.nextRoundReps, isEmpty);
       final items = [
@@ -1811,7 +1855,7 @@ void main() {
       okValue(await repository.noteSet(entryId: w.entries[3].id, weightKg: 0, reps: 8));
       final finished = okValue(await repository.finish());
       expect(finished.entries.map((e) => e.exerciseId), [pullUp]);
-      expect(finished.nextAmrapRounds, isEmpty);
+      expect(finished.nextAmraps, isEmpty);
       expect((await db.select(db.templateItems).get()).map((i) => i.rounds).nonNulls, [8], reason: 'the Tabata only');
     });
 

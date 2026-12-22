@@ -466,7 +466,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             entry: e,
             next: summary.nextLoads[e.id],
             nextRoundReps: summary.nextRoundReps[e.id],
-            nextAmrapRounds: summary.nextAmrapRounds[e.id],
+            nextAmrap: summary.nextAmraps[e.id],
           ),
         const SizedBox(height: 24),
         SizedBox(
@@ -482,7 +482,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 /// fois pour un exercice fait en séries (E03-REQ-15), et le rapport du physique visé qui a gardé la charge
 /// (E03-REQ-12.1).
 class SummaryEntry extends StatelessWidget {
-  const SummaryEntry({super.key, required this.entry, this.next, this.nextRoundReps, this.nextAmrapRounds});
+  const SummaryEntry({super.key, required this.entry, this.next, this.nextRoundReps, this.nextAmrap});
   final WorkoutEntry entry;
 
   /// null : circuit ou format chronométré, dont la charge ne progresse pas ici.
@@ -491,8 +491,8 @@ class SummaryEntry extends StatelessWidget {
   /// Reps par round de la prochaine fois d'un EMOM ou d'un Tabata (E07-REQ-19) ; null sinon.
   final int? nextRoundReps;
 
-  /// Tours visés la prochaine fois pour un exercice fait en AMRAP (E07-REQ-20) ; null sinon.
-  final int? nextAmrapRounds;
+  /// Tours visés et charge de la prochaine fois pour un exercice fait en AMRAP (E07-REQ-20) ; null sinon.
+  final NextAmrap? nextAmrap;
 
   @override
   Widget build(BuildContext context) {
@@ -521,11 +521,11 @@ class SummaryEntry extends StatelessWidget {
               ),
             ),
           if (next?.ratioGroup case final group?) Text(Fr.ratioKept(group), style: theme.textTheme.bodySmall),
-          if (nextAmrapRounds case final rounds?)
+          if (nextAmrap case (:final rounds, :final weightKg))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                Fr.nextAmrapRounds(rounds),
+                Fr.nextAmrap(rounds, weightKg == null ? null : formatLoad(weightKg, entry.equipment)),
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
               ),
             ),

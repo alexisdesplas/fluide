@@ -487,24 +487,57 @@ void main() {
       expectOnWorkoutRoute();
     });
 
-    testWidgets('E07-REQ-30.3 the second time, an EMOM shows its settings only', (tester) async {
-      await pumpApp(
-        tester,
-        template: formatsId,
-        formats: true,
-        before: (repository) async {
-          okValue(await repository.launch(formatsId));
-          final emom = (await active(repository)).entries.first;
-          okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
-          okValue(await repository.noteRounds(emom.id, upTo: 10, weightKg: 20, reps: 5));
-          okValue(await repository.finish());
-        },
-      );
-      expect(find.text(Fr.emomSettings(10, '1 min')), findsOneWidget);
-      expect(find.byKey(const ValueKey('format-explained')), findsNothing);
-      await tapAndSettle(tester, find.byTooltip(Fr.nextExercise));
-      expect(find.text(Fr.tabataMovesExplained(10, '30 s', '30 s')), findsOneWidget, reason: 'first Tabata');
-    });
+    for (final (format, index, settings, explained, reps) in [
+      (ExerciseFormat.emom, 0, Fr.emomSettings(10, '1 min'), Fr.emomExplained(5, '1 min'), 5),
+      (
+        ExerciseFormat.tabata,
+        1,
+        Fr.tabataSettings(10, '30 s', '30 s'),
+        Fr.tabataMovesExplained(10, '30 s', '30 s'),
+        12,
+      ),
+      (ExerciseFormat.amrap, 2, Fr.amrapSettings('10 min', 1), Fr.amrapExplained, 8),
+    ]) {
+      Future<void> openFormat(WidgetTester tester) async {
+        for (var i = 0; i < index; i++) {
+          await tapAndSettle(tester, find.byTooltip(Fr.nextExercise));
+        }
+        // Avec ou sans la phrase : la durée ou les intervalles, les reps et la charge restent à l'écran.
+        expect(find.text(settings), findsOneWidget);
+        expect(find.text(format == ExerciseFormat.amrap ? Fr.amrapReps : Fr.roundReps), findsOneWidget);
+        expect(find.text('$reps'), findsWidgets);
+        expect(find.text(Fr.load), findsOneWidget);
+      }
+
+      testWidgets('E07-REQ-30.2, 30.3 ${format.name}: the sentence at the first launch', (tester) async {
+        await pumpApp(tester, template: formatsId, formats: true);
+        await openFormat(tester);
+        expect(find.text(explained), findsOneWidget);
+      });
+
+      testWidgets('E07-REQ-30.3 ${format.name}: its settings only at the second launch', (tester) async {
+        await pumpApp(
+          tester,
+          template: formatsId,
+          formats: true,
+          before: (repository) async {
+            okValue(await repository.launch(formatsId));
+            final entry = (await active(repository)).entries[index];
+            if (format == ExerciseFormat.amrap) {
+              okValue(await repository.startAmrap(entry.id));
+              okValue(await repository.noteAmrapSet(entry.id, weightKg: 0, reps: reps));
+            } else {
+              okValue(await repository.startClock(entry.id, weightKg: 5, reps: reps));
+              // Sous la cible au premier round : les reps visées ne changent pas la fois suivante.
+              okValue(await repository.noteRounds(entry.id, upTo: 1, weightKg: 5, reps: reps - 1));
+            }
+            okValue(await repository.finish());
+          },
+        );
+        await openFormat(tester);
+        expect(find.byKey(const ValueKey('format-explained')), findsNothing);
+      });
+    }
 
     testWidgets('E07-REQ-06.1, 08.1, 10.1 EMOM: clock, rounds noted alone, Arrêter asks first, then Suivant', (
       tester,
@@ -684,7 +717,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(Fr.summaryTitle), findsOneWidget);
       expect(find.text('5 tours faits'), findsNWidgets(3));
-      expect(find.text('Prochaine fois : 6 tours, même charge'), findsNWidgets(3));
+      expect(find.text('Prochaine fois : 6 tours · 16 kg'), findsNWidgets(3));
     });
 
     testWidgets('E07-REQ-20.1, 30.3 the next time: 6 rounds aimed, no sentence', (tester) async {
