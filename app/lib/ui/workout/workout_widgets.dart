@@ -1,272 +1,692 @@
-// Pièces de l'écran de séance : photos du mouvement, réglage ±, puces de RPE, séries notées, feuille de confirmation.
+// Pièces communes aux écrans de la Séance : le cadre (Haut, contenu, actions en bas), le titre, la valeur en très
+// grand, les tuiles de réglage, le chrono, la bande du tour, les séries notées, les photos du mouvement.
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
 import '../../l10n/en.dart';
+import '../core/fluide_components.dart';
+import '../core/fluide_icon.dart';
+import '../core/fluide_theme.dart';
 import '../core/formatters.dart';
+import 'workout_progress.dart';
 import 'workout_view_model.dart';
 
-/// Photos du mouvement (départ, arrivée), lues dans les assets de l'app : rien ne passe par le réseau (INV-5).
-/// Sans photo, aucun cadre (E02-REQ-28).
-class ExercisePhotos extends StatelessWidget {
-  const ExercisePhotos({super.key, required this.assets});
-  final List<String> assets;
-
-  @override
-  Widget build(BuildContext context) {
-    if (assets.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        children: [
-          for (final (i, path) in assets.indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                // Les photos de free-exercise-db sont en 3/2 (480 × 320) : montrées entières, sans recadrage.
-                child: AspectRatio(
-                  aspectRatio: 3 / 2,
-                  child: Image(
-                    key: ValueKey('photo:$path'),
-                    // Asset exact : pas de variantes de résolution à chercher dans le manifeste.
-                    image: ExactAssetImage(path),
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Une valeur réglée par − et + (charge, reps), en cibles de 48 px.
-class ValueStepper extends StatelessWidget {
-  const ValueStepper({
+/// Le cadre de tous les écrans : un en-tête fixe, un contenu qui défile s'il le faut, des actions toujours visibles en
+/// bas, dans la zone sûre (E02-REQ-37).
+class WorkoutFrame extends StatelessWidget {
+  const WorkoutFrame({
     super.key,
-    required this.label,
-    required this.value,
-    required this.decreaseLabel,
-    required this.increaseLabel,
-    required this.onDecrease,
-    required this.onIncrease,
+    required this.vm,
+    required this.header,
+    required this.children,
+    required this.actions,
+    this.scrollId,
+    this.gap = 20,
   });
 
-  final String label;
-  final String value;
-  final String decreaseLabel;
-  final String increaseLabel;
-  final VoidCallback onDecrease;
-  final VoidCallback onIncrease;
+  final WorkoutViewModel vm;
+  final Widget header;
+  final List<Widget> children;
+  final Widget actions;
+
+  /// Le contenu revient en haut quand cette valeur change (autre exercice, autre étape).
+  final Object? scrollId;
+
+  /// Écart entre l'en-tête et le contenu.
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: header),
+          if (vm.message case final message?) MessageBanner(message: message, onClose: vm.clearMessage),
+          Expanded(
+            child: SingleChildScrollView(
+              key: ValueKey(scrollId),
+              padding: EdgeInsets.fromLTRB(20, gap, 20, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+            ),
+          ),
+        ],
+      ),
+    ),
+    bottomNavigationBar: SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 16),
+      child: Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: actions),
+    ),
+  );
+}
+
+/// Le Haut : où on en est, « Finish », et un segment par exercice (E02-REQ-39, 46).
+class WorkoutHeader extends StatelessWidget {
+  const WorkoutHeader({super.key, required this.vm, required this.onFinish, this.restedRound});
+  final WorkoutViewModel vm;
+  final VoidCallback onFinish;
+
+  /// Le tour de superset qui vient de finir, pendant son repos.
+  final int? restedRound;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isAllDone = vm.mode == WorkoutMode.allDone;
+    final progress = WorkoutProgress.of(vm.workout!, isAllDone ? null : vm.entry, restedRound: restedRound);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.labelLarge),
-        const SizedBox(height: 4),
         Row(
           children: [
-            IconButton.filledTonal(
-              tooltip: decreaseLabel,
-              iconSize: 28,
-              icon: const Icon(Icons.remove),
-              onPressed: onDecrease,
-            ),
             Expanded(
               child: Text(
-                value,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium,
-                semanticsLabel: '$label : $value',
+                progress.label,
+                key: const ValueKey('workout-progress'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-            IconButton.filledTonal(
-              tooltip: increaseLabel,
-              iconSize: 28,
-              icon: const Icon(Icons.add),
-              onPressed: onIncrease,
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              // Un libellé plus long rétrécit : la ligne d'avancement garde sa place.
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 2),
+              child: OutlineActionButton(
+                key: const ValueKey('finish'),
+                label: En.finish,
+                onPressed: vm.finish.running || vm.abandon.running ? null : onFinish,
+              ),
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        ProgressSegments(stages: progress.stages, semanticsLabel: En.progress(progress.done, progress.stages.length)),
       ],
     );
   }
 }
 
-/// RPE facultatif : un tap choisit, un second tap sur la même puce retire.
-class RpeChips extends StatelessWidget {
-  const RpeChips({super.key, required this.selected, required this.onToggle});
+/// Nom de l'exercice en 40, ou en 32 quand il dépasse deux lignes ([compact] : une ligne), avec une action à droite.
+class WorkoutTitle extends StatelessWidget {
+  const WorkoutTitle(
+    this.name, {
+    super.key,
+    this.overline,
+    this.subtitle,
+    this.subtitleGap = 8,
+    this.trailing,
+    this.compact = false,
+  });
+  final String name;
+  final String? overline;
+  final InlineSpan? subtitle;
+  final double subtitleGap;
+  final Widget? trailing;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (overline case final overline?) ...[NoteText(overline), const SizedBox(height: 4)],
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final fits = _fits(context, constraints.maxWidth, lines: compact ? 1 : 2);
+                      return DisplayTitle(name, size: fits ? 40 : 32);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            if (trailing case final trailing?) ...[const SizedBox(width: 8), trailing],
+          ],
+        ),
+        if (subtitle case final subtitle?) ...[
+          SizedBox(height: subtitleGap),
+          Text.rich(subtitle, style: theme.textTheme.bodySmall),
+        ],
+      ],
+    );
+  }
+
+  bool _fits(BuildContext context, double width, {required int lines}) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: name.toUpperCase(),
+        style: DefaultTextStyle.of(context).style.merge(displayStyle(40, height: 1)),
+      ),
+      maxLines: lines,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: DisplayTitle.maxTextScale),
+    )..layout(maxWidth: width);
+    final fits = !painter.didExceedMaxLines;
+    painter.dispose();
+    return fits;
+  }
+}
+
+/// « Barbell · hamstrings · rest 2:00 », le repos en jaune.
+InlineSpan subtitleSpan(BuildContext context, List<String> parts, {String? rest}) => TextSpan(
+  children: [
+    TextSpan(text: [...parts, if (rest != null) ''].join(' · ')),
+    if (rest != null)
+      TextSpan(
+        text: rest,
+        style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
+      ),
+  ],
+);
+
+/// Matériel et muscle d'un exercice.
+List<String> entryDetails(WorkoutEntry entry) => [
+  En.equipmentName(entry.equipment),
+  if (entry.muscle case final muscle?) En.musclePhrase(muscle),
+];
+
+/// L'étoile à côté du nom (E02-REQ-45.1) ; rien pour un circuit, qui n'est pas un exercice du catalogue.
+Widget? favoriteButton(BuildContext context, WorkoutViewModel vm) {
+  final entry = vm.entry;
+  if (entry?.exerciseId == null) return null;
+  return FavoriteButton(vm: vm, isFavorite: entry!.isFavorite);
+}
+
+class FavoriteButton extends StatelessWidget {
+  const FavoriteButton({super.key, required this.vm, required this.isFavorite});
+  final WorkoutViewModel vm;
+  final bool isFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      key: const ValueKey('favorite'),
+      tooltip: isFavorite ? En.removeFavorite : En.addFavorite,
+      isSelected: isFavorite,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(44),
+        minimumSize: const Size.square(44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+      ),
+      icon: FluideIcon(
+        FluideIcons.star,
+        color: isFavorite ? scheme.primary : scheme.onSurfaceVariant,
+        filled: isFavorite,
+      ),
+      onPressed: vm.toggleFavorite.running
+          ? null
+          : () async {
+              final messenger = ScaffoldMessenger.of(context);
+              await vm.toggleFavorite.execute();
+              showConfirmation(messenger, vm);
+            },
+    );
+  }
+}
+
+/// Dit une fois ce qu'un remplacement ou un favori vient de faire.
+void showConfirmation(ScaffoldMessengerState messenger, WorkoutViewModel vm) {
+  final text = vm.confirmation;
+  if (text == null || !messenger.mounted) return;
+  vm.clearConfirmation();
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+// ——— Photos du mouvement (E02-REQ-41)
+
+/// L'exercice a des photos, ou une liste de mouvements, à montrer.
+bool hasMovement(WorkoutEntry entry) => entry.photoAssets.isNotEmpty || entry.moves.isNotEmpty;
+
+/// « Movement », ou « Movements » pour un circuit ; null sans rien à montrer (E02-REQ-28).
+Widget? movementButton(BuildContext context, WorkoutEntry entry) => hasMovement(entry)
+    ? SecondaryButton(
+        key: const ValueKey('movement'),
+        label: entry.moves.isEmpty ? En.movement : En.movements,
+        icon: FluideIcons.play,
+        tooltip: entry.moves.isEmpty ? En.showMovement : En.showMovements,
+        onPressed: () => showMovementSheet(context, entry),
+      )
+    : null;
+
+/// Le même accès, en bouton carré à côté du mouvement en cours d'un chrono.
+Widget? movementIconButton(BuildContext context, WorkoutEntry entry) => hasMovement(entry)
+    ? RoundButton(
+        key: const ValueKey('movement'),
+        icon: FluideIcons.play,
+        tooltip: entry.moves.isEmpty ? En.showMovement : En.showMovements,
+        size: roundButtonSmall,
+        radius: 12,
+        onPressed: () => showMovementSheet(context, entry),
+      )
+    : null;
+
+Future<void> showMovementSheet(BuildContext context, WorkoutEntry entry) => showFluideSheet<void>(
+  context,
+  builder: (context) {
+    final assets = entry.photoAssets;
+    return FluideSheet(
+      title: entry.name,
+      children: [
+        for (final (i, path) in assets.indexed) ...[
+          if (i > 0) const SizedBox(height: 16),
+          if (assets.length == 2) ...[
+            NoteText(i == 0 ? En.startPosition : En.finishPosition),
+            const SizedBox(height: 8),
+          ],
+          _MovementPhoto(path),
+        ],
+        for (final (i, move) in entry.moves.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 && assets.isEmpty ? 0 : 8),
+            child: Row(
+              children: [
+                StepBadge(stage: StepStage.upcoming, number: i + 1),
+                const SizedBox(width: 12),
+                Expanded(child: Text(move, style: Theme.of(context).textTheme.titleMedium)),
+              ],
+            ),
+          ),
+      ],
+    );
+  },
+);
+
+/// Une photo du mouvement, lue dans les assets de l'app : rien ne passe par le réseau (INV-5). Les photos de
+/// free-exercise-db sont en 3/2 : montrées entières, sans recadrage.
+class _MovementPhoto extends StatelessWidget {
+  const _MovementPhoto(this.path);
+  final String path;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(16),
+    child: AspectRatio(
+      aspectRatio: 3 / 2,
+      child: Image(
+        key: ValueKey('photo:$path'),
+        // Asset exact : pas de variantes de résolution à chercher dans le manifeste.
+        image: ExactAssetImage(path),
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+      ),
+    ),
+  );
+}
+
+// ——— La valeur en très grand (E02-REQ-36)
+
+/// Étiquette centrée au-dessus d'une valeur ou d'un chrono ; [ready] la fait précéder de « Your turn » en vert quand le
+/// repos vient de finir (E02-REQ-43.2).
+class ValueLabel extends StatelessWidget {
+  const ValueLabel(this.text, {super.key, this.color, this.ready = false});
+  final String text;
+  final Color? color;
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ready) return DisplayText(text, size: 20, lineHeight: 24, color: color, align: TextAlign.center);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: En.restOver.toUpperCase(),
+            style: TextStyle(color: FluideAccents.of(context).done),
+          ),
+          TextSpan(text: ' · ${text.toUpperCase()}'),
+        ],
+      ),
+      key: const ValueKey('rest-over'),
+      semanticsLabel: '${En.restOver} · $text',
+      textAlign: TextAlign.center,
+      style: displayStyle(20, height: 1.2, color: color ?? Theme.of(context).colorScheme.onSurface),
+    );
+  }
+}
+
+/// La valeur principale d'une série entre − et + : la charge, ou les reps au poids du corps (E02-REQ-36.2).
+class MainValue extends StatelessWidget {
+  const MainValue({
+    super.key,
+    required this.vm,
+    required this.entry,
+    required this.draft,
+    required this.label,
+    this.pulleyRatio,
+    this.size = 136,
+  });
+
+  final WorkoutViewModel vm;
+  final WorkoutEntry entry;
+  final SetDraft draft;
+  final Widget label;
+  final double? pulleyRatio;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final isReps = entry.equipment.isBodyweight;
+    final value = isReps ? '${draft.reps}' : formatLoadValue(draft.weightKg, entry.equipment);
+    final unit = isReps ? En.repsUnit(draft.reps) : formatLoadUnit(entry.equipment, pulleyRatio);
+    return Column(
+      children: [
+        label,
+        Row(
+          children: [
+            RoundButton(
+              icon: FluideIcons.minus,
+              tooltip: isReps ? En.fewerReps : En.lighter,
+              onPressed: isReps ? vm.fewerReps : vm.lighter,
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: _LargeValue(
+                  value,
+                  key: const ValueKey('main-value'),
+                  size: size,
+                  lineHeight: size - 16,
+                  color: Theme.of(context).colorScheme.primary,
+                  semanticsLabel: '${isReps ? En.repsLabel : En.load}: $value $unit',
+                ),
+              ),
+            ),
+            RoundButton(
+              icon: FluideIcons.plus,
+              tooltip: isReps ? En.moreReps : En.heavier,
+              onPressed: isReps ? vm.moreReps : vm.heavier,
+            ),
+          ],
+        ),
+        ExcludeSemantics(child: DisplayText(unit, size: 20, lineHeight: 24, align: TextAlign.center)),
+      ],
+    );
+  }
+}
+
+/// Une valeur sur une ligne, qui rétrécit si la place manque ; sa hauteur ne change pas avec sa largeur.
+class _LargeValue extends StatelessWidget {
+  const _LargeValue(
+    this.text, {
+    super.key,
+    required this.size,
+    required this.lineHeight,
+    required this.color,
+    this.semanticsLabel,
+    this.textKey,
+  });
+
+  final String text;
+  final double size, lineHeight;
+  final Color color;
+  final String? semanticsLabel;
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: lineHeight),
+    // Déjà lisible de loin : la taille de texte du téléphone ne l'agrandit pas, la place va au reste.
+    child: MediaQuery.withNoTextScaling(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: DisplayText(
+          text,
+          key: textKey,
+          size: size,
+          lineHeight: lineHeight,
+          color: color,
+          maxLines: 1,
+          semanticsLabel: semanticsLabel,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Résultat en très grand, sans réglage : « 8 / 8 », « 6 rounds », « All done ».
+class ResultValue extends StatelessWidget {
+  const ResultValue(this.text, {super.key, this.textKey});
+  final String text;
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    // L'italique dépasse un peu de sa boîte à droite.
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    child: _LargeValue(text, textKey: textKey, size: 112, lineHeight: 96, color: FluideAccents.of(context).done),
+  );
+}
+
+/// La tuile sous la valeur principale : les reps, ou le lest au poids du corps.
+class SecondValueTile extends StatelessWidget {
+  const SecondValueTile({
+    super.key,
+    required this.vm,
+    required this.entry,
+    required this.draft,
+    required this.repsLabel,
+  });
+  final WorkoutViewModel vm;
+  final WorkoutEntry entry;
+  final SetDraft draft;
+  final String repsLabel;
+
+  @override
+  Widget build(BuildContext context) => entry.equipment.isBodyweight
+      ? StepperTile(
+          key: const ValueKey('second-value'),
+          label: En.addedWeight,
+          caption: En.addedWeightHint,
+          value: formatLoadValue(draft.weightKg, entry.equipment),
+          decreaseLabel: En.lighter,
+          increaseLabel: En.heavier,
+          onDecrease: vm.lighter,
+          onIncrease: vm.heavier,
+        )
+      : StepperTile(
+          key: const ValueKey('second-value'),
+          label: repsLabel,
+          value: '${draft.reps}',
+          decreaseLabel: En.fewerReps,
+          increaseLabel: En.moreReps,
+          onDecrease: vm.fewerReps,
+          onIncrease: vm.moreReps,
+        );
+}
+
+/// Effort facultatif, de 7 à 10 (E02-REQ-42) : un tap choisit, un second tap sur la même puce retire.
+class EffortTile extends StatelessWidget {
+  const EffortTile({super.key, required this.selected, required this.onToggle});
   final double? selected;
   final ValueChanged<int> onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(En.rpeLabel, style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 4),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final rpe in rpeChoices)
-              ChoiceChip(label: Text(En.rpeChip(rpe)), selected: selected == rpe, onSelected: (_) => onToggle(rpe)),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Les séries notées d'un exercice (les rounds d'un EMOM ou d'un Tabata) ; une ligne se touche pour la corriger ou
-/// la retirer (E02-REQ-08, E07-REQ-09).
-class DoneSets extends StatelessWidget {
-  const DoneSets({super.key, required this.entry, required this.onTap, this.showName = false});
-  final WorkoutEntry entry;
-  final ValueChanged<String> onTap;
-  final bool showName;
-
-  String get _title => showName ? entry.name : (entry.isInterval ? En.roundsTitle : En.doneSetsTitle);
-  String get _hint => entry.isInterval ? En.roundsFixLater : En.tapToCorrect;
-
-  @override
-  Widget build(BuildContext context) {
-    if (entry.sets.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_title, style: theme.textTheme.titleSmall),
-          if (!showName) Text(_hint, style: theme.textTheme.bodySmall),
-          for (final (i, s) in entry.sets.indexed)
-            ListTile(
-              key: ValueKey('set:${s.id}'),
-              contentPadding: EdgeInsets.zero,
-              minTileHeight: 48,
-              leading: Text('${i + 1}', style: theme.textTheme.titleMedium),
-              title: Text(formatNotedSet(s, entry.equipment)),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: () => onTap(s.id),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Bande du tour d'un superset (E07-REQ-16.1) ou d'un AMRAP : une case par exercice, dans l'ordre. Un exercice fait se
-/// touche pour corriger sa dernière série, un exercice à venir pour y aller.
-class RoundBand extends StatelessWidget {
-  const RoundBand({super.key, required this.title, required this.tiles, required this.onCorrect, this.onOpen});
-
-  final String title;
-  final List<RoundTile> tiles;
-
-  /// Reçoit l'id de la série à corriger.
-  final ValueChanged<String> onCorrect;
-
-  /// Reçoit l'id de l'exercice ; null : l'ordre est fixé (AMRAP lancé), un exercice à venir ne s'ouvre pas.
-  final ValueChanged<String>? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+    return FluideTile(
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: Theme.of(context).textTheme.labelLarge),
-          for (final tile in tiles) Padding(padding: const EdgeInsets.only(top: 8), child: _tile(context, tile)),
+          // Aligné sur « Reps », à 16 du bord ; les puces restent à 12.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '${En.rpeLabel}  '),
+                  TextSpan(
+                    text: selected == null ? En.optional : En.effortLeft(selected!),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+              key: const ValueKey('effort-hint'),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final (i, rpe) in rpeChoices.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _chip(context, rpe)),
+              ],
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _tile(BuildContext context, RoundTile tile) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final entry = tile.entry;
-    final isNow = tile.state == RoundTileState.now;
-    final load = En.setLine(formatLoadWithPulley(tile.weightKg, entry.equipment, entry.pulleyRatio), tile.reps, null);
-    final (icon, value) = switch (tile.state) {
-      RoundTileState.done => (Icons.check_circle, '${En.roundDone} · $load'),
-      RoundTileState.now => (Icons.play_circle_outline, '${En.restOver} · $load'),
-      RoundTileState.upcoming => (Icons.radio_button_unchecked, '${En.roundUpcoming} · $load'),
-      RoundTileState.finished => (Icons.check_circle, '${En.roundFinished} · ${En.summarySets(entry.sets.length)}'),
-    };
-    final color = isNow ? scheme.onPrimaryContainer : scheme.onSurface;
-    final onTap = switch (tile.state) {
-      RoundTileState.now => null,
-      RoundTileState.done || RoundTileState.finished => () => onCorrect(entry.lastSet!.id),
-      RoundTileState.upcoming => onOpen == null ? null : () => onOpen!(entry.id),
-    };
-    // Une case, un élément pour le lecteur d'écran : l'exercice, son état et sa charge, puis ce que fait un tap.
+  Widget _chip(BuildContext context, int rpe) {
+    final scheme = Theme.of(context).colorScheme;
+    final isSelected = selected == rpe;
     return Semantics(
-      key: ValueKey('round:${tile.state.name}:${entry.id}'),
       container: true,
-      button: onTap != null,
-      child: Material(
-        color: isNow ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                Icon(icon, color: color),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(entry.name, style: theme.textTheme.bodyMedium?.copyWith(color: color)),
-                      Text(value, style: theme.textTheme.titleSmall?.copyWith(color: color)),
-                    ],
-                  ),
-                ),
-                if (tile.state == RoundTileState.done || tile.state == RoundTileState.finished)
-                  Icon(Icons.edit_outlined, color: color, semanticLabel: En.roundTileCorrect(entry.name)),
-              ],
-            ),
-          ),
-        ),
+      button: true,
+      selected: isSelected,
+      label: En.rpeChip(rpe),
+      excludeSemantics: true,
+      onTap: () => onToggle(rpe),
+      child: ValueChip(
+        key: ValueKey('rpe:$rpe'),
+        text: '$rpe',
+        color: isSelected ? FluideAccents.of(context).effort : scheme.surfaceContainerHighest,
+        textColor: isSelected ? scheme.surface : scheme.onSurfaceVariant,
+        onTap: () => onToggle(rpe),
       ),
     );
   }
 }
 
-/// Ce qui suit la série à faire d'un superset (E07-REQ-16.2).
-class SupersetNextLine extends StatelessWidget {
-  const SupersetNextLine({super.key, required this.superset});
-  final Superset superset;
+/// Puce de 44 : un effort, un round, une série.
+class ValueChip extends StatelessWidget {
+  const ValueChip({
+    super.key,
+    required this.text,
+    required this.color,
+    required this.textColor,
+    this.hasCheck = false,
+    this.outline,
+    this.onTap,
+  });
+
+  final String text;
+  final Color color;
+  final Color textColor;
+  final bool hasCheck;
+  final Color? outline;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Text(
-    switch (superset.next) {
-      ChainNext(:final entry) => En.chainWith(entry.name),
-      RoundNext(:final restSeconds, :final round) => En.restThenRound(formatClock(restSeconds), round),
-      ExerciseNext(:final restSeconds, :final entry) =>
-        '${superset.isLastRound ? '${En.lastRound} ' : ''}${En.restThenExercise(formatClock(restSeconds), entry.name)}',
-      NothingNext() => En.lastSetOfWorkout,
-    },
-    key: const ValueKey('superset-next'),
-    style: Theme.of(context).textTheme.bodyMedium,
+  Widget build(BuildContext context) => Material(
+    color: color,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: outline == null ? BorderSide.none : BorderSide(color: outline!, width: 2),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasCheck) ...[FluideIcon(FluideIcons.check, color: textColor), const SizedBox(width: 4)],
+              DisplayText(text, size: 20, color: textColor, maxLines: 1),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }
 
-/// Chrono en grand, sur une ligne : il rétrécit si la place manque (petit écran, grande taille de texte).
+/// Puces en grille, [columns] par ligne, de largeur égale.
+class ChipGrid extends StatelessWidget {
+  const ChipGrid({super.key, required this.columns, required this.chips});
+  final int columns;
+  final List<Widget> chips;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var start = 0; start < chips.length; start += columns) ...[
+        if (start > 0) const SizedBox(height: 8),
+        Row(
+          children: [
+            for (var i = start; i < start + columns; i++) ...[
+              if (i > start) const SizedBox(width: 8),
+              Expanded(child: i < chips.length ? chips[i] : const SizedBox.shrink()),
+            ],
+          ],
+        ),
+      ],
+    ],
+  );
+}
+
+/// Une phrase centrée avec son icône : ce qui s'enchaîne, la série d'avant.
+class IconLine extends StatelessWidget {
+  const IconLine({super.key, required this.icon, required this.color, required this.text, this.textKey, this.trailing});
+  final FluideIcons icon;
+  final Color color;
+  final String text;
+  final Key? textKey;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      FluideIcon(icon, color: color),
+      const SizedBox(width: 8),
+      Flexible(child: NoteText(text, key: textKey)),
+      if (trailing case final trailing?) ...[const SizedBox(width: 8), trailing],
+    ],
+  );
+}
+
+/// La même phrase dans une carte, sous un chrono : « Next: Bicycle crunch ».
+class NextCard extends StatelessWidget {
+  const NextCard({super.key, required this.text, this.textKey});
+  final String text;
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) => FluideTile(
+    radius: 12,
+    child: Row(
+      children: [
+        FluideIcon(FluideIcons.link, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: 8),
+        Expanded(child: NoteText(text, key: textKey)),
+      ],
+    ),
+  );
+}
+
+/// Chrono en très grand, sur une ligne : il rétrécit si la place manque (petit écran, grande taille de texte).
 class BigClock extends StatelessWidget {
   const BigClock(this.text, {super.key, required this.textKey, required this.color});
   final String text;
@@ -274,37 +694,281 @@ class BigClock extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: Text(
-      text,
-      key: textKey,
-      maxLines: 1,
-      style: Theme.of(context).textTheme.displayLarge?.copyWith(color: color),
-    ),
+  Widget build(BuildContext context) => _LargeValue(text, textKey: textKey, size: 168, lineHeight: 140, color: color);
+}
+
+/// Le chrono et sa règle graduée : étiquette, temps restant, part qui reste.
+class ClockBlock extends StatelessWidget {
+  const ClockBlock({
+    super.key,
+    required this.label,
+    this.labelKey,
+    required this.clockKey,
+    required this.remainingSeconds,
+    required this.totalSeconds,
+    required this.color,
+  });
+
+  final String label;
+  final Key? labelKey;
+  final Key clockKey;
+  final int remainingSeconds, totalSeconds;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ValueLabel(label, key: labelKey, color: color),
+      BigClock(formatClock(remainingSeconds), textKey: clockKey, color: color),
+      const SizedBox(height: 12),
+      GraduatedRuler(
+        totalSeconds: totalSeconds,
+        remainingSeconds: remainingSeconds,
+        color: color,
+        formatLabel: formatClock,
+      ),
+    ],
   );
 }
 
-/// Repos écoulé : « À toi » en tête de la série à faire.
-class RestOverBanner extends StatelessWidget {
-  const RestOverBanner({super.key});
+/// Les actions du bas entre ‹ et › (E02-REQ-37) ; sans › après un chrono, où l'action principale mène à la suite.
+class ArrowActions extends StatelessWidget {
+  const ArrowActions({super.key, required this.vm, required this.child, this.hasNextArrow = true});
+  final WorkoutViewModel vm;
+  final Widget child;
+  final bool hasNextArrow;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      RoundButton(
+        icon: FluideIcons.caretLeft,
+        iconSize: 24,
+        size: roundButtonLarge,
+        tooltip: En.previousExercise,
+        onPressed: vm.hasPrevious ? () => vm.goToEntry.execute(-1) : null,
+      ),
+      const SizedBox(width: 8),
+      Expanded(child: child),
+      if (hasNextArrow) ...[
+        const SizedBox(width: 8),
+        RoundButton(
+          icon: FluideIcons.caretRight,
+          iconSize: 24,
+          size: roundButtonLarge,
+          tooltip: En.nextExercise,
+          onPressed: vm.hasNext ? () => vm.goToEntry.execute(1) : null,
+        ),
+      ],
+    ],
+  );
+}
+
+// ——— Séries notées
+
+/// Une série : sa pastille, sa charge et ses reps, un détail, et le crayon si elle se touche.
+class SetRow extends StatelessWidget {
+  const SetRow({
+    super.key,
+    required this.stage,
+    this.number,
+    required this.text,
+    this.detail,
+    this.trailing,
+    this.onTap,
+    this.isHighlighted = false,
+    this.hasPencil = true,
+    this.minHeight = 44,
+  });
+
+  final StepStage stage;
+  final int? number;
+  final String text;
+  final String? detail;
+
+  /// Détail calé à droite, jamais coupé : c'est [text] qui l'est.
+  final String? trailing;
+  final VoidCallback? onTap;
+  final bool isHighlighted;
+
+  /// Le tap corrige ou règle ; sans crayon, il choisit la rangée.
+  final bool hasPencil;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onPrimaryContainer;
-    return Material(
-      key: const ValueKey('rest-over'),
-      color: theme.colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    final theme = Theme.of(context), scheme = theme.colorScheme, isLarge = usesLargeText(context);
+    final detailStyle = theme.textTheme.bodySmall?.copyWith(color: isHighlighted ? scheme.onSurfaceVariant : null);
+    // Texte agrandi : tout se suit et passe à la ligne.
+    final details = [detail, if (isLarge) trailing].nonNulls.where((d) => d.isNotEmpty).join(' · ');
+    return FluideTile(
+      color: isHighlighted ? scheme.surfaceContainerHighest : Colors.transparent,
+      padding: const EdgeInsets.only(left: 8, right: 12),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
         child: Row(
           children: [
-            Icon(Icons.timer_off_outlined, color: color),
-            const SizedBox(width: 8),
-            Text(En.restOver, style: theme.textTheme.titleMedium?.copyWith(color: color)),
+            StepBadge(stage: stage, number: number),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: text),
+                    if (details.isNotEmpty) TextSpan(text: '  $details', style: detailStyle),
+                  ],
+                ),
+                maxLines: isLarge ? 4 : 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            if (trailing case final trailing? when !isLarge) ...[
+              const SizedBox(width: 12),
+              Text(trailing, style: detailStyle),
+            ],
+            if (onTap != null && hasPencil) ...[
+              const SizedBox(width: 8),
+              FluideIcon(FluideIcons.pencil, color: isHighlighted ? scheme.onSurface : scheme.onSurfaceVariant),
+            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Ouvre la correction d'une série notée de [entry] : tout de suite s'il n'y en a qu'une, sinon après l'avoir choisie
+/// dans la liste (E02-REQ-08, E07-REQ-09).
+Future<void> pickNotedSet(BuildContext context, WorkoutViewModel vm, WorkoutEntry entry) async {
+  if (entry.sets.length == 1) return vm.startCorrection(entry.sets.single.id);
+  final id = await showFluideSheet<String>(
+    context,
+    builder: (context) => FluideSheet(
+      title: entry.isTimed ? En.roundsTitle : En.doneSetsTitle,
+      children: [
+        NoteText(entry.isTimed ? En.roundsFixLater : En.tapToCorrect),
+        const SizedBox(height: 8),
+        for (final s in entry.sets) notedSetRow(entry, s, onTap: () => Navigator.of(context).pop(s.id)),
+      ],
+    ),
+  );
+  if (id != null) vm.startCorrection(id);
+}
+
+/// La rangée d'une série notée ; [name] : l'exercice, quand la liste en mêle plusieurs.
+SetRow notedSetRow(WorkoutEntry entry, NotedSet set, {required VoidCallback onTap, String? name}) => SetRow(
+  key: ValueKey('set:${set.id}'),
+  stage: StepStage.done,
+  text: formatSet(set.weightKg, set.reps, entry.equipment, set.pulleyRatio),
+  detail: [?name, if (set.rpe case final rpe?) En.rpeOf(rpe)].join(' · '),
+  onTap: onTap,
+);
+
+// ——— Bande du tour (E07-REQ-16.1)
+
+/// Une case par exercice d'un superset ou d'un AMRAP, dans l'ordre : fait, à toi, à venir. Un exercice fait se touche
+/// pour corriger sa série, un exercice à venir pour y aller.
+class RoundBand extends StatelessWidget {
+  const RoundBand({super.key, required this.tiles, required this.onCorrect, this.onNow, this.onOpen});
+
+  final List<RoundTile> tiles;
+
+  /// Corriger les séries d'un exercice fait.
+  final ValueChanged<WorkoutEntry> onCorrect;
+
+  /// Tap sur l'exercice en cours ; null : rien à y faire.
+  final VoidCallback? onNow;
+
+  /// Reçoit l'id de l'exercice à venir ; null : l'ordre est fixé (AMRAP lancé), il ne s'ouvre pas.
+  final ValueChanged<String>? onOpen;
+
+  /// Au-delà, les cases sont trop étroites : elles passent à la ligne.
+  static const _perRow = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    // Texte agrandi : une case par ligne.
+    final perRow = usesLargeText(context) ? 1 : (tiles.length == 4 ? 2 : _perRow);
+    final isVertical = tiles.length > 2 && perRow > 2;
+    return FluideTile(
+      radius: 20,
+      padding: const EdgeInsets.all(4),
+      child: Column(
+        children: [
+          for (var start = 0; start < tiles.length; start += perRow)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = start; i < start + perRow && (i < tiles.length || start > 0); i++)
+                    Expanded(
+                      child: i < tiles.length ? _tile(context, tiles[i], i + 1, isVertical) : const SizedBox.shrink(),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, RoundTile tile, int number, bool isVertical) {
+    final theme = Theme.of(context), entry = tile.entry;
+    // Case étroite : la charge sans le rapport de la poulie, lu sous la valeur en grand.
+    final set = formatSet(tile.weightKg, tile.reps, entry.equipment, null);
+    final (stage, text, state) = switch (tile.state) {
+      RoundTileState.done => (StepStage.done, set, En.roundDone),
+      RoundTileState.now => (StepStage.current, En.restOver, set),
+      RoundTileState.upcoming => (StepStage.upcoming, set, En.roundUpcoming),
+      RoundTileState.finished => (StepStage.done, En.roundFinished, En.summarySets(entry.sets.length)),
+    };
+    final onTap = switch (tile.state) {
+      RoundTileState.now => onNow,
+      RoundTileState.done || RoundTileState.finished => () => onCorrect(entry),
+      RoundTileState.upcoming => onOpen == null ? null : () => onOpen!(entry.id),
+    };
+    final badge = StepBadge(stage: stage, number: number);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // La charge rétrécit plutôt que d'être coupée.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(text, maxLines: 1, style: theme.textTheme.titleMedium),
+        ),
+        Text(
+          entry.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+    // Une case, un élément pour le lecteur d'écran : l'exercice, son état et sa charge.
+    return Semantics(
+      key: ValueKey('round:${tile.state.name}:${entry.id}'),
+      container: true,
+      button: onTap != null,
+      label: '${entry.name}, $text, $state',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: FluideTile(
+        color: tile.state == RoundTileState.now ? theme.colorScheme.surfaceContainerHighest : Colors.transparent,
+        padding: const EdgeInsets.all(8),
+        onTap: onTap,
+        child: isVertical
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [badge, const SizedBox(height: 4), words])
+            : Row(
+                children: [
+                  badge,
+                  const SizedBox(width: 8),
+                  Expanded(child: words),
+                ],
+              ),
       ),
     );
   }
@@ -318,70 +982,161 @@ class MessageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(message, style: TextStyle(color: scheme.onErrorContainer)),
-            ),
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              icon: Icon(Icons.close, color: scheme.onErrorContainer),
-              onPressed: onClose,
-            ),
-          ],
+    final accents = FluideAccents.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Semantics(
+        liveRegion: true,
+        child: FluideTile(
+          color: accents.dangerSoft,
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: accents.danger)),
+              ),
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                icon: FluideIcon(FluideIcons.close, color: accents.danger),
+                onPressed: onClose,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Feuille de confirmation (Terminer, Abandonner) : true si l'utilisateur confirme.
-Future<bool> showConfirmSheet(
+// ——— Formats chronométrés
+
+/// « Skip » : passe le format sans le faire.
+class SkipButton extends StatelessWidget {
+  const SkipButton({super.key, required this.vm});
+  final WorkoutViewModel vm;
+
+  @override
+  Widget build(BuildContext context) => SecondaryButton(
+    key: const ValueKey('skip-format'),
+    label: En.skipFormat,
+    icon: FluideIcons.skip,
+    onPressed: vm.passTimed.execute,
+  );
+}
+
+/// Un réglage ou un résultat court : sa valeur, puis ce qu'elle mesure.
+class FactTile extends StatelessWidget {
+  const FactTile({super.key, required this.value, required this.caption, this.size = 24, this.color});
+  final String value;
+  final String caption;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => FluideTile(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: DisplayText(value, size: size, color: color, maxLines: 1),
+        ),
+        FittedBox(fit: BoxFit.scaleDown, child: NoteText(caption)),
+      ],
+    ),
+  );
+}
+
+/// Un autre chrono tourne : il faut l'arrêter avant d'en lancer un.
+class OtherClockNote extends StatelessWidget {
+  const OtherClockNote(this.other, {super.key});
+  final WorkoutEntry other;
+
+  @override
+  Widget build(BuildContext context) =>
+      NoteText(En.clockRunningElsewhere(other.isAmrap ? En.formatName(other.format) : other.name));
+}
+
+/// Après un chrono : ‹, puis la suite.
+class ContinueActions extends StatelessWidget {
+  const ContinueActions({super.key, required this.vm});
+  final WorkoutViewModel vm;
+
+  @override
+  Widget build(BuildContext context) => ArrowActions(
+    vm: vm,
+    hasNextArrow: false,
+    child: PrimaryButton(
+      key: const ValueKey('interval-next'),
+      label: vm.hasNext ? En.nextExercise : En.continueClock,
+      onPressed: vm.passTimed.execute,
+    ),
+  );
+}
+
+/// Une série ou un round noté, en puce verte ; un tap la corrige. [showsLoad] : « 80 × 10 » au lieu des reps seules.
+class NotedSetChip extends StatelessWidget {
+  const NotedSetChip({
+    super.key,
+    required this.vm,
+    required this.entry,
+    required this.set,
+    required this.number,
+    this.hasCheck = false,
+    this.showsLoad = false,
+  });
+
+  final WorkoutViewModel vm;
+  final WorkoutEntry entry;
+  final NotedSet set;
+  final int number;
+  final bool hasCheck, showsLoad;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = FluideAccents.of(context);
+    final full = formatSet(set.weightKg, set.reps, entry.equipment, set.pulleyRatio);
+    final hasLoad = showsLoad && (set.weightKg > 0 || !entry.equipment.isBodyweight);
+    void correct() => vm.startCorrection(set.id);
+    return Semantics(
+      container: true,
+      button: true,
+      label: entry.isTimed ? En.roundChip(number, full, En.roundDone) : En.previousSet(number, full),
+      hint: En.tapToCorrect,
+      excludeSemantics: true,
+      onTap: correct,
+      child: ValueChip(
+        key: ValueKey('set:${set.id}'),
+        text: hasLoad ? '${formatLoadValue(set.weightKg, entry.equipment)} × ${set.reps}' : '${set.reps}',
+        color: accents.doneSoft,
+        textColor: accents.done,
+        hasCheck: hasCheck,
+        onTap: correct,
+      ),
+    );
+  }
+}
+
+/// Arrêter un chrono, après confirmation (4.5).
+Future<bool> showStopSheet(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
-  required String cancelLabel,
-  bool destructive = false,
-}) async {
-  final confirmed = await showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    builder: (context) {
-      final theme = Theme.of(context);
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title, style: theme.textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text(message, style: theme.textTheme.bodyLarge),
-              const SizedBox(height: 24),
-              FilledButton(
-                style: destructive
-                    ? FilledButton.styleFrom(
-                        backgroundColor: theme.colorScheme.error,
-                        foregroundColor: theme.colorScheme.onError,
-                      )
-                    : null,
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(confirmLabel),
-              ),
-              const SizedBox(height: 8),
-              TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(cancelLabel)),
-            ],
+}) async =>
+    await showFluideSheet<bool>(
+      context,
+      builder: (context) => FluideSheet(
+        title: title,
+        actions: [
+          PrimaryButton(
+            key: const ValueKey('confirm-stop'),
+            label: confirmLabel,
+            onPressed: () => Navigator.of(context).pop(true),
           ),
-        ),
-      );
-    },
-  );
-  return confirmed ?? false;
-}
+          FlatActionButton(label: En.continueClock, onPressed: () => Navigator.of(context).pop(false)),
+        ],
+        children: [NoteText(message)],
+      ),
+    ) ??
+    false;

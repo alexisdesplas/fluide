@@ -1,9 +1,10 @@
 // Thème de l'app : DA bleue validée par Alexis le 2026-12-22. Sombre seulement.
-// Bleu = action et charge, jaune = repos. Un écran ne prend ses couleurs que dans le ColorScheme.
+// Bleu = action et charge, jaune = repos ; vert, orange, rose et violet : voir FluideAccents. Un écran ne prend ses
+// couleurs que dans le ColorScheme et les FluideAccents.
 
 import 'package:material_ui/material_ui.dart';
 
-/// Couleurs de base. Les écrans passent par le [ColorScheme], jamais par ces valeurs.
+/// Couleurs de base. Les écrans passent par le [ColorScheme] et les [FluideAccents], jamais par ces valeurs.
 abstract final class FluideColors {
   static const blueLight = Color(0xFF7DB2FF);
   static const blueVivid = Color(0xFF2A64F2);
@@ -12,6 +13,15 @@ abstract final class FluideColors {
   static const yellowSoft = Color(0xFF2F2F17);
   static const red = Color(0xFFFF6B5E);
   static const redSoft = Color(0xFF311A17);
+  static const blueSoft = Color(0xFF14264D);
+  static const green = Color(0xFF6FE08A);
+  static const greenSoft = Color(0xFF1A2C1E);
+  static const pink = Color(0xFFF49AC1);
+  static const pinkSoft = Color(0xFF2F2127);
+  static const orange = Color(0xFFFF9B50);
+  static const orangeSoft = Color(0xFF312115);
+  static const violet = Color(0xFFB9A2FF);
+  static const violetSoft = Color(0xFF262231);
   static const white = Color(0xFFFFFFFF);
   static const textBase = Color(0xFFC3CCDA);
   static const textMuted = Color(0xFF93A0B4);
@@ -20,6 +30,82 @@ abstract final class FluideColors {
   static const raised = Color(0xFF1C2638);
   static const card = Color(0xFF111827);
   static const page = Color(0xFF080C14);
+}
+
+/// Couleurs que le [ColorScheme] n'a pas, nommées par leur sens (E02-REQ-35).
+class FluideAccents extends ThemeExtension<FluideAccents> {
+  const FluideAccents({
+    this.done = FluideColors.green,
+    this.doneSoft = FluideColors.greenSoft,
+    this.late = FluideColors.pink,
+    this.lateSoft = FluideColors.pinkSoft,
+    this.effort = FluideColors.orange,
+    this.effortSoft = FluideColors.orangeSoft,
+    this.block = FluideColors.violet,
+    this.blockSoft = FluideColors.violetSoft,
+    this.selectionSoft = FluideColors.blueSoft,
+    this.danger = FluideColors.red,
+    this.dangerSoft = FluideColors.redSoft,
+    this.textMuted = FluideColors.textMuted,
+  });
+
+  /// Fait, progrès.
+  final Color done, doneSoft;
+
+  /// En retard.
+  final Color late, lateSoft;
+
+  /// Effort et échauffement.
+  final Color effort, effortSoft;
+
+  /// Bloc.
+  final Color block, blockSoft;
+
+  /// Fond d'un élément choisi, en bleu.
+  final Color selectionSoft;
+
+  /// Suppression.
+  final Color danger, dangerSoft;
+
+  /// Texte discret : sous-titres, détails.
+  final Color textMuted;
+
+  /// Les accents du thème ; ceux de la DA bleue si le thème n'en a pas.
+  static FluideAccents of(BuildContext context) =>
+      Theme.of(context).extension<FluideAccents>() ?? const FluideAccents();
+
+  @override
+  FluideAccents copyWith({
+    Color? done,
+    Color? doneSoft,
+    Color? late,
+    Color? lateSoft,
+    Color? effort,
+    Color? effortSoft,
+    Color? block,
+    Color? blockSoft,
+    Color? selectionSoft,
+    Color? danger,
+    Color? dangerSoft,
+    Color? textMuted,
+  }) => FluideAccents(
+    done: done ?? this.done,
+    doneSoft: doneSoft ?? this.doneSoft,
+    late: late ?? this.late,
+    lateSoft: lateSoft ?? this.lateSoft,
+    effort: effort ?? this.effort,
+    effortSoft: effortSoft ?? this.effortSoft,
+    block: block ?? this.block,
+    blockSoft: blockSoft ?? this.blockSoft,
+    selectionSoft: selectionSoft ?? this.selectionSoft,
+    danger: danger ?? this.danger,
+    dangerSoft: dangerSoft ?? this.dangerSoft,
+    textMuted: textMuted ?? this.textMuted,
+  );
+
+  // Un seul thème, sombre : pas de transition entre deux palettes.
+  @override
+  FluideAccents lerp(FluideAccents? other, double t) => t < 0.5 ? this : other ?? this;
 }
 
 const _scheme = ColorScheme(
@@ -61,27 +147,27 @@ const _scheme = ColorScheme(
 const _textFont = 'Barlow';
 
 /// Titres et chiffres : Barlow Condensed ExtraBold Italic, la seule graisse embarquée.
-TextStyle _display(double size, {double height = 1.1}) => TextStyle(
+TextStyle displayStyle(double size, {double height = 1.1, Color color = FluideColors.white}) => TextStyle(
   fontFamily: 'BarlowCondensed',
   fontWeight: FontWeight.w800,
   fontStyle: FontStyle.italic,
   fontSize: size,
   height: height,
   letterSpacing: 0,
-  color: FluideColors.white,
+  color: color,
 );
 
 TextStyle _text(double size, {FontWeight weight = FontWeight.w400, Color color = FluideColors.textBase}) =>
     TextStyle(fontFamily: _textFont, fontWeight: weight, fontSize: size, height: 1.45, letterSpacing: 0, color: color);
 
 final _textTheme = TextTheme(
-  displayLarge: _display(112, height: 1),
-  displayMedium: _display(64, height: 1),
-  displaySmall: _display(48, height: 1),
-  headlineLarge: _display(40),
-  headlineMedium: _display(40),
-  headlineSmall: _display(32),
-  titleLarge: _display(24),
+  displayLarge: displayStyle(112, height: 1),
+  displayMedium: displayStyle(64, height: 1),
+  displaySmall: displayStyle(48, height: 1),
+  headlineLarge: displayStyle(40),
+  headlineMedium: displayStyle(40),
+  headlineSmall: displayStyle(32),
+  titleLarge: displayStyle(24),
   titleMedium: _text(16, weight: FontWeight.w600, color: FluideColors.white),
   titleSmall: _text(14, weight: FontWeight.w600, color: FluideColors.white),
   bodyLarge: _text(16),
@@ -94,6 +180,7 @@ final _textTheme = TextTheme(
 
 final ThemeData fluideTheme = ThemeData(
   colorScheme: _scheme,
+  extensions: const [FluideAccents()],
   fontFamily: _textFont,
   textTheme: _textTheme,
   scaffoldBackgroundColor: FluideColors.page,
@@ -101,7 +188,7 @@ final ThemeData fluideTheme = ThemeData(
     backgroundColor: FluideColors.page,
     foregroundColor: FluideColors.white,
     scrolledUnderElevation: 0,
-    titleTextStyle: _display(24),
+    titleTextStyle: displayStyle(24),
   ),
   cardTheme: const CardThemeData(
     color: FluideColors.card,
@@ -115,7 +202,7 @@ final ThemeData fluideTheme = ThemeData(
       disabledBackgroundColor: FluideColors.raised,
       disabledForegroundColor: FluideColors.textMuted,
       minimumSize: const Size(64, 64),
-      textStyle: _display(24),
+      textStyle: displayStyle(24),
       shape: const FoldedCornerBorder(),
     ),
   ),
@@ -126,7 +213,7 @@ final ThemeData fluideTheme = ThemeData(
       disabledForegroundColor: FluideColors.textMuted,
       side: BorderSide.none,
       minimumSize: const Size(48, 48),
-      textStyle: _display(20),
+      textStyle: displayStyle(20),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
     ),
   ),
@@ -167,7 +254,7 @@ final ThemeData fluideTheme = ThemeData(
 final ButtonStyle compactFilledButton = FilledButton.styleFrom(
   minimumSize: const Size(48, 48),
   padding: const EdgeInsets.symmetric(horizontal: 16),
-  textStyle: _display(20),
+  textStyle: displayStyle(20),
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
 );
 

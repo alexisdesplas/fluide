@@ -394,6 +394,7 @@ abstract final class En {
   static const superset = 'Superset';
   static String pulley(String ratio) => '$ratio pulley';
   static String reps(String count) => count == '1' ? '1 rep' : '$count reps';
+  static String repsUnit(int n) => n == 1 ? 'rep' : 'reps';
   static String rounds(int n) => _count(n, 'round', 'rounds');
   static String every(String interval) => 'every $interval';
   static String seconds(int s) => '$s s';
@@ -415,11 +416,39 @@ abstract final class En {
   static const launchEmptyTemplate = 'This workout template has no exercises.';
 
   // ——— Séance : série à faire
-  static const workoutClose = 'Back to home (the workout stays in progress)';
+  static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';
+  static String exercisesOf(String workout, int first, int last, int total) => first + 1 == last
+      ? '$workout · superset · ex. $first and $last / $total'
+      : '$workout · triset · ex. $first to $last / $total';
+  static String roundRested(String workout, bool isTriset, int round, int rounds) =>
+      '$workout · ${isTriset ? 'triset' : 'superset'} · round $round / $rounds done';
+  static String exercisesDone(String workout, int done, int total) => '$workout · $done / $total exercises';
+
+  /// Lu par le lecteur d'écran à la place des segments d'avancement.
+  static String progress(int done, int total) => '$done of ${_count(total, 'exercise', 'exercises')} done';
   static String setOf(int n, int total) => 'Set $n / $total';
+  static String restAfterSet(String clock) => 'rest $clock';
+  static String restAfterRound(String clock) => 'rest $clock after the round';
+  static const movement = 'Movement';
+  static const movements = 'Movements';
+  static const showMovement = 'See the movement';
+  static const showMovements = 'See the movements';
+  static const startPosition = 'Start position';
+  static const finishPosition = 'Finish position';
+
+  /// Rappel de la série d'avant : « Set 1: 62.5 kg × 10. », puis ce qu'il faut viser.
+  static String previousSet(int n, String set) => 'Set $n: $set.';
+  static String aimFor(int n, {required bool again}) => 'Aim for ${reps('$n')}${again ? ' again' : ''}.';
   static const load = 'Weight';
   static const repsLabel = 'Reps';
-  static const rpeLabel = 'Perceived effort (RPE), optional';
+  static const addedWeight = 'Added weight';
+  static const addedWeightHint = 'in $kg, if you add any';
+  static const rpeLabel = 'Effort';
+  static const optional = 'optional';
+
+  /// « 8: 2 reps left in the tank ».
+  static String effortLeft(double rpe) =>
+      '${_rpe(rpe)}: ${rpe >= 10 ? 'nothing left' : reps(_rpe(10 - rpe))}${rpe >= 10 ? '' : ' left in the tank'}';
   static String rpeChip(int rpe) => 'RPE $rpe';
   static const lighter = 'Lighter';
   static const heavier = 'Heavier';
@@ -430,7 +459,6 @@ abstract final class En {
   static const nextExercise = 'Next exercise';
   static const doneSetsTitle = 'Logged sets';
   static const tapToCorrect = 'Tap a set to correct it.';
-  static String plannedReps(String reps) => 'Planned: $reps';
   static const noteError = 'The set couldn\'t be logged. It is still here, try again.';
   static const saveError = 'The change couldn\'t be saved. Try again.';
   static const formatComingTitle = 'Format coming soon';
@@ -438,17 +466,18 @@ abstract final class En {
       'Circuits done in sets are coming in a future version. '
       'Do this one on your own for now, then move on.';
   static const next = 'Next';
+  static const stop = 'Stop';
   static String setLine(String load, int reps, double? rpe) =>
-      rpe == null ? '$load × $reps' : '$load × $reps · RPE ${_rpe(rpe)}';
-  static String exerciseProgress(int done, int total) => '$done / $total';
+      rpe == null ? '$load × $reps' : '$load × $reps · ${rpeOf(rpe)}';
+  static String rpeOf(double rpe) => 'RPE ${_rpe(rpe)}';
 
   // ——— Séance : remplacer un exercice et favori (story 2.2)
   static const replaceExercise = 'Replace';
   static const replaceExerciseTitle = 'Replace exercise';
   static String replaceSubtitle(String name) => 'Instead of $name. You\'ll say why next.';
-  static const sameMovementTitle = 'Same movement, other equipment';
+  static const sameMovementTitle = 'Other equipment';
   static String otherExercisesFor(Muscle? muscle) =>
-      muscle == null ? 'Other exercises' : 'Other exercises for ${musclePhrase(muscle)}';
+      muscle == null ? 'Other exercises' : 'More for ${musclePhrase(muscle)}';
   static const nothingElseTitle = 'Nothing else here';
   static String nothingElseBody(Muscle? muscle) =>
       'No other exercise${muscle == null ? '' : ' for ${musclePhrase(muscle)}'}, apart from those marked as painful. '
@@ -547,15 +576,18 @@ abstract final class En {
 
   // ——— Séance : repos (AD-10)
   static const rest = 'Rest';
-  static String thenExercise(String name) => 'Next: $name';
-  static String thenSet(int n, int total) => 'Next: set $n / $total';
   static const restOver = 'Your turn';
-  static const minus15 = '−15 s';
-  static const plus15 = '+15 s';
+  static const minus15 = '−15';
+  static const plus15 = '+15';
   static const shortenRest = 'Shorten rest by 15 seconds';
   static const extendRest = 'Extend rest by 15 seconds';
-  static const skipRest = 'Skip';
-  static const startSet = 'Start set';
+  static String startSet(int n) => 'Start set $n';
+  static const upNext = 'up next';
+
+  /// La série à venir : « 62.5 kg · aim for 10 reps », ou « aim for 8 reps » sans charge.
+  /// [isShort] : sans « reps », quand le nom de l'exercice suit.
+  static String upcomingSet(String? load, int n, {bool isShort = false}) =>
+      '${load == null ? '' : '$load · '}aim for ${isShort ? n : reps('$n')}';
   static const restOverTitle = 'Rest over';
   static const restOverBody = 'Your turn: next set.';
 
@@ -587,21 +619,30 @@ abstract final class En {
       'Tabata with $moves exercises, one per round: $work of work, $off to switch. '
       'Each round logs itself when the work ends.';
   static const roundsFixLater = 'Tap a logged round to correct it.';
-  static String emomSettings(int rounds, String every) => '${En.rounds(rounds)} · every $every';
-  static String tabataSettings(int rounds, String work, String off) => '${En.rounds(rounds)} · $work / $off';
-  static const movesTitle = 'Exercises';
+  static String moves(int n) => _count(n, 'movement', 'movements');
+  static String roundsPerMove(int n) => n == 1 ? 'one per movement' : '$n per movement';
+  static const asManyMinutes = 'one per minute';
+  static String totalTime(String clock) => '$clock in total';
+  static const restIncluded = 'rest included';
+  static const workAndRest = 'work / rest';
+  static String formatAt(String format, String load) => '$format at $load';
   static const roundReps = 'Reps per round';
   static const startClock = 'Start the timer';
   static String clockRunningElsewhere(String name) => 'The $name timer is still running: stop it first.';
   static const clockRunningError = 'Another timer is still running. Stop it before starting a new one.';
   static const roundsError = 'The finished rounds couldn\'t be logged. Fluide will retry in a second.';
+  static String everyMinute(String set) => '$set every minute';
+  static String everyRound(String set) => '$set every round';
   static String intervalRoundOf(int round, int rounds) => 'Round $round / $rounds';
+  static String workRoundOf(int round, int rounds) => '$effortPhase · round $round / $rounds';
+  static String restRoundOf(int round, int rounds) => '$restPhase · round $round / $rounds done';
   static const effortPhase = 'Work';
   static const restPhase = 'Rest';
   static String minuteOf(int round, int rounds) => 'Minute $round / $rounds';
   static const nowMove = 'Now';
-  static const nextMove = 'Next';
-  static const lastRoundDone = 'Last round done';
+  static const getReady = 'Get ready';
+  static String nextMove(String name) => 'Next: $name';
+  static String moveAfterNext(String name) => 'Then: $name';
   static String roundsNoted(int n) => _count(n, 'round logged', 'rounds logged');
   static const roundsTitle = 'Logged rounds';
   static const stopClock = 'Stop the timer';
@@ -610,10 +651,9 @@ abstract final class En {
       ? 'No round finished yet: nothing will be logged.'
       : '${roundsNoted(noted)}: ${noted > 1 ? 'they stay' : 'it stays'}. The current round isn\'t logged.';
   static const continueClock = 'Continue';
-  static String roundsDoneTitle(int n, int planned) => '$n / $planned rounds done';
-  static const skipFormat = 'Skip this format';
-  static String correctRoundSubtitle(String exercise, int n) => '$exercise · round $n';
-  static const removeRound = 'Remove round';
+  static const roundsDone = 'Rounds done';
+  static const clockStopped = 'Timer stopped';
+  static const skipFormat = 'Skip';
 
   /// Textes des bips (notifications) d'un chrono.
   static String restBeepBody(int round, int rounds, String? nextMove) =>
@@ -636,7 +676,9 @@ abstract final class En {
   static const startAmrap = 'Start the AMRAP';
   static String amrapRoundOf(int round, int? target) =>
       target == null ? 'Round $round' : 'Round $round · ${amrapTarget(target)}';
-  static const amrapCircuit = 'Circuit';
+  static const timeUp = 'Time\'s up';
+  static String amrapSets(int rounds, int reps, String? load) => '$rounds × $reps${load == null ? '' : ' at $load'}';
+  static const amrapFixLater = 'Tap an exercise to correct its rounds.';
   static const amrapExerciseDone = 'Exercise done';
   static const amrapRoundDone = 'Round done';
   static String amrapNext(String name) => 'Next: $name, no rest.';
@@ -650,8 +692,7 @@ abstract final class En {
   static const amrapEndError = 'The end of the AMRAP couldn\'t be saved. Fluide will retry in a second.';
   static const amrapOverTitle = 'AMRAP finished';
   static const amrapOverBody = 'Put the weight down: your finished rounds are logged.';
-  static String correctAmrapSubtitle(String exercise, int n) => '$exercise · round $n';
-  static const removeAmrapRound = 'Remove this round from the circuit';
+  static const removeAmrapRound = '“Remove” takes out the whole round, for every exercise in it.';
 
   /// Tours visés la prochaine fois sous un exercice d'AMRAP du bilan (E07-REQ-20).
   static String nextAmrap(int rounds, String? load) =>
@@ -663,38 +704,65 @@ abstract final class En {
   static String startRound(int n) => 'Start round $n';
   static const roundDone = 'Done';
   static const roundUpcoming = 'Up next';
+
+  /// Lu par le lecteur d'écran sur la puce d'un round : « Round 3: 60 kg × 8, Done ».
+  static String roundChip(int n, String set, String state) => 'Round $n: $set, $state';
   static const roundFinished = 'Finished';
   static String chainWith(String name) => 'Go straight to $name, no rest.';
   static String restThenRound(String rest, int round) => 'Then rest $rest, and round $round.';
   static String restThenExercise(String rest, String name) => 'Then rest $rest, and $name.';
   static const lastRound = 'Last round.';
   static const lastSetOfWorkout = 'Last set of the workout.';
-  static String roundTileCorrect(String name) => 'Correct $name';
 
   // ——— Séance : corriger une série (E02-REQ-08)
-  static const correctSetTitle = 'Correct the set';
-  static String correctSetSubtitle(String exercise, int n) => '$exercise · set $n';
+  static String editFrom(String workout) => 'Workout · $workout';
+  static String correctSet(int n) => 'Correct set $n';
+  static String correctRound(int n) => 'Correct round $n';
+  static const clockGoesOn = 'The timer keeps going while you correct.';
   static const save = 'Save';
-  static const removeSet = 'Remove set';
+  static const remove = 'Remove';
+
+  // ——— Séance : préparer la série à venir, ou les prochains rounds d'un chrono (E02-REQ-44.2)
+  static String prepareSet(int n) => 'Prepare set $n';
+  static String prepareRound(int n) => 'Prepare round $n';
+  static const prepareRounds = 'Prepare the next rounds';
+  static const targetReps = 'Target reps';
+  static String setWillOpen(int n) => 'Set $n will open with these values.';
+  static String roundWillOpen(int n) => 'Round $n will open with these values.';
+  static const restGoesOn = 'Rest keeps going.';
+  static const restIsOver = 'Rest is over.';
+  static const roundsWillLog = 'The next rounds will be logged with these values. The timer keeps going.';
+  static String keepForSet(int n) => 'Keep for set $n';
+  static String keepForRound(int n) => 'Keep for round $n';
+  static const keepForRounds = 'Keep these values';
 
   // ——— Séance : fin
-  static const allSetsDone = 'All sets done';
-  static const allSetsDoneBody = 'Finish the workout to save it and keep your weights.';
-  static const finish = 'Finish workout';
+  static const allSetsDone = 'All done';
+  static String allSetsDoneBody(int sets, int minutes) =>
+      '${summarySets(sets)} in ${En.minutes(minutes)}. Tap a set to correct it.';
+  static const finish = 'Finish';
+  static const saveWorkout = 'Save workout';
   static const finishTitle = 'Finish the workout?';
-  static const finishBody =
-      'The workout is saved, and Fluide writes next time\'s weight and reps into your workout templates.';
-  static const finishNoSets = 'No set logged: there is nothing to save. Discard the workout to leave it.';
+  static String finishBody(int sets) =>
+      '${summarySets(sets)} logged. Fluide saves ${sets == 1 ? 'it' : 'them'} and keeps the weight and reps for next time.';
+  static const finishNoSets = 'No set logged: there is nothing to save.';
   static const keepGoing = 'Keep going';
   static const finishError = 'The workout couldn\'t be saved. It is still in progress, nothing is lost.';
   static const abandon = 'Discard workout';
-  static const abandonTitle = 'Discard the workout?';
-  static const abandonBody = 'The workout and its sets are deleted. Your workout templates and weights don\'t change.';
+  static const abandonTitle = 'Discard everything?';
+  static String abandonBody(int sets) =>
+      'The workout and its ${sets == 1 ? 'set' : summarySets(sets)} are deleted. '
+      'Your workout templates and weights don\'t change.';
   static const abandonConfirm = 'Discard';
   static const abandonError = 'The workout couldn\'t be deleted. Try again.';
 
   // ——— Bilan (E02-REQ-23)
-  static const summaryTitle = 'Workout complete';
+  /// « Wednesday, October 28 · workout complete ».
+  static String summaryOverline(DateTime d) =>
+      '${weekdays[d.weekday - 1]}, ${months[d.month - 1]} ${d.day} · workout complete';
+  static String setsUnit(int n) => n == 1 ? 'set' : 'sets';
+  static String exercisesUnit(int n) => n == 1 ? 'exercise' : 'exercises';
+  static String minutesUnit(int n) => n == 1 ? 'minute' : 'minutes';
 
   /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Next time: 42.5 kg × 8 ».
   static String nextTime(String load, int reps) => 'Next time: $load × $reps';
@@ -708,7 +776,7 @@ abstract final class En {
     MuscleGroup.chest => 'chest',
     MuscleGroup.legs => 'legs',
   };
-  static const backHome = 'Back to home';
+  static const backHome = 'Back to Today';
   static const months = [
     'January',
     'February',
