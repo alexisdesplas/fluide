@@ -1,8 +1,8 @@
 // Rapports du physique visé (E03-REQ-10 à 12, INV-8) : la charge d'un groupe (bras, dos, pecs, jambes) est le meilleur
 // 1RM estimé de ses mouvements de référence sur 8 semaines, ramené à la barre ; chaque groupe se compare aux pecs.
-// Une montée pousse un rapport dans un sens : le groupe vers le haut, les pecs font baisser les trois autres. Si le
-// rapport est sorti de sa cible (± 10 %) de ce côté, sans s'en rapprocher, la montée est refusée :
-// l'ancienne charge reste. Un groupe déjà trop fort ne monte donc plus tant que les autres ne l'ont pas rattrapé.
+// Bras, dos et jambes trop forts attendent : une montée qui laisse leur rapport au-dessus de sa cible (+ 10 %), sans
+// l'en rapprocher, est refusée et l'ancienne charge reste. Les pecs, eux, montent toujours : un groupe trop faible ne
+// les retient pas (décision d'Alexis, 2026-12-22).
 //
 // Cibles validées par Alexis le 2026-12-21 (fiche de l'epic), en multiple du développé couché (pecs = 1).
 // Mouvements de référence : port de `PATTERNS` (js/athletic.js), sur l'id du catalogue ; le facteur d'un matériel vaut
@@ -16,7 +16,7 @@ import 'progression.dart';
 /// Groupe dont la charge se compare aux pecs.
 enum MuscleGroup { arms, back, chest, legs }
 
-/// Groupes comparés aux pecs, dans l'ordre où un rapport cassé est nommé.
+/// Groupes comparés aux pecs.
 const comparedGroups = [MuscleGroup.arms, MuscleGroup.back, MuscleGroup.legs];
 
 /// Écart toléré autour d'un rapport cible : ± 10 %.
@@ -147,27 +147,20 @@ Map<MuscleGroup, double> groupRatios(Map<MuscleGroup, double> loads) {
 bool isWithinTolerance(double ratio, double target) =>
     ratio >= target * (1 - ratioTolerance) - _epsilon && ratio <= target * (1 + ratioTolerance) + _epsilon;
 
-/// Le premier rapport (bras, dos, jambes) que la montée du groupe [raised], des charges [before] aux charges [after],
-/// laisse sorti de sa cible du côté où elle le pousse (trop haut pour le groupe monté, trop bas quand les pecs montent)
-/// sans l'en rapprocher ; null si aucun. Un rapport sorti de l'autre côté se rattrape : la montée est permise
-/// (E03-REQ-11.2). Un rapport sans valeur avant ne se juge pas.
-MuscleGroup? brokenRatio(
+/// La montée du groupe [raised], des charges [before] aux charges [after], laisse-t-elle son rapport aux pecs au-dessus
+/// de sa cible sans l'en rapprocher ? Un rapport trop bas se rattrape : la montée est permise (E03-REQ-11.2). Jamais
+/// pour les pecs, ni pour un rapport sans valeur avant.
+bool breaksRatio(
   PhysiqueTarget physique, {
   required MuscleGroup raised,
   required Map<MuscleGroup, double> before,
   required Map<MuscleGroup, double> after,
 }) {
-  final ratiosBefore = groupRatios(before), ratiosAfter = groupRatios(after);
-  final chestRaised = raised == MuscleGroup.chest;
-  for (final g in comparedGroups) {
-    if (!chestRaised && g != raised) continue;
-    final ratio = ratiosAfter[g], previous = ratiosBefore[g];
-    if (ratio == null || previous == null) continue;
-    final target = targetRatio(physique, g);
-    if (isWithinTolerance(ratio, target) || (chestRaised ? ratio > target : ratio < target)) continue;
-    if ((ratio - target).abs() >= (previous - target).abs() - _epsilon) return g;
-  }
-  return null;
+  final previous = groupRatios(before)[raised], ratio = groupRatios(after)[raised];
+  if (previous == null || ratio == null) return false;
+  final target = targetRatio(physique, raised);
+  if (ratio < target || isWithinTolerance(ratio, target)) return false;
+  return ratio - target >= (previous - target).abs() - _epsilon;
 }
 
 /// La prochaine charge [next] d'un élément de séance type, refusée si elle casse un rapport du physique visé
@@ -178,7 +171,7 @@ MuscleGroup? brokenRatio(
 /// vienne : montée de la double progression, ou charge plus lourde que prévu (E03-REQ-06). Le 1RM qu'elle demande vaut
 /// `charge × poulie × facteur × (1 + (repsMin + 2) / 30)` ; la charge du groupe devient le plus haut de ce 1RM et de
 /// [groupLoads]. Refus : l'ancienne charge et le haut de la fourchette, comme le RPE 10, avec le groupe nommé.
-/// Sans [physique] ou sans [reference] : [next] tel quel.
+/// Sans [physique], sans [reference], ou pour les pecs : [next] tel quel.
 NextLoad balancedNextLoad(
   NextLoad next, {
   required PhysiqueTarget? physique,
@@ -199,8 +192,7 @@ NextLoad balancedNextLoad(
   final demanded = next.weightKg * pulleyRatio * reference.factor * (1 + (repsMin + 2) / 30);
   final current = groupLoads[reference.group];
   final after = {...groupLoads, reference.group: current != null && current > demanded ? current : demanded};
-  final group = brokenRatio(physique, raised: reference.group, before: groupLoads, after: after);
-  if (group == null) return next;
+  if (!breaksRatio(physique, raised: reference.group, before: groupLoads, after: after)) return next;
   return NextLoad(
     weightKg: previous,
     reps: repsMax,
@@ -208,6 +200,6 @@ NextLoad balancedNextLoad(
     fromWeightKg: next.fromWeightKg,
     fromReps: next.fromReps,
     fromSets: next.fromSets,
-    ratioGroup: group,
+    ratioGroup: reference.group,
   );
 }

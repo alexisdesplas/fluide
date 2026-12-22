@@ -1039,9 +1039,9 @@ void main() {
       await setPhysique(PhysiqueTarget.sprinter);
       final finished = await benchAndSquat();
       expect(await squatItem(), (65, 6));
-      // Le développé, lui, attend : les jambes sont à 0,99 pour 1,4, une montée des pecs ne ferait que les distancer.
+      // Le développé monte aussi, même si les jambes (0,99 pour 1,4) traînent : les pecs ne sont jamais retenus.
       final bench = finished.nextLoads[finished.entries.first.id]!;
-      expect((bench.weightKg, bench.reps, bench.ratioGroup), (60, 10, MuscleGroup.legs));
+      expect((bench.weightKg, bench.reps, bench.ratioGroup), (62.5, 6, null));
     });
 
     test('E03-REQ-11.1 no physique (no profile): double progression alone', () async {

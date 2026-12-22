@@ -192,9 +192,7 @@ void main() {
       expect(loads, {MuscleGroup.chest: 80, MuscleGroup.legs: 70});
       expect(groupRatios(loads), {MuscleGroup.legs: 0.875});
       expect(isWithinTolerance(0.875, targetRatio(PhysiqueTarget.gymnast, MuscleGroup.legs)), isTrue);
-      for (final raised in [MuscleGroup.chest, MuscleGroup.legs]) {
-        expect(brokenRatio(PhysiqueTarget.gymnast, raised: raised, before: loads, after: loads), isNull);
-      }
+      expect(breaksRatio(PhysiqueTarget.gymnast, raised: MuscleGroup.legs, before: loads, after: loads), isFalse);
     });
 
     test('E03-REQ-10.3, 11.1 a squat increase that makes legs 1.1: the done load is kept, legs named', () {
@@ -211,10 +209,13 @@ void main() {
       expect(_balanced(_up(60, from: 55), MuscleGroup.legs, loads).hint, ProgressionHint.ratio);
     });
 
-    test('E03-REQ-11.1 chest pulling ahead: back 0.92, a bench increase that makes it ≈ 0.85: bench kept', () {
-      // 65 × 4/3 = 86,7 kg aux pecs : dos 73,6 / 86,7 = 0,85.
-      final next = _balanced(_up(65), MuscleGroup.chest, {MuscleGroup.chest: 80, MuscleGroup.back: 73.6});
-      expect(_summary(next), (60, 12, ProgressionHint.ratio, MuscleGroup.back));
+    test('the chest always goes up, even when it leaves another group behind (decision of 2026-12-22)', () {
+      // 65 × 4/3 = 86,7 kg aux pecs : dos 73,6 / 86,7 = 0,85 pour 1,0, bras et jambes aussi sous leur cible.
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.arms: 30.0, MuscleGroup.back: 73.6, MuscleGroup.legs: 50.0};
+      for (final p in PhysiqueTarget.values) {
+        final next = _up(65);
+        expect(_balanced(next, MuscleGroup.chest, loads, physique: p), same(next), reason: p.name);
+      }
     });
 
     test('E03-REQ-11.2 catching up: back 0.7 for 1.0, a row increase is accepted, even past the target', () {
@@ -304,11 +305,6 @@ void main() {
       expect(_summary(next), (60, 12, ProgressionHint.ratio, MuscleGroup.legs));
     });
 
-    test('E03-REQ-11.1 chest already too far ahead of the back: the bench does not go up either', () {
-      final next = _balanced(_up(59, from: 55), MuscleGroup.chest, {MuscleGroup.chest: 80, MuscleGroup.back: 60});
-      expect(_summary(next), (55, 12, ProgressionHint.ratio, MuscleGroup.back));
-    });
-
     test('an increase below the current load of its group goes through while the ratio holds', () {
       final next = _up(52, from: 50); // 69,3 demandés, sous les 76 du groupe : jambes 0,95
       expect(_balanced(next, MuscleGroup.legs, {MuscleGroup.chest: 80, MuscleGroup.legs: 76}), same(next));
@@ -325,12 +321,6 @@ void main() {
       final row = _up(61.5); // dos 82 / 80 ; jambes 1,25, sans rapport avec le rowing
       final loads = {MuscleGroup.chest: 80.0, MuscleGroup.back: 80.0, MuscleGroup.legs: 100.0};
       expect(_balanced(row, MuscleGroup.back, loads), same(row));
-    });
-
-    test('several ratios broken: the first is named, in the order arms, back, legs', () {
-      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.arms: 44.0, MuscleGroup.back: 80.0, MuscleGroup.legs: 72.0};
-      // Pecs à 100 : bras 0,44, dos 0,8, jambes 0,72, tous hors de leur cible et plus loin.
-      expect(_balanced(_up(75), MuscleGroup.chest, loads).ratioGroup, MuscleGroup.arms);
     });
 
     test('the requested 1RM counts the pulley and the factor; the kept load is the stack value', () {
