@@ -60,6 +60,10 @@ class PlannedWeeks extends Table {
   /// Toutes les séances prévues sont faites.
   BoolColumn get isComplete => boolean().nullable()();
 
+  /// Séances prévues supposées, pas enregistrées à l'époque : une semaine reprise de la PWA, mesurée avec Ta semaine et
+  /// les cibles du moment de la mesure (E04-REQ-19.2, 19.3).
+  BoolColumn get isAssumed => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {weekStart};
 }
@@ -300,4 +304,13 @@ class ActiveWorkouts extends Table {
 
   @override
   List<String> get customConstraints => ['CHECK (id = 1)'];
+}
+
+/// Explications déjà montrées, à ne plus montrer (E04-REQ-20.1).
+class SeenExplanations extends Table {
+  TextColumn get key => text()();
+  IntColumn get seenAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {key};
 }

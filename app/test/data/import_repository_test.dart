@@ -5,6 +5,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/imported_data.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart' show plannedWeekKey;
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/result.dart';
@@ -46,6 +47,16 @@ void main() {
     expect(await db.select(db.sessions).get(), hasLength(1));
     expect(await db.select(db.sessionEntries).get(), hasLength(2));
     expect(await db.select(db.workoutSets).get(), hasLength(2));
+  });
+
+  test('E04-REQ-19.2 the import measures the past weeks at once, marked as assumed', () async {
+    await repository.replaceAll(translate(sampleExport()));
+    final session = await db.select(db.sessions).getSingle();
+    final perWeek = (await db.select(db.weekSettings).getSingle()).sessionsPerWeek;
+    final week = await db.select(db.plannedWeeks).getSingle();
+    expect(week.weekStart, plannedWeekKey(DateTime.fromMillisecondsSinceEpoch(session.startedAt)));
+    expect((week.plannedSessions, week.isComplete, week.isAssumed), (perWeek, perWeek == 1, true));
+    expect(week.fluideGoal, isNotNull);
   });
 
   test('AD-6: displayed load and pulley ratio stored, no real load column', () async {

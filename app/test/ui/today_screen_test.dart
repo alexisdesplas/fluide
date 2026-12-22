@@ -76,6 +76,34 @@ void main() {
     expect([for (var i = 1; i < 3; i++) cardAt(tester, i).template.name], ['Haut', 'Vide']);
   });
 
+  testWidgets('E04-REQ-20.1 the app opened again: the sentence is gone, the reason stays', (tester) async {
+    await pumpHome(tester, seed: () => done(21, [bench, pullUp]));
+    expect(find.text(Fr.proposalExplained), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Jambes : 12 séries manquent cette semaine'), findsOneWidget);
+    expect(find.text(Fr.proposalExplained), findsNothing);
+  });
+
+  testWidgets('E04-REQ-06.3 Sunday, session done: nothing proposed, the list still launches', (tester) async {
+    clock.current = december(27, 20);
+    await pumpHome(tester, seed: () => done(27, [bench, pullUp]));
+    expect(find.text(Fr.todaySession), findsNothing);
+    expect(find.text(Fr.nextSession), findsNothing);
+    expect(find.byType(LateReasons), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: find.text('Jambes'), matching: find.byType(TemplateCard)),
+        matching: find.text(Fr.launch),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+  });
+
   testWidgets('another template still launches, and no proposal shows during the session', (tester) async {
     await pumpHome(tester, seed: () => done(21, [bench, pullUp]));
     await tester.tap(

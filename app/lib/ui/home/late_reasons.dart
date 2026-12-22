@@ -1,5 +1,5 @@
 // Pourquoi cette séance est proposée (E04-REQ-07) : les muscles en retard qu'elle travaille, avec leurs séries
-// manquantes, puis une phrase sur la façon de choisir (E04-REQ-20).
+// manquantes, puis, la première fois, une phrase sur la façon de choisir (E04-REQ-20).
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,8 +29,11 @@ List<LateReason> lateReasonsOf(List<MuscleGap> late) {
 }
 
 class LateReasons extends StatelessWidget {
-  const LateReasons({super.key, required this.lateMuscles});
+  const LateReasons({super.key, required this.lateMuscles, required this.explain});
   final List<MuscleGap> lateMuscles;
+
+  /// Montrer la phrase d'explication.
+  final bool explain;
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +46,10 @@ class LateReasons extends StatelessWidget {
           Text(reason.text, style: theme.textTheme.bodyMedium),
           if (reason.detail case final detail?) Text(detail, style: theme.textTheme.bodySmall),
         ],
-        const SizedBox(height: 8),
-        Text(Fr.proposalExplained, style: theme.textTheme.bodySmall),
+        if (explain) ...[
+          const SizedBox(height: 8),
+          Text(Fr.proposalExplained, style: theme.textTheme.bodySmall),
+        ],
       ],
     );
   }

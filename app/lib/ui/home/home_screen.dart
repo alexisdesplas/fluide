@@ -118,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   proposed,
                   highlight: (
                     overline: viewModel.isDoneToday ? Fr.nextSession : Fr.todaySession,
-                    reason: LateReasons(lateMuscles: viewModel.lateMuscles),
+                    reason: LateReasons(lateMuscles: viewModel.lateMuscles, explain: viewModel.showExplanation),
                   ),
                 ),
               if (proposed != null && others.isNotEmpty) ...[

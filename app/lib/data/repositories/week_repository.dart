@@ -142,11 +142,37 @@ class WeekRepository {
 
 /// Mesure la semaine de [now] et les semaines prévues jamais mesurées, aux cibles en place. À appeler aussi avant de
 /// changer les cibles : une semaine reprise d'une sauvegarde sans mesure garde ainsi celles d'alors.
+/// Les semaines passées de la PWA y entrent une seule fois, avec des séances prévues supposées (E04-REQ-19.2, 19.3).
 Future<void> recordDueMeasures(AppDatabase db, Catalogue catalogue, DateTime now) async {
+  await _assumePlannedWeeks(db, now);
   final current = plannedWeekKey(now);
   for (final week in await db.select(db.plannedWeeks).get()) {
     if (week.weekStart != current && week.isComplete != null) continue;
     await recordWeekMeasure(db, catalogue, DateTime.parse(week.weekStart));
+  }
+}
+
+/// Semaines passées avec au moins une séance faite et sans séances prévues enregistrées : l'historique de la PWA.
+/// Fluide y suppose Ta semaine actuelle et le marque. Une semaine sans séance n'est pas ajoutée : rien ne dit qu'une
+/// séance y était prévue. Sans Ta semaine, rien n'est écrit.
+Future<void> _assumePlannedWeeks(AppDatabase db, DateTime now) async {
+  final settings = await db.select(db.weekSettings).getSingleOrNull();
+  if (settings == null) return;
+  final current = plannedWeekKey(now);
+  final trained = {
+    for (final s in await _doneSessions(db)) plannedWeekKey(DateTime.fromMillisecondsSinceEpoch(s.startedAt)),
+  };
+  for (final week in trained.where((w) => w.compareTo(current) < 0)) {
+    await db
+        .into(db.plannedWeeks)
+        .insert(
+          PlannedWeeksCompanion.insert(
+            weekStart: week,
+            plannedSessions: settings.sessionsPerWeek,
+            isAssumed: const Value(true),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
   }
 }
 

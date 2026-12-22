@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/catalogue/catalogue.dart';
+import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
 import '../data/repositories/places_repository.dart';
@@ -77,6 +78,7 @@ GoRouter createRouter({required SettingsRepository settingsRepository, String in
               settingsRepository: context.read<SettingsRepository>(),
               workoutRepository: context.read<WorkoutRepository>(),
               weekRepository: context.read<WeekRepository>(),
+              explanationRepository: context.read<ExplanationRepository>(),
               restAlarm: context.read<RestAlarm>(),
               now: context.read<Now>(),
             ),

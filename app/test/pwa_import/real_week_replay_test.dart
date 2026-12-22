@@ -16,6 +16,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/week_overview.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart' show plannedWeekKey;
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/pwa_import/legacy_names.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
@@ -99,6 +100,31 @@ void main() {
       final week = okValue(await weeks.load());
       expect(week.doneSessions, sessions.length, reason: '$monday');
       expect({for (final g in week.gaps) g.muscle: g.done}, {for (final g in week.gaps) g.muscle: sets[g.muscle] ?? 0});
+    }
+  }, skip: skip);
+
+  test('E04-REQ-19.2, 19.3 the import measured every past week with a session, once, as assumed', () async {
+    final perWeek = (await db.select(db.weekSettings).getSingle()).sessionsPerWeek;
+    final targets = {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m.targetSets};
+    final current = weekStart(DateTime.now());
+    final mondays = {for (final s in raw) weekStart(startOf(s))}.where((m) => m.isBefore(current)).toList()..sort();
+    final measured = await (db.select(db.plannedWeeks)..orderBy([(w) => .asc(w.weekStart)])).get();
+    expect([for (final w in measured) w.weekStart], [for (final m in mondays) plannedWeekKey(m)]);
+    for (final (i, monday) in mondays.indexed) {
+      final sessions = raw.where((s) => isSameWeek(startOf(s), monday));
+      final sets = <Muscle, int>{};
+      for (final e in sessions.expand(knownEntries)) {
+        final muscle = _muscles[exercises[e['exerciseId']]!['muscle']];
+        if (muscle != null) sets[muscle] = (sets[muscle] ?? 0) + _pwaSets(e);
+      }
+      final aimed = [
+        for (final m in Muscle.tracked)
+          if ((targets[m] ?? 0) > 0) (math.min(sets[m] ?? 0, targets[m]!), targets[m]!),
+      ];
+      final goal = aimed.fold(0, (sum, a) => sum + a.$1) / aimed.fold(0, (sum, a) => sum + a.$2);
+      expect(measured[i].fluideGoal, closeTo(goal, 1e-9));
+      expect((measured[i].plannedSessions, measured[i].isComplete), (perWeek, sessions.length >= perWeek));
+      expect(measured[i].isAssumed, isTrue);
     }
   }, skip: skip);
 

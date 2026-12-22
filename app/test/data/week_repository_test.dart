@@ -231,6 +231,66 @@ void main() {
       expect(await db.select(db.plannedWeeks).get(), isEmpty);
     });
 
+    group('E04-REQ-19.2, 19.3 weeks of the PWA, without planned sessions', () {
+      /// Séance de la PWA : pecs et dos à leur cible, soit la moitié de l'objectif de la semaine.
+      Future<void> upperOn(DateTime at) => insertDone(db, at, [
+        (exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 6),
+        (exercise: pullUp, circuit: null, format: ExerciseFormat.series, sets: 6),
+      ]);
+
+      /// 3 séances la semaine du 23/11, aucune la suivante, 4 celle du 7/12.
+      Future<void> history() async {
+        for (final at in [
+          for (final day in [23, 25, 27]) DateTime(2026, 11, day, 18),
+          for (final day in [7, 8, 10, 13]) december(day),
+        ]) {
+          await upperOn(at);
+        }
+      }
+
+      Future<List<Object>> measured() async => [
+        for (final w in okValue(await settings.plannedWeeks()))
+          (w.weekStart, w.plannedSessions, w.fluideGoal, w.isComplete, w.isAssumed),
+      ];
+      const assumed = [('2026-11-23', 4, 0.5, false, true), ('2026-12-07', 4, 0.5, true, true)];
+
+      test('3, 0 and 4 sessions, Ta semaine at 4: incomplete, no measure, complete; marked as assumed', () async {
+        await history();
+        okValue(await settings.recordPlannedWeeks(december(23)));
+        okValue(await weeks.recordMeasures());
+        expect(await measured(), [...assumed, ('2026-12-21', 4, 0.0, false, false)]);
+      });
+
+      test('measured once: a new program at 3 sessions, then another opening, change nothing', () async {
+        await history();
+        await ProgramRepository(db, catalogue).adoptProgram(adoptionFor(catalogue, sessions: 3, now: december(23)));
+        expect((await measured()).take(2), assumed);
+        okValue(await settings.recordPlannedWeeks(december(24)));
+        okValue(await weeks.recordMeasures());
+        expect((await measured()).take(2), assumed);
+        expect(await measured(), hasLength(3));
+      });
+
+      test('measured before any planned week is recorded: the empty weeks since then stay empty', () async {
+        await history();
+        okValue(await weeks.recordMeasures());
+        expect(await measured(), assumed);
+        okValue(await settings.recordPlannedWeeks(december(23)));
+        expect([for (final w in okValue(await settings.plannedWeeks())) w.weekStart], [
+          '2026-11-23',
+          '2026-12-07',
+          '2026-12-21',
+        ]);
+      });
+
+      test('without Ta semaine, nothing is assumed', () async {
+        await history();
+        await db.delete(db.weekSettings).go();
+        okValue(await weeks.recordMeasures());
+        expect(await measured(), isEmpty);
+      });
+    });
+
     test('INV-3 a write that fails at the end of a session changes neither the session nor the measure', () async {
       okValue(await settings.recordPlannedWeeks(december(21)));
       await train(weekUpperId, december(21), finish: false);

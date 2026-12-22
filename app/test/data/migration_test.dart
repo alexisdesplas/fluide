@@ -405,8 +405,8 @@ void main() {
     expect(version.read<int>('user_version'), 8);
     final weeks = await db.select(db.plannedWeeks).get();
     expect(
-      [for (final w in weeks) (w.weekStart, w.plannedSessions, w.fluideGoal, w.isComplete)],
-      [('2026-12-14', 4, null, null), ('2026-12-21', 3, null, null)],
+      [for (final w in weeks) (w.weekStart, w.plannedSessions, w.fluideGoal, w.isComplete, w.isAssumed)],
+      [('2026-12-14', 4, null, null, false), ('2026-12-21', 3, null, null, false)],
     );
     final active = await db.select(db.activeWorkouts).getSingle();
     expect([active.clockEntryId, active.clockEndsAt, active.clockWeightKg, active.clockReps], ['e1', 9000, 5, 10]);

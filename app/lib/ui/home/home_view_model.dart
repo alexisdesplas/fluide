@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
+import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/week_repository.dart';
@@ -26,6 +27,7 @@ class HomeViewModel extends ChangeNotifier {
     required this._settingsRepository,
     required WorkoutRepository workoutRepository,
     required this._weekRepository,
+    required this._explanationRepository,
     required RestAlarm restAlarm,
     Now? now,
   }) : _now = now ?? DateTime.now,
@@ -42,19 +44,21 @@ class HomeViewModel extends ChangeNotifier {
         case Error():
           _failed = true;
       }
-      notifyListeners();
+      _update();
     });
     _workoutSubscription = workoutRepository.watchActive().listen((result) {
       _workoutRead = true;
       _workoutKnown = result is Ok<CurrentWorkout?>;
       if (result case Ok(:final value)) _activeWorkout = value;
-      notifyListeners();
+      _update();
     });
     _weekSubscription = _weekRepository.watch().listen(_showWeek);
+    _readExplanation();
   }
 
   final SettingsRepository _settingsRepository;
   final WeekRepository _weekRepository;
+  final ExplanationRepository _explanationRepository;
   final Now _now;
   final WorkoutRepository _workoutRepository;
   final RestAlarm _alarm;
@@ -79,13 +83,34 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> refresh() async {
     await _recordWeeks();
     final week = await _weekRepository.load();
-    if (!_disposed) _showWeek(week);
+    if (_disposed) return;
+    if (_explainedAt case final at? when !isSameDay(at, _now())) _explainedAt = null;
+    _showWeek(week);
   }
 
   /// Semaine illisible : l'accueil garde ses séances types, sans proposition.
   void _showWeek(Result<WeekOverview> result) {
     _weekRead = true;
     _week = result is Ok<WeekOverview> ? result.value : null;
+    _update();
+  }
+
+  /// Illisible : la phrase d'explication n'est pas montrée.
+  Future<void> _readExplanation() async {
+    final seen = await _explanationRepository.isSeen(Explanation.sessionProposal);
+    if (_disposed) return;
+    _explanationSeen = seen is Ok<bool> ? seen.value : true;
+    _update();
+  }
+
+  /// La première fois qu'une raison s'affiche, sa phrase d'explication aussi : elle est marquée vue aussitôt et reste
+  /// jusqu'à ce qu'on quitte l'accueil ou que le jour change (E04-REQ-20.1).
+  void _update() {
+    if (_explanationSeen == false && !loading && proposedTemplate != null && lateMuscles.isNotEmpty) {
+      _explanationSeen = true;
+      _explainedAt = _now();
+      unawaited(_explanationRepository.markSeen(Explanation.sessionProposal));
+    }
     notifyListeners();
   }
 
@@ -94,14 +119,16 @@ class HomeViewModel extends ChangeNotifier {
   bool _weekRead = false;
   bool _workoutRead = false;
   bool _workoutKnown = false;
+  bool? _explanationSeen;
+  DateTime? _explainedAt;
   ProgramOverview? _program;
   CurrentWorkout? _activeWorkout;
   WeekOverview? _week;
   String? _message;
 
-  /// La semaine et la séance en cours sont attendues aussi : une séance n'est jamais proposée pendant une autre, et rien
+  /// La semaine, la séance en cours et la phrase déjà vue ou non sont attendues aussi : une séance n'est jamais proposée pendant une autre, et rien
   /// ne se déplace sous le doigt.
-  bool get loading => _loading || (_program != null && !(_weekRead && _workoutRead));
+  bool get loading => _loading || (_program != null && !(_weekRead && _workoutRead && _explanationSeen != null));
   bool get failed => _failed;
 
   /// Programme en cours ; null tant que rien n'a été importé.
@@ -129,6 +156,9 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Les muscles en retard que la séance proposée travaille, le plus en retard d'abord (E04-REQ-07).
   List<MuscleGap> get lateMuscles => _week?.proposal?.lateMuscles ?? const [];
+
+  /// Montrer la phrase qui explique le choix : la première fois seulement (E04-REQ-20.1).
+  bool get showExplanation => _explainedAt != null;
 
   /// Une séance est déjà faite aujourd'hui : la proposée est la prochaine.
   bool get isDoneToday => _week?.isDoneToday ?? false;

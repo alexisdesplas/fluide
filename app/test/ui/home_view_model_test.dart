@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
@@ -42,6 +43,7 @@ void main() {
       settingsRepository: SettingsRepository(db),
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
+      explanationRepository: ExplanationRepository(db),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );
@@ -117,6 +119,28 @@ void main() {
     expect([for (final w in await db.select(db.plannedWeeks).get()) w.weekStart], ['2026-12-21', '2026-12-28']);
   });
 
+  test('E04-REQ-20.1 explained with the first reason shown, not before; gone the next day', () async {
+    await seedWeek(db);
+    await done(23, [bench, pullUp, squat, legCurl]);
+    final upToDate = open();
+    await pumpEventQueue();
+    expect((upToDate.proposedTemplate != null, upToDate.showExplanation), (true, false), reason: 'aucune raison');
+
+    clock.current = december(28);
+    final first = open();
+    await pumpEventQueue();
+    expect(first.showExplanation, isTrue);
+    await first.refresh();
+    expect(first.showExplanation, isTrue, reason: 'le même jour, la phrase ne disparaît pas sous les yeux');
+    clock.current = december(29);
+    await first.refresh();
+    expect((first.lateMuscles.isNotEmpty, first.showExplanation), (true, false));
+
+    final second = open();
+    await pumpEventQueue();
+    expect((second.lateMuscles.isNotEmpty, second.showExplanation), (true, false));
+  });
+
   test('a closed screen ignores a week read late', () async {
     await seedWeek(db);
     final vm = HomeViewModel(
@@ -124,6 +148,7 @@ void main() {
       settingsRepository: SettingsRepository(db),
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
+      explanationRepository: ExplanationRepository(db),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );
