@@ -13,7 +13,8 @@ import 'workout_progress.dart';
 import 'workout_view_model.dart';
 
 /// Le cadre de tous les écrans : un en-tête fixe, un contenu qui défile s'il le faut, des actions toujours visibles en
-/// bas, dans la zone sûre (E02-REQ-37).
+/// bas, dans la zone sûre (E02-REQ-37). La barre du bas porte seulement l'action du moment, sur toute la largeur ou
+/// entre deux boutons de même taille : son centre est au même endroit sur tous les écrans (E02-REQ-58).
 class WorkoutFrame extends StatelessWidget {
   const WorkoutFrame({
     super.key,
@@ -23,6 +24,7 @@ class WorkoutFrame extends StatelessWidget {
     required this.actions,
     this.scrollId,
     this.gap = 20,
+    this.swipes = false,
   });
 
   final WorkoutViewModel vm;
@@ -36,31 +38,140 @@ class WorkoutFrame extends StatelessWidget {
   /// Écart entre l'en-tête et le contenu.
   final double gap;
 
+  /// Un balayage du contenu change d'exercice, et la rangée ‹ n / N › se fixe juste au-dessus de la barre (E02-REQ-59).
+  final bool swipes;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: header),
-          if (vm.message case final message?) MessageBanner(message: message, onClose: vm.clearMessage),
-          Expanded(
-            child: SingleChildScrollView(
-              key: ValueKey(scrollId),
-              padding: EdgeInsets.fromLTRB(20, gap, 20, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+  Widget build(BuildContext context) {
+    final content = SingleChildScrollView(
+      key: ValueKey(scrollId),
+      padding: EdgeInsets.fromLTRB(20, gap, 20, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: header),
+            if (vm.message case final message?) MessageBanner(message: message, onClose: vm.clearMessage),
+            Expanded(
+              child: swipes ? _ExerciseZone(vm: vm, child: content) : content,
             ),
-          ),
-        ],
+            // Collée au contenu : la rangée coûte 44 + 4, l'écart de 8 avec la barre est celui de la barre.
+            if (swipes)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: ExercisePager(vm: vm),
+              ),
+          ],
+        ),
       ),
-    ),
-    bottomNavigationBar: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 16),
-      child: Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: actions),
-    ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 16),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: SizedBox(width: double.infinity, child: actions),
+        ),
+      ),
+    );
+  }
+}
+
+/// La zone de l'exercice : un balayage vers la gauche mène à l'exercice suivant, vers la droite au précédent
+/// (E02-REQ-59.1). Le défilement vertical du contenu garde la main sur les gestes verticaux ; sur iPhone, le geste
+/// retour du bord gauche passe devant.
+class _ExerciseZone extends StatefulWidget {
+  const _ExerciseZone({required this.vm, required this.child});
+  final WorkoutViewModel vm;
+  final Widget child;
+
+  @override
+  State<_ExerciseZone> createState() => _ExerciseZoneState();
+}
+
+class _ExerciseZoneState extends State<_ExerciseZone> {
+  static const _distance = 48.0, _speed = 400.0;
+  double _dragged = 0;
+
+  void _end(DragEndDetails details) {
+    final speed = details.velocity.pixelsPerSecond.dx, vm = widget.vm;
+    final direction = _dragged.abs() > _distance
+        ? _dragged.sign
+        : speed.abs() > _speed
+        ? speed.sign
+        : 0;
+    if (direction < 0 && vm.hasNext) vm.goToEntry.execute(1);
+    if (direction > 0 && vm.hasPrevious) vm.goToEntry.execute(-1);
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: const ValueKey('exercise-zone'),
+    behavior: HitTestBehavior.translucent,
+    // Le lecteur d'écran passe par les boutons ‹ › de la rangée du bas (E02-REQ-59.3).
+    excludeFromSemantics: true,
+    onHorizontalDragStart: (_) => _dragged = 0,
+    onHorizontalDragUpdate: (d) => _dragged += d.delta.dx,
+    onHorizontalDragEnd: _end,
+    child: widget.child,
   );
+}
+
+/// ‹ « 2 / 5 » › : l'équivalent visible du balayage, et celui du lecteur d'écran (E02-REQ-59.2, 59.3). Le rang suit
+/// les segments du Haut : un circuit AMRAP compte une fois.
+class ExercisePager extends StatelessWidget {
+  const ExercisePager({super.key, required this.vm});
+  final WorkoutViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final progress = WorkoutProgress.of(vm.workout!, vm.entry);
+    final total = progress.stages.length, position = progress.position ?? total;
+    return Row(
+      key: const ValueKey('exercise-pager'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        RoundButton(
+          icon: FluideIcons.caretLeft,
+          size: roundButtonSmall,
+          tooltip: En.previousExercise,
+          onPressed: vm.hasPrevious ? () => vm.goToEntry.execute(-1) : null,
+        ),
+        const SizedBox(width: 8),
+        Semantics(
+          key: const ValueKey('exercise-position'),
+          container: true,
+          label: En.exercisePositionLabel(position, total),
+          excludeSemantics: true,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 80, minHeight: 32),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
+            ),
+            child: DisplayText(En.exercisePosition(position, total), size: 20, lineHeight: 24, maxLines: 1),
+          ),
+        ),
+        const SizedBox(width: 8),
+        // Après un chrono, la barre mène déjà à la suite : pas de second « Next exercise », la place reste pour centrer.
+        if (vm.intervalStage == IntervalStage.after)
+          const SizedBox.square(dimension: roundButtonSmall)
+        else
+          RoundButton(
+            icon: FluideIcons.caretRight,
+            size: roundButtonSmall,
+            tooltip: En.nextExercise,
+            onPressed: vm.hasNext ? () => vm.goToEntry.execute(1) : null,
+          ),
+      ],
+    );
+  }
 }
 
 /// Le Haut : où on en est, « Finish », et un segment par exercice (E02-REQ-39, 46).
@@ -732,39 +843,6 @@ class ClockBlock extends StatelessWidget {
   );
 }
 
-/// Les actions du bas entre ‹ et › (E02-REQ-37) ; sans › après un chrono, où l'action principale mène à la suite.
-class ArrowActions extends StatelessWidget {
-  const ArrowActions({super.key, required this.vm, required this.child, this.hasNextArrow = true});
-  final WorkoutViewModel vm;
-  final Widget child;
-  final bool hasNextArrow;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      RoundButton(
-        icon: FluideIcons.caretLeft,
-        iconSize: 24,
-        size: roundButtonLarge,
-        tooltip: En.previousExercise,
-        onPressed: vm.hasPrevious ? () => vm.goToEntry.execute(-1) : null,
-      ),
-      const SizedBox(width: 8),
-      Expanded(child: child),
-      if (hasNextArrow) ...[
-        const SizedBox(width: 8),
-        RoundButton(
-          icon: FluideIcons.caretRight,
-          iconSize: 24,
-          size: roundButtonLarge,
-          tooltip: En.nextExercise,
-          onPressed: vm.hasNext ? () => vm.goToEntry.execute(1) : null,
-        ),
-      ],
-    ],
-  );
-}
-
 // ——— Séries notées
 
 /// Une série : sa pastille, sa charge et ses reps, un détail, et le crayon si elle se touche.
@@ -1057,20 +1135,16 @@ class OtherClockNote extends StatelessWidget {
       NoteText(En.clockRunningElsewhere(other.isAmrap ? En.formatName(other.format) : other.name));
 }
 
-/// Après un chrono : ‹, puis la suite.
+/// Après un chrono : la suite, sur toute la largeur.
 class ContinueActions extends StatelessWidget {
   const ContinueActions({super.key, required this.vm});
   final WorkoutViewModel vm;
 
   @override
-  Widget build(BuildContext context) => ArrowActions(
-    vm: vm,
-    hasNextArrow: false,
-    child: PrimaryButton(
-      key: const ValueKey('interval-next'),
-      label: vm.hasNext ? En.nextExercise : En.continueClock,
-      onPressed: vm.passTimed.execute,
-    ),
+  Widget build(BuildContext context) => PrimaryButton(
+    key: const ValueKey('interval-next'),
+    label: vm.hasNext ? En.nextExercise : En.continueClock,
+    onPressed: vm.passTimed.execute,
   );
 }
 
