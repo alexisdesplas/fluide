@@ -1105,6 +1105,43 @@ void main() {
       },
     );
 
+    /// Presse à cuisses à la place du squat de « Haut » (3 × 6-8 à 230 lb), développé 60 × 10 (pecs 80), presse 3 × 8.
+    /// 230 lb (104,3 kg) × 8 : 132,1 × 0,6 = 79,3, soit 0,99. Le cran suivant (235 lb) × 6 demande 81, soit 1,01.
+    Future<(double?, int?)> pressAfterBench() async {
+      await (db.update(db.templateItems)..where((i) => i.id.equals('u4'))).write(
+        TemplateItemsCompanion(exerciseId: const Value('presse-a-cuisses'), referenceWeightKg: Value(lbsToKg(230))),
+      );
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      await noteAll(entries.last.id, 3, weight: lbsToKg(230), reps: 8);
+      okValue(await repository.finish());
+      return squatItem();
+    }
+
+    /// Une séance avec un squat léger (40 × 8), terminée il y a [daysAgo] jours.
+    Future<void> lightSquat({required int daysAgo}) async {
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.firstWhere((e) => e.exerciseId == squat).id, 1, reps: 8);
+      okValue(await repository.finish());
+      clock.advance(Duration(days: daysAgo));
+    }
+
+    test('E03-REQ-10.4 a squat 55 days ago: the leg press is not checked, it goes up', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      await lightSquat(daysAgo: 55);
+      final (weight, reps) = await pressAfterBench();
+      expect(weight, greaterThan(lbsToKg(230) + 1));
+      expect(reps, 6);
+    });
+
+    test('E03-REQ-10.5 last squat 9 weeks ago: the leg press makes the legs, its increase is held', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      await lightSquat(daysAgo: 63);
+      expect(await pressAfterBench(), (lbsToKg(230), 8));
+    });
+
     /// « Haut » avec le squat en 3 × 8-12, jambes déjà à 1,225 des pecs : squat 70 × 12 (98) pour un développé à 80.
     Future<FinishedWorkout> legsAlreadyAhead() async {
       await (db.update(db.templateItems)..where((i) => i.id.equals('u4'))).write(

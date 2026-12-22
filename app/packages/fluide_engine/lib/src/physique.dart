@@ -3,6 +3,8 @@
 // Bras, dos et jambes trop forts attendent : une montée qui laisse leur rapport au-dessus de sa cible (+ 10 %), sans
 // l'en rapprocher, est refusée et l'ancienne charge reste. Les pecs, eux, montent toujours : un groupe trop faible ne
 // les retient pas (E03-REQ-11.4, décision d'Alexis, 2026-12-22).
+// Jambes : squat d'abord. La presse à cuisses et le hack squat ne comptent que sans squat sur ces 8 semaines
+// (E03-REQ-10.4, 10.5, décision d'Alexis, 2026-12-22).
 //
 // Cibles validées par Alexis le 2026-12-21 (fiche de l'epic), en multiple du développé couché (pecs = 1).
 // Mouvements de référence : port de `PATTERNS` (js/athletic.js), sur l'id du catalogue ; le facteur d'un matériel vaut
@@ -49,20 +51,27 @@ double targetRatio(PhysiqueTarget physique, MuscleGroup group) {
 }
 
 /// Un exercice qui fait la charge de son groupe : [factor] ramène son 1RM estimé à l'équivalent barre.
+/// [isSubstitute] : il ne compte que si aucun autre mouvement de son groupe n'est fait dans la fenêtre (presse à
+/// cuisses et hack squat, à défaut de squat).
 class ReferenceMovement {
-  const ReferenceMovement(this.group, this.factor);
+  const ReferenceMovement(this.group, this.factor, {this.isSubstitute = false});
 
   final MuscleGroup group;
   final double factor;
+  final bool isSubstitute;
 
   @override
-  bool operator ==(Object other) => other is ReferenceMovement && other.group == group && other.factor == factor;
+  bool operator ==(Object other) =>
+      other is ReferenceMovement &&
+      other.group == group &&
+      other.factor == factor &&
+      other.isSubstitute == isSubstitute;
 
   @override
-  int get hashCode => Object.hash(group, factor);
+  int get hashCode => Object.hash(group, factor, isSubstitute);
 
   @override
-  String toString() => 'ReferenceMovement(${group.name}, $factor)';
+  String toString() => 'ReferenceMovement(${group.name}, $factor${isSubstitute ? ', substitute' : ''})';
 }
 
 final _bench = RegExp(r'^developpe-couche');
@@ -71,6 +80,7 @@ final _rowExcluded = RegExp(r'inverse|suspension|renegat');
 final _curl = RegExp(r'^curl-');
 final _legs = RegExp(r'^squat-(avec-barre|a-la-smith|avant|hack)|^presse-a-cuisses');
 final _legsExcluded = RegExp(r'a-une-jambe');
+final _legsSubstitute = RegExp(r'^squat-hack|^presse-a-cuisses');
 
 /// Le mouvement de référence de l'exercice [id] du catalogue, de muscle [muscle], fait sur [equipment] (le matériel
 /// réglé, sinon celui du catalogue) ; null : pas une référence.
@@ -100,11 +110,14 @@ ReferenceMovement? referenceMovement(String id, Muscle? muscle, Equipment equipm
     });
   }
   if (muscle == Muscle.quads && _legs.hasMatch(id) && !_legsExcluded.hasMatch(id)) {
-    return of(MuscleGroup.legs, switch (equipment) {
+    final factor = switch (equipment) {
       Equipment.barbell || Equipment.smith => 1.0,
       Equipment.machine => 1.5 / 2.5,
       _ => null,
-    });
+    };
+    return factor == null
+        ? null
+        : ReferenceMovement(MuscleGroup.legs, factor, isSubstitute: _legsSubstitute.hasMatch(id));
   }
   return null;
 }
@@ -116,21 +129,44 @@ class ReferenceSet {
   final ReferenceMovement movement;
   final DoneSet set;
   final DateTime doneAt;
+
+  /// 1RM estimé de la série (charge réelle), ramené à la barre.
+  double get load => estimatedOneRepMax(set.realWeightKg, set.reps) * movement.factor;
 }
 
-/// Charge de chaque groupe à [at] : meilleur 1RM estimé (charge réelle) × facteur, sur les séries faites dans les
-/// [ratioWindow] avant [at], [at] compris. Un groupe sans série (ou à charge nulle) n'a pas de charge.
-Map<MuscleGroup, double> groupLoads(Iterable<ReferenceSet> sets, {required DateTime at}) {
+/// Les séries chargées des [ratioWindow] avant [at], [at] compris.
+Iterable<ReferenceSet> _inWindow(Iterable<ReferenceSet> sets, DateTime at) {
   final from = at.subtract(ratioWindow);
+  return sets.where((s) => !s.doneAt.isBefore(from) && !s.doneAt.isAfter(at) && s.load > 0);
+}
+
+/// Les groupes dont un vrai mouvement de référence (le squat pour les jambes) est fait dans la fenêtre : leurs
+/// substituts sont ignorés (E03-REQ-10.4).
+Set<MuscleGroup> _withoutSubstitutes(Iterable<ReferenceSet> window) => {
+  for (final s in window)
+    if (!s.movement.isSubstitute) s.movement.group,
+};
+
+/// Charge de chaque groupe à [at] : meilleur 1RM estimé (charge réelle) × facteur, sur les séries faites dans les
+/// [ratioWindow] avant [at], [at] compris. Un groupe sans série (ou à charge nulle) n'a pas de charge. Un substitut ne
+/// compte que si son groupe n'a rien d'autre dans la fenêtre (E03-REQ-10.4, 10.5).
+Map<MuscleGroup, double> groupLoads(Iterable<ReferenceSet> sets, {required DateTime at}) {
+  final window = _inWindow(sets, at).toList();
+  final led = _withoutSubstitutes(window);
   final loads = <MuscleGroup, double>{};
-  for (final s in sets) {
-    if (s.doneAt.isBefore(from) || s.doneAt.isAfter(at)) continue;
-    final load = estimatedOneRepMax(s.set.realWeightKg, s.set.reps) * s.movement.factor;
-    if (!(load > 0)) continue;
+  for (final s in window) {
     final group = s.movement.group;
-    if (load > (loads[group] ?? 0)) loads[group] = load;
+    if (s.movement.isSubstitute && led.contains(group)) continue;
+    if (s.load > (loads[group] ?? 0)) loads[group] = s.load;
   }
   return loads;
+}
+
+/// [movement] s'il compte à [at] pour les rapports ; null pour un substitut ignoré (presse à cuisses ou hack squat
+/// quand un squat est dans la fenêtre) : sa montée suit alors la double progression seule (E03-REQ-10.4).
+ReferenceMovement? countedReference(ReferenceMovement? movement, Iterable<ReferenceSet> sets, {required DateTime at}) {
+  if (movement == null || !movement.isSubstitute) return movement;
+  return _withoutSubstitutes(_inWindow(sets, at)).contains(movement.group) ? null : movement;
 }
 
 /// Rapport aux pecs de chaque groupe comparé qui a une charge ; vide sans charge des pecs.
@@ -171,7 +207,7 @@ bool breaksRatio(
 /// vienne : montée de la double progression, ou charge plus lourde que prévu (E03-REQ-06). Le 1RM qu'elle demande vaut
 /// `charge × poulie × facteur × (1 + (repsMin + 2) / 30)` ; la charge du groupe devient le plus haut de ce 1RM et de
 /// [groupLoads]. Refus : l'ancienne charge et le haut de la fourchette, comme le RPE 10, avec le groupe nommé.
-/// Sans [physique], sans [reference], ou pour les pecs : [next] tel quel.
+/// Sans [physique], sans [reference] (voir [countedReference]), ou pour les pecs : [next] tel quel.
 NextLoad balancedNextLoad(
   NextLoad next, {
   required PhysiqueTarget? physique,

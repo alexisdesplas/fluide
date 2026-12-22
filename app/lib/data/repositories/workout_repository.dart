@@ -717,10 +717,16 @@ class WorkoutRepository {
       // Rapports du physique visé (E03-REQ-10, 11, INV-8) : charges des groupes avant toute écriture, séance comprise ;
       // chaque montée est jugée contre elles, sans enchaînement entre les montées de la séance.
       final physique = (await _db.select(_db.profiles).getSingleOrNull())?.physiqueTarget;
-      final loads = physique == null ? const <MuscleGroup, double>{} : await _groupLoads(endedAt);
+      final referenceSets = physique == null ? const <ReferenceSet>[] : await _referenceSets(endedAt);
+      final loads = groupLoads(referenceSets, at: endedAt);
       for (final MapEntry(key: exerciseId, value: sets) in done.entries) {
         final entry = lastEntry[exerciseId]!;
-        final reference = referenceMovement(exerciseId, entry.muscle, entry.equipment);
+        // Squat d'abord : la presse et le hack squat ne sont pas contrôlés quand un squat compte (E03-REQ-10.4).
+        final reference = countedReference(
+          referenceMovement(exerciseId, entry.muscle, entry.equipment),
+          referenceSets,
+          at: endedAt,
+        );
         final items = await (_db.select(
           _db.templateItems,
         )..where((i) => i.exerciseId.equals(exerciseId) & i.format.equalsValue(ExerciseFormat.series))).get();
@@ -783,10 +789,10 @@ class WorkoutRepository {
     }),
   );
 
-  /// Charge de chaque groupe à [at] (moteur, E03-REQ-10) : séries des mouvements de référence faites en séries dans les
-  /// séances terminées des [ratioWindow] avant [at], datées par leur séance. Matériel : celui choisi sur l'entrée,
+  /// Les séries qui font la charge des groupes à [at] (moteur, E03-REQ-10) : mouvements de référence faits en séries dans
+  /// les séances terminées des [ratioWindow] avant [at], datées par leur séance. Matériel : celui choisi sur l'entrée,
   /// sinon celui réglé sur l'exercice, sinon celui du catalogue (comme `_readEntries`).
-  Future<Map<MuscleGroup, double>> _groupLoads(DateTime at) async {
+  Future<List<ReferenceSet>> _referenceSets(DateTime at) async {
     final rows =
         await (_db.select(_db.workoutSets).join([
               innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
@@ -819,7 +825,7 @@ class WorkoutRepository {
         ),
       );
     }
-    return groupLoads(sets, at: at);
+    return sets;
   }
 
   /// Supprime la séance en cours et ses séries ; séances types et charges ne bougent pas (E02-REQ-24).

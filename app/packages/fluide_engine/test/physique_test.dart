@@ -117,6 +117,13 @@ void main() {
       expect(referenceMovement('squat-hack-a-la-machine', Muscle.quads, Equipment.machine)!.factor, 1.5 / 2.5);
       expect(referenceMovement('presse-a-cuisses', Muscle.quads, Equipment.machine)!.factor, 1.5 / 2.5);
       expect(referenceMovement('presse-a-cuisses-a-une-jambe', Muscle.quads, Equipment.machine), isNull);
+      bool substitute(String id, Equipment e) => referenceMovement(id, Muscle.quads, e)!.isSubstitute;
+      expect(substitute(_squat, Equipment.barbell), isFalse);
+      expect(substitute('squat-a-la-smith-machine', Equipment.smith), isFalse);
+      expect(substitute('squat-avant', Equipment.barbell), isFalse);
+      expect(substitute('squat-hack-a-la-machine', Equipment.machine), isTrue);
+      expect(substitute('squat-hack-a-la-barre', Equipment.barbell), isTrue, reason: 'a hack squat, whatever the bar');
+      expect(substitute('presse-a-cuisses', Equipment.machine), isTrue);
       expect(referenceMovement('squat-bulgare-avec-halteres', Muscle.quads, Equipment.dumbbell), isNull);
       expect(referenceMovement('squat-avant-avec-halteres', Muscle.quads, Equipment.dumbbell), isNull);
       expect(referenceMovement('squat-gobelet-avec-kettlebell', Muscle.glutes, Equipment.kettlebell), isNull);
@@ -171,6 +178,70 @@ void main() {
 
     test('a group without a loaded set has no load', () {
       expect(groupLoads([set(MuscleGroup.chest, 0, 10, at)], at: at), isEmpty);
+    });
+  });
+
+  group('legs: squat first (decision of 2026-12-22)', () {
+    final at = DateTime(2026, 12, 22, 19);
+    final benchMovement = referenceMovement(_bench, Muscle.chest, Equipment.barbell)!;
+    final squat = referenceMovement(_squat, Muscle.quads, Equipment.barbell)!;
+    final press = referenceMovement('presse-a-cuisses', Muscle.quads, Equipment.machine)!;
+    final hack = referenceMovement('squat-hack-a-la-machine', Muscle.quads, Equipment.machine)!;
+    ReferenceSet done(ReferenceMovement m, double kg, int reps, {int daysAgo = 0}) => ReferenceSet(
+      movement: m,
+      set: DoneSet(weightKg: kg, reps: reps),
+      doneAt: at.subtract(Duration(days: daysAgo)),
+    );
+
+    /// La montée [next] du mouvement [m], fourchette 8-12, jugée pour le Gymnaste contre [sets].
+    NextLoad judged(NextLoad next, ReferenceMovement m, List<ReferenceSet> sets) => balancedNextLoad(
+      next,
+      physique: PhysiqueTarget.gymnast,
+      groupLoads: groupLoads(sets, at: at),
+      reference: countedReference(m, sets, at: at),
+      previousWeightKg: next.fromWeightKg,
+      repsMin: 8,
+      repsMax: 12,
+      equipment: Equipment.barbell,
+    );
+
+    test('E03-REQ-10.4 light squat, very heavy press: the squat alone counts, both increases are accepted', () {
+      // Squat 45 × 10 : 60. Presse 200 × 10 : 266,7 × 0,6 = 160, soit 2,0 si elle comptait.
+      final sets = [done(benchMovement, 60, 10), done(squat, 45, 10, daysAgo: 50), done(press, 200, 10)];
+      expect(groupRatios(groupLoads(sets, at: at)), {MuscleGroup.legs: 0.75});
+      final squatUp = _up(47.5, from: 45);
+      expect(judged(squatUp, squat, sets), same(squatUp));
+      final pressUp = _up(210, from: 200);
+      expect(judged(pressUp, press, sets), same(pressUp));
+      final hackUp = _up(150, from: 140);
+      expect(judged(hackUp, hack, [...sets, done(hack, 140, 12)]), same(hackUp));
+    });
+
+    test('E03-REQ-10.4 the squat itself is still held when it makes the legs too strong', () {
+      final sets = [done(benchMovement, 60, 10), done(squat, 54, 10), done(press, 200, 10)];
+      expect(judged(_up(66), squat, sets).ratioGroup, MuscleGroup.legs);
+    });
+
+    test('E03-REQ-10.5 press alone, last squat 9 weeks ago: legs from the press, a too strong increase is held', () {
+      // Presse 90 × 10 : 120 × 0,6 = 72, soit 0,9. Montée à 110 : 110 × 0,6 × 4/3 = 88, soit 1,1.
+      final sets = [done(benchMovement, 60, 10), done(squat, 100, 10, daysAgo: 63), done(press, 90, 10)];
+      expect(groupRatios(groupLoads(sets, at: at))[MuscleGroup.legs], closeTo(0.9, 1e-9));
+      final kept = judged(_up(110, from: 90), press, sets);
+      expect(_summary(kept), (90, 12, ProgressionHint.ratio, MuscleGroup.legs));
+      final small = _up(92.5, from: 90); // 74 : 0,925
+      expect(judged(small, press, sets), same(small));
+    });
+
+    test('E03-REQ-10.5 without a squat, the best of the press and the hack squat', () {
+      final sets = [done(press, 90, 10), done(hack, 100, 10)];
+      expect(groupLoads(sets, at: at)[MuscleGroup.legs], closeTo(80, 1e-9));
+    });
+
+    test('a squat noted without a load does not lead; a movement that is no substitute is always counted', () {
+      final sets = [done(squat, 0, 10), done(press, 90, 10)];
+      expect(countedReference(press, sets, at: at), press);
+      expect(countedReference(squat, sets, at: at), squat);
+      expect(countedReference(null, sets, at: at), isNull);
     });
   });
 
