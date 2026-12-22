@@ -67,21 +67,30 @@ class ChangeReason {
   final Color color;
 }
 
-/// Les sections de la version proposée, la semaine d'abord, puis le format (E07-REQ-32.1) ; vide sans adaptation.
-List<ChangeSection> changeSectionsOf(SessionPlan plan, ColorScheme scheme, FluideAccents accents) => [
-  if (plan.changes.isNotEmpty)
-    ChangeSection(
-      title: En.catchUpSection,
-      color: accents.late,
-      changes: [for (final c in plan.changes) _weekChange(c, plan, scheme, accents)],
-    ),
-  if (plan.format case final format?)
-    ChangeSection(
-      title: format.reason == FormatReason.time ? En.fitInTime(plan.minutesPerSession!) : En.changeOfPace,
-      color: scheme.primary,
-      changes: _formatChanges(format, plan, accents),
-    ),
-];
+/// Les sections de la version proposée, la semaine d'abord, puis le format (E07-REQ-32.1) ; vide sans adaptation. Avec
+/// des supersets pour le temps, les séries retirées pour le temps vont dans leur section, après eux (maquette 11.6).
+List<ChangeSection> changeSectionsOf(SessionPlan plan, ColorScheme scheme, FluideAccents accents) {
+  final format = plan.format;
+  final forTime = format?.reason == FormatReason.time;
+  bool removed(SessionChange c) => forTime && c.setsDelta < 0;
+  final catchUp = [
+    for (final c in plan.changes)
+      if (!removed(c)) _weekChange(c, plan, scheme, accents),
+  ];
+  return [
+    if (catchUp.isNotEmpty) ChangeSection(title: En.catchUpSection, color: accents.late, changes: catchUp),
+    if (format != null)
+      ChangeSection(
+        title: forTime ? En.fitInTime(plan.minutesPerSession!) : En.changeOfPace,
+        color: scheme.primary,
+        changes: [
+          ..._formatChanges(format, plan, accents),
+          for (final c in plan.changes)
+            if (removed(c)) _weekChange(c, plan, scheme, accents),
+        ],
+      ),
+  ];
+}
 
 /// Les exercices que le format transforme, avec les séries que la séance fera : un superset ou un circuit AMRAP par
 /// carte, un EMOM ou un Tabata avec son étiquette, ce qu'il remplace et ce qu'il compte (E07-REQ-26.1).
@@ -89,8 +98,10 @@ List<ExerciseChange> _formatChanges(SessionFormat format, SessionPlan plan, Flui
   final after = {for (final i in plan.asLaunched(plan.adapted!).items) i.id: i};
   ChangeMember member(String id) {
     final item = after[id]!;
+    // « 3 × 8–12 · 12 kg » (maquettes 11.1, 11.6).
+    final reps = _range(item);
     final detail = [
-      if (item.sets != null) '${item.sets} × ${_reps(item)}' else _reps(item),
+      if (item.sets != null) [?item.sets?.toString(), ?reps].join(' × ') else _reps(item),
       formatListedLoad(item),
     ].where((p) => p.isNotEmpty).join(' · ');
     return ChangeMember(id: id, name: item.name, detail: detail);
@@ -163,13 +174,19 @@ List<ExerciseChange> _formatChanges(SessionFormat format, SessionPlan plan, Flui
   ];
 }
 
-/// « 8–12 reps », « 6 reps ».
-String _reps(TemplateItemOverview item) {
+/// « 8–12 », « 6 » ; null sans reps.
+String? _range(TemplateItemOverview item) {
   final lo = item.repsMin, hi = item.repsMax;
-  if (lo == null && hi == null) return '';
-  if (lo == null || hi == null || lo == hi) return En.reps('${lo ?? hi}');
-  return En.reps('$lo–$hi');
+  if (lo == null && hi == null) return null;
+  if (lo == null || hi == null || lo == hi) return '${lo ?? hi}';
+  return '$lo–$hi';
 }
+
+/// « 8–12 reps », « 6 reps ».
+String _reps(TemplateItemOverview item) => switch (_range(item)) {
+  final range? => En.reps(range),
+  null => '',
+};
 
 ExerciseChange _weekChange(SessionChange change, SessionPlan plan, ColorScheme scheme, FluideAccents accents) {
   final muscle = change.gap.muscle, delta = change.setsDelta;

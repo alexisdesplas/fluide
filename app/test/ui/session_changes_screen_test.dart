@@ -191,17 +191,23 @@ void main() {
   ) async {
     await pumpApp(tester, minutes: 30);
     await tap(tester, key('start-today'));
-    // Le superset du développé et du rowing fait gagner du temps : une seule série part, au lieu de deux.
+    // Comme la maquette 11.6 : la semaine, puis le temps, son superset et les séries retirées.
     final raise = 'change:$raiseItem';
+    await tester.dragUntilVisible(key('change:$benchItem'), key('changes-list'), const Offset(0, -200));
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    expect(top(display('To catch up')), lessThan(top(key('change:$rowItem'))));
+    expect(top(key('change:$rowItem')), lessThan(top(display('To fit in 30 min'))));
+    expect(top(display('To fit in 30 min')), lessThan(top(key('change:$benchItem'))));
+    expect(within('change:$benchItem', find.text('5 rounds · rest 1:30')), findsOneWidget);
+    await tester.dragUntilVisible(key(raise), key('changes-list'), const Offset(0, -200));
+    expect(top(key('change:$benchItem')), lessThan(top(key(raise))));
+    // Le superset du développé et du rowing fait gagner du temps : une seule série part, au lieu de deux.
     expect(within(raise, display('−1 set')), findsOneWidget);
     expect(within(raise, find.text('2 × 12–15 reps · 6 kg · 3 sets planned')), findsOneWidget);
     expect(
       within(raise, find.text('Your week no longer needs this shoulder set. Removed to fit your 30 min.')),
       findsOneWidget,
     );
-    await tester.dragUntilVisible(key('change:$benchItem'), key('changes-list'), const Offset(0, -200));
-    expect(display('To fit in 30 min'), findsOneWidget);
-    expect(within('change:$benchItem', find.text('5 rounds · rest 1:30')), findsOneWidget);
     expect(find.textContaining('exercise doesn\'t change'), findsNothing, reason: 'tous changent');
     expect(find.textContaining('Within your'), findsNothing, reason: 'des séries sont retirées');
   });
@@ -507,7 +513,7 @@ void main() {
     expect(within(group, display('Superset')), findsOneWidget);
     expect(within(group, find.text('3 rounds · rest 1:30')), findsOneWidget);
     expect(within('member:$benchItem', find.text('Barbell bench press')), findsOneWidget);
-    expect(within('member:$benchItem', find.text('3 × 6–10 reps · 40 kg')), findsOneWidget);
+    expect(within('member:$benchItem', find.text('3 × 6–10 · 40 kg')), findsOneWidget);
     expect(within('member:$rowItem', find.text('Bent-over barbell row')), findsOneWidget);
     expect(find.text('1 exercise doesn\'t change.'), findsOneWidget, reason: 'la tuile dit le temps');
     expect(find.text('Keep this superset in Upper'), findsOneWidget);
