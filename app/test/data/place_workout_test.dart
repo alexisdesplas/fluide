@@ -202,7 +202,7 @@ void main() {
     });
   });
 
-  group('a band noted at 0 kg, replaced by hand', () {
+  group('a band chosen or replaced by hand', () {
     const barbellRdl = 'souleve-de-terre-roumain', bandRdl = 'souleve-de-terre-roumain-avec-elastique';
     setUp(
       () => (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
@@ -213,6 +213,11 @@ void main() {
       okValue(await repository.replaceExercise(entryId, exerciseId, SwapReason.machineTaken));
       return (await active(repository)).entries.firstWhere((e) => e.exerciseId == exerciseId).plannedWeightKg;
     }
+
+    test('never done, it doesn\'t take the 80 kg of the barbell either', () async {
+      final entry = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+      expect(await replaced(entry.id, bandRdl), 20);
+    });
 
     test('noted at 0 last time, it never takes the 80 kg of the barbell', () async {
       final first = (await launchAt(upperId, PlaceKind.gym)).entries.first;

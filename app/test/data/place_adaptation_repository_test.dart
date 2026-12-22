@@ -166,6 +166,7 @@ void main() {
     test('it replaces an 80 kg barbell: its usual load, and the history stays', () async {
       await seed([item(barbellRdl, kg: 80)]);
       await describePlace(db, bandsOnly);
+      expect((await adapt('t', PlaceKind.home)).adapted.items.single.referenceWeightKg, 20, reason: 'jamais fait');
       await doneBefore(bandRdl, [0, 0]);
       final adapted = (await adapt('t', PlaceKind.home)).adapted.items.single;
       expect((adapted.exerciseId, adapted.referenceWeightKg), (bandRdl, 20));
