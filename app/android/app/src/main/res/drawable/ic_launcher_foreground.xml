@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- « La montée » : 1024 px dessinés au centre des 108 dp, dans la zone jamais rognée. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <path
+        android:fillColor="#1A3FB0"
+        android:pathData="M608,656 L608,832 L768,992 L768,816 Z" />
+    <path
+        android:fillColor="#2A64F2"
+        android:pathData="M432,832 L432,1008 L608,832 L608,656 Z" />
+    <path
+        android:fillColor="#7DB2FF"
+        android:pathData="M768,816 L768,992 L1104,656 L1104,480 Z" />
+</vector>

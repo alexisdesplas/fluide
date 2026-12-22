@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/program_overview.dart';
 import '../../l10n/fr.dart';
+import 'fluide_theme.dart';
 import 'formatters.dart';
 
 class TemplateCard extends StatelessWidget {
@@ -45,7 +46,8 @@ class TemplateCard extends StatelessWidget {
                   ),
                 ),
                 if (showLaunch)
-                  FilledButton.tonal(
+                  FilledButton(
+                    style: compactFilledButton,
                     onPressed: onLaunch,
                     child: Text(Fr.launch, semanticsLabel: Fr.launchTemplate(template.name)),
                   ),

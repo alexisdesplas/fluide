@@ -19,6 +19,7 @@ import '../l10n/fr.dart';
 import '../utils/clock.dart';
 import 'router.dart';
 import 'routes.dart';
+import '../ui/core/fluide_theme.dart';
 
 class FluideApp extends StatefulWidget {
   const FluideApp({
@@ -81,7 +82,7 @@ class _FluideAppState extends State<FluideApp> {
       child: MaterialApp.router(
         title: Fr.appTitle,
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5B4BDB))),
+        theme: fluideTheme,
         routerConfig: _router,
       ),
     );
