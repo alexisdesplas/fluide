@@ -305,11 +305,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         Text(
           remaining == 0 ? Fr.restOver : formatClock(remaining),
           key: const ValueKey('rest-clock'),
-          style: theme.textTheme.displayLarge,
+          style: theme.textTheme.displayLarge?.copyWith(color: theme.colorScheme.tertiary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 16),
-        LinearProgressIndicator(value: vm.restProgress, minHeight: 8),
+        LinearProgressIndicator(value: vm.restProgress, minHeight: 8, color: theme.colorScheme.tertiary),
         const SizedBox(height: 16),
         Row(
           children: [

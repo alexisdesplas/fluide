@@ -1,0 +1,58 @@
+// La DA bleue tient ses contrastes (WCAG AA : 4,5:1 pour du texte, 3:1 pour une bordure ou un fond de bouton).
+
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fluide/ui/core/fluide_theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+double _contrast(Color a, Color b) {
+  final (x, y) = (a.computeLuminance(), b.computeLuminance());
+  return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+}
+
+void main() {
+  final scheme = fluideTheme.colorScheme;
+
+  test('text colours reach 4.5:1 on every background they are used on', () {
+    final pairs = {
+      'title on card': (scheme.onSurface, scheme.surfaceContainerLow),
+      'body on card': (fluideTheme.textTheme.bodyMedium!.color!, scheme.surfaceContainerLow),
+      'muted on raised': (fluideTheme.textTheme.bodySmall!.color!, scheme.surfaceContainerHighest),
+      'link on raised': (scheme.primary, scheme.surfaceContainerHighest),
+      'load on card': (scheme.primary, scheme.surfaceContainerLow),
+      'on primary container': (scheme.onPrimaryContainer, scheme.primaryContainer),
+      'rest on page': (scheme.tertiary, scheme.surface),
+      'error on raised': (scheme.error, scheme.surfaceContainerHighest),
+      'error container': (scheme.onErrorContainer, scheme.errorContainer),
+      'on error': (scheme.onError, scheme.error),
+    };
+    for (final MapEntry(key: name, value: (text, background)) in pairs.entries) {
+      expect(_contrast(text, background), greaterThanOrEqualTo(4.5), reason: name);
+    }
+  });
+
+  test('main button: readable enabled and disabled, visible on the page and on a card', () {
+    final style = fluideTheme.filledButtonTheme.style!;
+    for (final states in [
+      <WidgetState>{},
+      {WidgetState.disabled},
+    ]) {
+      final (text, background) = (style.foregroundColor!.resolve(states)!, style.backgroundColor!.resolve(states)!);
+      expect(_contrast(text, background), greaterThanOrEqualTo(4.5), reason: '$states');
+    }
+    final background = style.backgroundColor!.resolve({})!;
+    expect(_contrast(background, scheme.surface), greaterThanOrEqualTo(3));
+    expect(_contrast(background, scheme.surfaceContainerLow), greaterThanOrEqualTo(3));
+    expect(_contrast(scheme.outline, scheme.surfaceContainerLow), greaterThanOrEqualTo(3));
+  });
+
+  test('the fold cuts only the bottom right corner', () {
+    const rect = Rect.fromLTWH(0, 0, 200, 64);
+    final path = const FoldedCornerBorder().getOuterPath(rect);
+    expect(path.contains(const Offset(194, 58)), isFalse);
+    expect(path.contains(const Offset(6, 58)), isTrue);
+    expect(path.contains(const Offset(194, 6)), isTrue);
+    expect(path.contains(const Offset(186, 46)), isTrue);
+  });
+}
