@@ -10,9 +10,8 @@ import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
-import 'package:fluide/data/repositories/format_history_repository.dart';
+import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
-import 'package:fluide/data/repositories/session_plan_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
@@ -24,6 +23,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/fakes.dart';
+import '../fixtures/place_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
 
 /// Dépôt dont l'écriture des séries échoue.
@@ -703,11 +703,9 @@ void main() {
         weekRepository: WeekRepository(db, catalogue, now: clock.now),
         blockRepository: BlockRepository(db, catalogue, now: clock.now),
         explanationRepository: ExplanationRepository(db),
-        sessionPlanRepository: SessionPlanRepository(
-          ProgramRepository(db, catalogue),
-          WeekRepository(db, catalogue, now: clock.now),
-          FormatHistoryRepository(db, now: clock.now),
-        ),
+        placesRepository: PlacesRepository(db, now: clock.now),
+        adaptationRepository: placeAdaptations(db, catalogue, clock.now),
+        sessionPlanRepository: sessionPlans(db, catalogue, clock.now),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);
@@ -728,14 +726,13 @@ void main() {
         weekRepository: WeekRepository(db, catalogue, now: clock.now),
         blockRepository: BlockRepository(db, catalogue, now: clock.now),
         explanationRepository: ExplanationRepository(db),
-        sessionPlanRepository: SessionPlanRepository(
-          ProgramRepository(db, catalogue),
-          WeekRepository(db, catalogue, now: clock.now),
-          FormatHistoryRepository(db, now: clock.now),
-        ),
+        placesRepository: PlacesRepository(db, now: clock.now),
+        adaptationRepository: placeAdaptations(db, catalogue, clock.now),
+        sessionPlanRepository: sessionPlans(db, catalogue, clock.now),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);
+      await pumpEventQueue();
       await home.launch.execute(emptyId);
       expect(home.launch.error, isTrue);
       expect(home.message, En.launchEmptyTemplate);

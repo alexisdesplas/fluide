@@ -26,7 +26,7 @@ class WeekRepository {
   /// La semaine d'aujourd'hui et la séance type proposée.
   Future<Result<WeekOverview>> load() async {
     try {
-      return Result.ok(await _db.transaction(() => _read(_now())));
+      return Result.ok(await _db.transaction(() => read(_now())));
     } on Object catch (e) {
       return Result.error(e);
     }
@@ -35,26 +35,26 @@ class WeekRepository {
   /// La semaine d'aujourd'hui, relue à chaque changement des tables qui la composent (AD-1).
   Stream<Result<WeekOverview>> watch() async* {
     yield await load();
-    final updates = _db.tableUpdates(
-      TableUpdateQuery.onAllTables([
-        _db.sessions,
-        _db.sessionEntries,
-        _db.workoutSets,
-        _db.activeWorkouts,
-        _db.muscleSettings,
-        _db.weekSettings,
-        _db.plannedWeeks,
-        _db.blocks,
-        _db.programs,
-        _db.sessionTemplates,
-        _db.templateItems,
-        _db.circuits,
-      ]),
-    );
-    await for (final _ in updates) {
+    await for (final _ in _db.tableUpdates(TableUpdateQuery.onAllTables(tables))) {
       yield await load();
     }
   }
+
+  /// Les tables qui composent la semaine.
+  List<TableInfo> get tables => [
+    _db.sessions,
+    _db.sessionEntries,
+    _db.workoutSets,
+    _db.activeWorkouts,
+    _db.muscleSettings,
+    _db.weekSettings,
+    _db.plannedWeeks,
+    _db.blocks,
+    _db.programs,
+    _db.sessionTemplates,
+    _db.templateItems,
+    _db.circuits,
+  ];
 
   /// À l'ouverture : mesure la semaine en cours et les semaines prévues jamais mesurées (E04-REQ-19). Une semaine
   /// passée déjà mesurée ne change plus : ses cibles étaient celles d'alors.
@@ -67,7 +67,8 @@ class WeekRepository {
     }
   }
 
-  Future<WeekOverview> _read(DateTime day) async {
+  /// La semaine de [day], à lire dans une transaction.
+  Future<WeekOverview> read(DateTime day) async {
     final progress = await _readProgress(_db, _catalogue, day);
     final settings = await _db.select(_db.weekSettings).getSingleOrNull();
     final planned = await _plannedSessions(_db, day) ?? settings?.sessionsPerWeek;
@@ -75,6 +76,7 @@ class WeekRepository {
     // choisit pas.
     final isWeekOver = trainingDaysLeft(sessions: progress.sessions, day: day) == 0;
     final block = await readBlock(_db, day);
+    final volumes = await _templateVolumes(isDeload: block?.isDeload ?? false);
     return WeekOverview(
       gaps: progress.gaps,
       plannedSessions: planned,
@@ -83,10 +85,9 @@ class WeekRepository {
       isDoneToday: progress.sessions.any((s) => isSameDay(s, day)),
       isWeekOver: isWeekOver,
       minutesPerSession: settings?.minutesPerSession,
-      proposal: isWeekOver
-          ? null
-          : proposeSession(await _templateVolumes(isDeload: block?.isDeload ?? false), progress.gaps),
+      proposal: isWeekOver ? null : proposeSession(volumes, progress.gaps),
       block: block,
+      lastDoneAt: {for (final v in volumes) v.id: ?v.lastDoneAt},
     );
   }
 
@@ -205,6 +206,14 @@ Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day
       isComplete: Value(isWeekComplete(planned: planned, done: progress.sessions.length)),
     ),
   );
+}
+
+/// Objectif Fluide de la semaine de [day] : celui mesuré à l'époque, sinon calculé aux cibles en place. null sans cible.
+Future<double?> readWeekGoal(AppDatabase db, Catalogue catalogue, DateTime day) async {
+  final measured = await (db.select(
+    db.plannedWeeks,
+  )..where((w) => w.weekStart.equals(plannedWeekKey(day)))).getSingleOrNull();
+  return measured?.fluideGoal ?? fluideGoal((await _readProgress(db, catalogue, day)).gaps);
 }
 
 /// Séances prévues enregistrées pour la semaine de [day] ; null si elles ne le sont pas.

@@ -39,7 +39,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -118,6 +118,26 @@ class AppDatabase extends _$AppDatabase {
         // Comme en v9, une étape rejouée après une coupure n'échoue pas : ALTER TABLE n'a pas de IF NOT EXISTS.
         final added = await customSelect("SELECT 1 FROM pragma_table_info('sessions') WHERE name = 'is_deload'").get();
         if (added.isEmpty) await m.addColumn(sessions, sessions.isDeload);
+      }
+      if (from < 11) {
+        // v11 (E05, story 2) : le dernier lieu choisi, et ce qui est remplacé à la main pendant la séance. Rejouée
+        // après une coupure, l'étape n'échoue pas non plus.
+        Future<void> addOnce(TableInfo table, GeneratedColumn column) async {
+          final added = await customSelect(
+            'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+            variables: [Variable(table.actualTableName), Variable(column.name)],
+          ).get();
+          if (added.isEmpty) await m.addColumn(table, column);
+        }
+
+        await addOnce(places, places.lastChosenAt);
+        await addOnce(sessionEntries, sessionEntries.isReplacedByHand);
+        // Avant le lieu du jour, tout remplacement fait dans l'app l'était à la main, et porte sa raison ; sans raison,
+        // il vient de la PWA : on ne sait pas. Même règle pour une sauvegarde : `_markReplacedByHand`.
+        await customStatement('''
+          UPDATE session_entries SET is_replaced_by_hand = CASE WHEN swap_reason IS NULL THEN NULL ELSE 1 END
+          WHERE swapped_from_exercise_id IS NOT NULL
+        ''');
       }
     },
     beforeOpen: (details) async {

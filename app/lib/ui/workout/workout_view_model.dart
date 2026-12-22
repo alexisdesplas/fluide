@@ -976,7 +976,9 @@ class WorkoutViewModel extends ChangeNotifier {
         _confirmation = isBack
             ? En.replacedBack(choice.name)
             : switch (choice.reason) {
-                SwapReason.machineTaken => En.replacedForSession(choice.name),
+                // « Lieu » est posé au lancement, jamais choisi ici : pour cette séance seulement, comme « machine
+                // prise ».
+                SwapReason.machineTaken || SwapReason.place => En.replacedForSession(choice.name),
                 SwapReason.preferred => En.replacedInTemplate(
                   choice.name,
                   choice.originName,
@@ -1087,6 +1089,9 @@ class WorkoutViewModel extends ChangeNotifier {
     for (final e in _workout?.entries ?? const <WorkoutEntry>[])
       min(e.sets.length, _workout!.amrapOf(e)?.roundsDone ?? e.sets.length),
   ].fold(0, (sum, n) => sum + n);
+
+  /// Exercices dont « Terminer » n'enregistrera rien (E02-REQ-72.1).
+  int get notStartedCount => _workout?.notStarted.length ?? 0;
 
   /// Toutes les séries écrites, que « Abandonner » supprime.
   int get loggedSetCount => (_workout?.entries ?? const <WorkoutEntry>[]).fold(0, (sum, e) => sum + e.sets.length);

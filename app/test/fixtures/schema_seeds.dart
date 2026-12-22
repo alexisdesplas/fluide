@@ -4,6 +4,7 @@
 
 import 'schema_v1.dart';
 import 'schema_v10.dart';
+import 'schema_v11.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
 import 'schema_v4.dart';
@@ -28,6 +29,7 @@ const schemaSeeds = <int, SchemaSeed>{
   8: seedV8,
   9: _seedV9,
   10: seedV10,
+  11: _seedV11,
 };
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
@@ -233,7 +235,8 @@ void seedV8(dynamic raw) {
 }
 
 void _fillV8(dynamic raw) {
-  raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
+  raw.execute('''INSERT INTO places (id, kind, equipment_families, dumbbells_kg, kettlebells_kg, barbell_max_kg, extras)
+      VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
   raw.execute("INSERT INTO week_settings VALUES (1, 4, 75)");
   raw.execute("INSERT INTO muscle_settings VALUES ('shoulders', 'weak_point', 14, 'hypertrophy', NULL)");
   raw.execute("INSERT INTO muscle_settings VALUES ('back', 'maintain', 10, 'strength', NULL)");
@@ -317,4 +320,31 @@ void seedV10(dynamic raw) {
     "VALUES ('s2', 't1', 'Haut A', 'p1', 3000, 4000, 1)",
   );
   raw.execute('PRAGMA user_version = 10');
+}
+
+/// Une base v11 : les données de la v9 et un bloc, une maison choisie en dernier, et une séance faite chez soi avec un
+/// exercice changé par le lieu puis un autre remplacé à la main.
+void _seedV11(dynamic raw) {
+  for (final statement in schemaV11) {
+    raw.execute(statement);
+  }
+  _fillV9(raw);
+  raw.execute("INSERT INTO blocks VALUES ('2026-12-07', '2026-12-21')");
+  raw.execute(
+    '''INSERT INTO places VALUES ('p2', 'home', '["dumbbell","bodyweight"]', '[5.0]', NULL, NULL, '["chair"]', 6000)''',
+  );
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at) "
+    "VALUES ('s2', 't1', 'Haut A', 'p2', 6000, 7000)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, swapped_from_exercise_id, "
+    "template_item_id, swap_reason, is_replaced_by_hand) "
+    "VALUES ('e2', 's2', 0, 'pompe', 'series', 'traction', 'i1', 'place', 0)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, swapped_from_exercise_id, "
+    "swap_reason, is_replaced_by_hand) VALUES ('e3', 's2', 1, 'crunch', 'series', 'traction', 'machine_taken', 1)",
+  );
+  raw.execute('PRAGMA user_version = 11');
 }

@@ -14,6 +14,7 @@ class WeekOverview {
     this.minutesPerSession,
     this.proposal,
     this.block,
+    this.lastDoneAt = const {},
   });
 
   /// Chaque muscle qui a une cible, le plus en retard d'abord ; pendant un deload, la moitié de sa cible.
@@ -43,6 +44,9 @@ class WeekOverview {
 
   /// La semaine dans son bloc (E06) ; null avant tout bloc.
   final BlockPosition? block;
+
+  /// Dernière fois que chaque séance type du programme en cours a été faite ; absente : jamais.
+  final Map<String, DateTime> lastDoneAt;
 
   /// Semaine de deload : une séance lancée fait la moitié des séries (E06-REQ-05).
   bool get isDeload => block?.isDeload ?? false;

@@ -280,6 +280,8 @@ void main() {
     expect(fact('fact-exercises'), '4');
     // 300 + superset 6 × 45 + 3 × 60 + EMOM 8 × 60 + 60 + crunch 3 × (45 + 75) = 1650 s ≈ 28 min.
     expect(fact('fact-minutes'), '28');
+    await tester.drag(find.byKey(const ValueKey('today-list')), const Offset(0, -240));
+    await tester.pumpAndSettle();
     expect(find.text(En.supersetLine(2)), findsOneWidget);
     expect(find.text('3 × 6–10 reps · 80 kg · ${En.chained}'), findsOneWidget);
     expect(find.text('3 × 10 reps · bodyweight · rest 1:00'), findsOneWidget);
@@ -459,23 +461,24 @@ void main() {
 
   // ——— Onglets et séance en cours (E02-REQ-52)
 
-  todayTest('E02-REQ-52.1 two tabs: Today keeps its state without a loading flash; none on the workout', (
-    tester,
-  ) async {
-    await pumpHome(tester, seed: legsLate);
-    await tap(tester, key('late-line'));
-    await tap(tester, key('tab-settings'));
-    expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.byType(FluideTabBar), findsOneWidget);
-    await tester.tap(key('tab-today'));
-    await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('Quads 6 / 12 · Hamstrings 3 / 6'), findsOneWidget, reason: 'l\'état de l\'onglet est gardé');
-    await tester.pumpAndSettle();
-    await tap(tester, key('start-today'));
-    expect(find.byType(WorkoutScreen), findsOneWidget);
-    expect(find.byType(FluideTabBar), findsNothing);
-  });
+  todayTest(
+    'E02-REQ-52.1 from one tab to another: Today keeps its state without a loading flash; none on the workout',
+    (tester) async {
+      await pumpHome(tester, seed: legsLate);
+      await tap(tester, key('late-line'));
+      await tap(tester, key('tab-settings'));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(FluideTabBar), findsOneWidget);
+      await tester.tap(key('tab-today'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Quads 6 / 12 · Hamstrings 3 / 6'), findsOneWidget, reason: 'l\'état de l\'onglet est gardé');
+      await tester.pumpAndSettle();
+      await tap(tester, key('start-today'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(find.byType(FluideTabBar), findsNothing);
+    },
+  );
 
   todayTest('E02-REQ-52.2 a workout running: the app reopened on Today, or `/` opened, shows the workout', (
     tester,
@@ -550,7 +553,7 @@ void main() {
 
   todayTest('E02-REQ-53.1 the full home shows nothing the app can\'t do yet', (tester) async {
     await pumpHome(tester, seed: legsLate);
-    for (final word in ['place', 'gym', 'progress', 'rope', 'warm-up', 'ago']) {
+    for (final word in ['progress', 'rope', 'warm-up', 'ago']) {
       expect(
         find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase().contains(word)),
         findsNothing,
@@ -660,5 +663,145 @@ void main() {
     await tester.pumpAndSettle();
     expect(display(En.todaySession), findsOneWidget);
     expect(find.text('Thursday, December 24'), findsOneWidget);
+  });
+
+  // ——— La semaine qui ne peut plus être complète (E04 story 3)
+
+  /// Quadris à 40 séries, que seul le squat travaille ; Haut fait lundi. Vendredi : 72 % visés, 20 % faits.
+  Future<void> incomplete() async {
+    await target(Muscle.quads, 40);
+    await done(21, [bench, pullUp]);
+  }
+
+  /// Les semaines où le message a été vu.
+  Future<List<String>> seenKeys(WidgetTester tester) async => [
+    for (final row in (await tester.runAsync(() => db.select(db.seenExplanations).get()))!)
+      if (row.key.startsWith('week_incomplete')) row.key,
+  ];
+
+  /// Les parts de la piste : piste, visé, fait.
+  List<double?> gaugeShares(WidgetTester tester) => [
+    for (final box in tester.widgetList<FractionallySizedBox>(
+      find.descendant(of: key('week-gauge'), matching: find.byType(FractionallySizedBox)),
+    ))
+      box.widthFactor,
+  ];
+
+  todayTest('E04-REQ-17.1, 17.2, 17.3 Friday, 1 workout done out of 4: said under the lateness, marked as seen; '
+      '« Got it »: the gauge', (tester) async {
+    clock.current = december(25);
+    await pumpHome(tester, seed: incomplete);
+    expect(display(En.weekIncompleteTitle), findsOneWidget);
+    expect(find.text(En.weekIncompleteBody(1, 4, 72)), findsOneWidget);
+    expect(
+      find.text(
+        '1 workout done out of 4. With the days left, Fluide aims for 72% of your sets. '
+        'Your workouts won\'t get longer.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.getTopLeft(key('week-notice')).dy, greaterThan(tester.getBottomLeft(key('late-line')).dy));
+    expect(tester.getSize(key('got-it')).height, 44);
+    expect(key('week-gauge'), findsNothing);
+    expect(await seenKeys(tester), ['week_incomplete:2026-12-21']);
+
+    await tap(tester, key('got-it'));
+    expect(key('week-notice'), findsNothing);
+    expect(display(En.aimingFor(72)), findsOneWidget);
+    expect(find.text(En.percentDone(20)), findsOneWidget);
+    expect(gaugeShares(tester), [1, 0.72, 0.2]);
+    expect(tester.getSize(key('week-gauge')).height, 60);
+    expect(
+      tester.getSemantics(key('week-gauge')),
+      matchesSemantics(label: 'Aiming for 72% of your sets this week, 20% done.'),
+    );
+  });
+
+  todayTest('E04-REQ-17.3 Saturday without a workout on Friday: the gauge at 58 %, no new message', (tester) async {
+    clock.current = december(25);
+    await pumpHome(tester, seed: incomplete);
+    expect(key('week-notice'), findsOneWidget);
+    // Fermé sans « Got it » : l'app rouverte le lendemain.
+    await tester.pumpWidget(const SizedBox());
+    clock.current = december(26);
+    await tester.pumpWidget(FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now));
+    await tester.pumpAndSettle();
+    expect(key('week-notice'), findsNothing);
+    expect(display(En.aimingFor(58)), findsOneWidget);
+    expect(find.text(En.percentDone(20)), findsOneWidget);
+  });
+
+  todayTest('E04-REQ-17.3 a notice that appears under the Settings tab is marked as seen only once shown', (
+    tester,
+  ) async {
+    clock.current = december(25);
+    await pumpHome(tester, seed: () => done(21, [bench, pullUp]));
+    expect([key('week-notice'), key('week-gauge')], everyElement(findsNothing));
+    await tap(tester, key('tab-settings'));
+    await tester.runAsync(() => target(Muscle.quads, 40));
+    await tester.pumpAndSettle();
+    expect(await seenKeys(tester), isEmpty);
+    await tester.tap(key('tab-today'));
+    await tester.pumpAndSettle();
+    expect(key('week-notice'), findsOneWidget);
+    expect(await seenKeys(tester), ['week_incomplete:2026-12-21']);
+  });
+
+  for (final (label, Future<void> Function(WidgetTester) leave, Future<void> Function(WidgetTester) back) in [
+    (
+      'the Settings tab',
+      (WidgetTester tester) => tap(tester, key('tab-settings')),
+      (WidgetTester tester) async {
+        await tester.tap(key('tab-today'));
+        await tester.pumpAndSettle();
+      },
+    ),
+    ('Change', (WidgetTester tester) => tap(tester, key('change')), back),
+  ]) {
+    todayTest('E04-REQ-17.3 the message shown, then $label and back the same day: the gauge, no message', (
+      tester,
+    ) async {
+      clock.current = december(25);
+      await pumpHome(tester, seed: incomplete);
+      expect(key('week-notice'), findsOneWidget);
+      await leave(tester);
+      await back(tester);
+      expect(key('week-notice'), findsNothing);
+      expect(key('week-gauge'), findsOneWidget);
+    });
+  }
+
+  todayTest('a week within reach: neither message nor gauge', (tester) async {
+    clock.current = december(25);
+    await pumpHome(tester, seed: () => done(21, [bench, pullUp]));
+    expect(display('Jambes'), findsOneWidget);
+    expect([key('week-notice'), key('week-gauge')], everyElement(findsNothing));
+  });
+
+  todayTest('E04-REQ-17.2 at 320 px, text × 1.6: the message and the gauge readable, nothing overflows', (
+    tester,
+  ) async {
+    clock.current = december(25);
+    await pumpHome(
+      tester,
+      size: const Size(320, 568),
+      padding: const FakeViewPadding(top: 20 * 3),
+      text: 1.6,
+      seed: incomplete,
+    );
+    final list = find.descendant(of: key('today-list'), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(key('got-it'), 100, scrollable: list);
+    expect(tester.takeException(), isNull);
+    expect(find.text(En.weekIncompleteBody(1, 4, 72)), findsOneWidget);
+    await tap(tester, key('got-it'));
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(key('week-gauge'), -100, scrollable: list);
+    expect(display(En.aimingFor(72)), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(En.percentDone(20))).dy,
+      greaterThan(tester.getTopLeft(display(En.aimingFor(72))).dy),
+      reason: 'texte agrandi : le fait passe dessous',
+    );
+    expect(tester.takeException(), isNull);
   });
 }

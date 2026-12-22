@@ -1,6 +1,7 @@
 // Routes de l'app (go_router). Chaque écran reçoit son ViewModel, construit avec les dépôts injectés par provider.
-// Aujourd'hui et Réglages sont deux onglets (E02-REQ-52.1) ; chacun garde son état quand on passe à l'autre. Tout le
-// reste s'ouvre en plein écran, sans barre d'onglets : la séance, « Change », Mes lieux, Mes données, la regénération.
+// Progress, Aujourd'hui et Réglages sont trois onglets (E02-REQ-52.1, E06) ; chacun garde son état quand on passe à un
+// autre. Tout le reste s'ouvre en plein écran, sans barre d'onglets : la séance, « Change », « Your lifts », Mes lieux,
+// Mes données, la regénération.
 // Aujourd'hui redirige selon l'état de départ : bienvenue sans programme, profil à compléter après un import, la séance
 // si une séance est en cours (E02-REQ-52.2). La regénération et le changement d'exercice n'ont pas de redirection.
 
@@ -14,8 +15,10 @@ import '../data/repositories/block_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
+import '../data/repositories/place_adaptation_repository.dart';
 import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
+import '../data/repositories/progress_repository.dart';
 import '../data/repositories/session_plan_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/week_repository.dart';
@@ -37,6 +40,10 @@ import '../ui/home/home_screen.dart';
 import '../ui/home/home_view_model.dart';
 import '../ui/home/session_changes_screen.dart';
 import '../ui/home/session_changes_view_model.dart';
+import '../ui/progress/lift_screen.dart';
+import '../ui/progress/lifts_screen.dart';
+import '../ui/progress/progress_screen.dart';
+import '../ui/progress/progress_view_model.dart';
 import '../ui/settings/focus_pick_screen.dart';
 import '../ui/settings/focus_screen.dart';
 import '../ui/settings/focus_view_model.dart';
@@ -99,6 +106,30 @@ GoRouter createRouter({
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: Routes.progress,
+                builder: (context, state) => _progress((vm) => ProgressScreen(viewModel: vm)),
+                routes: [
+                  GoRoute(
+                    path: 'lifts',
+                    parentNavigatorKey: root,
+                    builder: (context, state) => _progress((vm) => LiftsScreen(viewModel: vm)),
+                    routes: [
+                      GoRoute(
+                        path: ':exerciseId',
+                        parentNavigatorKey: root,
+                        builder: (context, state) => _progress(
+                          (vm) => LiftScreen(viewModel: vm, exerciseId: state.pathParameters['exerciseId']!),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: Routes.home,
                 builder: (context, state) => ChangeNotifierProvider(
                   create: (context) => HomeViewModel(
@@ -108,6 +139,8 @@ GoRouter createRouter({
                     weekRepository: context.read<WeekRepository>(),
                     blockRepository: context.read<BlockRepository>(),
                     explanationRepository: context.read<ExplanationRepository>(),
+                    placesRepository: context.read<PlacesRepository>(),
+                    adaptationRepository: context.read<PlaceAdaptationRepository>(),
                     sessionPlanRepository: context.read<SessionPlanRepository>(),
                     restAlarm: context.read<RestAlarm>(),
                     now: context.read<Now>(),
@@ -179,6 +212,7 @@ GoRouter createRouter({
             templateId: state.pathParameters['templateId']!,
             sessionPlanRepository: context.read<SessionPlanRepository>(),
             workoutRepository: context.read<WorkoutRepository>(),
+            explanationRepository: context.read<ExplanationRepository>(),
             restAlarm: context.read<RestAlarm>(),
           ),
           child: Consumer<SessionChangesViewModel>(builder: (context, vm, _) => SessionChangesScreen(viewModel: vm)),
@@ -285,6 +319,15 @@ ShellRoute _onboardingShell(OnboardingMode mode, Map<String, Widget Function(Onb
           GoRoute(path: path, builder: (context, state) => screen(context.read<OnboardingViewModel>())),
       ],
     );
+
+/// Un écran de Progress avec son ViewModel.
+Widget _progress(Widget Function(ProgressViewModel vm) screen) => ChangeNotifierProvider(
+  create: (context) => ProgressViewModel(
+    progressRepository: context.read<ProgressRepository>(),
+    blockRepository: context.read<BlockRepository>(),
+  ),
+  child: Consumer<ProgressViewModel>(builder: (context, vm, _) => screen(vm)),
+);
 
 /// Un écran des Réglages avec son ViewModel des mouvements à faire progresser.
 Widget _focus(Widget Function(FocusViewModel vm) screen) => ChangeNotifierProvider(

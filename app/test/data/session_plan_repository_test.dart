@@ -4,18 +4,17 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/place_adaptation.dart';
 import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/session_plan.dart';
-import 'package:fluide/data/repositories/format_history_repository.dart';
-import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/session_plan_repository.dart';
-import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/adapted_week_fixtures.dart';
+import '../fixtures/place_fixtures.dart';
 import '../fixtures/week_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
 
@@ -33,11 +32,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     // Dimanche : dernière séance.
     clock = TestClock(december(27));
-    plans = SessionPlanRepository(
-      ProgramRepository(db, catalogue),
-      WeekRepository(db, catalogue, now: clock.now),
-      FormatHistoryRepository(db, now: clock.now),
-    );
+    plans = sessionPlans(db, catalogue, clock.now);
   });
   tearDown(() => db.close());
 
@@ -67,7 +62,7 @@ void main() {
     final added = plan.adapted!.items.last;
     expect(added.referenceWeightKg, lbsToKg(80), reason: 'sa charge de référence');
     expect(added.groupKey, isNull, reason: 'hors de son superset');
-    expect((plan.unchangedCount, plan.hasRemovedSets), (2, false));
+    expect((plan.unchangedCount(isSuggested: true), plan.hasRemovedSets), (2, false));
     expect(plan.adapted!.estimatedMinutes, lessThanOrEqualTo(60));
   });
 
@@ -84,7 +79,7 @@ void main() {
       );
       expect((plan.format!.format, plan.format!.reason), (TrainingFormat.superset, FormatReason.time));
       expect(plan.format!.ids, {benchItem, rowItem});
-      expect((plan.unchangedCount, plan.hasRemovedSets), (0, true));
+      expect((plan.unchangedCount(isSuggested: true), plan.hasRemovedSets), (0, true));
     },
   );
 
@@ -230,7 +225,7 @@ void main() {
       );
       expect(raise.referenceWeightKg, 6, reason: 'la même charge');
       expect(plan.format!.before[raiseItem]!.sets, 3);
-      expect(plan.unchangedCount, 2);
+      expect(plan.unchangedCount(isSuggested: true), 2);
       expect(countedSets(raise.format, raise.rounds!), 3, reason: 'le même volume (E07-REQ-25.1)');
 
       final workouts = WorkoutRepository(db, catalogue, now: clock.now);
@@ -358,6 +353,178 @@ void main() {
       final raise = (await templateRows(db)).firstWhere((r) => r.id == raiseItem);
       expect((raise.format, raise.rounds), (ExerciseFormat.emom, 9));
       expect(raise.referenceReps, isNotNull, reason: 'la progression de l\'EMOM (E07-REQ-12)');
+    });
+  });
+
+  group('E04, E05, E07, E06 the three adaptations together, then the deload', () {
+    // Une séance faite le 1er décembre : plus de deux semaines d'historique, sans aucun format.
+    Future<void> oldHistory() =>
+        insertDone(db, december(1), [(exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3)]);
+
+    /// Ce que [plan] montre en Suggested, et ce que son lancement copie : l'élément, l'exercice, les séries, les rounds,
+    /// le format et le groupe.
+    Future<(List<Object?>, List<Object?>)> shownAndLaunched(SessionPlan plan) async {
+      final shown = plan.asLaunched(plan.adapted!);
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, place: plan.place));
+      final entries = (await active(workouts)).entries;
+      okValue(await workouts.abandon());
+      return (
+        [for (final i in shown.items) (i.id, i.exerciseId, i.sets, i.rounds, i.format, i.groupKey)],
+        [for (final e in entries) (e.templateItemId, e.exerciseId, e.plannedSets, e.rounds, e.format, e.groupKey)],
+      );
+    }
+
+    test('the week, the place, then the format: one proposal, launched as shown, the template untouched', () async {
+      await seedWeekToCatchUp(db);
+      await oldHistory();
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final before = await templateRows(db);
+      final plan = await load();
+      expect(plan.changes, isNotEmpty, reason: 'la semaine');
+      expect(plan.adaptedAtPlace!.isChanged, isTrue, reason: 'le lieu');
+      expect(plan.format, isNotNull, reason: 'le format');
+      // Le format ne touche ni ce que la semaine ajoute ou change, ni ce que le lieu change.
+      expect(
+        plan.format!.ids.intersection({...plan.adaptedAtPlace!.changedIds, for (final c in plan.changes) c.item.id}),
+        isEmpty,
+      );
+      final (shown, launched) = await shownAndLaunched(plan);
+      expect(launched, shown);
+      expect(await templateRows(db), before);
+    });
+
+    test('short on time in a deload, at home: supersets, each set halved once, launched as shown', () async {
+      await seedWeekToCatchUp(db, minutes: 15, backTarget: 24);
+      await seedDeload(db);
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final plan = await load();
+      expect(plan.isDeload, isTrue);
+      expect(plan.changes, isNotEmpty, reason: 'la semaine');
+      expect(plan.adaptedAtPlace!.isChanged, isTrue, reason: 'le lieu');
+      expect((plan.format?.format, plan.format?.reason), (TrainingFormat.superset, FormatReason.time));
+      final (shown, launched) = await shownAndLaunched(plan);
+      expect(launched, shown);
+      // Entière, la suggérée garde 2s − 1 séries : divisée une fois, elle revient aux séries de l'écran.
+      final whole = {for (final i in plan.adapted!.items) i.id: i.sets};
+      for (final i in plan.asLaunched(plan.adapted!).items) {
+        if (whole[i.id] case final sets?) expect(i.sets, (sets + 1) ~/ 2, reason: i.name);
+      }
+    });
+  });
+
+  group('E05 the week first, then the place of the day', () {
+    /// Une maison sans barre ni poulie : haltères de 6 et 20 kg.
+    final home = homeWith([6, 20]);
+    List<(String?, String?, int?, double?)> copy(TemplateOverview t) => [
+      for (final i in t.items) (i.id, i.exerciseId, i.sets, i.referenceWeightKg),
+    ];
+
+    test('E05-REQ-06.2, 16.1 both versions at home: equipment missing in both, the week\'s sets kept', () async {
+      await seedWeekToCatchUp(db);
+      await describePlace(db, home, chosen: true);
+      final plan = await load();
+      expect((plan.place, plan.needsReview, plan.isNothingFeasible), (PlaceKind.home, true, false));
+      expect(sets(plan.planned), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)], reason: 'la séance type, intacte');
+      expect(sets(plan.asPlanned), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
+      expect(sets(plan.adapted!), [(benchItem, 3), (rowItem, 5), (raiseItem, 3), (cableRowItem, 3)]);
+      expect(plan.plannedAtPlace.changedIds, {benchItem, rowItem});
+      expect(plan.adaptedAtPlace!.changedIds, {benchItem, rowItem, cableRowItem});
+      for (final version in [plan.asPlanned, plan.adapted!]) {
+        for (final i in version.items) {
+          expect(i.equipment, anyOf(Equipment.dumbbell, Equipment.bodyweight), reason: i.name);
+        }
+        expect({for (final i in version.items) i.exerciseId}, hasLength(version.items.length), reason: 'aucun doublon');
+        final back = version.items.where((i) => i.muscle == Muscle.back).fold(0, (sum, i) => sum + i.countedVolume);
+        expect(back, lessThanOrEqualTo(maxAdaptedSetsPerMuscle));
+        expect(version.estimatedMinutes, lessThanOrEqualTo(60));
+      }
+      expect((plan.unchangedCount(isSuggested: true), plan.unchangedCount(isSuggested: false)), (1, 1));
+    });
+
+    test('E05-REQ-16.1 12 more sets of Back missing: 10 at most, within the time, at home', () async {
+      await seedWeekToCatchUp(db, backTarget: 30);
+      await describePlace(db, home, chosen: true);
+      final adapted = (await load()).adapted!;
+      final back = adapted.items.where((i) => i.muscle == Muscle.back).fold(0, (sum, i) => sum + i.countedVolume);
+      expect(back, maxAdaptedSetsPerMuscle);
+      expect(adapted.estimatedMinutes, lessThanOrEqualTo(60));
+    });
+
+    test('E05-REQ-13.1, 15.1 a late muscle the place can\'t train: no sets added nor cut for it', () async {
+      // 30 minutes : rattraper le dos retirerait des séries d'épaules.
+      await seedWeekToCatchUp(db, minutes: 30);
+      expect((await load()).hasRemovedSets, isTrue, reason: 'à la salle');
+      await forbidReplacements(db, catalogue, Muscle.back);
+      for (final id in [barbellRow, row]) {
+        await (db.delete(db.exerciseSettings)..where((s) => s.exerciseId.equals(id))).go();
+      }
+      await describePlace(db, home, chosen: true);
+      final plan = await load();
+      expect(plan.adapted, isNull);
+      expect(plan.changes, isEmpty);
+      expect(sets(plan.asPlanned), [(benchItem, 3), (raiseItem, 3)]);
+      final removed = plan.plannedAtPlace.changes.first as MuscleRemoved;
+      expect((removed.muscle, removed.sets, removed.missingSets), (Muscle.back, 3, 3));
+    });
+
+    test('E05-REQ-06.3 nothing to catch up and everything can be done there: nothing to review', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      expect((await load()).needsReview, isFalse, reason: 'à la salle');
+      await describePlace(db, home, chosen: true);
+      expect((await load()).needsReview, isTrue);
+      await (db.delete(db.templateItems)..where((i) => i.id.isIn([benchItem, rowItem]))).go();
+      expect((await load()).needsReview, isFalse);
+    });
+
+    test('places that can\'t be read: as at the gym', () async {
+      await seedWeekToCatchUp(db);
+      await describePlace(db, home, chosen: true);
+      await db.customStatement("UPDATE places SET equipment_families = 'x'");
+      final plan = await load();
+      expect((plan.place, plan.plannedAtPlace.isChanged), (PlaceKind.gym, false));
+      expect(await plans.placeOfTheDay(), PlaceKind.gym);
+    });
+
+    for (final isSuggested in [true, false]) {
+      test('E05-REQ-17.1, E06-REQ-05, 09 a deload at home, ${isSuggested ? 'suggested' : 'as planned'}: each set is '
+          'halved once', () async {
+        await seedWeekToCatchUp(db, backTarget: 24);
+        await seedDeload(db);
+        await describePlace(db, home, chosen: true);
+        final before = await templateRows(db);
+        final plan = await load();
+        final version = isSuggested ? plan.adapted! : plan.asPlanned;
+        expect(sets(plan.asPlanned), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)], reason: 'entière');
+        final shown = plan.asLaunched(version);
+        final swapped = (isSuggested ? plan.adaptedAtPlace! : plan.plannedAtPlace).changes.whereType<ExerciseSwapped>();
+        expect(
+          {for (final s in swapped) s.item.id: s.item.sets},
+          {
+            for (final i in shown.items)
+              if (i.id != raiseItem) i.id: i.sets,
+          },
+          reason: 'les séries dites sont celles de la séance',
+        );
+        final repository = WorkoutRepository(db, catalogue, now: clock.now);
+        okValue(await repository.launch(upperTemplate, adapted: version, place: plan.place));
+        final workout = okValue(await repository.loadActive())!;
+        expect([
+          for (final e in workout.entries) (e.templateItemId, e.exerciseId, e.targetSets, e.plannedWeightKg),
+        ], copy(shown));
+        expect([for (final e in workout.entries.take(3)) e.targetSets], isSuggested ? [2, 4, 2] : [2, 2, 2]);
+        expect(await templateRows(db), before, reason: 'INV-2');
+      });
+    }
+
+    test('E05-REQ-15.1 a muscle removed in a deload: its halved sets, against halved targets', () async {
+      await seedWeekToCatchUp(db, backTarget: 24);
+      await seedDeload(db);
+      await forbidReplacements(db, catalogue, Muscle.back);
+      await describePlace(db, home, chosen: true);
+      final removed = (await load()).plannedAtPlace.changes.first as MuscleRemoved;
+      // 24 séries visées, 12 pendant le deload, 6 faites : il en manque 6 ; 3 prévues, 2 pendant le deload.
+      expect((removed.muscle, removed.sets, removed.missingSets), (Muscle.back, 2, 2));
     });
   });
 }

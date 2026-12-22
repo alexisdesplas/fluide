@@ -2,29 +2,39 @@
 // séance type (E02-REQ-01). La séance type qui comble le plus de retard dans la semaine est montrée en grand, avec sa
 // raison (E04-REQ-06, 07, E02-REQ-47) ; les autres attendent derrière « Change » (E02-REQ-51). Une séance en cours
 // s'ouvre avant Aujourd'hui, par la redirection du routeur (E02-REQ-52.2).
+// Le lieu du jour se choisit ici (E05-REQ-06) ; ce qu'il change à la séance proposée est annoncé, puis recalculé au
+// moment de « Start ».
+// Quand la semaine ne peut plus être complète, Aujourd'hui le dit une fois par semaine, puis garde la jauge de l'objectif
+// visé (E04-REQ-17).
 
 import 'dart:async';
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../data/models/place_adaptation.dart';
 import '../../data/models/program_overview.dart';
+import '../../data/models/week_aim.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
 import '../../data/repositories/block_repository.dart';
 import '../../data/repositories/explanation_repository.dart';
+import '../../data/repositories/place_adaptation_repository.dart';
+import '../../data/repositories/places_repository.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/session_plan_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/week_repository.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
+import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/clock.dart';
 import '../../utils/result.dart';
+import 'block_controller.dart';
 import 'session_start.dart';
 
-class HomeViewModel extends ChangeNotifier {
+class HomeViewModel extends ChangeNotifier implements BlockController {
   HomeViewModel({
     required ProgramRepository programRepository,
     required this._settingsRepository,
@@ -32,6 +42,8 @@ class HomeViewModel extends ChangeNotifier {
     required this._weekRepository,
     required this._blockRepository,
     required this._explanationRepository,
+    required this._placesRepository,
+    required this._adaptationRepository,
     required SessionPlanRepository sessionPlanRepository,
     required RestAlarm restAlarm,
     Now? now,
@@ -53,6 +65,14 @@ class HomeViewModel extends ChangeNotifier {
         case Error():
           _failed = true;
       }
+      _updateAim();
+      _adapt();
+      notifyListeners();
+    });
+    _placeSubscription = _placesRepository.watchChosen().listen((result) {
+      _placeRead = true;
+      _place = result is Ok<PlaceKind> ? result.value : null;
+      _adapt();
       notifyListeners();
     });
     _workoutSubscription = workoutRepository.watchActive().listen((result) {
@@ -62,17 +82,21 @@ class HomeViewModel extends ChangeNotifier {
     });
     _weekSubscription = _weekRepository.watch().listen(_showWeek);
     _readExplanation();
+    _readWeekNotice();
   }
 
   final SettingsRepository _settingsRepository;
   final WeekRepository _weekRepository;
   final BlockRepository _blockRepository;
   final ExplanationRepository _explanationRepository;
+  final PlacesRepository _placesRepository;
+  final PlaceAdaptationRepository _adaptationRepository;
   final Now _now;
   final SessionStarter _starter;
   late final StreamSubscription<Result<ProgramOverview?>> _subscription;
   late final StreamSubscription<Result<CurrentWorkout?>> _workoutSubscription;
   late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
+  late final StreamSubscription<Result<PlaceKind>> _placeSubscription;
   late final Future<Result<void>> _recorded;
   bool _disposed = false;
 
@@ -96,6 +120,12 @@ class HomeViewModel extends ChangeNotifier {
     final week = await _weekRepository.load();
     if (_disposed) return;
     if (_explainedAt case final at? when !isSameDay(at, _now())) _explanationSeen = true;
+    // Un autre jour, peut-être une autre semaine : le message montré hier ne reste pas, et ce qui a été vu est relu.
+    if (_weekNoticeReadAt case final at? when !isSameDay(at, _now())) {
+      _weekNoticeShownAt = null;
+      await _readWeekNotice();
+      if (_disposed) return;
+    }
     _showWeek(week);
   }
 
@@ -103,7 +133,71 @@ class HomeViewModel extends ChangeNotifier {
   void _showWeek(Result<WeekOverview> result) {
     _weekRead = true;
     _week = result is Ok<WeekOverview> ? result.value : null;
+    _updateAim();
+    _adapt();
     notifyListeners();
+  }
+
+  /// Ce que le lieu change à la séance proposée, recalculé à chaque changement de l'une ou de l'autre. En échec : rien
+  /// n'est annoncé, « Start » le dira.
+  Future<void> _adapt() async {
+    // Entière, même pendant un deload : c'est la copie du lancement qui se divise.
+    final template = _wholeProposal, place = _place, run = ++_adaptRun;
+    if (template == null || place == null || place == PlaceKind.gym) {
+      _adapting = false;
+      // Accueil déjà lu à la salle : le premier passage à un autre lieu ne le remplace pas par un chargement.
+      if (_program != null && _weekRead && _placeRead) _hasAdapted = true;
+      return;
+    }
+    _adapting = true;
+    final result = await _adaptationRepository.adapt(template, place, week: _week);
+    if (_disposed || run != _adaptRun) return;
+    _adapting = false;
+    _hasAdapted = true;
+    _adaptation = result is Ok<PlaceAdaptation> ? result.value : null;
+    notifyListeners();
+  }
+
+  /// L'objectif visé, recalculé quand le programme ou la semaine change. Un calcul en échec ne dit rien.
+  void _updateAim() {
+    final week = _week;
+    try {
+      _aim = week == null ? null : aimOfWeek(_program, week);
+    } on Object {
+      _aim = null;
+    }
+  }
+
+  /// Illisible : le message n'est pas montré, la jauge l'est.
+  Future<void> _readWeekNotice() async {
+    final seen = await _explanationRepository.isSeenThisWeek(Explanation.weekIncomplete);
+    if (_disposed) return;
+    _weekNoticeSeen = seen is Ok<bool> ? seen.value : true;
+    _weekNoticeReadAt = _now();
+    notifyListeners();
+  }
+
+  /// Le message de la semaine incomplète vient de s'afficher : marqué vu pour la semaine, il reste jusqu'à « Got it »,
+  /// jusqu'à ce qu'Aujourd'hui ne se voie plus ([weekNoticeLeft]) ou que le jour change (E04-REQ-17.3). Le marquage
+  /// en échec, il revient le lendemain.
+  Future<void> weekNoticeShown() async {
+    if (_weekNoticeShownAt != null) return;
+    _weekNoticeShownAt = _now();
+    await _explanationRepository.markSeenThisWeek(Explanation.weekIncomplete);
+  }
+
+  /// Aujourd'hui ne se voit plus : un message déjà montré laisse la place à la jauge au retour (E04-REQ-17.3).
+  void weekNoticeLeft() {
+    if (_weekNoticeShownAt == null || _weekNoticeSeen != false || _disposed) return;
+    _weekNoticeSeen = true;
+    notifyListeners();
+  }
+
+  /// « Got it » : le message laisse la place à la jauge.
+  Future<void> dismissWeekNotice() async {
+    _weekNoticeSeen = true;
+    notifyListeners();
+    await weekNoticeShown();
   }
 
   /// Illisible : la phrase d'explication n'est pas montrée.
@@ -126,15 +220,30 @@ class HomeViewModel extends ChangeNotifier {
   bool _failed = false;
   bool _weekRead = false;
   bool _workoutRead = false;
+  bool _placeRead = false;
+  bool _adapting = false;
+  bool _hasAdapted = false;
+  int _adaptRun = 0;
+  PlaceKind? _place;
+  PlaceAdaptation? _adaptation;
+  String? _message;
   bool? _explanationSeen;
   DateTime? _explainedAt;
+  bool? _weekNoticeSeen;
+  DateTime? _weekNoticeReadAt;
+  DateTime? _weekNoticeShownAt;
+  WeekAim? _aim;
   ProgramOverview? _program;
   CurrentWorkout? _activeWorkout;
   WeekOverview? _week;
 
-  /// La semaine, la séance en cours et la phrase déjà vue ou non sont attendues aussi : une séance n'est jamais proposée pendant une autre, et rien
-  /// ne se déplace sous le doigt.
-  bool get loading => _loading || (_program != null && !(_weekRead && _workoutRead && _explanationSeen != null));
+  /// La semaine, la séance en cours, les phrases déjà vues ou non, le lieu et ce qu'il change sont attendus aussi : une
+  /// séance n'est jamais proposée pendant une autre, et rien ne se déplace sous le doigt.
+  bool get loading =>
+      _loading ||
+      (_program != null &&
+          !(_weekRead && _workoutRead && _placeRead && _explanationSeen != null && _weekNoticeSeen != null)) ||
+      (_adapting && !_hasAdapted);
   bool get failed => _failed;
 
   /// Programme en cours ; null tant que rien n'a été importé.
@@ -146,20 +255,22 @@ class HomeViewModel extends ChangeNotifier {
   /// La séance type qui comble le plus de retard (E04-REQ-06) ; null sans séance à proposer. Une séance en cours, elle,
   /// passe par la redirection du routeur : l'accueil ne change pas pendant un lancement. Pendant un deload, avec les
   /// séries que le lancement copiera (E06-REQ-04).
-  TemplateOverview? get proposedTemplate {
+  TemplateOverview? get proposedTemplate => isDeload ? _wholeProposal?.inDeload() : _wholeProposal;
+
+  TemplateOverview? get _wholeProposal {
     final id = _week?.proposal?.templateId;
-    if (id == null) return null;
-    final template = _program?.templates.where((t) => t.id == id).firstOrNull;
-    return isDeload ? template?.inDeload() : template;
+    return id == null ? null : _program?.templates.where((t) => t.id == id).firstOrNull;
   }
 
   /// La semaine dans son bloc ; null avant tout bloc, ou semaine illisible.
+  @override
   BlockPosition? get block => _week?.block;
 
   /// Semaine de deload (E06-REQ-04).
   bool get isDeload => _week?.isDeload ?? false;
 
   /// Séances faites cette semaine : avancer le deload ne les change pas (E06-REQ-30.3).
+  @override
   int get doneSessions => _week?.doneSessions ?? 0;
 
   /// Les séances types à montrer sous la proposition : toutes les autres, qui se lancent aussi.
@@ -177,6 +288,20 @@ class HomeViewModel extends ChangeNotifier {
   /// Montrer la phrase qui explique le choix : la première fois seulement (E04-REQ-20.1).
   bool get showExplanation => _explanationSeen == false;
 
+  /// Ce que la semaine peut encore donner (E04-REQ-17, 18) ; null s'il n'y a plus rien à jouer.
+  WeekAim? get weekAim => _aim;
+
+  bool get _isWeekIncomplete => !(_aim?.isComplete ?? true);
+
+  /// Dire que la semaine ne sera pas complète : une fois par semaine (E04-REQ-17.1, 17.3).
+  bool get showWeekNotice => _isWeekIncomplete && _weekNoticeSeen == false;
+
+  /// Le message vu, la jauge fait / visé reste (E04-REQ-17.2) ; elle part quand la semaine redevient complète.
+  bool get showWeekGauge => _isWeekIncomplete && !showWeekNotice;
+
+  /// Séances prévues de la semaine ; null sans Ta semaine.
+  int? get plannedSessions => _week?.plannedSessions;
+
   /// Une séance est déjà faite aujourd'hui : la proposée est la prochaine.
   bool get isDoneToday => _week?.isDoneToday ?? false;
 
@@ -184,10 +309,40 @@ class HomeViewModel extends ChangeNotifier {
   DateTime get today => _now();
 
   /// Dimanche, séance faite : la semaine est finie, rien n'est proposé avant lundi (E04-REQ-06.3).
+  @override
   bool get isWeekFinished => _week?.isWeekOver ?? false;
 
   /// « Change » mène à d'autres séances types : il y en a au moins une à part la proposée (E02-REQ-51.3).
   bool get canChange => otherTemplates.isNotEmpty;
+
+  /// Le lieu du jour : le dernier choisi, la salle si aucun ne l'a été ; null si les lieux sont illisibles, et la
+  /// séance se lance alors comme à la salle (E05-REQ-06.1).
+  PlaceKind? get place => _place;
+
+  /// Ce que le lieu change à la séance proposée ; null à la salle, ou tant que ce n'est pas calculé.
+  PlaceAdaptation? get adaptation => switch (_adaptation) {
+    final adaptation? when adaptation.place == _place && adaptation.planned.id == proposedTemplate?.id => adaptation,
+    _ => null,
+  };
+
+  /// [kind] a déjà été décrit ; sinon il se décrit avant d'être choisi. null : illisible, [message] le dit.
+  Future<bool?> isPlaceDescribed(PlaceKind kind) async {
+    final result = await _placesRepository.isDescribed(kind);
+    if (result is Ok<bool>) return result.value;
+    if (_disposed) return null;
+    _message = En.placesLoadError;
+    notifyListeners();
+    return null;
+  }
+
+  /// Retient un lieu comme lieu du jour ; il restera présélectionné (E05-REQ-06.1).
+  late final Command1<void, PlaceKind> choosePlace = Command1((kind) async {
+    final result = await _placesRepository.choose(kind);
+    if (_disposed) return result;
+    _message = result is Ok<void> ? null : En.placeChooseError;
+    notifyListeners();
+    return result;
+  });
 
   bool _editing = false;
 
@@ -211,11 +366,16 @@ class HomeViewModel extends ChangeNotifier {
   /// La séance type dont l'adaptation n'a pas pu être calculée (maquette 8.7) ; null sinon.
   String? get failedTemplateId => _starter.failedTemplateId;
 
-  /// Message d'échec du lancement, tiré de `en.dart`.
-  String? get message => _starter.message;
-  void clearMessage() => _starter.clearMessage();
+  /// Message d'échec du lancement ou du lieu, tiré de `en.dart`.
+  String? get message => _message ?? _starter.message;
+
+  void clearMessage() {
+    _message = null;
+    _starter.clearMessage();
+  }
 
   /// Fait de cette semaine le deload du bloc (E06-REQ-30) ; la semaine et la proposition sont relues avec la base.
+  @override
   late final Command0<void> advanceDeload;
 
   @override
@@ -224,6 +384,7 @@ class HomeViewModel extends ChangeNotifier {
     _subscription.cancel();
     _workoutSubscription.cancel();
     _weekSubscription.cancel();
+    _placeSubscription.cancel();
     _starter
       ..removeListener(notifyListeners)
       ..dispose();

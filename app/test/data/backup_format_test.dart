@@ -90,6 +90,25 @@ void main() {
   });
 
   group('decodeBackup', () {
+    test('E05-REQ-23.1 schema 10 → 11: replaced with a reason, by hand; without one, from the PWA, unknown', () {
+      final tables = decodeBackup(
+        _backup(
+          schema: 10,
+          tables: {
+            'session_entries': [
+              {'id': 'e1', 'swapped_from_exercise_id': null, 'swap_reason': null},
+              {'id': 'e2', 'swapped_from_exercise_id': 'crunch', 'swap_reason': 'machine_taken'},
+              {'id': 'e3', 'swapped_from_exercise_id': 'crunch', 'swap_reason': null},
+            ],
+          },
+        ),
+        schema: 11,
+      );
+      final entries = tables['session_entries']!;
+      expect(entries.first.containsKey('is_replaced_by_hand'), isFalse, reason: 'la valeur par défaut : non');
+      expect([for (final e in entries.skip(1)) e['is_replaced_by_hand']], [1, null]);
+    });
+
     test('rows come back by table', () {
       final tables = decodeBackup(
         _backup(
