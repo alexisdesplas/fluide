@@ -134,7 +134,7 @@ abstract final class Fr {
   static const welcomeTitle = 'Bienvenue dans Fluide';
   static const welcomeBody =
       'Fluide construit ton programme à partir de ta semaine, de ton objectif et de tes muscles. '
-      'L\'app marche sans connexion, et tes données sont enregistrées sur ton téléphone.';
+      'Tout marche sans connexion.';
   static const createProgram = 'Créer mon programme';
   static const welcomeImportHint =
       'Tu as une sauvegarde Fluide, ou tu utilisais la PWA ? Reprends tes données au lieu de repartir de zéro.';
@@ -286,7 +286,7 @@ abstract final class Fr {
   static const importTitle = 'Importer mes données';
   static const importIntro =
       'Choisis une sauvegarde Fluide, ou le fichier exporté depuis la PWA (Réglages › Exporter mes données). '
-      'L\'import se fait sur ton téléphone. Rien n\'est remplacé avant ta confirmation.';
+      'Rien n\'est remplacé avant ta confirmation.';
   static const chooseFile = 'Choisir le fichier';
   static const chooseAnotherFile = 'Choisir un autre fichier';
   static const reading = 'Lecture du fichier…';

@@ -1,5 +1,7 @@
-// La bienvenue et l'import ne promettent pas que tout reste sur le téléphone : sur iPhone, la sauvegarde iCloud
-// peut garder une copie des données (E01-REQ-25.4, INV-6). Où vont les données se lit dans Mes données.
+// Aucun écran ne dit, sur iPhone, que les données ne quittent jamais le téléphone : la sauvegarde iCloud peut en
+// garder une copie (E01-REQ-25.5, INV-6). Où vont les données se lit dans Mes données.
+
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -27,19 +29,28 @@ void main() {
     return [for (final text in tester.widgetList<Text>(find.byType(Text))) text.data ?? ''].join('\n');
   }
 
-  void expectNoPromise(String text) {
-    expect(text, isNot(contains(RegExp('tout reste', caseSensitive: false))));
-    expect(text, isNot(contains(RegExp('rien ne quitte', caseSensitive: false))));
-  }
+  final promise = RegExp(
+    r'tout reste|(ne|jamais) quitt|restent? (seulement|uniquement|toujours)? ?(sur|dans) (ton|ce|le) (téléphone|iphone)',
+    caseSensitive: false,
+  );
+  void expectNoPromise(String text) => expect(text, isNot(contains(promise)));
 
-  testWidgets('the welcome says where the data is saved, not that it never leaves', (tester) async {
+  test('E01-REQ-25.5 no text of the app makes the promise, except the Android one', () {
+    final source = File('lib/l10n/fr.dart').readAsStringSync();
+    // Vraie sur Android seulement ; data_screen_test vérifie qu'elle ne s'affiche pas sur iPhone.
+    expect(promise.hasMatch(Fr.storageOnAndroid), isTrue);
+    expect(source, contains(Fr.storageOnAndroid));
+    expectNoPromise(source.replaceAll(Fr.storageOnAndroid, ''));
+  });
+
+  testWidgets('E01-REQ-25.5 the welcome says the app works offline, not that the data never leaves', (tester) async {
     final text = await textOf(tester, const WelcomeScreen());
     expect(text, contains(Fr.welcomeTitle));
-    expect(text, contains('tes données sont enregistrées sur ton téléphone'));
+    expect(text, contains('Tout marche sans connexion.'));
     expectNoPromise(text);
   });
 
-  testWidgets('the import says it happens on the phone, not that nothing leaves it', (tester) async {
+  testWidgets('E01-REQ-25.5 the import promises a confirmation, not that nothing leaves the phone', (tester) async {
     final catalogue = loadTestCatalogue();
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -51,8 +62,7 @@ void main() {
     addTearDown(viewModel.dispose);
     final text = await textOf(tester, PwaImportScreen(viewModel: viewModel));
     expect(text, contains(Fr.chooseFile));
-    expect(text, contains('Rien n\'est remplacé avant ta confirmation'));
-    expect(text, contains('L\'import se fait sur ton téléphone.'));
+    expect(text, contains('Rien n\'est remplacé avant ta confirmation.'));
     expectNoPromise(text);
   });
 }
