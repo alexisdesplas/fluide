@@ -1,5 +1,5 @@
-// Les feuilles du bloc, ouvertes par la pastille d'Aujourd'hui (E06, story 1, maquettes 9.2 à 9.7) : la semaine dans son
-// bloc, puis la confirmation pour avancer le deload à cette semaine.
+// La pastille du bloc, sur Aujourd'hui et sur Progress, et les feuilles qu'elle ouvre (E06, maquettes 9.2 à 9.7) : la
+// semaine dans son bloc, puis la confirmation pour avancer le deload à cette semaine.
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,22 +8,68 @@ import '../../l10n/en.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
-import 'home_view_model.dart';
+import 'block_controller.dart';
+
+/// « Week 3 / 4 » ou « Deload », en violet : 44 de haut, 48 au toucher.
+class BlockBadge extends StatelessWidget {
+  const BlockBadge({super.key, required this.controller, required this.block});
+  final BlockController controller;
+  final BlockPosition block;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = FluideAccents.of(context);
+    return Semantics(
+      hint: En.openBlock,
+      child: FilledButton(
+        key: const ValueKey('block'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+          backgroundColor: accents.blockSoft,
+          foregroundColor: accents.block,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
+        ),
+        onPressed: () => showBlockSheet(context, controller),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: DisplayText(
+                  block.isDeload ? En.deload : En.blockWeek(block.week, blockTrainingWeeks),
+                  size: 20,
+                  color: accents.block,
+                  maxLines: 1,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            FluideIcon(FluideIcons.caretRight, size: 16, color: accents.block),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// La feuille du bloc ; « Deload this week instead » la remplace par sa confirmation.
-Future<void> showBlockSheet(BuildContext context, HomeViewModel viewModel) async {
+Future<void> showBlockSheet(BuildContext context, BlockController controller) async {
   final wantsDeload = await showFluideSheet<bool>(
     context,
     builder: (context) => ListenableBuilder(
-      listenable: viewModel,
-      builder: (context, _) => switch (viewModel.block) {
-        final block? => _BlockSheet(block: block, canAdvance: !block.isDeload && !viewModel.isWeekFinished),
+      listenable: controller,
+      builder: (context, _) => switch (controller.block) {
+        final block? => _BlockSheet(block: block, canAdvance: !block.isDeload && !controller.isWeekFinished),
         null => const SizedBox.shrink(),
       },
     ),
   );
   if (wantsDeload != true || !context.mounted) return;
-  await showFluideSheet<void>(context, builder: (context) => _AdvanceDeloadSheet(viewModel: viewModel));
+  await showFluideSheet<void>(context, builder: (context) => _AdvanceDeloadSheet(controller: controller));
 }
 
 /// Où en est le bloc (9.2), ou la semaine de deload (9.5).
@@ -131,8 +177,8 @@ class _WeekSegment extends StatelessWidget {
 
 /// La confirmation (9.3) ; si l'écriture échoue, la même feuille le dit et propose de réessayer (9.7).
 class _AdvanceDeloadSheet extends StatefulWidget {
-  const _AdvanceDeloadSheet({required this.viewModel});
-  final HomeViewModel viewModel;
+  const _AdvanceDeloadSheet({required this.controller});
+  final BlockController controller;
 
   @override
   State<_AdvanceDeloadSheet> createState() => _AdvanceDeloadSheetState();
@@ -142,7 +188,7 @@ class _AdvanceDeloadSheetState extends State<_AdvanceDeloadSheet> {
   bool _failed = false;
 
   Future<void> _start() async {
-    final command = widget.viewModel.advanceDeload;
+    final command = widget.controller.advanceDeload;
     if (command.running) return;
     await command.execute();
     // Feuille fermée pendant l'écriture : ne pas fermer l'écran dessous.
@@ -153,9 +199,9 @@ class _AdvanceDeloadSheetState extends State<_AdvanceDeloadSheet> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.viewModel,
+    listenable: widget.controller,
     builder: (context, _) {
-      final block = widget.viewModel.block;
+      final block = widget.controller.block;
       if (block == null) return const SizedBox.shrink();
       return FluideSheet(
         title: En.advanceDeloadTitle,
@@ -178,7 +224,7 @@ class _AdvanceDeloadSheetState extends State<_AdvanceDeloadSheet> {
           if (_failed)
             ErrorTile(En.advanceDeloadError(block.week), icon: FluideIcons.warning)
           else
-            _Paragraph(En.advanceDeloadEffect(widget.viewModel.doneSessions, block.nextStartIfAdvanced)),
+            _Paragraph(En.advanceDeloadEffect(widget.controller.doneSessions, block.nextStartIfAdvanced)),
         ],
       );
     },
