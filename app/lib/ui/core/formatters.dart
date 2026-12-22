@@ -119,3 +119,30 @@ String? formatRepRange(WorkoutEntry entry) {
 String formatClock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
 String formatWeekdays(List<int> days) => days.map((d) => En.weekdays[d]).join(', ');
+
+/// Volume d'une séance, en kg : Σ charge × reps des séries notées (E02-REQ-77.1). Une série au poids du corps sans lest
+/// compte 0 kg ; une poulie compte la charge lue sur la pile, sans son rapport ; machines et poulies, lues en lbs, sont
+/// stockées en kg comme le reste.
+double workoutVolumeKg(Iterable<WorkoutEntry> entries) =>
+    entries.fold(0, (sum, e) => sum + e.sets.fold(0.0, (sets, s) => sets + s.weightKg * s.reps));
+
+/// Volume arrondi au kg, milliers séparés par une virgule : « 6,300 ».
+String formatVolume(double kg) {
+  final digits = kg.round().toString();
+  final groups = [for (var end = digits.length; end > 0; end -= 3) digits.substring(end > 3 ? end - 3 : 0, end)];
+  return groups.reversed.join(',');
+}
+
+/// Hausse de la charge de la prochaine fois, lue dans [next] sans la recalculer, dans l'unité du matériel :
+/// « +2.5 kg », « +5 lbs ». null si la charge ne monte pas d'un pas ou plus (E02-REQ-78.1).
+String? formatLoadIncrease(NextLoad next, WorkoutEntry entry) {
+  if (next.hint != ProgressionHint.step && next.hint != ProgressionHint.jump) return null;
+  // La valeur de pile d'où le moteur est parti : il a reçu la charge réelle et le rapport de la poulie.
+  final base = next.fromWeightKg / (entry.pulleyRatio ?? 1);
+  if (entry.equipment.readsInLbs) {
+    final lbs = kgToLbs(next.weightKg) - kgToLbs(base);
+    return lbs > 0 ? '+$lbs ${En.lbs}' : null;
+  }
+  final kg = ((next.weightKg - base) * 100).round() / 100;
+  return kg > 0 ? '+${formatNumber(kg)} ${En.kg}' : null;
+}
