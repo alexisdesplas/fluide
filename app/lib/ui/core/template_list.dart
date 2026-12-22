@@ -1,4 +1,5 @@
 // Séances types avec la charge de référence de chaque exercice (accueil et résultat de l'import).
+// Sur l'accueil, un exercice du catalogue se touche pour le changer (E01-REQ-13.1).
 
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +8,7 @@ import '../../l10n/fr.dart';
 import 'formatters.dart';
 
 class TemplateCard extends StatelessWidget {
-  const TemplateCard({super.key, required this.template, this.onLaunch, this.showLaunch = false});
+  const TemplateCard({super.key, required this.template, this.onLaunch, this.showLaunch = false, this.onItemTap});
   final TemplateOverview template;
 
   /// Lance la séance (E02-REQ-01) ; null : bouton inactif (séance déjà en cours).
@@ -16,12 +17,16 @@ class TemplateCard extends StatelessWidget {
   /// Montre le bouton Lancer (accueil) ; pas dans le résultat de l'import.
   final bool showLaunch;
 
+  /// Si donné, chaque exercice du catalogue enregistré en base (pas un circuit) devient touchable.
+  final void Function(TemplateItemOverview item)? onItemTap;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final items = template.items;
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(
@@ -59,6 +64,10 @@ class TemplateCard extends StatelessWidget {
                     item.groupKey != null &&
                     ((i > 0 && items[i - 1].groupKey == item.groupKey) ||
                         (i + 1 < items.length && items[i + 1].groupKey == item.groupKey)),
+                onTap: switch (onItemTap) {
+                  final onTap? when item.id != null && item.exerciseId != null => () => onTap(item),
+                  _ => null,
+                },
               ),
           ],
         ),
@@ -68,14 +77,15 @@ class TemplateCard extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item, required this.linked});
+  const _ItemRow({required this.item, required this.linked, this.onTap});
   final TemplateItemOverview item;
   final bool linked;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,6 +111,13 @@ class _ItemRow extends StatelessWidget {
           Text(formatItemLoad(item), style: theme.textTheme.bodyLarge),
         ],
       ),
+    );
+    if (onTap == null) return row;
+    // Cible d'au moins 48 px de haut : la rangée fait deux lignes de texte.
+    return Semantics(
+      button: true,
+      hint: Fr.changeExerciseHint,
+      child: InkWell(onTap: onTap, child: row),
     );
   }
 }

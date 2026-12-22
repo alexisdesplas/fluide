@@ -1,11 +1,13 @@
 // ViewModel de la mise en route : bornes de Ta semaine, points exclusifs, cibles, refus sans écriture, validation.
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
+import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/ui/onboarding/onboarding_view_model.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -133,6 +135,193 @@ void main() {
       expect(after[table], before[table], reason: table);
     }
     expect(after['profiles'], hasLength(1));
+  });
+
+  group('regenerate (E01-REQ-14)', () {
+    Future<OnboardingViewModel> regenerating() async {
+      final vm = viewModel(OnboardingMode.regenerate);
+      addTearDown(vm.dispose);
+      expect(vm.loading, isTrue);
+      while (vm.load.running) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(vm.load.completed, isTrue);
+      expect(vm.loading, isFalse);
+      return vm;
+    }
+
+    setUp(() async {
+      await ProgramRepository(db, catalogue).adoptProgram(adoptionFor(catalogue, sessions: 3, minutes: 60));
+    });
+
+    test('E01-REQ-14.1 the flow starts from the settings in base', () async {
+      final vm = await regenerating();
+      expect((vm.sessionsPerWeek, vm.minutesPerSession), (3, 60));
+      expect((vm.goal, vm.physique), (GlobalGoal.muscleGain, PhysiqueTarget.swimmer));
+      expect(vm.strong, {Muscle.calves});
+      expect(vm.weak, {Muscle.shoulders});
+      expect(vm.muscles.values.map((m) => m.goal).toSet(), {TrainingGoal.hypertrophy});
+    });
+
+    test('E01-REQ-14.1, 14.2, 14.5 3 → 4 sessions: a proposal, then another split; nothing written', () async {
+      final before = await snapshot(db);
+      final vm = await regenerating();
+      vm.addSession();
+      final first = vm.propose();
+      expect(first.sessions, hasLength(4));
+      expect(
+        first.split,
+        generateProgram(
+          ProgramInput(
+            sessionsPerWeek: 4,
+            minutesPerSession: 60,
+            muscles: vm.muscles,
+            exercises: catalogueOptions(catalogue),
+          ),
+        ).split,
+        reason: 'la première proposition est celle de la story 1',
+      );
+      vm.refuse();
+      final second = vm.proposal!;
+      expect(second.sessions, hasLength(4));
+      expect(second.split, isNot(first.split));
+      expect(vm.noOtherOption, isFalse);
+      vm.refuse();
+      expect(vm.noOtherOption, isTrue, reason: '4 séances : Haut / Jambes, puis le full body, rien d\'autre');
+      expect(vm.proposal, same(second), reason: 'la dernière proposition reste');
+      expect(await snapshot(db), before);
+    });
+
+    test('E01-REQ-14.6 2 sessions: the first refusal says there is no other split', () async {
+      final vm = await regenerating();
+      vm.removeSession();
+      final only = vm.propose();
+      vm.refuse();
+      expect(vm.noOtherOption, isTrue);
+      expect(vm.proposal, same(only));
+      // Retour en arrière puis « Voir mon programme » sans rien changer : l'avertissement ne répond qu'à un refus.
+      expect(vm.propose(), same(only));
+      expect(vm.noOtherOption, isFalse);
+      vm.addSession();
+      expect(vm.noOtherOption, isFalse);
+      expect(vm.proposal, isNull, reason: 'un réglage changé repart de zéro');
+    });
+
+    test('E01-REQ-14.3 validating writes the new program; decision 2: unchanged targets are kept', () async {
+      // Une cible en base hors de la règle (reprise de la PWA, par exemple) : 12 séries de Dos en Progresser.
+      await (db.update(
+        db.muscleSettings,
+      )..where((m) => m.muscle.equalsValue(Muscle.back))).write(const MuscleSettingsCompanion(targetSets: Value(12)));
+      await (db.update(
+        db.muscleSettings,
+      )..where((m) => m.muscle.equalsValue(Muscle.chest))).write(const MuscleSettingsCompanion(targetSets: Value(14)));
+      final vm = await regenerating();
+      expect(vm.muscles[Muscle.back]!.targetSets, 12, reason: 'statut et objectif global inchangés : cible gardée');
+      vm.toggleWeak(Muscle.chest);
+      expect(vm.muscles[Muscle.chest]!.targetSets, 22, reason: 'statut changé : la cible suit E01-REQ-07');
+      vm.addSession();
+      vm.propose();
+      vm.refuse();
+      final chosen = vm.proposal!;
+      await vm.adopt.execute();
+      expect(vm.adopt.completed, isTrue);
+      final active = (await db.select(db.programs).get()).singleWhere((p) => p.isActive);
+      expect(active.name, Fr.programName(chosen.split));
+      expect(await (db.select(db.sessionTemplates)..where((t) => t.programId.equals(active.id))).get(), hasLength(4));
+      final muscles = {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m};
+      expect((muscles[Muscle.back]!.targetSets, muscles[Muscle.chest]!.targetSets), (12, 22));
+      expect((await db.select(db.weekSettings).getSingle()).sessionsPerWeek, 4);
+      expect(await db.select(db.programs).get(), hasLength(2));
+    });
+
+    test(
+      'E03-REQ-19 every proposal carries the focus movements it lacks; validated, they are in the program',
+      () async {
+        // Un mouvement d'épaules pas encore au programme, choisi à faire progresser, et un autre déjà au programme.
+        final items = await db.select(db.templateItems).get();
+        final inProgram = {for (final i in items) i.exerciseId};
+        final missing = catalogue.exercises.firstWhere(
+          (e) => e.muscle == Muscle.shoulders && !inProgram.contains(e.id),
+        );
+        final kept = items.firstWhere((i) => i.exerciseId != null).exerciseId!;
+        for (final (id, at) in [(missing.id, 100), (kept, 200)]) {
+          await db
+              .into(db.exerciseSettings)
+              .insert(ExerciseSettingsCompanion.insert(exerciseId: id, focusedAt: Value(at)));
+        }
+        final vm = await regenerating();
+        vm.addSession();
+        final generated = generateProgram(
+          ProgramInput(
+            sessionsPerWeek: 4,
+            minutesPerSession: 60,
+            muscles: vm.muscles,
+            exercises: catalogueOptions(catalogue),
+          ),
+        );
+        expect(
+          generated.sessions.expand((s) => s.items).map((it) => it.exerciseId),
+          isNot(contains(missing.id)),
+          reason: 'la première proposition le reçoit bien en plus',
+        );
+        for (final proposal in [vm.propose(), (vm..refuse()).proposal!]) {
+          final ids = [
+            for (final s in proposal.sessions)
+              for (final it in s.items) it.exerciseId,
+          ];
+          expect(ids.where((id) => id == missing.id), hasLength(1), reason: '${proposal.split}');
+          // Absent de la génération, il y entre en tête (tests du moteur) ; un split qui le choisit déjà le garde.
+          expect(proposal.planned, plannedVolume(proposal.sessions));
+        }
+        expect(
+          vm.proposedTemplates.expand((t) => t.items).where((i) => i.name == missing.name),
+          isNotEmpty,
+          reason: 'visible dans l\'aperçu avant de valider',
+        );
+        await vm.adopt.execute();
+        final active = (await db.select(db.programs).get()).singleWhere((p) => p.isActive);
+        final templates = await (db.select(db.sessionTemplates)..where((t) => t.programId.equals(active.id))).get();
+        final written = await (db.select(
+          db.templateItems,
+        )..where((i) => i.templateId.isIn([for (final t in templates) t.id]))).get();
+        expect(written.where((i) => i.exerciseId == missing.id), hasLength(1));
+        final focus = await db.select(db.exerciseSettings).get();
+        expect(
+          {for (final f in focus) f.exerciseId: f.focusedAt},
+          {missing.id: 100, kept: 200},
+          reason: 'choix inchangés',
+        );
+      },
+    );
+
+    test('a changed global goal recomputes every target (E01-REQ-07)', () async {
+      await (db.update(
+        db.muscleSettings,
+      )..where((m) => m.muscle.equalsValue(Muscle.back))).write(const MuscleSettingsCompanion(targetSets: Value(12)));
+      final vm = await regenerating();
+      vm.selectGoal(GlobalGoal.weightLoss);
+      expect(vm.muscles[Muscle.back]!.targetSets, 13);
+    });
+
+    test('settings out of bounds in base are brought back within 2-6 sessions and 30-90 min by 15', () async {
+      await db
+          .into(db.weekSettings)
+          .insertOnConflictUpdate(
+            WeekSettingsCompanion.insert(id: const Value(1), sessionsPerWeek: 7, minutesPerSession: 50),
+          );
+      final vm = await regenerating();
+      expect((vm.sessionsPerWeek, vm.minutesPerSession), (6, 45));
+    });
+
+    test('a read failure is reported', () async {
+      await db.customStatement('DROP TABLE profiles');
+      final vm = viewModel(OnboardingMode.regenerate);
+      addTearDown(vm.dispose);
+      while (vm.load.running) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(vm.load.error, isTrue);
+    });
   });
 
   test('profile save failure: the command reports the error', () async {

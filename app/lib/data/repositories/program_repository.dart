@@ -44,15 +44,18 @@ class ProgramRepository {
     }
   }
 
-  /// Enregistre le programme validé à l'onboarding, avec Ta semaine, les Réglages Fluide, le profil, les séances types,
-  /// la semaine type et les séances prévues de la semaine en cours, dans une seule transaction (E01-REQ-10.1, 24.1) :
-  /// si une écriture échoue, la base reste celle d'avant. Le programme validé devient le programme en cours.
+  /// Enregistre le programme validé à l'onboarding ou à une regénération, avec Ta semaine, les Réglages Fluide,
+  /// le profil, les séances types, la semaine type et les séances prévues de la semaine en cours, dans une seule
+  /// transaction (E01-REQ-10.1, 14.3, 24.1) : si une écriture échoue, la base reste celle d'avant. Le programme validé
+  /// devient le programme en cours ; l'ancien reste en base, inactif. Un exercice déjà dans l'ancien programme en cours
+  /// garde sa charge de référence (E01-REQ-14.4).
   Future<Result<void>> adoptProgram(ProgramAdoption adoption) async {
     const uuid = Uuid();
     final programId = uuid.v4();
     final templateIds = [for (final _ in adoption.program.sessions) uuid.v4()];
     try {
       await _db.transaction(() async {
+        final loads = await _activeProgramLoads();
         await _db
             .into(_db.weekSettings)
             .insertOnConflictUpdate(
@@ -111,6 +114,7 @@ class ProgramRepository {
                     repsMin: Value(item.repsMin),
                     repsMax: Value(item.repsMax),
                     restSeconds: Value(item.restSeconds),
+                    referenceWeightKg: Value(loads[item.exerciseId]),
                   ),
                 );
           }
@@ -139,6 +143,80 @@ class ProgramRepository {
     }
   }
 
+  /// Remplace l'exercice d'une ligne de séance type par [exerciseId], un exercice du catalogue (E01-REQ-13.4) :
+  /// séries, reps, repos, format et superset restent ceux de la ligne ; la charge de référence repart de zéro.
+  /// Si l'exercice remplacé était un mouvement à faire progresser, le choix passe au remplaçant, au même rang, et
+  /// l'ancien quitte la liste (décision d'Alexis du 2026-12-22). Le tout en une transaction.
+  /// Une ligne introuvable, un circuit ou un exercice hors catalogue : une erreur, et la base ne change pas.
+  Future<Result<void>> replaceTemplateExercise(String itemId, String exerciseId) async {
+    try {
+      if (_catalogue.byId(exerciseId) == null) {
+        return Result.error(ArgumentError.value(exerciseId, 'exerciseId', 'exercice absent du catalogue'));
+      }
+      await _db.transaction(() async {
+        final item = await (_db.select(
+          _db.templateItems,
+        )..where((i) => i.id.equals(itemId) & i.exerciseId.isNotNull())).getSingleOrNull();
+        if (item == null) throw StateError('exercice de séance type introuvable : $itemId');
+        await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId))).write(
+          TemplateItemsCompanion(exerciseId: Value(exerciseId), referenceWeightKg: const Value(null)),
+        );
+        await _moveFocus(from: item.exerciseId!, to: exerciseId);
+      });
+      return const Result.ok(null);
+    } on Object catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  /// Le choix « à faire progresser » de [from] passe à [to], avec son instant de choix (donc son rang). Déjà choisi,
+  /// [to] garde le sien et [from] est seulement retiré : la liste ne dépasse jamais trois (E03-REQ-16).
+  Future<void> _moveFocus({required String from, required String to}) async {
+    if (from == to) return;
+    final old = await (_db.select(_db.exerciseSettings)..where((s) => s.exerciseId.equals(from))).getSingleOrNull();
+    final focusedAt = old?.focusedAt;
+    if (focusedAt == null) return;
+    await (_db.update(
+      _db.exerciseSettings,
+    )..where((s) => s.exerciseId.equals(from))).write(const ExerciseSettingsCompanion(focusedAt: Value(null)));
+    final target = await (_db.select(_db.exerciseSettings)..where((s) => s.exerciseId.equals(to))).getSingleOrNull();
+    if (target == null) {
+      await _db
+          .into(_db.exerciseSettings)
+          .insert(ExerciseSettingsCompanion.insert(exerciseId: to, focusedAt: Value(focusedAt)));
+    } else if (target.focusedAt == null) {
+      await (_db.update(
+        _db.exerciseSettings,
+      )..where((s) => s.exerciseId.equals(to))).write(ExerciseSettingsCompanion(focusedAt: Value(focusedAt)));
+    }
+  }
+
+  /// Charge de référence de chaque exercice du programme en cours : la première non nulle, dans l'ordre des séances
+  /// types puis de leurs exercices.
+  Future<Map<String, double>> _activeProgramLoads() async {
+    final active = await (_db.select(_db.programs)..where((p) => p.isActive.equals(true))).get();
+    if (active.isEmpty) return const {};
+    final query =
+        _db.select(_db.templateItems).join([
+            innerJoin(_db.sessionTemplates, _db.sessionTemplates.id.equalsExp(_db.templateItems.templateId)),
+          ])
+          ..where(
+            _db.sessionTemplates.programId.isIn([for (final p in active) p.id]) &
+                _db.templateItems.exerciseId.isNotNull() &
+                _db.templateItems.referenceWeightKg.isNotNull(),
+          )
+          ..orderBy([
+            OrderingTerm(expression: _db.sessionTemplates.position),
+            OrderingTerm(expression: _db.templateItems.position),
+          ]);
+    final loads = <String, double>{};
+    for (final row in await query.get()) {
+      final item = row.readTable(_db.templateItems);
+      loads.putIfAbsent(item.exerciseId!, () => item.referenceWeightKg!);
+    }
+    return loads;
+  }
+
   Future<ProgramOverview?> _readActiveProgram() async {
     final programs = await _db.select(_db.programs).get();
     final active = programs.where((p) => p.isActive).firstOrNull;
@@ -163,6 +241,8 @@ class ProgramRepository {
       final circuit = item.circuitId == null ? null : circuits[item.circuitId!];
       final setting = settings[item.exerciseId];
       return TemplateItemOverview(
+        id: item.id,
+        exerciseId: item.exerciseId,
         // Un id absent du catalogue (catalogue plus ancien que les données) s'affiche tel quel, sans planter.
         name: exercise?.name ?? circuit?.name ?? item.exerciseId ?? '',
         // Matériel choisi par l'utilisateur d'abord : la charge de référence est exprimée pour lui.
