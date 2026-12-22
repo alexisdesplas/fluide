@@ -6,10 +6,14 @@ import '../../l10n/en.dart';
 import '../core/fluide_components.dart' show StepStage;
 
 class WorkoutProgress {
-  const WorkoutProgress({required this.stages, required this.label});
+  const WorkoutProgress({required this.stages, required this.label, this.position});
 
   final List<StepStage> stages;
   final String label;
+
+  /// Rang de l'exercice à l'écran, de 1 à `stages.length` : les membres d'un superset sont des étapes à part, un
+  /// circuit AMRAP n'en fait qu'une. null quand toutes les séries sont faites.
+  final int? position;
 
   int get done => stages.where((s) => s == StepStage.done).length;
 
@@ -54,6 +58,7 @@ class WorkoutProgress {
     } else {
       label = En.exerciseOf(name, group.first + 1, total);
     }
-    return WorkoutProgress(stages: stages, label: label);
+    final at = current == null ? -1 : stepOf(current);
+    return WorkoutProgress(stages: stages, label: label, position: at < 0 ? null : at + 1);
   }
 }

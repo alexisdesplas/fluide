@@ -31,6 +31,8 @@ class AmrapPanel extends StatelessWidget {
       scrollId: '${amrap.lead.id}:${stage.name}',
       header: WorkoutHeader(vm: vm, onFinish: onFinish),
       gap: stage == IntervalStage.after ? 20 : 16,
+      // Pendant le chrono, l'ordre du circuit est fixé : pas d'exercice voisin où aller (pas de flèches avant).
+      swipes: stage != IntervalStage.running,
       actions: actions,
       children: children,
     );
@@ -96,13 +98,10 @@ class AmrapPanel extends StatelessWidget {
         SecondValueTile(vm: vm, entry: entry, draft: draft, repsLabel: En.amrapReps),
         if (other != null) ...[const SizedBox(height: 16), OtherClockNote(other)],
       ],
-      ArrowActions(
-        vm: vm,
-        child: PrimaryButton(
-          key: const ValueKey('start-clock'),
-          label: En.startAmrap,
-          onPressed: other != null || vm.startClock.running ? null : vm.startClock.execute,
-        ),
+      PrimaryButton(
+        key: const ValueKey('start-clock'),
+        label: En.startAmrap,
+        onPressed: other != null || vm.startClock.running ? null : vm.startClock.execute,
       ),
     );
   }

@@ -1,6 +1,7 @@
 // Écran de séance : photo, pas de la pile, double tap, exercice suivant, sans photo sans cadre,
 // correction, fin et abandon ; feuille Remplacer et favori (story 2.2) ; sans quitter la route /workout
-// (E02-REQ-02.1) ; EMOM et Tabata (story 7.1) ; AMRAP (story 7.2).
+// (E02-REQ-02.1) ; EMOM et Tabata (story 7.1) ; AMRAP (story 7.2) ; changer d'exercice d'un balayage ou par la rangée
+// ‹ n / N › (E02-REQ-59).
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -1456,6 +1457,158 @@ void main() {
       await tester.pumpAndSettle();
       expect(shown(En.finishTitle), findsNothing);
       expect(find.byType(SummaryPanel), findsOneWidget);
+    });
+  });
+
+  group('story 7 the action bar stays put (E02-REQ-59)', () {
+    Future<void> pumpLayout(WidgetTester tester) => pumpApp(tester, template: layoutId, before: (_) => seedLayout(db));
+
+    /// Le rang de l'exercice à l'écran, dans la pastille entre ‹ et ›.
+    String position(WidgetTester tester) =>
+        tester.widget<Text>(find.descendant(of: key('exercise-position'), matching: find.byType(Text))).data!;
+
+    Future<void> swipe(WidgetTester tester, Offset by) async {
+      await tester.drag(key('exercise-zone'), by);
+      await settle(tester);
+      clock.advance(const Duration(seconds: 1));
+    }
+
+    void expectAt(WidgetTester tester, int n) {
+      expect(position(tester), En.exercisePosition(n, 5));
+      expect(find.text(En.exerciseOf('Legs', n, 5)), findsOneWidget, reason: 'the header says the same');
+    }
+
+    testWidgets('E02-REQ-59.1, 59.2 a swipe on the exercise changes it; towards nothing, nothing happens', (
+      tester,
+    ) async {
+      await pumpLayout(tester);
+      expect(key('exercise-pager'), findsOneWidget);
+      expectAt(tester, 1);
+      await swipe(tester, const Offset(200, 0));
+      expectAt(tester, 1);
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      expectAt(tester, 2);
+      await swipe(tester, const Offset(-200, 0));
+      expectAt(tester, 3);
+      await swipe(tester, const Offset(200, 0));
+      expectAt(tester, 2);
+      // Un geste vertical fait défiler, il ne change pas d'exercice.
+      await swipe(tester, const Offset(0, -200));
+      expectAt(tester, 2);
+      for (var n = 3; n <= 5; n++) {
+        await swipe(tester, const Offset(-200, 0));
+        expectAt(tester, n);
+      }
+      expect(key('start-clock'), findsOneWidget, reason: 'the Tabata, last of the workout');
+      await swipe(tester, const Offset(-200, 0));
+      expectAt(tester, 5);
+      expectOnWorkoutRoute();
+    });
+
+    testWidgets('E02-REQ-59.3 screen reader: the pager buttons change the exercise, the pill reads its rank', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpLayout(tester);
+      SemanticsFinder button(String tooltip) => find.semantics.byPredicate((n) => n.tooltip == tooltip);
+      expect(find.bySemanticsLabel(En.exercisePositionLabel(1, 5)), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byTooltip(En.previousExercise)),
+        isSemantics(tooltip: En.previousExercise, isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+      expect(
+        tester.getSemantics(find.byTooltip(En.nextExercise)),
+        isSemantics(tooltip: En.nextExercise, isButton: true, isEnabled: true, hasTapAction: true),
+      );
+      tester.semantics.tap(button(En.nextExercise));
+      await settle(tester);
+      clock.advance(const Duration(seconds: 1));
+      expect(find.bySemanticsLabel(En.exercisePositionLabel(2, 5)), findsOneWidget);
+      tester.semantics.tap(button(En.previousExercise));
+      await settle(tester);
+      clock.advance(const Duration(seconds: 1));
+      expect(find.bySemanticsLabel(En.exercisePositionLabel(1, 5)), findsOneWidget);
+      for (var i = 0; i < 4; i++) {
+        tester.semantics.tap(button(En.nextExercise));
+        await settle(tester);
+        clock.advance(const Duration(seconds: 1));
+      }
+      expect(find.bySemanticsLabel(En.exercisePositionLabel(5, 5)), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byTooltip(En.nextExercise)),
+        isSemantics(tooltip: En.nextExercise, hasEnabledState: true, isEnabled: false),
+      );
+      handle.dispose();
+    });
+
+    /// Le nombre d'étapes des segments du Haut.
+    int segments(WidgetTester tester) => tester.widget<ProgressSegments>(find.byType(ProgressSegments)).stages.length;
+
+    testWidgets('E02-REQ-59.2 a superset: each member has its own rank, out of as many steps as the segments', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: layoutSupersetId, before: (_) => seedLayout(db));
+      expect(segments(tester), 4);
+      expect(position(tester), En.exercisePosition(1, 4));
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      expect(position(tester), En.exercisePosition(2, 4));
+      expect(find.bySemanticsLabel(En.exercisePositionLabel(2, 4)), findsOneWidget);
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      expect(position(tester), En.exercisePosition(3, 4));
+      expect(segments(tester), 4);
+    });
+
+    testWidgets('E02-REQ-59.2 an AMRAP circuit counts once; no pager and no swipe while its clock runs', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: amrapId);
+      expect(segments(tester), 2);
+      expect(position(tester), En.exercisePosition(1, 2));
+      // Un autre exercice du circuit garde le rang du circuit.
+      await tapAndSettle(tester, find.text('Kettlebell bent-over row'));
+      expect(position(tester), En.exercisePosition(1, 2));
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      expect(position(tester), En.exercisePosition(2, 2));
+      await tapAndSettle(tester, find.byTooltip(En.previousExercise));
+      expect(position(tester), En.exercisePosition(1, 2));
+      await tapAndSettle(tester, key('start-clock'));
+      expect(key('amrap-clock'), findsOneWidget);
+      expect(key('exercise-pager'), findsNothing);
+      expect(key('exercise-zone'), findsNothing);
+      expect(find.byTooltip(En.previousExercise), findsNothing);
+      expect(find.byTooltip(En.nextExercise), findsNothing);
+    });
+
+    testWidgets('after a clock: ‹ stays, the only « Next exercise » is the bar', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, template: formatsId, formats: true);
+      await tapAndSettle(tester, key('start-clock'));
+      clock.advance(const Duration(seconds: 70));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      await tester.tap(key('stop-clock'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('confirm-stop'));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(key('interval-next'), findsOneWidget);
+      expect(key('exercise-pager'), findsOneWidget);
+      expect(find.byTooltip(En.previousExercise), findsOneWidget);
+      expect(find.byTooltip(En.nextExercise), findsNothing);
+      expect(find.semantics.byPredicate((n) => n.tooltip == En.nextExercise), findsNothing);
+      expect(find.semantics.byLabel(En.nextExercise), findsOne);
+      // La place de › reste : la pastille est au milieu.
+      expect(tester.getCenter(key('exercise-position')).dx, tester.getCenter(key('exercise-pager')).dx);
+      handle.dispose();
+    });
+
+    testWidgets('no pager and no swipe on the rest', (tester) async {
+      await pumpLayout(tester);
+      await tapAndSettle(tester, key('note-set'));
+      expect(key('rest-clock'), findsOneWidget);
+      expect(key('exercise-pager'), findsNothing);
+      expect(key('exercise-zone'), findsNothing);
+      expect(find.byTooltip(En.nextExercise), findsNothing);
     });
   });
 }

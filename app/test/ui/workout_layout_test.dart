@@ -1,5 +1,6 @@
 // Mise en page de la Séance (story 4, maquettes 2.1 à 5.5), avec les vraies polices : ce qui tient sans défiler sur un
-// iPhone de 390 × 844, et aucun débordement à 320 px de large avec un texte agrandi (E02-REQ-36 à 39).
+// iPhone de 390 × 844, et aucun débordement à 320 px de large avec un texte agrandi (E02-REQ-36 à 39). L'action
+// principale au même endroit sur chaque écran, dans le bas de l'écran d'un iPhone SE comme d'un grand iPhone (E02-REQ-58).
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -399,5 +400,65 @@ void main() {
       expectFits(tester, next);
       await phone.tapKey('note-set');
     }
+  });
+
+  // ——— La barre d'action ne bouge plus (E02-REQ-58)
+
+  for (final (label, size, padding) in [
+    ('375 × 667, no home bar', const Size(375, 667), const FakeViewPadding(top: 20 * 3)),
+    ('393 × 852, home bar', const Size(393, 852), const FakeViewPadding(top: 59 * 3, bottom: 34 * 3)),
+  ]) {
+    testWidgets('E02-REQ-58.1, 58.3 at $label, a name on two lines: « Set done » in the lower 15 %, no scrolling', (
+      tester,
+    ) async {
+      await pumpApp(tester, upperId, size: size, padding: padding);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 80, reason: 'two lines of 40');
+      // Ni scrollUntilVisible ni ensureVisible : le bouton est touchable tel que l'écran s'ouvre.
+      final setDone = find.byKey(const ValueKey('note-set'));
+      expect(setDone.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(setDone).dy, greaterThan(size.height * 0.85));
+      await tester.tap(setDone);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.takeException(), isNull);
+      final startSet = find.byKey(const ValueKey('start-set'));
+      expect(startSet.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(startSet).dy, greaterThan(size.height * 0.85));
+    });
+  }
+
+  group('E02-REQ-58.2 the main action at the same place', () {
+    // À 390 × 844, barre d'accueil de 34 : la barre de 64 posée 34 au-dessus du bas, au milieu de la largeur.
+    const center = Offset(390 / 2, 844 - 34 - 64 / 2);
+    void expectAtCenter(WidgetTester tester, String key, String screen) {
+      final action = find.byKey(ValueKey(key));
+      expect(action.hitTestable(), findsOneWidget, reason: screen);
+      expect(tester.getCenter(action), center, reason: screen);
+    }
+
+    testWidgets('set, rest, set of the last exercise, all done', (tester) async {
+      final phone = await pumpApp(tester, upperId);
+      expectAtCenter(tester, 'note-set', 'set');
+      await phone.tapKey('note-set');
+      expectAtCenter(tester, 'start-set', 'rest');
+      await phone.tapKey('start-set');
+      await phone.next();
+      await phone.next();
+      expect(find.text('Haut · exercise 3 / 3'), findsOneWidget);
+      expectAtCenter(tester, 'note-set', 'set of the last exercise');
+      for (var i = 0; i < 20 && find.byKey(const ValueKey('save-workout')).evaluate().isEmpty; i++) {
+        await phone.doSet();
+      }
+      expectAtCenter(tester, 'save-workout', 'all done');
+    });
+
+    testWidgets('a clock before and running', (tester) async {
+      final phone = await pumpApp(tester, fullBodyId);
+      expectAtCenter(tester, 'note-set', 'set');
+      await phone.next();
+      expectAtCenter(tester, 'start-clock', 'interval before');
+      await phone.tapKey('start-clock');
+      expectAtCenter(tester, 'stop-clock', 'interval running');
+    });
   });
 }

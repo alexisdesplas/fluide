@@ -49,11 +49,10 @@ class SetPanel extends StatelessWidget {
       vm: vm,
       scrollId: entry.id,
       header: WorkoutHeader(vm: vm, onFinish: onFinish),
-      gap: superset == null ? 20 : 16,
-      actions: ArrowActions(
-        vm: vm,
-        child: PrimaryButton(key: const ValueKey('note-set'), label: En.setDone, onPressed: vm.noteSet.execute),
-      ),
+      // Écarts resserrés pour la rangée ‹ n / N › au-dessus de la barre (E02-REQ-59) : tout tient encore à 390 × 844.
+      gap: 16,
+      swipes: true,
+      actions: PrimaryButton(key: const ValueKey('note-set'), label: En.setDone, onPressed: vm.noteSet.execute),
       children: [
         WorkoutTitle(
           entry.name,
@@ -72,9 +71,9 @@ class SetPanel extends StatelessWidget {
             onOpen: vm.openEntry.execute,
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         buttons,
-        SizedBox(height: superset == null ? 20 : 12),
+        const SizedBox(height: 12),
         MainValue(
           vm: vm,
           entry: entry,
@@ -84,7 +83,8 @@ class SetPanel extends StatelessWidget {
           label: ValueLabel(label, key: const ValueKey('set-label'), ready: vm.restOver),
         ),
         _Reminder(vm: vm, entry: entry, superset: superset),
-        const SizedBox(height: 8),
+        // Seul, le rappel tient sur une ligne au milieu de ses 44 : l'air y est déjà.
+        if (superset != null) const SizedBox(height: 8),
         SecondValueTile(vm: vm, entry: entry, draft: draft, repsLabel: En.repsLabel),
         const SizedBox(height: 8),
         EffortTile(selected: draft.rpe, onToggle: vm.toggleRpe),
@@ -190,10 +190,8 @@ class ComingFormatPanel extends StatelessWidget {
       vm: vm,
       scrollId: entry.id,
       header: WorkoutHeader(vm: vm, onFinish: onFinish),
-      actions: ArrowActions(
-        vm: vm,
-        child: PrimaryButton(label: En.next, onPressed: vm.passTimed.execute),
-      ),
+      swipes: true,
+      actions: PrimaryButton(label: En.next, onPressed: vm.passTimed.execute),
       children: [
         WorkoutTitle(entry.name, subtitle: subtitleSpan(context, entryDetails(entry))),
         if (movement != null) ...[const SizedBox(height: 12), Align(alignment: Alignment.centerLeft, child: movement)],
