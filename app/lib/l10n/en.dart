@@ -1150,6 +1150,15 @@ abstract final class En {
   static String exercisesUnit(int n) => n == 1 ? 'exercise' : 'exercises';
   static String minutesUnit(int n) => n == 1 ? 'minute' : 'minutes';
 
+  /// Légende du volume de la séance, sous « 6,300 » (E02-REQ-77.1).
+  static const volumeUnit = 'kg lifted';
+
+  /// Carte des exercices dont la charge monte la prochaine fois (E02-REQ-78.1).
+  static const summaryProgressTitle = 'Going up';
+
+  /// « +2.5 kg next time ».
+  static String loadIncrease(String gap) => '$gap next time';
+
   /// Exercice du bilan dont rien n'a été enregistré, en gris sous les exercices faits (E02-REQ-73.1).
   static const notStartedTag = 'Not started';
 

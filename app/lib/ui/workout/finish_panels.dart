@@ -62,14 +62,6 @@ class SummaryPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), summary = vm.summary!;
-    final sets = summary.entries.fold(0, (sum, e) => sum + e.sets.length), exercises = summary.entries.length;
-    final minutes = summary.endedAt.difference(summary.startedAt).inMinutes;
-    final isLarge = usesLargeText(context);
-    final facts = [
-      FactTile(value: '$sets', caption: En.setsUnit(sets), size: 40, color: FluideAccents.of(context).done),
-      FactTile(value: '$exercises', caption: En.exercisesUnit(exercises), size: 40),
-      FactTile(value: '$minutes', caption: En.minutesUnit(minutes), size: 40),
-    ];
     return WorkoutFrame(
       vm: vm,
       scrollId: 'summary',
@@ -78,6 +70,7 @@ class SummaryPanel extends StatelessWidget {
         padding: const EdgeInsets.only(top: 16),
         child: Text(En.summaryOverline(summary.startedAt), style: theme.textTheme.bodySmall),
       ),
+      // La barre fixe du bas, hors du défilement, même sur un long bilan (E02-REQ-79.1).
       actions: SizedBox(
         width: double.infinity,
         child: PrimaryButton(key: const ValueKey('back-home'), label: En.backHome, onPressed: onHome),
@@ -85,19 +78,8 @@ class SummaryPanel extends StatelessWidget {
       children: [
         DisplayTitle(summary.name, size: 56),
         const SizedBox(height: 16),
-        // Texte agrandi : une tuile par ligne.
-        Flex(
-          key: const ValueKey('summary-facts'),
-          direction: isLarge ? Axis.vertical : Axis.horizontal,
-          crossAxisAlignment: isLarge ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, fact) in facts.indexed) ...[
-              if (i > 0) const SizedBox(width: 8, height: 8),
-              if (isLarge) fact else Expanded(child: fact),
-            ],
-          ],
-        ),
+        SummaryFacts(summary: summary),
+        SummaryProgress(summary: summary),
         const SizedBox(height: 20),
         FluideTile(
           radius: 20,
@@ -125,6 +107,111 @@ class SummaryPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Durée, séries et volume de la séance enregistrée, en tête du bilan (E02-REQ-77.1). Les exercices pas commencés ne
+/// comptent dans aucun chiffre (E02-REQ-73.1). Texte agrandi : une tuile par ligne.
+class SummaryFacts extends StatelessWidget {
+  const SummaryFacts({super.key, required this.summary});
+  final FinishedWorkout summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final sets = summary.entries.fold(0, (sum, e) => sum + e.sets.length);
+    final minutes = summary.endedAt.difference(summary.startedAt).inMinutes;
+    final isLarge = usesLargeText(context);
+    final facts = [
+      FactTile(value: '$minutes', caption: En.minutesUnit(minutes), size: 40),
+      FactTile(value: '$sets', caption: En.setsUnit(sets), size: 40, color: FluideAccents.of(context).done),
+      FactTile(value: formatVolume(workoutVolumeKg(summary.entries)), caption: En.volumeUnit, size: 40),
+    ];
+    return Flex(
+      key: const ValueKey('summary-facts'),
+      direction: isLarge ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: isLarge ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, fact) in facts.indexed) ...[
+          if (i > 0) const SizedBox(width: 8, height: 8),
+          if (isLarge) fact else Expanded(child: fact),
+        ],
+      ],
+    );
+  }
+}
+
+/// Les exercices dont la charge monte la prochaine fois, avec l'écart lu dans [NextLoad] (E02-REQ-78.1) ; rien du tout
+/// si aucune ne monte : pas de phrase d'encouragement inventée.
+class SummaryProgress extends StatelessWidget {
+  const SummaryProgress({super.key, required this.summary});
+  final FinishedWorkout summary;
+
+  @override
+  Widget build(BuildContext context) {
+    // Une ligne par exercice : `finish()` met en commun les entrées d'un même exercice et donne à chacune le même
+    // [NextLoad], calculé avec le rapport de poulie de la dernière. Ordre de première apparition, dernière entrée.
+    final last = <String, WorkoutEntry>{};
+    for (final e in summary.entries) {
+      last[e.exerciseId ?? 'entry:${e.id}'] = e;
+    }
+    final rising = [
+      for (final e in last.values)
+        if (summary.nextLoads[e.id] case final next?)
+          if (formatLoadIncrease(next, e) case final gap?) (entry: e, gap: gap),
+    ];
+    if (rising.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context), done = FluideAccents.of(context).done, isLarge = usesLargeText(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: FluideTile(
+        key: const ValueKey('summary-progress'),
+        radius: 20,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                En.summaryProgressTitle.toUpperCase(),
+                semanticsLabel: En.summaryProgressTitle,
+                style: theme.textTheme.bodySmall?.copyWith(color: done, fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final (:entry, :gap) in rising) ...[
+              const SizedBox(height: 8),
+              _ProgressRow(
+                key: ValueKey('progress:${entry.exerciseId ?? entry.id}'),
+                isLarge: isLarge,
+                name: Text(entry.name, style: theme.textTheme.titleMedium),
+                increase: Text(En.loadIncrease(gap), style: theme.textTheme.bodyMedium?.copyWith(color: done)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Le nom, puis la hausse à droite ; texte agrandi : la hausse passe sous le nom.
+class _ProgressRow extends StatelessWidget {
+  const _ProgressRow({super.key, required this.isLarge, required this.name, required this.increase});
+  final bool isLarge;
+  final Widget name, increase;
+
+  @override
+  Widget build(BuildContext context) => isLarge
+      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, increase])
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: name),
+            const SizedBox(width: 12),
+            increase,
+          ],
+        );
 }
 
 /// Exercice du bilan : son nom et ses séries, puis la charge et les reps de la prochaine fois (E03-REQ-15), et le
@@ -156,7 +243,7 @@ class SummaryEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    final theme = Theme.of(context);
     final count = entry.isTimed ? En.rounds(entry.sets.length) : En.summarySets(entry.sets.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +257,8 @@ class SummaryEntry extends StatelessWidget {
             Text(count, style: theme.textTheme.bodySmall),
           ],
         ),
-        if (_nextTime case final text?) Text(text, style: theme.textTheme.bodySmall?.copyWith(color: accents.done)),
+        // En gris : le vert du bilan ne marque que ce qui monte, dans la carte du haut (E02-REQ-78.1).
+        if (_nextTime case final text?) Text(text, style: theme.textTheme.bodySmall),
         if (next?.ratioGroup case final group?) Text(En.ratioKept(group), style: theme.textTheme.bodySmall),
       ],
     );
