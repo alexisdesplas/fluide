@@ -75,8 +75,9 @@ class WorkoutRepository {
 
   // ——— Lancer (AD-7)
 
-  /// Crée la Séance qui copie la séance type [templateId] et la marque en cours, en une transaction.
-  /// Renvoie l'id de la Séance.
+  /// Crée la Séance qui copie la séance type [templateId] et la marque en cours, en une transaction. Les mouvements à
+  /// faire progresser y passent en tête, avec leur superset, dans l'ordre de la séance type ; la séance type ne change
+  /// pas (E03-REQ-17). Renvoie l'id de la Séance.
   Future<Result<String>> launch(String templateId) => _guard(
     () => _db.transaction(() async {
       if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
@@ -84,11 +85,15 @@ class WorkoutRepository {
         _db.sessionTemplates,
       )..where((t) => t.id.equals(templateId))).getSingleOrNull();
       if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
-      final items =
-          await (_db.select(_db.templateItems)
-                ..where((i) => i.templateId.equals(templateId))
-                ..orderBy([(i) => OrderingTerm(expression: i.position)]))
-              .get();
+      final focus = await _focusIds();
+      final items = focusFirst(
+        await (_db.select(_db.templateItems)
+              ..where((i) => i.templateId.equals(templateId))
+              ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+            .get(),
+        groupKeyOf: (i) => i.groupKey,
+        isFocus: (i) => focus.contains(i.exerciseId),
+      );
       if (items.isEmpty) throw const WorkoutException(WorkoutFailure.emptyTemplate);
 
       final sessionId = _uuid.v4();
@@ -146,6 +151,11 @@ class WorkoutRepository {
       return sessionId;
     }),
   );
+
+  /// Les mouvements à faire progresser (story 3.3) : les exercices dont le réglage porte un instant de choix.
+  Future<Set<String>> _focusIds() async => {
+    for (final s in await (_db.select(_db.exerciseSettings)..where((s) => s.focusedAt.isNotNull())).get()) s.exerciseId,
+  };
 
   /// Le lieu de la séance : la salle tant que les lieux n'existent pas (E05). Créée si elle manque.
   Future<String> _gymPlaceId() async {
@@ -658,7 +668,8 @@ class WorkoutRepository {
   /// Termine la Séance en une transaction : date de fin, plus en cours, remplaçants gardés (INV-9), puis charge et
   /// reps de la prochaine fois de chaque exercice fait en séries, calculées par le moteur pour chaque élément de séance
   /// type qui le fait en séries, et écrites sans rien demander (E03-REQ-01, 13, 14, INV-7). Le RPE de la dernière série
-  /// est retenu avec elles (E02-REQ-22). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
+  /// est retenu avec elles (E02-REQ-22). La charge d'un mouvement à faire progresser monte dès qu'une série touche le
+  /// haut de la fourchette (E03-REQ-18). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
       final active = await _requireActive();
@@ -694,6 +705,7 @@ class WorkoutRepository {
       final written = <String, NextLoad>{};
       final firstWritten = <String, NextLoad>{};
       final itemExercise = <String, String>{};
+      final focus = await _focusIds();
       for (final e in entries) {
         final exerciseId = e.exerciseId;
         if (exerciseId == null || e.sets.isEmpty || !progresses(e)) continue;
@@ -714,6 +726,7 @@ class WorkoutRepository {
             equipment: entry.equipment,
             stack: entry.stack,
             pulleyRatio: entry.pulleyRatio,
+            focus: focus.contains(exerciseId),
           );
           written[item.id] = next;
           itemExercise[item.id] = exerciseId;
@@ -768,6 +781,7 @@ bool progresses(WorkoutEntry entry) => entry.exerciseId != null && !entry.isTime
 /// Charge et reps de la prochaine fois (moteur, E03-REQ-01 à 09) d'après les séries [sets] d'un exercice, pour une
 /// prescription telle que la base la garde : séries prévues absentes, 3 ; fourchette absente, l'autre borne, sinon 10.
 /// [pulleyRatio] : le rapport de la poulie réglé sur l'exercice ; chaque série garde le sien pour sa charge réelle.
+/// [focus] : mouvement à faire progresser (E03-REQ-18).
 NextLoad nextLoadFor(
   List<NotedSet> sets, {
   int? plannedSets,
@@ -776,6 +790,7 @@ NextLoad nextLoadFor(
   required Equipment equipment,
   StackSetting? stack,
   double? pulleyRatio,
+  bool focus = false,
 }) => nextLoad(
   [for (final s in sets) DoneSet(weightKg: s.weightKg, reps: s.reps, pulleyRatio: s.pulleyRatio, rpe: s.rpe)],
   plannedSets: plannedSets ?? defaultPlannedSets,
@@ -784,4 +799,5 @@ NextLoad nextLoadFor(
   equipment: equipment,
   stack: stack,
   pulleyRatio: pulleyRatio ?? 1,
+  focus: focus,
 );

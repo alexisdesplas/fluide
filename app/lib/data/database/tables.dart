@@ -86,6 +86,10 @@ class ExerciseSettings extends Table {
   /// Les charges de référence de l'exercice sont exprimées pour ce matériel.
   TextColumn get equipment => text().nullable().map(const EnumKeyConverter(Equipment.values))();
 
+  /// Instant où l'exercice a été choisi comme mouvement à faire progresser (E03-REQ-16), en ms UTC ; `null` : pas
+  /// choisi. L'ordre du choix est celui de cet instant ; retiré, il repasse à `null` et la ligne reste.
+  IntColumn get focusedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {exerciseId};
 }

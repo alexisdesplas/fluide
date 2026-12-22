@@ -11,6 +11,7 @@ void main() {
     'Preference': Preference.values,
     'PlaceKind': PlaceKind.values,
     'Feeling': Feeling.values,
+    'PlaceExtra': PlaceExtra.values,
     'SwapReason': SwapReason.values,
   };
 
