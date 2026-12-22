@@ -32,6 +32,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // Sons des notifications : `assets/sounds/raw` sert tel quel de dossier de ressources, sans copie.
+    sourceSets {
+        getByName("main") {
+            res.srcDir("../../assets/sounds")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

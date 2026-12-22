@@ -588,10 +588,24 @@ abstract final class En {
   /// [isShort] : sans « reps », quand le nom de l'exercice suit.
   static String upcomingSet(String? load, int n, {bool isShort = false}) =>
       '${load == null ? '' : '$load · '}aim for ${isShort ? n : reps('$n')}';
-  static const restChannelName = 'End of rest';
-  static const restChannelDescription = 'The beep that signals the end of rest during a workout.';
   static const restOverTitle = 'Rest over';
   static const restOverBody = 'Your turn: next set.';
+
+  // ——— Séance : sons des chronos (E02-REQ-54 à 57)
+  /// Titre d'une notification qui part avec les clics, 5 s avant la fin qu'annonce [title].
+  static String inFiveSeconds(String title) => 'In 5 s: $title';
+
+  /// Canaux de notification, visibles dans les réglages d'Android : un par son.
+  static const timerEndCountdownChannelName = 'Timer end, with clicks';
+  static const timerEndCountdownChannelDescription = 'Five clicks, then the end sound of a rest or a timer.';
+  static const timerEndChannelName = 'Timer end';
+  static const timerEndChannelDescription = 'The end sound of a rest or a timer, without the clicks.';
+  static const phaseChangeCountdownChannelName = 'Phase change, with clicks';
+  static const phaseChangeCountdownChannelDescription =
+      'Five clicks, then the short sound of a phase change, in EMOM and Tabata.';
+  static const phaseChangeChannelName = 'Phase change';
+  static const phaseChangeChannelDescription =
+      'The short sound of a phase change, in EMOM and Tabata, without the clicks.';
 
   // ——— Séance : EMOM et Tabata (E07)
   /// Ce qu'est le format, avant « Start the timer » (E07-REQ-30).

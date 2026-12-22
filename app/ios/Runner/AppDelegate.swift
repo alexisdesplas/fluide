@@ -1,7 +1,7 @@
 import Flutter
 import UIKit
 import UserNotifications
-// Nécessaire pour FlutterLocalNotificationsPlugin.setPluginRegistrantCallback (bip de fin de repos).
+// Nécessaire pour FlutterLocalNotificationsPlugin.setPluginRegistrantCallback (sons de fin des chronos).
 import flutter_local_notifications
 
 @main
@@ -10,7 +10,7 @@ import flutter_local_notifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // Le bip de fin de repos s'affiche et sonne aussi quand l'app est au premier plan.
+    // Le plugin décide d'une notification reçue app à l'écran : elle reste muette, l'app joue déjà le son.
     UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
