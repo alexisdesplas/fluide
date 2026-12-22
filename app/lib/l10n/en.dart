@@ -10,30 +10,66 @@ import '../pwa_import/import_issue.dart';
 abstract final class En {
   static const appTitle = 'Fluide';
 
-  // ——— Accueil
-  static const homeTitle = 'Fluide';
+  // ——— Aujourd'hui (E02, story 5 ; E04, story 1)
   static const homeEmptyTitle = 'No program yet';
   // Le menu de la PWA est cité dans sa langue, le français.
   static const homeEmptyBody =
       'Bring your data back from a Fluide backup, or from the PWA: in the PWA, open '
       'Réglages › Exporter mes données, then choose that file here.';
   static const importMyData = 'Import my data';
-  // Séance du jour (E04, story 1)
+
+  /// « Wednesday, October 28 ».
+  static String todayDate(DateTime d) => '${weekdays[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}';
   static const todaySession = 'Today\'s workout';
   static const nextSession = 'Next workout';
-  static const otherSessions = 'Other workouts';
+  static const todayDone = 'Today\'s workout is done';
+  static const change = 'Change';
+  static const onTheProgram = 'On the program';
+  static const edit = 'Edit';
   static const legs = 'Legs';
 
-  /// « Legs: 12 sets missing this week ».
-  static String missingSets(String what, int n) => '$what: ${_count(n, 'set', 'sets')} missing this week';
+  /// Le retard sur une ligne : « Legs behind », « Abs behind », « 2 muscles behind ».
+  static String muscleBehind(String what) => '$what behind';
+  static String musclesBehind(int n) => '$n muscles behind';
+
+  /// Séries faites sur la cible : « Quads 6 / 12 ».
+  static String doneOfTarget(String muscle, int done, int target) => '$muscle $done / $target';
+  static const showLateDetail = 'Show the sets done';
+  static const hideLateDetail = 'Hide the sets done';
+  static const upToDate = 'Up to date this week';
   static const proposalExplained =
       'Fluide picks the workout that makes up the most missing sets in your week. You can start another one.';
   static const nothingToCatchUp =
       'Your workouts have nothing left to catch up this week. Here is the one you did longest ago.';
-  static const homeLoadError = 'Your workout templates couldn\'t be read.';
-  static String otherPrograms(int n) => n == 1 ? '1 other saved program' : '$n other saved programs';
-  static const editProgram = 'Edit my program';
   static const tapExerciseHint = 'Tap an exercise to change it.';
+
+  // Dimanche, séance faite
+  static const weekDone = 'Week done';
+  static const restDay = 'Rest';
+  static const sundayDone = 'Sunday workout done';
+  static const nextTomorrow = 'Fluide suggests the next one tomorrow, Monday.';
+  static const chooseAnyway = 'Choose a workout anyway';
+
+  // Aucune séance proposée
+  static const today = 'Today';
+  static const noWorkoutToday = 'No workout suggested today.';
+  static const chooseWorkout = 'Choose a workout';
+
+  // Lecture en échec
+  static const readErrorOverline = 'Can\'t read';
+  static const errorTitle = 'Error';
+  static const homeLoadError = 'Your workout templates couldn\'t be read.';
+  static const homeLoadErrorBody =
+      'Close the app and open it again. If it keeps happening, back up your data before anything else.';
+  static const openMyData = 'Open my data';
+
+  // Exercices d'une séance type
+  static String supersetLine(int n) => n > 2 ? 'Triset · all three in a row' : 'Superset · both in a row';
+  static const chained = 'chained';
+
+  // ——— Changer de séance (E02-REQ-51)
+  static const changeTitle = 'Change workout';
+  static String stillProposed(String name) => '$name stays suggested on Today.';
 
   /// Indication du lecteur d'écran sur un exercice de séance type qu'on peut toucher.
   static const changeExerciseHint = 'Change exercise';
@@ -75,10 +111,16 @@ abstract final class En {
   static const regenerateProposedIntro =
       'Fluide\'s suggestion, pick another type if you prefer. Your current program stays until you accept this one.';
 
-  // ——— Réglages
+  // ——— Réglages (E02-REQ-52.3)
   static const settingsTitle = 'Settings';
+  static const settingsTraining = 'Training';
+  static const settingsEquipmentAndData = 'Equipment and data';
+  static const myProgram = 'My program';
+  static String otherSaved(int n) => '$n other saved';
+  static String otherPrograms(int n) => n == 1 ? '1 other saved program' : '$n other saved programs';
   static const myPlaces = 'My places';
-  static const myPlacesSubtitle = 'The equipment at the gym, at home and at the street workout park';
+  static const myDataValue = 'Back up';
+  static const myDataCaption = 'or import a file';
 
   // ——— Mes lieux (E05)
   static const placesIntro = 'Your workout adapts to what you have on site.';
@@ -413,8 +455,6 @@ abstract final class En {
   // ——— Lancer une séance (E02)
   static const launch = 'Start';
   static String launchTemplate(String name) => 'Start $name';
-  static const workoutInProgress = 'Workout in progress';
-  static const resume = 'Resume';
   static const launchError = 'The workout couldn\'t be started. Nothing was created, try again.';
   static const launchEmptyTemplate = 'This workout template has no exercises.';
 

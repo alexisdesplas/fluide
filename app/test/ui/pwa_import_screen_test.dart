@@ -13,6 +13,7 @@ import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/services/json_file_picker.dart';
 import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:fluide/utils/result.dart';
@@ -47,6 +48,16 @@ class _RecordingFilePickerPlatform extends FilePickerPlatform {
   }
 }
 
+/// Un test d'écran qui démonte l'app à la fin : les requêtes suivies des Réglages (drift) se ferment sur un minuteur
+/// nul, qu'il faut laisser passer avant la fin du test.
+void appTest(String description, Future<void> Function(WidgetTester tester) body) {
+  testWidgets(description, (tester) async {
+    await body(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+}
+
 void main() {
   late Catalogue catalogue;
   late AppDatabase db;
@@ -79,10 +90,30 @@ void main() {
   Future<List<String>> templateNames(WidgetTester tester) async =>
       (await tester.runAsync(() => db.select(db.sessionTemplates).get()))!.map((t) => t.name).toList();
 
-  /// Accueil › Mes données › Importer un fichier.
-  Future<void> openImportFromDataScreen(WidgetTester tester) async {
-    await tester.tap(find.byTooltip(En.myData));
+  /// Réglages : la tuile « My program » nomme les séances types du programme actif (en capitales).
+  Future<void> expectProgram(WidgetTester tester, String template) async {
+    await tester.tap(find.byKey(const ValueKey('tab-settings')));
     await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('settings-program')),
+        matching: find.textContaining(template.toUpperCase()),
+      ),
+      findsOneWidget,
+    );
+  }
+
+  /// Réglages › Mes données (E02-REQ-52.3).
+  Future<void> openMyData(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('tab-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-data')));
+    await tester.pumpAndSettle();
+  }
+
+  /// Réglages › Mes données › Importer un fichier.
+  Future<void> openImportFromDataScreen(WidgetTester tester) async {
+    await openMyData(tester);
     await tester.tap(find.text(En.importFile));
     await tester.pumpAndSettle();
   }
@@ -102,7 +133,7 @@ void main() {
     expect(platform.allowedExtensions, ['json']);
   });
 
-  testWidgets('E01-REQ-16.1 tapping « Importer mes données » opens the file picker', (tester) async {
+  appTest('E01-REQ-16.1 tapping « Importer mes données » opens the file picker', (tester) async {
     await pumpApp(tester);
     expect(find.text(En.welcomeTitle), findsOneWidget, reason: 'app vide : l\'écran de bienvenue propose l\'import');
     await tester.tap(find.text(En.importMyData));
@@ -112,9 +143,7 @@ void main() {
     expect(find.text(En.chooseFile), findsOneWidget);
   });
 
-  testWidgets('E01-REQ-17.4 issues are listed before the import button, then the result shows the loads', (
-    tester,
-  ) async {
+  appTest('E01-REQ-17.4 issues are listed before the import button, then the result shows the loads', (tester) async {
     picker.content = pwaExport(
       exercises: [
         pwaExercise('b', 'Développé couché avec barre'),
@@ -183,14 +212,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(En.saveProfile));
     await tester.pumpAndSettle();
-    expect(find.text('Haut A'), findsOneWidget, reason: 'l\'accueil montre les séances types importées');
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await expectProgram(tester, 'Haut A');
   });
 
-  testWidgets('E01-REQ-18.1, 18.2 existing data: confirmation sheet; Annuler changes nothing', (tester) async {
+  appTest('E01-REQ-18.1, 18.2 existing data: confirmation sheet; Annuler changes nothing', (tester) async {
     await seed(tester, 'Avant');
     picker.content = sampleExport(templateName: 'Après');
     await pumpApp(tester);
-    expect(find.text('Avant'), findsOneWidget);
+    await expectProgram(tester, 'Avant');
 
     await openImportFromDataScreen(tester);
     await tester.tap(find.widgetWithText(FilledButton, En.importButton));
@@ -211,7 +241,7 @@ void main() {
     expect(await templateNames(tester), ['Après']);
   });
 
-  testWidgets('E01-REQ-18.3 truncated file: « Fichier illisible », data unchanged', (tester) async {
+  appTest('E01-REQ-18.3 truncated file: « Fichier illisible », data unchanged', (tester) async {
     await seed(tester, 'Avant');
     final json = sampleExport(templateName: 'Après');
     picker.content = json.substring(0, json.length ~/ 3);
@@ -222,11 +252,10 @@ void main() {
     expect(await templateNames(tester), ['Avant']);
   });
 
-  testWidgets('E01-REQ-20.3 Mes données › Exporter mes données opens the share sheet with the backup', (tester) async {
+  appTest('E01-REQ-20.3 Mes données › Exporter mes données opens the share sheet with the backup', (tester) async {
     await seed(tester, 'Avant');
     await pumpApp(tester);
-    await tester.tap(find.byTooltip(En.myData));
-    await tester.pumpAndSettle();
+    await openMyData(tester);
     expect(find.text(En.myData), findsOneWidget);
 
     await tester.runAsync(() async {
@@ -248,12 +277,11 @@ void main() {
     expect(find.text(En.exportError), findsNothing);
   });
 
-  testWidgets('E01-REQ-20.3 a failed share shows the error, nothing sent', (tester) async {
+  appTest('E01-REQ-20.3 a failed share shows the error, nothing sent', (tester) async {
     sharer.failure = StateError('feuille indisponible');
     await seed(tester, 'Avant');
     await pumpApp(tester);
-    await tester.tap(find.byTooltip(En.myData));
-    await tester.pumpAndSettle();
+    await openMyData(tester);
     await tester.runAsync(() async {
       await tester.tap(find.text(En.exportData));
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -263,7 +291,7 @@ void main() {
     expect(sharer.shared, isEmpty);
   });
 
-  testWidgets('E01-REQ-21.1, INV-1 a backup is restored after « Remplacer mes données ? »; Annuler changes nothing', (
+  appTest('E01-REQ-21.1, INV-1 a backup is restored after « Remplacer mes données ? »; Annuler changes nothing', (
     tester,
   ) async {
     final backup = (await tester.runAsync(() async {
@@ -312,7 +340,7 @@ void main() {
       En.newerBackupBody,
     ),
   ]) {
-    testWidgets('E01-REQ-23.3, 23.4 $name: the reason comes before any other action, data unchanged', (tester) async {
+    appTest('E01-REQ-23.3, 23.4 $name: the reason comes before any other action, data unchanged', (tester) async {
       await seed(tester, 'Avant');
       picker.content = content;
       await pumpApp(tester);

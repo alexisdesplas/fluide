@@ -7,6 +7,7 @@
 
 import 'dart:math' as math;
 
+import 'amrap.dart';
 import 'enums.dart';
 import 'focus.dart';
 import 'profile.dart';
@@ -239,8 +240,36 @@ class ProgramInput {
   );
 }
 
+/// Ce que l'estimation de durée lit d'un exercice ([estimateMinutes]) : une séance proposée ([GeneratedItem]) ou une
+/// séance type enregistrée, formats compris.
+abstract interface class EstimatedItem {
+  ExerciseFormat get format;
+
+  /// Séries prévues (séries, AMRAP sans durée).
+  int get sets;
+
+  /// Repos après chaque série, ou après le format.
+  int get restSeconds;
+
+  /// Superset : les éléments qui se suivent avec la même clé s'enchaînent sans repos.
+  String? get groupKey;
+
+  /// Rounds d'un Tabata ou d'un EMOM.
+  int? get rounds;
+
+  /// EMOM : durée d'un round.
+  int? get everySeconds;
+
+  /// Tabata : effort et pause d'un round.
+  int? get workSeconds;
+  int? get offSeconds;
+
+  /// AMRAP : sa durée ; null tant qu'elle n'est pas fixée.
+  int? get timeSeconds;
+}
+
 /// Exercice d'une séance type proposée : en séries, lié dans un superset ([groupKey]), ou en Tabata ou EMOM.
-class GeneratedItem {
+class GeneratedItem implements EstimatedItem {
   const GeneratedItem({
     required this.exerciseId,
     required this.muscle,
@@ -258,9 +287,11 @@ class GeneratedItem {
 
   final String exerciseId;
   final Muscle muscle;
+  @override
   final ExerciseFormat format;
 
   /// Séries prévues ; pour un Tabata ou un EMOM, les séries que valent ses rounds (E08-REQ-05.7).
+  @override
   final int sets;
 
   /// Reps visées : la fourchette des séries, ou les reps par round d'un format (min = max).
@@ -268,20 +299,30 @@ class GeneratedItem {
   final int repsMax;
 
   /// Repos après chaque série ; dans un superset, celui du dernier exercice tombe après le tour ; après un format.
+  @override
   final int restSeconds;
 
   /// Superset : les éléments qui se suivent avec la même clé s'enchaînent sans repos ; null hors superset.
+  @override
   final String? groupKey;
 
   /// Rounds d'un Tabata ou d'un EMOM ; null en séries.
+  @override
   final int? rounds;
 
   /// EMOM : durée d'un round.
+  @override
   final int? everySeconds;
 
   /// Tabata : effort et pause d'un round.
+  @override
   final int? workSeconds;
+  @override
   final int? offSeconds;
+
+  /// Le générateur ne propose pas d'AMRAP.
+  @override
+  int? get timeSeconds => null;
 
   bool get isTimed => format == ExerciseFormat.tabata || format == ExerciseFormat.emom;
 
@@ -337,11 +378,12 @@ class GeneratedProgram {
 
 /// Durée estimée en minutes, plus 5 min d'échauffement (décision 1). Une série : 45 s d'effort et son repos ; dans un
 /// superset, les exercices qui s'enchaînent n'ont pas de repos, celui du dernier tombe une fois par tour (le nombre de
-/// séries de l'exercice qui en a le plus). Un Tabata ou un EMOM : son chrono, puis son repos (E08-REQ-05.9).
-int estimateMinutes(Iterable<GeneratedItem> items) => (_estimateSeconds(items) / 60).round();
+/// séries de l'exercice qui en a le plus). Un Tabata ou un EMOM : son chrono, puis son repos (E08-REQ-05.9). Un circuit
+/// AMRAP : son chrono, une fois pour tout le circuit, puis son repos.
+int estimateMinutes(Iterable<EstimatedItem> items) => (_estimateSeconds(items) / 60).round();
 
 /// La même durée, en secondes : elle départage deux séances de la même minute.
-int _estimateSeconds(Iterable<GeneratedItem> items) {
+int _estimateSeconds(Iterable<EstimatedItem> items) {
   final list = items.toList();
   var seconds = 300;
   for (final (i, it) in list.indexed) {
@@ -351,7 +393,17 @@ int _estimateSeconds(Iterable<GeneratedItem> items) {
         seconds += rounds * (it.workSeconds ?? 0) + math.max(0, rounds - 1) * (it.offSeconds ?? 0) + it.restSeconds;
       case ExerciseFormat.emom:
         seconds += (it.rounds ?? 0) * (it.everySeconds ?? 0) + it.restSeconds;
-      case ExerciseFormat.series || ExerciseFormat.amrap:
+      case ExerciseFormat.amrap:
+        // Un circuit AMRAP est un seul chrono, porté par son dernier exercice : comme en séance (`Amrap.seconds`), la
+        // durée fixée d'un de ses exercices, sinon celle de ses séries prévues (E07-REQ-14), puis son repos.
+        final key = it.groupKey;
+        if (key != null && i + 1 < list.length && list[i + 1].groupKey == key) continue;
+        final circuit = key == null ? [it] : _groupAround(list, i);
+        seconds +=
+            (circuit.map((c) => c.timeSeconds ?? 0).where((s) => s > 0).firstOrNull ??
+                amrapSeconds(circuit.fold(0, (sum, c) => sum + c.sets))) +
+            it.restSeconds;
+      case ExerciseFormat.series:
         seconds += it.sets * 45;
         final key = it.groupKey;
         final chained = key != null && i + 1 < list.length && list[i + 1].groupKey == key;
@@ -365,7 +417,7 @@ int _estimateSeconds(Iterable<GeneratedItem> items) {
 }
 
 /// Les éléments contigus du groupe de l'élément [i].
-List<GeneratedItem> _groupAround(List<GeneratedItem> items, int i) {
+List<EstimatedItem> _groupAround(List<EstimatedItem> items, int i) {
   final key = items[i].groupKey;
   var first = i;
   while (first > 0 && items[first - 1].groupKey == key) {

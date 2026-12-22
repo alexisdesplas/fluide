@@ -372,6 +372,7 @@ class OnboardingViewModel extends ChangeNotifier {
               sets: it.isTimed ? null : it.sets,
               repsMin: it.repsMin,
               repsMax: it.repsMax,
+              restSeconds: it.restSeconds,
               groupKey: it.groupKey,
               rounds: it.rounds,
               everySeconds: it.everySeconds,

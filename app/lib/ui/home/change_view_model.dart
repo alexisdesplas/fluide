@@ -1,0 +1,103 @@
+// « Change » (E02-REQ-51) : les séances types autres que celle proposée sur Aujourd'hui (toutes sans proposition),
+// relues à chaque changement de la base, chacune avec « Start », et le mode « Edit » où un exercice se touche pour être
+// changé (E02-REQ-51.2, 76).
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../data/models/program_overview.dart';
+import '../../data/models/week_overview.dart';
+import '../../data/repositories/program_repository.dart';
+import '../../data/repositories/week_repository.dart';
+import '../../data/repositories/workout_repository.dart';
+import '../../data/services/rest_alarm.dart';
+import '../../utils/command.dart';
+import '../../utils/result.dart';
+import 'home_view_model.dart';
+
+class ChangeViewModel extends ChangeNotifier {
+  ChangeViewModel({
+    required ProgramRepository programRepository,
+    required WeekRepository weekRepository,
+    required this._workoutRepository,
+    required RestAlarm restAlarm,
+  }) : _alarm = restAlarm {
+    launch = Command1(_launch)..addListener(notifyListeners);
+    _programSubscription = programRepository.watchActiveProgram().listen((result) {
+      _programRead = true;
+      switch (result) {
+        case Ok(:final value):
+          _program = value;
+          _failed = false;
+        case Error():
+          _failed = true;
+      }
+      notifyListeners();
+    });
+    _weekSubscription = weekRepository.watch().listen((result) {
+      _weekRead = true;
+      // Semaine illisible : aucune proposition, toutes les séances types sont là.
+      _proposedId = result is Ok<WeekOverview> ? result.value.proposal?.templateId : null;
+      notifyListeners();
+    });
+  }
+
+  final WorkoutRepository _workoutRepository;
+  final RestAlarm _alarm;
+  late final StreamSubscription<Result<ProgramOverview?>> _programSubscription;
+  late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
+
+  bool _programRead = false;
+  bool _weekRead = false;
+  bool _failed = false;
+  bool _editing = false;
+  ProgramOverview? _program;
+  String? _proposedId;
+  String? _message;
+
+  bool get loading => !_programRead || !_weekRead;
+  bool get failed => _failed;
+
+  /// La séance type proposée sur Aujourd'hui ; null sans proposition.
+  TemplateOverview? get proposed => _program?.templates.where((t) => t.id == _proposedId).firstOrNull;
+
+  /// Les séances types à lancer à la place de la proposée, dans l'ordre du programme.
+  List<TemplateOverview> get templates => [
+    for (final t in _program?.templates ?? const <TemplateOverview>[])
+      if (t.id != proposed?.id) t,
+  ];
+
+  /// Mode « Edit » : les exercices se touchent pour être changés.
+  bool get editing => _editing;
+
+  void toggleEditing() {
+    _editing = !_editing;
+    notifyListeners();
+  }
+
+  /// Message d'échec du lancement, tiré de `en.dart`.
+  String? get message => _message;
+
+  void clearMessage() {
+    _message = null;
+    notifyListeners();
+  }
+
+  /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
+  late final Command1<String, String> launch;
+
+  Future<Result<String>> _launch(String templateId) async {
+    final result = await launchTemplate(_workoutRepository, _alarm, templateId);
+    _message = launchMessageOf(result);
+    return result;
+  }
+
+  @override
+  void dispose() {
+    _programSubscription.cancel();
+    _weekSubscription.cancel();
+    launch.removeListener(notifyListeners);
+    super.dispose();
+  }
+}

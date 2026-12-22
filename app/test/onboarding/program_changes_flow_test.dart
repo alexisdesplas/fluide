@@ -8,13 +8,26 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/home/home_screen.dart';
+import 'package:fluide/ui/home/home_view_model.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../fixtures/fakes.dart';
 import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
+
+/// Un test d'écran qui démonte l'app à la fin : les requêtes suivies des Réglages (drift) se ferment sur un minuteur
+/// nul, qu'il faut laisser passer avant la fin du test.
+void appTest(String description, Future<void> Function(WidgetTester tester) body) {
+  testWidgets(description, (tester) async {
+    await body(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+}
 
 void main() {
   late Catalogue catalogue;
@@ -76,22 +89,41 @@ void main() {
   Future<Map<String, List<Map<String, Object?>>>> dbSnapshot(WidgetTester tester) async =>
       (await tester.runAsync(() => snapshot(db)))!;
 
-  Future<TemplateItem> firstItem(WidgetTester tester) async => (await tester.runAsync(() async {
-    final first = await (db.select(db.sessionTemplates)..where((t) => t.position.equals(0))).getSingle();
-    return (db.select(
-      db.templateItems,
-    )..where((i) => i.templateId.equals(first.id) & i.position.equals(0))).getSingle();
-  }))!;
+  /// Le premier exercice de la séance du jour, celle qu'Aujourd'hui montre.
+  Future<TemplateItem> firstItem(WidgetTester tester) async {
+    final today = tester.element(find.byType(HomeScreen)).read<HomeViewModel>().proposedTemplate!.id;
+    return (await tester.runAsync(
+      () => (db.select(db.templateItems)..where((i) => i.templateId.equals(today) & i.position.equals(0))).getSingle(),
+    ))!;
+  }
 
-  testWidgets('E01-REQ-13 change an exercise: Annuler changes nothing, Confirmer keeps its sets and reps', (
-    tester,
-  ) async {
+  Finder key(String value) => find.byKey(ValueKey(value));
+
+  /// Réglages, puis la tuile « My program » : la regénération (E02-REQ-52.3).
+  Future<void> editProgram(WidgetTester tester) async {
+    await tester.tap(key('tab-settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('settings-program'));
+    await tester.pumpAndSettle();
+  }
+
+  /// Dans la tuile « My program » des Réglages (les séances types du programme actif, en capitales).
+  Finder programTile(String text, {bool skipOffstage = true}) => find.descendant(
+    of: find.byKey(const ValueKey('settings-program'), skipOffstage: skipOffstage),
+    matching: find.textContaining(text, skipOffstage: skipOffstage),
+    skipOffstage: skipOffstage,
+  );
+
+  appTest('E01-REQ-13 change an exercise: Annuler changes nothing, Confirmer keeps its sets and reps', (tester) async {
     await pumpApp(tester);
     final item = await firstItem(tester);
     final current = catalogue.byId(item.exerciseId!)!;
     final replacement = catalogue.exercises
         .where((e) => e.muscle == current.muscle && e.id != current.id)
         .reduce((a, b) => a.rank < b.rank || (a.rank == b.rank && a.name.compareTo(b.name) <= 0) ? a : b);
+    expect(find.text(En.tapExerciseHint), findsNothing);
+    await tester.tap(key('edit'));
+    await tester.pumpAndSettle();
     expect(find.text(En.tapExerciseHint), findsOneWidget);
     // Le remplaçant peut déjà figurer dans une autre séance type.
     final shown = find.text(replacement.name).evaluate().length;
@@ -137,7 +169,7 @@ void main() {
     // E01-REQ-13.4, 13.7 : Confirmer remplace, séries et reps gardées, charge de départ ; retour à l'accueil.
     await tapText(tester, replacement.name);
     await tapText(tester, En.confirm);
-    expect(find.text(En.homeTitle), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text(replacement.name), findsNWidgets(shown + 1));
     expect(find.text(current.name), findsNothing);
     final row = await firstItem(tester);
@@ -155,11 +187,11 @@ void main() {
     );
   });
 
-  testWidgets('E01-REQ-14.1, 14.2, 14.5, 14.6, 14.7 3 → 4 sessions, another proposal, no other, Annuler: '
+  appTest('E01-REQ-14.1, 14.2, 14.5, 14.6, 14.7 3 → 4 sessions, another proposal, no other, Annuler: '
       'nothing changed', (tester) async {
     await pumpApp(tester);
     final before = await dbSnapshot(tester);
-    await tapText(tester, En.editProgram);
+    await editProgram(tester);
 
     // Prérempli avec les réglages en base.
     expect(find.text(En.weekTitle), findsOneWidget);
@@ -185,7 +217,7 @@ void main() {
     expect(find.text(En.regenerateProposedTitle), findsOneWidget);
     expect(find.text(En.programName(SplitKind.upperLower)), findsOneWidget);
     expect(find.text('Upper A'), findsOneWidget);
-    expect(find.text('Full body A', skipOffstage: false), findsOneWidget, reason: 'l\'accueil, dessous');
+    expect(programTile('FULL BODY A', skipOffstage: false), findsOneWidget, reason: 'les Réglages, dessous');
     expect(await dbSnapshot(tester), before);
 
     // E01-REQ-08, 14.5 : le type de Fluide présélectionné, un autre au choix, toujours à 4 séances.
@@ -202,14 +234,16 @@ void main() {
 
     // E01-REQ-14.7 : Annuler ramène à l'accueil, rien n'a changé.
     await tapText(tester, En.cancel);
-    expect(find.text(En.homeTitle), findsOneWidget);
-    await scrollTo(tester, find.text('Full body C'));
-    expect(find.text('Full body D', skipOffstage: false), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.tap(key('tab-settings'));
+    await tester.pumpAndSettle();
+    expect(programTile('FULL BODY A / FULL BODY B / FULL BODY C'), findsOneWidget);
+    expect(programTile('FULL BODY D'), findsNothing);
     expect(await dbSnapshot(tester), before);
 
     // Une nouvelle regénération repart des réglages en base : 3 séances.
-    await tester.scrollUntilVisible(find.text(En.editProgram), -300, scrollable: find.byType(Scrollable).first);
-    await tapText(tester, En.editProgram);
+    await tester.tap(key('settings-program'));
+    await tester.pumpAndSettle();
     expect(find.text(En.sessionsValue(3)), findsOneWidget);
   });
 
@@ -220,7 +254,7 @@ void main() {
     ),
     ('a program all in sets: no message', false),
   ]) {
-    testWidgets('E01-REQ-14.15 $name', (tester) async {
+    appTest('E01-REQ-14.15 $name', (tester) async {
       await pumpApp(tester);
       if (withFormats) {
         await tester.runAsync(() async {
@@ -234,7 +268,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       final before = await dbSnapshot(tester);
-      await tapText(tester, En.editProgram);
+      await editProgram(tester);
       for (var i = 0; i < 4; i++) {
         await tapText(tester, En.continueButton);
       }
@@ -274,12 +308,12 @@ void main() {
     });
   }
 
-  testWidgets('E01-REQ-14.17 calves below their range with exercises in pain: the preview names that cause too', (
+  appTest('E01-REQ-14.17 calves below their range with exercises in pain: the preview names that cause too', (
     tester,
   ) async {
     await pumpApp(tester);
     Future<void> openPreview() async {
-      await tapText(tester, En.editProgram);
+      await editProgram(tester);
       for (var i = 0; i < 4; i++) {
         await tapText(tester, En.continueButton);
       }
@@ -306,7 +340,7 @@ void main() {
     );
   });
 
-  testWidgets('E01-REQ-14.3, 14.4 validate: 4 session templates, a common exercise keeps its load, the old program '
+  appTest('E01-REQ-14.3, 14.4 validate: 4 session templates, a common exercise keeps its load, the old program '
       'kept inactive', (tester) async {
     await pumpApp(tester);
     final oldItems = (await tester.runAsync(() async {
@@ -315,7 +349,7 @@ void main() {
     }))!;
     final oldExercises = {for (final i in oldItems) i.exerciseId};
 
-    await tapText(tester, En.editProgram);
+    await editProgram(tester);
     await tester.tap(find.byTooltip(En.moreSessions));
     await tester.pump();
     for (var i = 0; i < 4; i++) {
@@ -324,10 +358,11 @@ void main() {
     await tapText(tester, En.seeProgram);
     await tapText(tester, En.validateProgram);
 
-    expect(find.text(En.homeTitle), findsOneWidget);
-    expect(find.text(En.programName(SplitKind.upperLower)), findsOneWidget);
-    expect(find.text(En.otherPrograms(1)), findsOneWidget);
-    expect(find.text('Upper A'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.tap(key('tab-settings'));
+    await tester.pumpAndSettle();
+    expect(programTile('UPPER A'), findsOneWidget);
+    expect(programTile(En.otherSaved(1)), findsOneWidget);
     final (programs, items) = (await tester.runAsync(() async {
       final programs = await db.select(db.programs).get();
       final active = programs.singleWhere((p) => p.isActive);

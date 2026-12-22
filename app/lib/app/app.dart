@@ -63,8 +63,14 @@ class FluideApp extends StatefulWidget {
 
 class _FluideAppState extends State<FluideApp> {
   late final SettingsRepository _settingsRepository = SettingsRepository(widget.database);
+  late final WorkoutRepository _workoutRepository = WorkoutRepository(
+    widget.database,
+    widget.catalogue,
+    now: widget.now,
+  );
   late final GoRouter _router = createRouter(
     settingsRepository: _settingsRepository,
+    workoutRepository: _workoutRepository,
     initialLocation: widget.initialLocation,
   );
   late final RestAlarm _restAlarm = widget.restAlarm ?? DeviceRestAlarm(haptics: widget.haptics, now: widget.now);
@@ -96,7 +102,7 @@ class _FluideAppState extends State<FluideApp> {
         Provider(create: (_) => ImportRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider(create: (_) => ProgramRepository(widget.database, widget.catalogue)),
         Provider(create: (_) => PlacesRepository(widget.database)),
-        Provider(create: (_) => WorkoutRepository(widget.database, widget.catalogue, now: widget.now)),
+        Provider.value(value: _workoutRepository),
         Provider(create: (_) => WeekRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider(create: (_) => ExplanationRepository(widget.database, now: widget.now)),
         Provider(create: (_) => FocusRepository(widget.database, widget.catalogue, now: widget.now)),
