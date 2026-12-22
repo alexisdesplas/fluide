@@ -9,6 +9,7 @@ import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,16 @@ import 'package:material_ui/material_ui.dart';
 import '../fixtures/fakes.dart';
 import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
+
+/// Un test d'écran qui démonte l'app à la fin : les requêtes suivies des Réglages (drift) se ferment sur un minuteur
+/// nul, qu'il faut laisser passer avant la fin du test.
+void appTest(String description, Future<void> Function(WidgetTester tester) body) {
+  testWidgets(description, (tester) async {
+    await body(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+}
 
 void main() {
   late Catalogue catalogue;
@@ -67,14 +78,14 @@ void main() {
           .onPressed !=
       null;
 
-  testWidgets('E01-REQ-01.1, 01.4 first launch: welcome, create a program or import from the PWA', (tester) async {
+  appTest('E01-REQ-01.1, 01.4 first launch: welcome, create a program or import from the PWA', (tester) async {
     await pumpApp(tester);
     expect(find.text(En.welcomeTitle), findsOneWidget);
     expect(find.text(En.createProgram), findsOneWidget);
     expect(find.text(En.importMyData), findsOneWidget);
   });
 
-  testWidgets('E01-REQ-01.2, 01.3 steppers stop at 2-6 sessions and 30-90 min', (tester) async {
+  appTest('E01-REQ-01.2, 01.3 steppers stop at 2-6 sessions and 30-90 min', (tester) async {
     await pumpApp(tester);
     await tapText(tester, En.createProgram);
     expect(find.text(En.sessionsValue(3)), findsOneWidget);
@@ -99,9 +110,7 @@ void main() {
     expect(iconEnabled(tester, En.moreTime), isFalse);
   });
 
-  testWidgets('full flow, 3 × 60 min, muscle gain, strong calves, weak shoulders: refuse, then validate', (
-    tester,
-  ) async {
+  appTest('full flow, 3 × 60 min, muscle gain, strong calves, weak shoulders: refuse, then validate', (tester) async {
     await pumpApp(tester);
     await tapText(tester, En.createProgram);
     expect(find.text(En.weekTitle), findsOneWidget);
@@ -183,8 +192,8 @@ void main() {
 
     // E01-REQ-10.1 : Valider enregistre tout, l'accueil montre le programme.
     await tapText(tester, En.validateProgram);
-    expect(find.text(En.programName(SplitKind.fullBody)), findsOneWidget);
-    expect(find.text('Full body A'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.text(En.todaySession.toUpperCase()), findsOneWidget);
     final templates = await tester.runAsync(() => db.select(db.sessionTemplates).get());
     expect(templates!.map((t) => t.name), ['Full body A', 'Full body B', 'Full body C']);
     final weeks = await tester.runAsync(() => db.select(db.plannedWeeks).get());
@@ -193,7 +202,7 @@ void main() {
     expect((profile!.globalGoal, profile.physiqueTarget), (GlobalGoal.muscleGain, PhysiqueTarget.swimmer));
   });
 
-  testWidgets('E01-REQ-11.1 after « Refuser », Ta semaine keeps its settings and leads back to the welcome screen', (
+  appTest('E01-REQ-11.1 after « Refuser », Ta semaine keeps its settings and leads back to the welcome screen', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -219,7 +228,7 @@ void main() {
     expect(find.text(En.importMyData), findsOneWidget);
   });
 
-  testWidgets('E01-REQ-08 first onboarding: another program type chosen before « Valider » is the one saved', (
+  appTest('E01-REQ-08 first onboarding: another program type chosen before « Valider » is the one saved', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -243,12 +252,12 @@ void main() {
     expect(await tester.runAsync(db.hasUserData), isFalse, reason: 'INV-1 : rien avant « Valider »');
 
     await tapText(tester, En.validateProgram);
-    expect(find.text(En.programName(SplitKind.upperLower)), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     final templates = await tester.runAsync(() => db.select(db.sessionTemplates).get());
     expect(templates!.map((t) => t.name), ['Upper A', 'Legs', 'Upper B']);
   });
 
-  testWidgets('E08-REQ-05.10 to 05.13, 05.16 formats: the mix preselected, sets only on a tap, the mix saved', (
+  appTest('E08-REQ-05.10 to 05.13, 05.16 formats: the mix preselected, sets only on a tap, the mix saved', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -286,7 +295,7 @@ void main() {
     expect(rows.where((r) => r.groupKey != null), isNotEmpty);
   });
 
-  testWidgets('INV-1, E01-REQ-03.2 import from the welcome screen, go back, « Créer mon programme »: profile asked, '
+  appTest('INV-1, E01-REQ-03.2 import from the welcome screen, go back, « Créer mon programme »: profile asked, '
       'imported program unchanged', (tester) async {
     await pumpApp(tester, pwaExport: sampleExport());
     await tapText(tester, En.importMyData);
@@ -306,7 +315,7 @@ void main() {
     expect([for (final p in programs!) (p.name, p.isActive)], [('Haut / Bas', true)]);
   });
 
-  testWidgets('E01-REQ-01.4, 24.1 a Fluide backup restored from the welcome screen brings back the profile and '
+  appTest('E01-REQ-01.4, 24.1 a Fluide backup restored from the welcome screen brings back the profile and '
       'the planned weeks', (tester) async {
     final backup = (await tester.runAsync(() async {
       final other = AppDatabase(NativeDatabase.memory());

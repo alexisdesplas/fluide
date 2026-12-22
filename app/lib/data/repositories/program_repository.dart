@@ -259,17 +259,20 @@ class ProgramRepository {
         format: item.format,
         isCircuit: circuit != null,
         sets: item.sets,
-        repsMin: item.repsMin,
+        // Un circuit sans réglage copié reprend les siens, comme au lancement de la séance.
+        repsMin: item.repsMin ?? circuit?.reps,
         repsMax: item.repsMax,
         referenceReps: item.referenceReps,
         referenceWeightKg: item.referenceWeightKg,
         pulleyRatio: setting?.pulleyRatio,
         groupKey: item.groupKey,
-        rounds: item.rounds,
+        // Tours visés pour un AMRAP : les rounds d'un circuit de Tabata n'en sont pas.
+        rounds: item.rounds ?? (item.format == ExerciseFormat.amrap ? null : circuit?.rounds),
         everySeconds: item.everySeconds,
-        workSeconds: item.workSeconds,
-        offSeconds: item.offSeconds,
+        workSeconds: item.workSeconds ?? circuit?.workSeconds,
+        offSeconds: item.offSeconds ?? circuit?.restSeconds,
         timeSeconds: item.timeSeconds,
+        restSeconds: item.restSeconds,
       );
     }
 

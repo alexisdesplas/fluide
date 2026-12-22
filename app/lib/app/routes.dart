@@ -1,7 +1,11 @@
 import 'package:fluide_engine/fluide_engine.dart';
 
 abstract final class Routes {
+  /// Aujourd'hui, premier onglet ; une séance en cours s'ouvre à sa place (E02-REQ-52.2).
   static const home = '/';
+
+  /// Les autres séances types, en plein écran (E02-REQ-51).
+  static const change = '/change';
   static const pwaImport = '/import';
 
   /// Mes données : exporter, importer un fichier.
@@ -17,7 +21,7 @@ abstract final class Routes {
   /// L'import, avec le sélecteur de fichiers ouvert d'entrée.
   static const pwaImportAndPick = '/import?pick=1';
 
-  /// Réglages : Mes lieux (E05) et les mouvements à faire progresser (E03, story 3.3).
+  /// Réglages, second onglet : Mon programme, À faire progresser, Mes lieux et Mes données (E02-REQ-52.3).
   static const settings = '/settings';
   static const places = '/settings/places';
 

@@ -1,6 +1,7 @@
-// Accueil : les séances types du programme en cours, relues à chaque changement de la base,
-// la séance en cours s'il y en a une, et le lancement d'une séance type (E02-REQ-01). La séance type qui comble le
-// plus de retard dans la semaine vient en tête, avec sa raison (E04-REQ-06, 07).
+// Aujourd'hui : les séances types du programme en cours, relues à chaque changement de la base, et le lancement d'une
+// séance type (E02-REQ-01). La séance type qui comble le plus de retard dans la semaine est montrée en grand, avec sa
+// raison (E04-REQ-06, 07, E02-REQ-47) ; les autres attendent derrière « Change » (E02-REQ-51). Une séance en cours
+// s'ouvre avant Aujourd'hui, par la redirection du routeur (E02-REQ-52.2).
 
 import 'dart:async';
 
@@ -48,7 +49,6 @@ class HomeViewModel extends ChangeNotifier {
     });
     _workoutSubscription = workoutRepository.watchActive().listen((result) {
       _workoutRead = true;
-      _workoutKnown = result is Ok<CurrentWorkout?>;
       if (result case Ok(:final value)) _activeWorkout = value;
       notifyListeners();
     });
@@ -115,7 +115,6 @@ class HomeViewModel extends ChangeNotifier {
   bool _failed = false;
   bool _weekRead = false;
   bool _workoutRead = false;
-  bool _workoutKnown = false;
   bool? _explanationSeen;
   DateTime? _explainedAt;
   ProgramOverview? _program;
@@ -134,11 +133,11 @@ class HomeViewModel extends ChangeNotifier {
   /// Séance en cours, à reprendre ; null sinon.
   CurrentWorkout? get activeWorkout => _activeWorkout;
 
-  /// La séance type qui comble le plus de retard (E04-REQ-06) ; null pendant une séance, tant qu'on ne sait pas s'il y
-  /// en a une, ou sans séance à proposer.
+  /// La séance type qui comble le plus de retard (E04-REQ-06) ; null sans séance à proposer. Une séance en cours, elle,
+  /// passe par la redirection du routeur : l'accueil ne change pas pendant un lancement.
   TemplateOverview? get proposedTemplate {
     final id = _week?.proposal?.templateId;
-    if (id == null || !_workoutKnown || _activeWorkout != null) return null;
+    if (id == null) return null;
     return _program?.templates.where((t) => t.id == id).firstOrNull;
   }
 
@@ -160,24 +159,39 @@ class HomeViewModel extends ChangeNotifier {
   /// Une séance est déjà faite aujourd'hui : la proposée est la prochaine.
   bool get isDoneToday => _week?.isDoneToday ?? false;
 
+  /// Le jour affiché en tête.
+  DateTime get today => _now();
+
+  /// Dimanche, séance faite : la semaine est finie, rien n'est proposé avant lundi (E04-REQ-06.3).
+  bool get isWeekFinished => _week?.isWeekOver ?? false;
+
+  /// « Change » mène à d'autres séances types : il y en a au moins une à part la proposée (E02-REQ-51.3).
+  bool get canChange => otherTemplates.isNotEmpty;
+
+  bool _editing = false;
+
+  /// Mode « Edit » : les exercices se touchent pour être changés ; sinon les lignes sont inertes (E02-REQ-76).
+  bool get editing => _editing;
+
+  void toggleEditing() {
+    _editing = !_editing;
+    notifyListeners();
+  }
+
   /// Message d'échec du lancement, tiré de `en.dart`.
   String? get message => _message;
+
+  void clearMessage() {
+    _message = null;
+    notifyListeners();
+  }
 
   /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
   late final Command1<String, String> launch;
 
   Future<Result<String>> _launch(String templateId) async {
-    final result = await _workoutRepository.launch(templateId);
-    switch (result) {
-      case Ok():
-        _message = null;
-        // Sur le geste qui lance la séance : le bip de fin de repos a besoin des notifications (E02-REQ-11).
-        await _alarm.requestPermission();
-      case Error(:final error):
-        _message = error is WorkoutException && error.failure == WorkoutFailure.emptyTemplate
-            ? En.launchEmptyTemplate
-            : En.launchError;
-    }
+    final result = await launchTemplate(_workoutRepository, _alarm, templateId);
+    _message = launchMessageOf(result);
     return result;
   }
 
@@ -191,3 +205,19 @@ class HomeViewModel extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Lance la séance type [templateId] (E02-REQ-01) ; sur le geste qui la lance, demande les notifications dont le bip de
+/// fin de repos a besoin (E02-REQ-11).
+Future<Result<String>> launchTemplate(WorkoutRepository repository, RestAlarm alarm, String templateId) async {
+  final result = await repository.launch(templateId);
+  if (result is Ok<String>) await alarm.requestPermission();
+  return result;
+}
+
+/// Le message d'un lancement en échec, tiré de `en.dart` ; null s'il a réussi.
+String? launchMessageOf(Result<String> result) => switch (result) {
+  Ok() => null,
+  Error(:final error) when error is WorkoutException && error.failure == WorkoutFailure.emptyTemplate =>
+    En.launchEmptyTemplate,
+  Error() => En.launchError,
+};

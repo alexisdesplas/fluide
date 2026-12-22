@@ -40,6 +40,22 @@ enum FluideIcons {
     stroke: 2.1875,
     path: 'M 6.875 2.5 L 10.3125 5.9375 M 3.4375 12.8125 L 0 12.8125 L 0 9.375 L 9.375 0 L 12.8125 3.4375 Z',
   ),
+
+  /// Aujourd'hui, dans la barre d'onglets : un haltère couché.
+  dumbbell(
+    box: 20,
+    offset: Offset(1.25, 4),
+    stroke: 2.1875,
+    path: 'M 0 6 L 17.5 6 M 3 1.5 L 3 10.5 M 6 0 L 6 12 M 11.5 0 L 11.5 12 M 14.5 1.5 L 14.5 10.5',
+  ),
+
+  /// Réglages, dans la barre d'onglets : deux curseurs.
+  sliders(
+    box: 20,
+    offset: Offset(2.5, 4.5),
+    stroke: 2.1875,
+    path: 'M 0 2 L 15 2 M 0 9 L 15 9 M 10 0 L 10 4 M 5 7 L 5 11',
+  ),
   link(
     box: 16,
     offset: Offset(3, 3),

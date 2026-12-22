@@ -53,9 +53,10 @@ class DisplayText extends StatelessWidget {
 /// Titre de 32 à 56 : déjà grand, il suit la taille de texte du téléphone jusqu'à × 1,3 seulement, sinon ses mots se
 /// coupent. Texte agrandi, il prend autant de lignes qu'il faut.
 class DisplayTitle extends StatelessWidget {
-  const DisplayTitle(this.text, {super.key, required this.size});
+  const DisplayTitle(this.text, {super.key, required this.size, this.color});
   final String text;
   final double size;
+  final Color? color;
 
   static const maxTextScale = 1.3;
 
@@ -64,7 +65,7 @@ class DisplayTitle extends StatelessWidget {
     header: true,
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: maxTextScale,
-      child: DisplayText(text, size: size, maxLines: usesLargeText(context) ? null : 3),
+      child: DisplayText(text, size: size, color: color, maxLines: usesLargeText(context) ? null : 3),
     ),
   );
 }
@@ -303,6 +304,38 @@ class FluideTile extends StatelessWidget {
       child: Padding(padding: padding, child: child),
     ),
   );
+}
+
+/// Un échec à lire tout de suite, en rouge : lancement raté, lecture impossible. [onClose] : une croix le ferme.
+class ErrorTile extends StatelessWidget {
+  const ErrorTile(this.message, {super.key, this.onClose});
+  final String message;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = FluideAccents.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: FluideTile(
+        color: accents.dangerSoft,
+        padding: EdgeInsets.fromLTRB(16, onClose == null ? 12 : 4, onClose == null ? 16 : 4, onClose == null ? 12 : 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: accents.danger)),
+            ),
+            if (onClose case final onClose?)
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                icon: FluideIcon(FluideIcons.close, color: accents.danger),
+                onPressed: onClose,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Tuile d'un réglage : son nom, puis − valeur +.

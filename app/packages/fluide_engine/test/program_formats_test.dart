@@ -282,6 +282,33 @@ void main() {
       );
       expect(estimateMinutes([emom]), 18);
     });
+
+    test('estimate of a stored template: an AMRAP circuit counts its clock once, as in the workout', () {
+      // AMRAP de 12 min + 60 s de repos + 300 = 1080 s = 18 min.
+      expect(estimateMinutes([const _Stored(ExerciseFormat.amrap, sets: 3, rest: 60, time: 720)]), 18);
+      // Sans durée : celle de ses séries prévues, 8 min au moins (E07-REQ-14) ; 480 + 60 + 300 = 840 s = 14 min.
+      expect(estimateMinutes([const _Stored(ExerciseFormat.amrap, sets: 3, rest: 60)]), 14);
+      // Un circuit de trois exercices de 4 séries, durée portée par chacun : un seul chrono de 12 min.
+      expect(
+        estimateMinutes([
+          for (var i = 0; i < 3; i++) const _Stored(ExerciseFormat.amrap, sets: 4, rest: 90, time: 720, groupKey: 'c'),
+        ]),
+        ((720 + 90 + 300) / 60).round(),
+      );
+      // Sans durée : 12 séries × 80 s = 960 s, un repos, 300 = 1350 s ≈ 23 min.
+      expect(
+        estimateMinutes([
+          for (var i = 0; i < 3; i++) const _Stored(ExerciseFormat.amrap, sets: 4, rest: 90, groupKey: 'c'),
+        ]),
+        23,
+      );
+      expect(
+        estimateMinutes([const _Stored(ExerciseFormat.series, sets: 3, rest: 60)]),
+        estimateMinutes([
+          const GeneratedItem(exerciseId: 'x', muscle: Muscle.chest, sets: 3, repsMin: 8, repsMax: 12, restSeconds: 60),
+        ]),
+      );
+    });
   });
 
   test('every week, every format: sessions in their time, supersets of two, volume counted by the counter', () {
@@ -309,4 +336,29 @@ void main() {
       }
     }
   });
+}
+
+/// Un exercice de séance type enregistrée, vu par l'estimation.
+class _Stored implements EstimatedItem {
+  const _Stored(this.format, {required this.sets, required int rest, int? time, this.groupKey})
+    : restSeconds = rest,
+      timeSeconds = time;
+  @override
+  final ExerciseFormat format;
+  @override
+  final int sets;
+  @override
+  final int restSeconds;
+  @override
+  final int? timeSeconds;
+  @override
+  final String? groupKey;
+  @override
+  int? get rounds => null;
+  @override
+  int? get everySeconds => null;
+  @override
+  int? get workSeconds => null;
+  @override
+  int? get offSeconds => null;
 }

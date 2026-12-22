@@ -86,7 +86,7 @@ void main() {
 
   Future<void> openPlaces(WidgetTester tester) async {
     await pumpApp(tester);
-    await tester.tap(find.byTooltip(En.settingsTitle));
+    await tester.tap(find.byKey(const ValueKey('tab-settings')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(En.myPlaces));
     await tester.pumpAndSettle();

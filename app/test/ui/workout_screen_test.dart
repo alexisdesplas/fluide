@@ -24,6 +24,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fixtures/fakes.dart';
@@ -319,7 +320,7 @@ void main() {
     await tester.tap(key('back-home'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text(En.workoutInProgress), findsNothing);
+    expect(find.byType(WorkoutScreen), findsNothing);
   });
 
   testWidgets('E02-REQ-24.1, 24.2, 46.3 discard: Keep going continues, confirming deletes the Séance', (tester) async {
@@ -349,37 +350,34 @@ void main() {
     expect(alarm.pending, isNull);
   });
 
-  testWidgets('home: Lancer opens the Séance; the app opened again shows « Séance en cours · Reprendre »', (
+  testWidgets('home: a Start opens the Séance; the app opened again goes straight back to it (E02-REQ-52.2)', (
     tester,
   ) async {
     await pumpApp(tester, running: false);
     expect(find.byType(HomeScreen), findsOneWidget);
+    // La séance du jour, en grand, se lance de « Start » (E02-REQ-50.1).
     final semantics = tester.ensureSemantics();
     await tester.pump();
     expect(find.bySemanticsLabel(En.launchTemplate('Haut')), findsOneWidget);
     semantics.dispose();
-    await tester.tap(find.widgetWithText(FilledButton, En.launch).first);
+    await tester.tap(key('start-today'));
     await settle(tester);
     await tester.pumpAndSettle();
     expectOnWorkoutRoute();
     expect(alarm.permissionRequests, 1);
-    // Plus de sortie vers l'accueil pendant la séance (E02-REQ-46.1) : on y revient en rouvrant l'app.
+    // Plus de sortie vers l'accueil pendant la séance (E02-REQ-46.1) : rouvrir l'app y ramène, sans détour.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(FluideApp(database: db, catalogue: catalogue, restAlarm: alarm, now: clock.now));
     await tester.pumpAndSettle();
-    expect(find.text(En.workoutInProgress), findsOneWidget);
+    expectOnWorkoutRoute();
+    expect(find.byType(HomeScreen), findsNothing);
+    expect(shown('${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
     // Mes données reste ouvert pour exporter, mais l'import y est fermé : il effacerait la séance en cours.
-    await tester.tap(find.byTooltip(En.myData));
+    GoRouter.of(tester.element(find.byType(WorkoutScreen))).push(Routes.data);
     await tester.pumpAndSettle();
     expect(find.text(En.exportData), findsOneWidget);
     expect(find.text(En.importDuringWorkout), findsOneWidget);
     expect(find.text(En.importFile), findsNothing, reason: 'an import would delete the running Séance');
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(En.resume));
-    await tester.pumpAndSettle();
-    expectOnWorkoutRoute();
-    expect(shown('${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
   });
 
   group('story 2.2 the Remplacer sheet and the star', () {
