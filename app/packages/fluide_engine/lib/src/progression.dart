@@ -1,12 +1,13 @@
-// Progression des charges (E03-REQ-01 à 09) : double progression portée de la PWA (`progressFrom`, js/store.js),
-// sans repère athlétique ni mouvement à faire progresser, complétée par le RPE.
+// Progression des charges (E03-REQ-01 à 09, 18) : double progression portée de la PWA (`progressFrom`, js/store.js),
+// sans repère athlétique, complétée par le RPE.
 //
 // - Séries de travail : les séries à la charge réelle (charge × poulie) la plus lourde. Une charge plus lourde que
 //   prévu devient donc la base (E03-REQ-06).
 // - Reps d'abord : tant que les séries de travail restent sous le haut de la fourchette, même charge, une rep de plus
 //   que la plus basse (E03-REQ-02).
 // - La charge monte quand toutes les séries prévues atteignent le haut de la fourchette, ou dès qu'une série le dépasse
-//   (E03-REQ-03). De combien : la charge qui fait le bas de la fourchette avec 2 reps en réserve, d'après le meilleur
+//   (E03-REQ-03). Mouvement à faire progresser : dès qu'une série touche le haut de la fourchette (E03-REQ-18).
+//   De combien : la charge qui fait le bas de la fourchette avec 2 reps en réserve, d'après le meilleur
 //   1RM estimé (Epley), au moins un pas de matériel (E03-REQ-04).
 // - Toutes les séries de travail sous le bas de la fourchette : la charge baisse, au plus bas du pas d'en dessous et
 //   du même recalage (E03-REQ-05).
@@ -79,7 +80,8 @@ class NextLoad {
 
 /// Charge et reps de la prochaine fois d'après les séries [sets] d'un exercice fait en séries, pour une prescription
 /// de [plannedSets] séries de [repsMin] à [repsMax] reps sur [equipment] ([stack] : pile réglée ; [pulleyRatio] :
-/// rapport de la poulie à régler la prochaine fois). [sets] ne doit pas être vide.
+/// rapport de la poulie à régler la prochaine fois ; [focus] : mouvement à faire progresser, dont la charge monte dès
+/// qu'une série de travail touche le haut de la fourchette). [sets] ne doit pas être vide.
 NextLoad nextLoad(
   List<DoneSet> sets, {
   required int plannedSets,
@@ -88,6 +90,7 @@ NextLoad nextLoad(
   required Equipment equipment,
   StackSetting? stack,
   double pulleyRatio = 1,
+  bool focus = false,
 }) {
   if (sets.isEmpty) throw ArgumentError.value(sets, 'sets', 'au moins une série');
   final top = sets.map((s) => s.realWeightKg).reduce((a, b) => a > b ? a : b);
@@ -111,7 +114,7 @@ NextLoad nextLoad(
   final best = work.map((s) => estimatedOneRepMax(s.realWeightKg, s.reps)).reduce((a, b) => a > b ? a : b);
   final fit = best / (1 + (repsMin + 2) / 30);
 
-  final up = high > repsMax || (work.length >= plannedSets && low >= repsMax);
+  final up = high > repsMax || (work.length >= plannedSets && low >= repsMax) || (focus && high >= repsMax);
   if (up) {
     if (work.any((s) => (s.rpe ?? 0) >= 10)) return result(pile, repsMax, ProgressionHint.held);
     final step = nextWeight(equipment, pile, stack: stack);

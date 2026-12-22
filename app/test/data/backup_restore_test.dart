@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
@@ -76,7 +77,7 @@ void main() {
     );
   }
 
-  /// Colonnes ajoutées après le schéma 1 (migrations 2 à 4 de la base) : absentes d'une sauvegarde du schéma 1.
+  /// Colonnes ajoutées après le schéma 1 (migrations 2 à 6 de la base) : absentes d'une sauvegarde du schéma 1.
   const addedAfterSchema1 = {
     'session_entries': [
       'planned_sets',
@@ -95,6 +96,7 @@ void main() {
       'planned_reps',
     ],
     'template_items': ['reference_rpe', 'reference_reps'],
+    'exercise_settings': ['focused_at'],
   };
 
   test('E01-REQ-20.2 the export has the format, the database schema and one key per table of the database', () async {
@@ -192,6 +194,24 @@ void main() {
     expect(value[PlaceKind.home], home);
     expect(value[PlaceKind.street], street);
     expect(value[PlaceKind.gym], PlaceDescription.gym);
+  });
+
+  test('E03 story 3.3: the movements to progress and the order of their choice survive a backup', () async {
+    await importPwa(fullExport());
+    final ids = <String>{for (final i in await db.select(db.templateItems).get()) ?i.exerciseId}.take(2).toList();
+    var clock = DateTime.utc(2026, 12, 20);
+    final focus = FocusRepository(db, catalogue, now: () => clock = clock.add(const Duration(minutes: 1)));
+    for (final id in ids) {
+      expect(await focus.choose(id), isA<Ok<String?>>());
+    }
+    final backup = await exportOf(repository);
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, backup)), isA<Ok<void>>());
+    final restored = await FocusRepository(other, catalogue).loadFocus();
+    expect([for (final m in (restored as Ok).value.movements) m.exerciseId], ids);
   });
 
   test('a backup replaces existing data in one transaction', () async {
@@ -329,6 +349,35 @@ void main() {
       isA<Ok<void>>(),
     );
     // Colonnes ajoutées : null ou leur défaut, comme après la migration de la base. Rien d'autre ne change.
+    expect(await dump(other), before);
+  });
+
+  test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
+    expect(db.schemaVersion, 6);
+    await importPwa(fullExport());
+    await launchWorkout();
+    final settings = SettingsRepository(db);
+    final at = DateTime(2026, 12, 21, 9);
+    expect(
+      await settings.saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.gymnast, now: at),
+      isA<Ok<void>>(),
+    );
+    expect(await settings.recordPlannedWeeks(at), isA<Ok<void>>());
+    final before = await dump(db);
+    expect(before['profiles'], hasLength(1));
+    expect(before['planned_weeks'], isNotEmpty);
+    final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+    // Sauvegarde telle que l'écrivait main au schéma 5 (E08) : sans la colonne des mouvements à faire progresser.
+    root['schema'] = 5;
+    for (final row in (root['tables'] as Map<String, dynamic>)['exercise_settings'] as List) {
+      (row as Map).remove('focused_at');
+    }
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    // Profil, semaines prévues et séance en cours reviennent ; aucun mouvement choisi (focused_at null).
     expect(await dump(other), before);
   });
 
