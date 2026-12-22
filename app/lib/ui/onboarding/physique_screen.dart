@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../l10n/fr.dart';
+import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
 
@@ -36,7 +37,7 @@ class PhysiqueScreen extends StatelessWidget {
               )
             else
               FilledButton(
-                onPressed: chosen ? () => context.push(Routes.onboardingPoints) : null,
+                onPressed: chosen ? () => context.push(viewModel.mode.paths.points) : null,
                 child: const Text(Fr.continueButton),
               ),
           ],

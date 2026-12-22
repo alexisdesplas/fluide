@@ -5,8 +5,8 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/routes.dart';
 import '../../l10n/fr.dart';
+import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
 
@@ -36,7 +36,7 @@ class MuscleGoalsScreen extends StatelessWidget {
             FilledButton(
               onPressed: () {
                 viewModel.propose();
-                context.push(Routes.onboardingProgram);
+                context.push(viewModel.mode.paths.program);
               },
               child: const Text(Fr.seeProgram),
             ),

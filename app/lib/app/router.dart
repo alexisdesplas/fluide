@@ -1,5 +1,6 @@
 // Routes de l'app (go_router). Chaque écran reçoit son ViewModel, construit avec les dépôts injectés par provider.
 // L'accueil redirige selon l'état de départ : bienvenue sans programme, profil à compléter après un import.
+// La regénération et le changement d'exercice partent de l'accueil ; la redirection ne s'y applique pas.
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +40,8 @@ import '../ui/onboarding/physique_screen.dart';
 import '../ui/onboarding/proposed_program_screen.dart';
 import '../ui/onboarding/week_screen.dart';
 import '../ui/onboarding/welcome_screen.dart';
+import '../ui/replace_exercise/replace_exercise_screen.dart';
+import '../ui/replace_exercise/replace_exercise_view_model.dart';
 import '../ui/workout/workout_screen.dart';
 import '../ui/workout/workout_view_model.dart';
 import '../utils/result.dart';
@@ -162,6 +165,27 @@ GoRouter createRouter({required SettingsRepository settingsRepository, String in
           Routes.profileGoal: (vm) => GlobalGoalScreen(viewModel: vm),
           Routes.profilePhysique: (vm) => PhysiqueScreen(viewModel: vm),
         }),
+        _onboardingShell(OnboardingMode.regenerate, {
+          Routes.regenerateWeek: (vm) => WeekScreen(viewModel: vm),
+          Routes.regenerateGoal: (vm) => GlobalGoalScreen(viewModel: vm),
+          Routes.regeneratePhysique: (vm) => PhysiqueScreen(viewModel: vm),
+          Routes.regeneratePoints: (vm) => MusclePointsScreen(viewModel: vm),
+          Routes.regenerateMuscleGoals: (vm) => MuscleGoalsScreen(viewModel: vm),
+          Routes.regenerateProgram: (vm) => ProposedProgramScreen(viewModel: vm),
+        }),
+        GoRoute(
+          path: Routes.replaceExercisePattern,
+          builder: (context, state) => ChangeNotifierProvider(
+            create: (context) => ReplaceExerciseViewModel(
+              itemId: state.pathParameters['itemId']!,
+              catalogue: context.read<Catalogue>(),
+              programRepository: context.read<ProgramRepository>(),
+            ),
+            child: Consumer<ReplaceExerciseViewModel>(
+              builder: (context, vm, _) => ReplaceExerciseScreen(viewModel: vm),
+            ),
+          ),
+        ),
       ],
     );
 
