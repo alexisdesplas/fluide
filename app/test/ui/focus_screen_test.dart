@@ -19,6 +19,16 @@ import 'package:material_ui/material_ui.dart';
 import '../fixtures/fakes.dart';
 import '../fixtures/workout_fixtures.dart';
 
+/// Un test d'écran qui démonte l'app à la fin : les requêtes suivies des Réglages (drift) se ferment sur un minuteur
+/// nul, qu'il faut laisser passer avant la fin du test.
+void appTest(String description, Future<void> Function(WidgetTester tester) body) {
+  testWidgets(description, (tester) async {
+    await body(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+}
+
 void main() {
   late Catalogue catalogue;
   late AppDatabase db;
@@ -68,7 +78,7 @@ void main() {
   }
 
   Future<void> openFocus(WidgetTester tester) async {
-    await tester.tap(find.byTooltip(En.settingsTitle));
+    await tester.tap(find.byKey(const ValueKey('tab-settings')));
     await settle(tester);
     expect(find.byType(SettingsScreen), findsOneWidget);
     await tester.tap(find.text(En.focusSettingsRow));
@@ -76,11 +86,11 @@ void main() {
     expect(find.byType(FocusScreen), findsOneWidget);
   }
 
-  testWidgets('from home: Réglages, 0 sur 3, the help text and the empty state', (tester) async {
+  appTest('from home: Réglages, 0 sur 3, the help text and the empty state', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.byTooltip(En.settingsTitle));
+    await tester.tap(find.byKey(const ValueKey('tab-settings')));
     await settle(tester);
-    expect(find.text(En.focusCount(0, 3)), findsOneWidget);
+    expect(find.text(En.focusCount(0, 3).toUpperCase()), findsOneWidget);
     await tester.tap(find.text(En.focusSettingsRow));
     await settle(tester);
     expect(find.text(En.focusHelp(3)), findsOneWidget);
@@ -88,9 +98,7 @@ void main() {
     expect(find.text(En.focusPick), findsOneWidget);
   });
 
-  testWidgets('E03-REQ-19.2 a movement outside the program: added without a question, the template named', (
-    tester,
-  ) async {
+  appTest('E03-REQ-19.2 a movement outside the program: added without a question, the template named', (tester) async {
     await pumpApp(tester);
     await openFocus(tester);
     await tester.tap(find.text(En.focusPick));
@@ -116,7 +124,7 @@ void main() {
     expect((added!.templateId, added.position), (upperId, 0));
   });
 
-  testWidgets('pick list notes: « déjà choisi », « au programme »', (tester) async {
+  appTest('pick list notes: « déjà choisi », « au programme »', (tester) async {
     await pumpApp(tester, chosen: [bench]);
     await openFocus(tester);
     await tester.tap(find.text(En.focusPick));
@@ -126,7 +134,7 @@ void main() {
     expect(find.text('Barbell · ${En.alreadyChosen} · ${En.inProgram}'), findsOneWidget);
   });
 
-  testWidgets('a movement already in the program: « à faire progresser », the card shows its template', (tester) async {
+  appTest('a movement already in the program: « à faire progresser », the card shows its template', (tester) async {
     await pumpApp(tester);
     await openFocus(tester);
     await tester.tap(find.text(En.focusPick));
@@ -140,7 +148,7 @@ void main() {
     expect(find.text('Next: bodyweight × 10'), findsOneWidget);
   });
 
-  testWidgets('Retirer: the card leaves, with a message', (tester) async {
+  appTest('Retirer: the card leaves, with a message', (tester) async {
     await pumpApp(tester, chosen: [bench]);
     await openFocus(tester);
     expect(find.text('Barbell bench press'), findsOneWidget);
@@ -154,13 +162,11 @@ void main() {
     expect(find.text(En.focusEmpty), findsOneWidget);
   });
 
-  testWidgets('E03-REQ-16.1 three chosen: « Choisir un mouvement » stays, and says which one will leave', (
-    tester,
-  ) async {
+  appTest('E03-REQ-16.1 three chosen: « Choisir un mouvement » stays, and says which one will leave', (tester) async {
     await pumpApp(tester, chosen: [pullUp, bench, cableCrunch]);
-    await tester.tap(find.byTooltip(En.settingsTitle));
+    await tester.tap(find.byKey(const ValueKey('tab-settings')));
     await settle(tester);
-    expect(find.text(En.focusCount(3, 3)), findsOneWidget);
+    expect(find.text(En.focusCount(3, 3).toUpperCase()), findsOneWidget);
     await tester.tap(find.text(En.focusSettingsRow));
     await settle(tester);
     expect(find.text('Abs · Cable · in Haut'), findsOneWidget);

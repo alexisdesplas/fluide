@@ -60,7 +60,10 @@ void main() {
     clock.current = DateTime(2027, 1, 5, 7, 30);
     expect(await open().weeksRecorded, isA<Ok<void>>());
     expect(
-      [for (final w in await db.select(db.plannedWeeks).get()) (w.weekStart, w.plannedSessions, w.fluideGoal, w.isComplete)],
+      [
+        for (final w in await db.select(db.plannedWeeks).get())
+          (w.weekStart, w.plannedSessions, w.fluideGoal, w.isComplete),
+      ],
       [('2026-12-21', 3, 0.0, false), ('2026-12-28', 3, 0.0, false), ('2027-01-04', 3, 0.0, false)],
     );
   });
@@ -72,34 +75,40 @@ void main() {
     await pumpEventQueue();
     expect(vm.proposedTemplate!.name, 'Jambes');
     expect([for (final t in vm.otherTemplates) t.name], ['Haut', 'Vide']);
-    expect(lateReasonsOf(vm.lateMuscles), [
-      (text: 'Legs: 12 sets missing this week', detail: 'Quads 6 · Hamstrings 6'),
-    ]);
-    expect(vm.isDoneToday, isFalse);
+    expect(lateSummaryOf(vm.lateMuscles), (label: 'Legs behind', detail: 'Quads 0 / 6 · Hamstrings 0 / 6'));
+    expect((vm.isDoneToday, vm.isWeekFinished, vm.canChange), (false, false, true));
   });
 
-  test('E04-REQ-06.1 during a session: no proposal, every template listed', () async {
-    await seedWeek(db);
-    final vm = open();
-    await pumpEventQueue();
-    await vm.launch.execute(weekLegsId);
-    await pumpEventQueue();
-    expect(vm.proposedTemplate, isNull);
-    expect(vm.otherTemplates, hasLength(3));
-  });
+  test(
+    'E02-REQ-52.2 a launch keeps the proposal: Today never flashes « No workout » while the workout starts',
+    () async {
+      await seedWeek(db);
+      final vm = open();
+      await pumpEventQueue();
+      final before = vm.proposedTemplate?.name;
+      expect(before, isNotNull);
+      final proposed = <String?>{};
+      vm.addListener(() => proposed.add(vm.proposedTemplate?.name));
+      await vm.launch.execute(weekLegsId);
+      await pumpEventQueue();
+      expect(vm.launch.completed, isTrue);
+      expect(vm.activeWorkout, isNotNull);
+      expect(proposed, {before}, reason: 'la séance en cours passe par la redirection du routeur');
+    },
+  );
 
-  test('E04-REQ-06.1 opened during a session: never a proposal, not even before the session is read', () async {
+  test('the running workout can\'t be read: Today still shows the proposal', () async {
     await seedWeek(db);
-    okValue(await WorkoutRepository(db, catalogue, now: clock.now).launch(weekLegsId));
+    // La ligne de la séance en cours reste, sa séance a disparu : la lecture échoue.
+    okValue(await WorkoutRepository(db, catalogue, now: clock.now).launch(weekUpperId));
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+    await db.customStatement('DELETE FROM session_entries');
+    await db.customStatement('DELETE FROM sessions');
+    expect(await WorkoutRepository(db, catalogue, now: clock.now).loadActive(), isA<Error<Object?>>());
     final vm = open();
-    final proposed = <String?>{};
-    vm.addListener(() {
-      if (!vm.loading) proposed.add(vm.proposedTemplate?.name);
-    });
     await pumpEventQueue();
     expect(vm.loading, isFalse);
-    expect(vm.activeWorkout, isNotNull);
-    expect(proposed, {null});
+    expect(vm.proposedTemplate, isNotNull);
   });
 
   test('E04-REQ-01.2 back in the app on another day: the week and the proposal are read again', () async {
@@ -158,24 +167,46 @@ void main() {
     await refreshing;
   });
 
-  group('E04-REQ-07.1 reasons', () {
+  group('E02-REQ-75.1, 47.2 the lateness on one line, its detail', () {
     MuscleGap gap(Muscle m, int target, [int done = 0]) => MuscleGap(muscle: m, target: target, done: done);
 
-    test('one line per muscle, most late first, singular for one set', () {
-      expect(lateReasonsOf([gap(Muscle.back, 14, 6), gap(Muscle.chest, 10, 9)]), [
-        (text: 'Back: 8 sets missing this week', detail: null),
-        (text: 'Chest: 1 set missing this week', detail: null),
-      ]);
+    test('one muscle: its name; done over target in the detail, never above the target', () {
+      expect(lateSummaryOf([gap(Muscle.abs, 12, 4)]), (label: 'Abs behind', detail: 'Abs 4 / 12'));
+      expect(lateSummaryOf([gap(Muscle.calves, 6)])!.label, 'Calves behind', reason: 'seul, un muscle des jambes');
     });
 
-    test('leg muscles share one line, at the place of the first; alone, a leg muscle keeps its name', () {
-      expect(lateReasonsOf([gap(Muscle.abs, 4), gap(Muscle.quads, 8), gap(Muscle.back, 14, 6), gap(Muscle.calves, 6, 4)]), [
-        (text: 'Abs: 4 sets missing this week', detail: null),
-        (text: 'Legs: 10 sets missing this week', detail: 'Quads 8 · Calves 2'),
-        (text: 'Back: 8 sets missing this week', detail: null),
-      ]);
-      expect(lateReasonsOf([gap(Muscle.calves, 6)]).single.text, 'Calves: 6 sets missing this week');
+    test('only leg muscles: « Legs behind »; mixed: how many, most late first', () {
+      expect(lateSummaryOf([gap(Muscle.quads, 12, 6), gap(Muscle.hamstrings, 6, 3)]), (
+        label: 'Legs behind',
+        detail: 'Quads 6 / 12 · Hamstrings 3 / 6',
+      ));
+      expect(lateSummaryOf([gap(Muscle.chest, 10, 2), gap(Muscle.shoulders, 8, 5)]), (
+        label: '2 muscles behind',
+        detail: 'Chest 2 / 10 · Shoulders 5 / 8',
+      ));
+      expect(lateSummaryOf(const []), isNull, reason: 'aucun retard, aucune raison inventée');
     });
+  });
+
+  test('E04-REQ-06.3 Sunday, session done: the week is finished, every template can still be chosen', () async {
+    await seedWeek(db);
+    clock.current = december(27, 20);
+    await done(27, [bench, pullUp]);
+    final vm = open();
+    await pumpEventQueue();
+    expect((vm.proposedTemplate, vm.isWeekFinished, vm.canChange), (null, true, true));
+    expect(vm.otherTemplates, hasLength(3));
+  });
+
+  test('E02-REQ-76 Edit: off at first, toggled', () async {
+    await seedWeek(db);
+    final vm = open();
+    await pumpEventQueue();
+    expect(vm.editing, isFalse);
+    vm.toggleEditing();
+    expect(vm.editing, isTrue);
+    vm.toggleEditing();
+    expect(vm.editing, isFalse);
   });
 
   test('a target of zero is never late', () async {

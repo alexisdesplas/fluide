@@ -10,6 +10,7 @@ class WeekOverview {
     required this.doneSessions,
     required this.remainingSessions,
     required this.isDoneToday,
+    this.isWeekOver = false,
     this.proposal,
   });
 
@@ -27,6 +28,10 @@ class WeekOverview {
 
   /// Une séance est déjà faite aujourd'hui.
   final bool isDoneToday;
+
+  /// Plus aucun jour d'entraînement cette semaine (dimanche, séance faite) : rien n'est proposé avant lundi
+  /// (E04-REQ-06.3).
+  final bool isWeekOver;
 
   /// La séance type à faire ; null sans séance type à lancer.
   final SessionProposal? proposal;

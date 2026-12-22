@@ -2,6 +2,8 @@
 
 import 'package:fluide_engine/fluide_engine.dart';
 
+import 'workout.dart' show defaultPlannedSets, defaultRestSeconds;
+
 class ProgramOverview {
   const ProgramOverview({required this.name, required this.templates, required this.otherProgramCount});
 
@@ -40,13 +42,19 @@ class TemplateOverview {
   final List<TemplateItemOverview> items;
 
   /// Au moins deux exercices en séries liés, selon la règle du moteur (E07-REQ-15).
-  bool get hasSuperset {
-    final slots = [
-      for (final i in items)
-        SupersetSlot(groupKey: i.groupKey, isTimed: i.isCircuit || i.format != ExerciseFormat.series),
-    ];
-    return [for (final (index, _) in slots.indexed) index].any((index) => supersetMembers(slots, index) != null);
-  }
+  bool get hasSuperset => [for (final (index, _) in items.indexed) index].any((i) => supersetAt(i) != null);
+
+  /// Les exercices du superset de l'exercice [index], selon la règle du moteur (E07-REQ-15) ; null hors superset.
+  List<int>? supersetAt(int index) => supersetMembers([
+    for (final i in items)
+      SupersetSlot(groupKey: i.groupKey, isTimed: i.isCircuit || i.format != ExerciseFormat.series),
+  ], index);
+
+  /// Séries prévues de la séance : les séries, ou les rounds d'un EMOM ou d'un Tabata (E02-REQ-48).
+  int get plannedSets => items.fold(0, (sum, i) => sum + i.plannedSets);
+
+  /// Durée estimée en minutes, comme pour un programme proposé, formats compris (E02-REQ-48).
+  int get estimatedMinutes => estimateMinutes([for (final i in items) _EstimatedTemplateItem(i)]);
 }
 
 class TemplateItemOverview {
@@ -69,6 +77,7 @@ class TemplateItemOverview {
     this.workSeconds,
     this.offSeconds,
     this.timeSeconds,
+    this.restSeconds,
   });
 
   /// Ligne de la séance type en base ; null dans l'aperçu d'un programme proposé.
@@ -98,4 +107,49 @@ class TemplateItemOverview {
   final int? workSeconds;
   final int? offSeconds;
   final int? timeSeconds;
+
+  /// Repos après chaque série, ou après le format ; null : la séance type n'en dit rien.
+  final int? restSeconds;
+
+  bool get isTimed => format == ExerciseFormat.emom || format == ExerciseFormat.tabata;
+
+  /// Repos joué en séance : celui de la séance type, sinon le repos par défaut.
+  int get rest => restSeconds ?? defaultRestSeconds;
+
+  /// Ses séries prévues : les rounds d'un EMOM ou d'un Tabata (absents : ceux du format, comme la séance les joue ; ses
+  /// séries n'y comptent pas), sinon ses séries.
+  int get plannedSets => isTimed ? IntervalPlan.of(format, rounds: rounds)!.rounds : sets ?? defaultPlannedSets;
+}
+
+/// Une ligne de séance type, vue par l'estimation de durée : réglages absents, ceux que la séance prend au lancement.
+class _EstimatedTemplateItem implements EstimatedItem {
+  _EstimatedTemplateItem(this._item)
+    : _plan = IntervalPlan.of(
+        _item.format,
+        rounds: _item.rounds,
+        everySeconds: _item.everySeconds,
+        workSeconds: _item.workSeconds,
+        offSeconds: _item.offSeconds,
+      );
+  final TemplateItemOverview _item;
+  final IntervalPlan? _plan;
+
+  @override
+  ExerciseFormat get format => _item.format;
+  @override
+  int get sets => _item.sets ?? defaultPlannedSets;
+  @override
+  int get restSeconds => _item.rest;
+  @override
+  String? get groupKey => _item.groupKey;
+  @override
+  int? get rounds => _plan?.rounds;
+  @override
+  int? get everySeconds => _plan?.everySeconds;
+  @override
+  int? get workSeconds => _plan?.workSeconds;
+  @override
+  int? get offSeconds => _plan?.offSeconds;
+  @override
+  int? get timeSeconds => _item.timeSeconds;
 }
