@@ -3,6 +3,7 @@
 // sur sqlite_master ; celles des schémas déjà publiés ne changent plus. `migration_test.dart` échoue si un numéro manque.
 
 import 'schema_v1.dart';
+import 'schema_v10.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
 import 'schema_v4.dart';
@@ -26,6 +27,7 @@ const schemaSeeds = <int, SchemaSeed>{
   7: _seedV7,
   8: seedV8,
   9: _seedV9,
+  10: seedV10,
 };
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
@@ -288,6 +290,11 @@ void _seedV9(dynamic raw) {
   for (final statement in schemaV9) {
     raw.execute(statement);
   }
+  _fillV9(raw);
+  raw.execute('PRAGMA user_version = 9');
+}
+
+void _fillV9(dynamic raw) {
   _fillV8(raw);
   raw.execute("INSERT INTO original_muscle_targets VALUES ('shoulders', 14)");
   raw.execute("INSERT INTO original_muscle_targets VALUES ('back', 10)");
@@ -295,5 +302,19 @@ void _seedV9(dynamic raw) {
   raw.execute("INSERT INTO programs VALUES ('prog2', 'Full body', 1, 5000)");
   raw.execute('UPDATE profiles SET updated_at = 5000');
   raw.execute("UPDATE muscle_settings SET target_sets = 16 WHERE muscle = 'shoulders'");
-  raw.execute('PRAGMA user_version = 9');
+}
+
+/// Une base v10 : les données de la v9, un bloc commencé le 7 décembre 2026, son deload avancé à la semaine du 21, et
+/// une séance de deload terminée.
+void seedV10(dynamic raw) {
+  for (final statement in schemaV10) {
+    raw.execute(statement);
+  }
+  _fillV9(raw);
+  raw.execute("INSERT INTO blocks VALUES ('2026-12-07', '2026-12-21')");
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at, is_deload) "
+    "VALUES ('s2', 't1', 'Haut A', 'p1', 3000, 4000, 1)",
+  );
+  raw.execute('PRAGMA user_version = 10');
 }

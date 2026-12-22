@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
+import '../../data/repositories/block_repository.dart';
 import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/settings_repository.dart';
@@ -28,6 +29,7 @@ class HomeViewModel extends ChangeNotifier {
     required this._settingsRepository,
     required WorkoutRepository workoutRepository,
     required this._weekRepository,
+    required this._blockRepository,
     required this._explanationRepository,
     required RestAlarm restAlarm,
     Now? now,
@@ -35,6 +37,7 @@ class HomeViewModel extends ChangeNotifier {
        _workoutRepository = workoutRepository,
        _alarm = restAlarm {
     launch = Command1(_launch)..addListener(notifyListeners);
+    advanceDeload = Command0(_blockRepository.advanceDeload);
     _recorded = _recordWeeks();
     _subscription = programRepository.watchActiveProgram().listen((result) {
       _loading = false;
@@ -58,6 +61,7 @@ class HomeViewModel extends ChangeNotifier {
 
   final SettingsRepository _settingsRepository;
   final WeekRepository _weekRepository;
+  final BlockRepository _blockRepository;
   final ExplanationRepository _explanationRepository;
   final Now _now;
   final WorkoutRepository _workoutRepository;
@@ -72,10 +76,13 @@ class HomeViewModel extends ChangeNotifier {
   Future<Result<void>> get weeksRecorded => _recorded;
 
   /// À chaque ouverture : les semaines sans séances prévues sont complétées avec Ta semaine (E01-REQ-24.1), puis
-  /// mesurées (E04-REQ-19). Un échec ici ne gêne pas l'accueil ; la prochaine ouverture rattrape ce qui manque.
+  /// mesurées (E04-REQ-19). Un programme sans bloc en commence un avant la mesure, qui en dépend (E06-REQ-02). Un échec
+  /// ici ne gêne pas l'accueil ; la prochaine ouverture rattrape ce qui manque.
   Future<Result<void>> _recordWeeks() async {
     final planned = await _settingsRepository.recordPlannedWeeks(_now());
-    return planned is Error<void> ? planned : _weekRepository.recordMeasures();
+    if (planned is Error<void>) return planned;
+    final started = await _blockRepository.ensureStarted();
+    return started is Error<void> ? started : _weekRepository.recordMeasures();
   }
 
   /// L'app revient au premier plan, peut-être un autre jour : la semaine et la séance proposée sont relues à la date
@@ -134,12 +141,23 @@ class HomeViewModel extends ChangeNotifier {
   CurrentWorkout? get activeWorkout => _activeWorkout;
 
   /// La séance type qui comble le plus de retard (E04-REQ-06) ; null sans séance à proposer. Une séance en cours, elle,
-  /// passe par la redirection du routeur : l'accueil ne change pas pendant un lancement.
+  /// passe par la redirection du routeur : l'accueil ne change pas pendant un lancement. Pendant un deload, avec les
+  /// séries que le lancement copiera (E06-REQ-04).
   TemplateOverview? get proposedTemplate {
     final id = _week?.proposal?.templateId;
     if (id == null) return null;
-    return _program?.templates.where((t) => t.id == id).firstOrNull;
+    final template = _program?.templates.where((t) => t.id == id).firstOrNull;
+    return isDeload ? template?.inDeload() : template;
   }
+
+  /// La semaine dans son bloc ; null avant tout bloc, ou semaine illisible.
+  BlockPosition? get block => _week?.block;
+
+  /// Semaine de deload (E06-REQ-04).
+  bool get isDeload => _week?.isDeload ?? false;
+
+  /// Séances faites cette semaine : avancer le deload ne les change pas (E06-REQ-30.3).
+  int get doneSessions => _week?.doneSessions ?? 0;
 
   /// Les séances types à montrer sous la proposition : toutes les autres, qui se lancent aussi.
   List<TemplateOverview> get otherTemplates {
@@ -188,6 +206,9 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
   late final Command1<String, String> launch;
+
+  /// Fait de cette semaine le deload du bloc (E06-REQ-30) ; la semaine et la proposition sont relues avec la base.
+  late final Command0<void> advanceDeload;
 
   Future<Result<String>> _launch(String templateId) async {
     final result = await launchTemplate(_workoutRepository, _alarm, templateId);

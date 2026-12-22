@@ -12,9 +12,10 @@ class WeekOverview {
     required this.isDoneToday,
     this.isWeekOver = false,
     this.proposal,
+    this.block,
   });
 
-  /// Chaque muscle qui a une cible, le plus en retard d'abord.
+  /// Chaque muscle qui a une cible, le plus en retard d'abord ; pendant un deload, la moitié de sa cible.
   final List<MuscleGap> gaps;
 
   /// Séances prévues de la semaine ; null sans Ta semaine.
@@ -35,6 +36,12 @@ class WeekOverview {
 
   /// La séance type à faire ; null sans séance type à lancer.
   final SessionProposal? proposal;
+
+  /// La semaine dans son bloc (E06) ; null avant tout bloc.
+  final BlockPosition? block;
+
+  /// Semaine de deload : une séance lancée fait la moitié des séries (E06-REQ-05).
+  bool get isDeload => block?.isDeload ?? false;
 
   /// Séries du muscle de [gap] à faire à la prochaine séance (E04-REQ-05).
   int setsPerSessionOf(MuscleGap gap) => setsPerSession(gap.missing, remainingSessions);
