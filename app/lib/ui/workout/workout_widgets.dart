@@ -160,6 +160,108 @@ class DoneSets extends StatelessWidget {
   }
 }
 
+/// Bande du tour d'un superset (E07-REQ-16.1) : une case par exercice, dans l'ordre. Un exercice fait se touche pour
+/// corriger sa dernière série, un exercice à venir pour y aller.
+class RoundBand extends StatelessWidget {
+  const RoundBand({super.key, required this.title, required this.tiles, required this.onCorrect, required this.onOpen});
+
+  final String title;
+  final List<RoundTile> tiles;
+
+  /// Reçoit l'id de la série à corriger.
+  final ValueChanged<String> onCorrect;
+
+  /// Reçoit l'id de l'exercice.
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.labelLarge),
+          for (final tile in tiles) Padding(padding: const EdgeInsets.only(top: 8), child: _tile(context, tile)),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, RoundTile tile) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final entry = tile.entry;
+    final isNow = tile.state == RoundTileState.now;
+    final load = Fr.setLine(formatLoadWithPulley(tile.weightKg, entry.equipment, entry.pulleyRatio), tile.reps, null);
+    final (icon, value) = switch (tile.state) {
+      RoundTileState.done => (Icons.check_circle, '${Fr.roundDone} · $load'),
+      RoundTileState.now => (Icons.play_circle_outline, '${Fr.restOver} · $load'),
+      RoundTileState.upcoming => (Icons.radio_button_unchecked, '${Fr.roundUpcoming} · $load'),
+      RoundTileState.finished => (Icons.check_circle, '${Fr.roundFinished} · ${Fr.summarySets(entry.sets.length)}'),
+    };
+    final color = isNow ? scheme.onPrimaryContainer : scheme.onSurface;
+    final onTap = switch (tile.state) {
+      RoundTileState.now => null,
+      RoundTileState.done || RoundTileState.finished => () => onCorrect(entry.lastSet!.id),
+      RoundTileState.upcoming => () => onOpen(entry.id),
+    };
+    // Une case, un élément pour le lecteur d'écran : l'exercice, son état et sa charge, puis ce que fait un tap.
+    return Semantics(
+      key: ValueKey('round:${tile.state.name}:${entry.id}'),
+      container: true,
+      button: onTap != null,
+      child: Material(
+        color: isNow ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(entry.name, style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+                      Text(value, style: theme.textTheme.titleSmall?.copyWith(color: color)),
+                    ],
+                  ),
+                ),
+                if (tile.state == RoundTileState.done || tile.state == RoundTileState.finished)
+                  Icon(Icons.edit_outlined, color: color, semanticLabel: Fr.roundTileCorrect(entry.name)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ce qui suit la série à faire d'un superset (E07-REQ-16.2).
+class SupersetNextLine extends StatelessWidget {
+  const SupersetNextLine({super.key, required this.superset});
+  final Superset superset;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    switch (superset.next) {
+      ChainNext(:final entry) => Fr.chainWith(entry.name),
+      RoundNext(:final restSeconds, :final round) => Fr.restThenRound(formatClock(restSeconds), round),
+      ExerciseNext(:final restSeconds, :final entry) =>
+        '${superset.isLastRound ? '${Fr.lastRound} ' : ''}${Fr.restThenExercise(formatClock(restSeconds), entry.name)}',
+      NothingNext() => Fr.lastSetOfWorkout,
+    },
+    key: const ValueKey('superset-next'),
+    style: Theme.of(context).textTheme.bodyMedium,
+  );
+}
+
 /// Repos écoulé : « À toi » en tête de la série à faire.
 class RestOverBanner extends StatelessWidget {
   const RestOverBanner({super.key});
