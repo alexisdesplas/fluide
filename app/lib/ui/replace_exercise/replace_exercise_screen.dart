@@ -1,6 +1,7 @@
 // Écran dédié au choix du remplaçant (E01-REQ-13.1), puis feuille de confirmation (13.2) : « Annuler » ne change
 // rien (13.3), « Confirmer » remplace l'exercice en gardant ses séries et ses reps (13.4) et ramène à l'accueil.
 
+import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +26,7 @@ class ReplaceExerciseScreen extends StatelessWidget {
           replacement.name,
           viewModel.templateName ?? '',
           formatPrescription(item),
+          loaded: replacement.equipment != Equipment.bodyweight,
         ),
       ),
     );

@@ -67,16 +67,41 @@ class OnboardingViewModel extends ChangeNotifier {
   /// regénération porte ceux qui lui manquent (E03-REQ-19, décision d'Alexis du 2026-12-22).
   List<String> _focusIds = const [];
 
+  /// Regénération : goûts de l'utilisateur, favoris d'abord et évités en dernier (E01-REQ-14.14), et exercices écartés,
+  /// en douleur ou absents de la salle (E01-REQ-14.13).
+  Map<String, Preference> _preferences = const {};
+  Set<String> _discardedIds = const {};
+
+  /// Regénération : ce que le nouveau programme, tout en séries, retire du programme en cours, à nommer avant « Valider »
+  /// (E01-REQ-14.15) ; vide si tout y est déjà en séries.
+  List<RetiredFormat> get retiredFormats => _retiredFormats;
+  List<RetiredFormat> _retiredFormats = const [];
+
+  /// Muscles proposés sous leur fourchette qui ont aussi des exercices écartés : la semaine n'est pas la seule cause
+  /// (E01-REQ-14.17).
+  List<Muscle> get belowRangeWithDiscarded {
+    // Un mouvement à faire progresser reste dans la proposition, même en douleur ou absent : il n'est pas écarté.
+    final discarded = {
+      for (final id in _discardedIds)
+        if (!_focusIds.contains(id)) ?_catalogue.byId(id)?.muscle,
+    };
+    return [
+      for (final m in _proposal?.belowRange ?? const <Muscle>[])
+        if (discarded.contains(m)) m,
+    ];
+  }
+
   Future<Result<void>> _load() async {
-    final result = await _settingsRepository.currentSettings();
-    switch (result) {
-      case Ok(value: final settings):
-        // Parcours quitté pendant la lecture : plus personne n'écoute.
-        if (!_disposed) _prefill(settings);
-        return const Result.ok(null);
-      case Error(:final error):
-        return Result.error(error);
-    }
+    final settings = await _settingsRepository.currentSettings();
+    if (settings case Error(:final error)) return Result.error(error);
+    // Le programme en cours, pour nommer ce que le nouveau en retire ; illisible, l'erreur plutôt qu'un aperçu muet.
+    final program = await _programRepository.loadActiveProgram();
+    if (program case Error(:final error)) return Result.error(error);
+    // Parcours quitté pendant la lecture : plus personne n'écoute.
+    if (_disposed) return const Result.ok(null);
+    _retiredFormats = (program as Ok<ProgramOverview?>).value?.retiredFormats ?? const [];
+    _prefill((settings as Ok<CurrentSettings>).value);
+    return const Result.ok(null);
   }
 
   void _prefill(CurrentSettings settings) {
@@ -91,6 +116,8 @@ class OnboardingViewModel extends ChangeNotifier {
     _physique = settings.physique;
     _savedMuscles = settings.muscles;
     _focusIds = settings.focusExerciseIds;
+    _preferences = settings.preferences;
+    _discardedIds = settings.discardedExerciseIds;
     _strong.clear();
     _weak.clear();
     _muscleGoals.clear();
@@ -227,9 +254,18 @@ class OnboardingViewModel extends ChangeNotifier {
     muscles: muscles,
     exercises: [
       for (final e in _catalogue.exercises)
-        if (e.muscle.isTracked) ExerciseOption(id: e.id, muscle: e.muscle, equipment: e.equipment, rank: e.rank),
+        if (e.muscle.isTracked && !_discardedIds.contains(e.id))
+          ExerciseOption(
+            id: e.id,
+            muscle: e.muscle,
+            equipment: e.equipment,
+            rank: e.rank,
+            preference: _preferences[e.id] ?? Preference.neutral,
+            isIsolation: isIsolationName(e.name),
+          ),
     ],
-    // Regénération : les mouvements à faire progresser entrent dans chaque proposition, dans le temps de la séance.
+    // Regénération : les mouvements à faire progresser entrent dans chaque proposition, dans le temps de la séance, même
+    // écartés : le choix le plus récent l'emporte (E01-REQ-14.13).
     focus: [
       for (final id in _focusIds)
         if (_catalogue.byId(id) case final e?) (id, e.muscle),

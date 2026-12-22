@@ -160,6 +160,8 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
 
   Widget _reason(BuildContext context, Replacement picked) {
     final backToOrigin = picked.exerciseId == choices.originExerciseId;
+    // Déjà préféré : il est gardé quelle que soit la raison (E08-REQ-03.2).
+    final alreadyPreferred = picked.exerciseId == choices.preferredExerciseId;
     void choose(SwapReason reason) => Navigator.of(context).pop(
       ReplaceChoice(exerciseId: picked.exerciseId, name: picked.name, reason: reason, originName: choices.originName),
     );
@@ -184,7 +186,9 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
           card(
             const ValueKey('reason:machine_taken'),
             Fr.reasonMachineTaken,
-            Fr.reasonMachineTakenBody,
+            alreadyPreferred
+                ? Fr.reasonPreferredBody(choices.originName, choices.templateName)
+                : Fr.reasonMachineTakenBody,
             SwapReason.machineTaken,
           ),
           card(

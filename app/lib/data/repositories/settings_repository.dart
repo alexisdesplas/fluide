@@ -42,11 +42,12 @@ class SettingsRepository {
     }
   }
 
-  /// Ta semaine, les Réglages Fluide et le profil tels qu'ils sont en base (lecture seule).
+  /// Ta semaine, les Réglages Fluide, le profil et les réglages d'exercices tels qu'ils sont en base (lecture seule).
   Future<Result<CurrentSettings>> currentSettings() async {
     try {
       final week = await _db.select(_db.weekSettings).getSingleOrNull();
       final profile = await _db.select(_db.profiles).getSingleOrNull();
+      final exercises = await _db.select(_db.exerciseSettings).get();
       return Result.ok(
         CurrentSettings(
           sessionsPerWeek: week?.sessionsPerWeek,
@@ -68,6 +69,11 @@ class SettingsRepository {
                     .get())
               row.exerciseId,
           ],
+          preferences: {for (final e in exercises) e.exerciseId: e.preference},
+          absentExerciseIds: {
+            for (final e in exercises)
+              if (e.isAbsentAtGym) e.exerciseId,
+          },
         ),
       );
     } on Object catch (e) {

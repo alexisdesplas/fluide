@@ -1,7 +1,8 @@
 // Programme proposé (E01-REQ-09 à 12) : chaque séance type avec ses exercices, séries et reps ; les muscles descendus
-// ou passés sous leur fourchette sont nommés ; « Valider » enregistre tout d'un bloc, « Refuser » revient à Ta semaine
-// sans rien écrire. En regénération (E01-REQ-14) : « Autre proposition » passe à la répartition suivante,
-// « Annuler » ramène à l'accueil sans rien écrire ; l'accueil garde l'ancien programme jusqu'à « Valider ».
+// ou passés sous leur fourchette sont nommés, ainsi que les formats retirés du programme en cours (E01-REQ-14.15) ;
+// « Valider » enregistre tout d'un bloc, « Refuser » revient à Ta semaine sans rien écrire. En regénération
+// (E01-REQ-14) : « Autre proposition » passe à la répartition suivante, « Annuler » ramène à l'accueil sans rien
+// écrire ; l'accueil garde l'ancien programme jusqu'à « Valider ».
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,7 +76,13 @@ class ProposedProgramScreen extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
-              if (below.isNotEmpty) _Warning(text: Fr.belowRangeWarning(below), strong: true),
+              if (viewModel.retiredFormats case final retired when retired.isNotEmpty)
+                _Warning(text: Fr.retiredFormatsWarning(retired)),
+              if (below.isNotEmpty)
+                _Warning(
+                  text: Fr.belowRangeWarning(below, withDiscarded: viewModel.belowRangeWithDiscarded),
+                  strong: true,
+                ),
               if (lowered.isNotEmpty) _Warning(text: Fr.loweredWarning(lowered)),
               for (final (i, t) in viewModel.proposedTemplates.indexed) ...[
                 TemplateCard(template: t),

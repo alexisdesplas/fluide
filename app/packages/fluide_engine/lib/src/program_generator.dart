@@ -116,6 +116,7 @@ class ExerciseOption {
     required this.equipment,
     required this.rank,
     this.preference = Preference.neutral,
+    this.isIsolation = false,
   });
 
   final String id;
@@ -125,6 +126,9 @@ class ExerciseOption {
   /// Popularité dans son muscle : 0 est le plus courant.
   final int rank;
   final Preference preference;
+
+  /// Petit mouvement ([isIsolationName]) : favori, il peut ouvrir une séance, mais jamais en lourd (E01-REQ-14.16).
+  final bool isIsolation;
 }
 
 class ProgramInput {
@@ -230,32 +234,42 @@ Map<Muscle, int> plannedVolume(Iterable<GeneratedSession> sessions) => volumeOf(
 
 /// Le programme proposé : chaque split qui a autant de séances que Ta semaine est généré, puis le meilleur
 /// score l'emporte (à égalité, le premier de [candidateSplits]).
-GeneratedProgram generateProgram(ProgramInput input) {
-  GeneratedProgram? best;
-  for (final split in candidateSplits(input.sessionsPerWeek)) {
-    final program = generateSplit(split, input);
-    if (best == null || program.score > best.score) best = program;
-  }
-  return best!;
+GeneratedProgram generateProgram(ProgramInput input) =>
+    _bestOf([for (final split in candidateSplits(input.sessionsPerWeek)) generateSplit(split, input)]);
+
+/// Une séance sans exercice : tous ceux de ses muscles sont écartés (E01-REQ-14.13).
+bool _hasEmptySession(GeneratedProgram program) => program.sessions.any((s) => s.items.isEmpty);
+
+/// Le meilleur score, le premier à égalité ; un programme avec une séance vide seulement si tous en ont une.
+GeneratedProgram _bestOf(List<GeneratedProgram> programs) {
+  final full = [
+    for (final p in programs)
+      if (!_hasEmptySession(p)) p,
+  ];
+  return (full.isEmpty ? programs : full).reduce((best, p) => p.score > best.score ? p : best);
 }
 
 /// Propositions successives d'une regénération (E01-REQ-14.5, 14.6) : chaque proposition a un autre split.
 /// Candidats : ceux de [candidateSplits], puis le full body s'il n'y est pas. La première est celle de
 /// [generateProgram] ; les suivantes viennent par score décroissant (à égalité, dans l'ordre des candidats).
-/// Avec 2 séances, le full body est seul : il n'y a pas d'autre proposition.
+/// Avec 2 séances, le full body est seul : il n'y a pas d'autre proposition. Un split qui laisse une séance vide n'est
+/// jamais une autre proposition ; si tous ceux de [candidateSplits] en laissent une, la première est choisie parmi tous
+/// les candidats, full body compris (E01-REQ-14.13).
 List<GeneratedProgram> programOptions(ProgramInput input) {
   final splits = candidateSplits(input.sessionsPerWeek);
   final programs = [
     for (final split in [...splits, if (!splits.contains(SplitKind.fullBody)) SplitKind.fullBody])
       generateSplit(split, input),
   ];
-  // Même choix que generateProgram : le meilleur score parmi les candidats de la story 1, le premier à égalité.
-  final first = programs.take(splits.length).reduce((best, p) => p.score > best.score ? p : best);
+  // Même choix que generateProgram : le meilleur score parmi les candidats de la story 1, le premier à égalité ; le full
+  // body ajouté n'entre en jeu que si chacun d'eux a une séance vide.
+  final candidates = programs.take(splits.length).toList();
+  final first = _bestOf(candidates.every(_hasEmptySession) ? programs : candidates);
   // À égalité de score, l'ordre des candidats est gardé (List.sort n'est pas stable).
   final rest =
       [
         for (final (i, p) in programs.indexed)
-          if (p != first) (i, p),
+          if (p != first && !_hasEmptySession(p)) (i, p),
       ]..sort(
         (a, b) => switch (b.$2.score.compareTo(a.$2.score)) {
           0 => a.$1.compareTo(b.$1),
@@ -296,17 +310,24 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
         },
       );
 
-  // Un exercice différent à chaque passage ; prefer choisit d'abord parmi ceux qui conviennent.
+  // Un exercice différent à chaque passage. Le goût d'abord (E01-REQ-14.14) : favoris, puis neutres, et les évités
+  // seulement quand il ne reste qu'eux ; prefer choisit parmi ceux du même goût.
   final taken = <String>{};
   ExerciseOption? pick(Muscle m, bool Function(ExerciseOption) prefer) {
     final p = pool(m);
     if (p.isEmpty) return null;
-    var ex =
-        p.where((e) => !taken.contains(e.id) && prefer(e)).firstOrNull ??
-        p.where((e) => !taken.contains(e.id)).firstOrNull;
+    ExerciseOption? best(List<ExerciseOption> from) {
+      final sameTaste = from.where((e) => e.preference == from.first.preference);
+      return sameTaste.where(prefer).firstOrNull ?? sameTaste.firstOrNull;
+    }
+
+    var ex = best([
+      for (final e in p)
+        if (!taken.contains(e.id)) e,
+    ]);
     if (ex == null) {
       taken.removeAll(p.map((e) => e.id));
-      ex = p.where(prefer).firstOrNull ?? p.first;
+      ex = best(p)!;
     }
     taken.add(ex.id);
     return ex;
@@ -333,7 +354,9 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
         final big = bigMuscles.contains(m);
         final ex = pick(m, j == 0 && big ? free : (_) => true);
         if (ex == null) continue;
-        final p = prescription(m, input.muscles[m]!.goal, heavy: items.isEmpty && big);
+        // Un favori d'isolation peut ouvrir la séance, mais avec la fourchette et le repos habituels (E01-REQ-14.16).
+        final light = ex.isIsolation && ex.preference == Preference.favorite;
+        final p = prescription(m, input.muscles[m]!.goal, heavy: items.isEmpty && big && !light);
         items.add(_Item(ex.id, m, n, p.repsMin, p.repsMax, p.restSeconds));
       }
     }

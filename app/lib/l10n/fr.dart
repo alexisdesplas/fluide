@@ -3,6 +3,7 @@
 
 import 'package:fluide_engine/fluide_engine.dart';
 
+import '../data/models/program_overview.dart';
 import '../pwa_import/import_issue.dart';
 
 abstract final class Fr {
@@ -41,13 +42,23 @@ abstract final class Fr {
   static String replaceExerciseIntro(String current, Muscle muscle) =>
       'À la place de « $current ». Les exercices ${muscleName(muscle)} du catalogue, les plus courants d\'abord.';
   static const searchCatalogue = 'Rechercher dans tout le catalogue';
-  static const noCatalogueMatch = 'Aucun exercice du catalogue ne porte ce nom.';
+  static const noCatalogueMatch =
+      'Aucun exercice du catalogue ne porte ce nom, hors ceux marqués douleur ou absents de ta salle.';
   static const noOtherSameMuscle =
-      'Le catalogue n\'a pas d\'autre exercice pour ce muscle. La recherche couvre tout le catalogue.';
+      'Le catalogue n\'a pas d\'autre exercice pour ce muscle, hors ceux marqués douleur ou absents de ta salle. '
+      'La recherche couvre tout le catalogue.';
   static const replaceConfirmTitle = 'Remplacer cet exercice ?';
-  static String replaceConfirmBody(String from, String to, String template, String prescription) =>
-      '« $to » remplace « $from » dans $template${prescription.isEmpty ? '' : ', en $prescription'}, '
-      'sans charge de référence.';
+
+  /// [loaded] : l'exercice se charge, sa charge de départ est annoncée (E01-REQ-13.7, E08-REQ-02).
+  static String replaceConfirmBody(
+    String from,
+    String to,
+    String template,
+    String prescription, {
+    required bool loaded,
+  }) =>
+      '« $to » remplace « $from » dans $template${prescription.isEmpty ? '' : ', en $prescription'}.'
+      '${loaded ? ' Il part de la charge de sa dernière séance en séries, ou d\'une charge de départ à ajuster.' : ''}';
   static const confirm = 'Confirmer';
   static const replaceExerciseError =
       'L\'exercice n\'a pas pu être remplacé. Ta séance type n\'a pas changé, réessaie.';
@@ -220,9 +231,25 @@ abstract final class Fr {
   static String loweredWarning(List<Muscle> muscles) =>
       'Temps court : ${_list(muscles)} ${muscles.length > 1 ? 'descendent' : 'descend'} vers le bas de '
       '${muscles.length > 1 ? 'leur' : 'sa'} fourchette.';
-  static String belowRangeWarning(List<Muscle> muscles) =>
+
+  /// [withDiscarded] : ceux de ces muscles qui ont aussi des exercices écartés (E01-REQ-14.17).
+  static String belowRangeWarning(List<Muscle> muscles, {List<Muscle> withDiscarded = const []}) =>
       'Sous ${muscles.length > 1 ? 'leur' : 'sa'} fourchette : ${_list(muscles)}. Ta semaine est trop courte '
-      'pour ${muscles.length > 1 ? 'eux' : 'lui'}. Tu peux valider quand même, ou allonger ta semaine.';
+      'pour ${muscles.length > 1 ? 'eux' : 'lui'}. '
+      '${withDiscarded.isEmpty ? '' : 'Autre cause, des exercices en douleur ou absents de ta salle : ${_list(withDiscarded)}. '}'
+      'Tu peux valider quand même, ou allonger ta semaine.';
+
+  /// Ce que la regénération retire du programme en cours (E01-REQ-14.15).
+  static String retiredFormatsWarning(List<RetiredFormat> formats) =>
+      'Ton nouveau programme sera tout en séries. '
+      '${formats.length > 1 ? 'Retirés' : 'Retiré'} de l\'actuel : ${_join([for (final f in formats) _retiredFormat(f)])}.';
+  static String _retiredFormat(RetiredFormat f) => switch (f) {
+    RetiredFormat.superset => 'superset',
+    RetiredFormat.emom => formatName(ExerciseFormat.emom),
+    RetiredFormat.tabata => formatName(ExerciseFormat.tabata),
+    RetiredFormat.amrap => formatName(ExerciseFormat.amrap),
+    RetiredFormat.circuit => 'circuit',
+  };
   static const plannedVolumeTitle = 'Séries par semaine';
   static String plannedVolume(int planned, int target) => '$planned / $target';
   static const validateProgram = 'Valider ce programme';
@@ -259,8 +286,10 @@ abstract final class Fr {
     MuscleStatus.weakPoint => 'Point faible',
   };
 
-  static String _list(List<Muscle> muscles) {
-    final names = [for (final m in muscles) muscleName(m)];
+  static String _list(List<Muscle> muscles) => _join([for (final m in muscles) muscleName(m)]);
+
+  /// « a, b et c ».
+  static String _join(List<String> names) {
     if (names.length < 2) return names.join();
     return '${names.sublist(0, names.length - 1).join(', ')} et ${names.last}';
   }

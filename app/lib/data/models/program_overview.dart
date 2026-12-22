@@ -10,7 +10,24 @@ class ProgramOverview {
 
   /// Programmes enregistrés en plus de celui-ci.
   final int otherProgramCount;
+
+  /// Ce qu'un nouveau programme, tout en séries, retirerait de celui-ci (E01-REQ-14.15), dans l'ordre de
+  /// [RetiredFormat]. Un circuit chronométré compte pour le circuit et pour son format.
+  List<RetiredFormat> get retiredFormats {
+    final items = [for (final t in templates) ...t.items];
+    bool has(ExerciseFormat format) => items.any((i) => i.format == format);
+    return [
+      if (templates.any((t) => t.hasSuperset)) RetiredFormat.superset,
+      if (has(ExerciseFormat.emom)) RetiredFormat.emom,
+      if (has(ExerciseFormat.tabata)) RetiredFormat.tabata,
+      if (has(ExerciseFormat.amrap)) RetiredFormat.amrap,
+      if (items.any((i) => i.isCircuit)) RetiredFormat.circuit,
+    ];
+  }
 }
+
+/// Ce que la regénération ne garde pas.
+enum RetiredFormat { superset, emom, tabata, amrap, circuit }
 
 class TemplateOverview {
   const TemplateOverview({required this.id, required this.name, required this.weekdays, required this.items});
@@ -21,6 +38,15 @@ class TemplateOverview {
   /// Jours de la semaine type (0 = lundi) où tombe cette séance.
   final List<int> weekdays;
   final List<TemplateItemOverview> items;
+
+  /// Au moins deux exercices en séries liés, selon la règle du moteur (E07-REQ-15).
+  bool get hasSuperset {
+    final slots = [
+      for (final i in items)
+        SupersetSlot(groupKey: i.groupKey, isTimed: i.isCircuit || i.format != ExerciseFormat.series),
+    ];
+    return [for (final (index, _) in slots.indexed) index].any((index) => supersetMembers(slots, index) != null);
+  }
 }
 
 class TemplateItemOverview {

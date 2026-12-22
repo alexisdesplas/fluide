@@ -223,52 +223,79 @@ class FocusRepository {
             repsMin: Value(model?.repsMin ?? focusDefaultRepsMin),
             repsMax: Value(model?.repsMax ?? focusDefaultRepsMax),
             restSeconds: Value(model?.restSeconds ?? focusDefaultRestSeconds),
-            referenceWeightKg: Value(await _startingWeight(exercise)),
+            // 0 au poids du corps : sans charge de référence, la carte du mouvement ne dirait pas ses prochaines reps.
+            referenceWeightKg: Value(await startingWeight(_db, exercise) ?? 0),
           ),
         );
     return template.name;
   }
+}
 
-  /// Charge de départ d'un mouvement ajouté : la plus lourde de la dernière séance terminée où il a été fait en
-  /// séries avec son matériel, calée sur ce matériel ; une entrée faite sur un autre matériel (`equipment_override`) ne
-  /// compte pas. Jamais fait ainsi, la charge courante de son matériel (`typicalLoad`).
-  Future<double> _startingWeight(CatalogueExercise exercise) async {
-    final setting = await (_db.select(
-      _db.exerciseSettings,
-    )..where((s) => s.exerciseId.equals(exercise.id))).getSingleOrNull();
-    final equipment = setting?.equipment ?? exercise.equipment;
-    final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
-    final stack = from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null;
+/// Charge de départ d'un exercice sans charge de référence (E08-REQ-02, E03-REQ-19) : la plus lourde de la dernière
+/// séance terminée où il a été fait en séries avec son matériel, calée sur ce matériel ; une entrée faite sur un autre
+/// matériel (`equipment_override`) ou en tempo lent ne compte pas, ni une série à 0 kg d'un exercice chargé. Jamais fait
+/// ainsi, ou trop léger pour ce matériel, la charge courante de son matériel (`typicalLoad`). Au poids du corps, null
+/// (« sans charge ») à la place de 0.
+Future<double?> startingWeight(AppDatabase db, CatalogueExercise exercise) async {
+  final setting = await _settingOf(db, exercise.id);
+  final equipment = setting?.equipment ?? exercise.equipment;
+  final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
+  final stack = from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null;
 
-    final lastSession =
-        await (_db.select(_db.sessionEntries).join([
-                innerJoin(_db.sessions, _db.sessions.id.equalsExp(_db.sessionEntries.sessionId)),
-                innerJoin(_db.workoutSets, _db.workoutSets.entryId.equalsExp(_db.sessionEntries.id)),
-              ])
-              ..where(
-                _db.sessions.endedAt.isNotNull() &
-                    _db.sessionEntries.exerciseId.equals(exercise.id) &
-                    _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
-                    _db.sessionEntries.equipmentOverride.isNull(),
-              )
-              ..orderBy([OrderingTerm.desc(_db.sessions.startedAt)])
-              ..limit(1))
-            .map((row) => row.readTable(_db.sessions).id)
-            .getSingleOrNull();
-    if (lastSession == null) return typicalLoad(equipment, exercise.muscle, exercise.name, stack: stack);
+  final heaviest = await _lastHeaviestInSets(db, exercise.id, loadedOnly: equipment != Equipment.bodyweight) ?? 0;
+  final last = heaviest > 0 ? nearestWeight(equipment, heaviest, stack: stack) : 0.0;
+  if (last > 0) return last;
+  final usual = typicalLoad(equipment, exercise.muscle, exercise.name, stack: stack);
+  return usual > 0 ? usual : null;
+}
 
-    final weights =
-        await (_db.select(_db.workoutSets).join([
-              innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
-            ])..where(
-              _db.sessionEntries.sessionId.equals(lastSession) &
-                  _db.sessionEntries.exerciseId.equals(exercise.id) &
-                  _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
-                  _db.sessionEntries.equipmentOverride.isNull(),
-            ))
-            .map((row) => row.readTable(_db.workoutSets).weightKg)
-            .get();
-    final heaviest = weights.reduce((a, b) => a > b ? a : b);
-    return nearestWeight(equipment, heaviest, stack: stack);
+/// La charge de référence [reference] de [exerciseId], ou sa charge de départ ([startingWeight]) quand il n'en a pas ;
+/// 0 kg sur un exercice chargé n'en est pas une (E08-REQ-02). Un exercice hors catalogue garde [reference].
+Future<double?> referenceOrStartingWeight(
+  AppDatabase db,
+  Catalogue catalogue,
+  String exerciseId,
+  double? reference,
+) async {
+  if (reference != null && reference > 0) return reference;
+  final exercise = catalogue.byId(exerciseId);
+  if (exercise == null) return reference;
+  if (reference != null) {
+    final equipment = (await _settingOf(db, exerciseId))?.equipment ?? exercise.equipment;
+    if (equipment == Equipment.bodyweight) return reference;
   }
+  return startingWeight(db, exercise);
+}
+
+Future<ExerciseSetting?> _settingOf(AppDatabase db, String exerciseId) =>
+    (db.select(db.exerciseSettings)..where((s) => s.exerciseId.equals(exerciseId))).getSingleOrNull();
+
+/// La charge la plus lourde de la dernière séance terminée où [exerciseId] a été fait en séries avec son matériel,
+/// hors tempo lent ; null s'il ne l'a jamais été. [loadedOnly] : les séries à 0 kg ne comptent pas.
+Future<double?> _lastHeaviestInSets(AppDatabase db, String exerciseId, {required bool loadedOnly}) async {
+  var inSets =
+      db.sessionEntries.exerciseId.equals(exerciseId) &
+      db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
+      db.sessionEntries.equipmentOverride.isNull() &
+      db.sessionEntries.isTempo.equals(false);
+  if (loadedOnly) inSets = inSets & db.workoutSets.weightKg.isBiggerThanValue(0);
+  final lastSession =
+      await (db.select(db.sessionEntries).join([
+              innerJoin(db.sessions, db.sessions.id.equalsExp(db.sessionEntries.sessionId)),
+              innerJoin(db.workoutSets, db.workoutSets.entryId.equalsExp(db.sessionEntries.id)),
+            ])
+            ..where(db.sessions.endedAt.isNotNull() & inSets)
+            ..orderBy([OrderingTerm.desc(db.sessions.startedAt)])
+            ..limit(1))
+          .map((row) => row.readTable(db.sessions).id)
+          .getSingleOrNull();
+  if (lastSession == null) return null;
+
+  final weights =
+      await (db.select(db.workoutSets).join([
+            innerJoin(db.sessionEntries, db.sessionEntries.id.equalsExp(db.workoutSets.entryId)),
+          ])..where(db.sessionEntries.sessionId.equals(lastSession) & inSets))
+          .map((row) => row.readTable(db.workoutSets).weightKg)
+          .get();
+  return weights.reduce((a, b) => a > b ? a : b);
 }

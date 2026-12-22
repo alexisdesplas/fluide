@@ -85,6 +85,9 @@ final _isolation = RegExp(
   caseSensitive: false,
 );
 
+/// L'exercice [name] est-il un mouvement d'isolation ?
+bool isIsolationName(String name) => _isolation.hasMatch(name);
+
 /// Muscles qui partent d'une charge plus lourde (`BIG`, js/store.js).
 const _bigMuscles = {Muscle.chest, Muscle.back, Muscle.quads, Muscle.hamstrings, Muscle.glutes};
 
@@ -93,7 +96,7 @@ const _bigMuscles = {Muscle.chest, Muscle.back, Muscle.quads, Muscle.hamstrings,
 /// barre 20 kg en isolation, 40 sur un gros muscle, 30 sinon ; autre matériel 8, 20 ou 14.
 double typicalLoad(Equipment equipment, Muscle muscle, String name, {StackSetting? stack}) {
   if (equipment == Equipment.bodyweight) return 0;
-  final big = _bigMuscles.contains(muscle), small = _isolation.hasMatch(name);
+  final big = _bigMuscles.contains(muscle), small = isIsolationName(name);
   final kg = switch (equipment) {
     Equipment.kettlebell => big ? 16.0 : 12.0,
     Equipment.barbell => small ? 20.0 : (big ? 40.0 : 30.0),

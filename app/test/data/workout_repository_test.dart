@@ -4,6 +4,7 @@
 // story E03 3.2 (rapports du physique visé : squat retenu, rattrapage, sans physique, séances hors fenêtre) ;
 // story 3.3 (mouvements à faire progresser : en tête de la Séance avec leur superset, charge qui monte plus tôt) ;
 // story 7.1 (EMOM et Tabata : chrono ancré, rounds notés seuls, arrêt, reprise, une rep de plus par round) ;
+// E08-REQ-02 à 04 (charge de départ au lancement, préférence en attente, choix transmis, bilan, dernière série) ;
 // story 7.2 (AMRAP : circuit, tours finis, fin à l'heure, reprise, un tour de plus, formats déjà menés).
 
 import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
@@ -694,7 +695,7 @@ void main() {
       expect((await active(repository)).entries[1].plannedWeightKg, 0);
     });
 
-    test('never done, no load at all: no planned load', () async {
+    test('E08-REQ-02 no reference load at all: the starting load, converted for the replacement', () async {
       await (db.update(
         db.templateItems,
       )..where((i) => i.id.equals('u1'))).write(const TemplateItemsCompanion(referenceWeightKg: Value(null)));
@@ -704,7 +705,7 @@ void main() {
       expect(
         (await active(repository)).entries.first.plannedWeightKg,
         20,
-        reason: 'nothing to convert: the usual load of a dumbbell press on a big muscle',
+        reason: 'barbell bench press started at 40 kg: half per dumbbell',
       );
     });
 
@@ -742,7 +743,7 @@ void main() {
       expect((u1.exerciseId, u1.referenceWeightKg), (bench, 62.5));
     });
 
-    test('a second replacement keeps the original; going back to it clears the replacement', () async {
+    test('E08-REQ-03.2 a second replacement keeps the original and the preference; going back clears both', () async {
       okValue(await repository.launch(upperId));
       final first = (await active(repository)).entries.first;
       okValue(await repository.replaceExercise(first.id, dumbbellBench, SwapReason.preferred));
@@ -750,7 +751,8 @@ void main() {
       var e = (await active(repository)).entries.first;
       expect(
         (e.exerciseId, e.swappedFromExerciseId, e.swapReason, e.isKeptInTemplate),
-        (smithBench, bench, SwapReason.machineTaken, false),
+        (smithBench, dumbbellBench, SwapReason.machineTaken, false),
+        reason: 'E08-REQ-03.2 : la préférence pour les haltères attend la fin de la séance',
       );
       final choices = okValue(await repository.replacements(first.id));
       expect(choices.originName, 'Développé couché avec barre');
@@ -1293,6 +1295,337 @@ void main() {
       await setPhysique(PhysiqueTarget.sprinter);
       await focusSquat();
       expect(await squatItem(), (65, 6));
+    });
+  });
+
+  group('E08-REQ-02 to 04 loads, preferences and summary', () {
+    const x = 'developpe-couche-avec-halteres';
+    const y = 'developpe-couche-a-la-smith-machine';
+    const z = 'developpe-incline-avec-halteres';
+
+    Future<TemplateItem> item(String id) => (db.select(db.templateItems)..where((i) => i.id.equals(id))).getSingle();
+
+    /// Lance Haut ; renvoie l'entrée du développé couché.
+    Future<String> launched() async {
+      okValue(await repository.launch(upperId));
+      return (await active(repository)).entries.first.id;
+    }
+
+    Future<String> replace(String entryId, String exerciseId, SwapReason reason) async =>
+        okValue(await repository.replaceExercise(entryId, exerciseId, reason));
+
+    /// Les entrées de l'élément u1 : exercice, exercice remplacé, gardé.
+    Future<List<(String?, String?, bool)>> element() async => [
+      for (final e in (await active(repository)).entries)
+        if (e.templateItemId == 'u1') (e.exerciseId, e.swappedFromExerciseId, e.isKeptInTemplate),
+    ];
+
+    Future<void> note(String entryId, double weight, {int reps = 8, double? rpe}) async =>
+        okValue(await repository.noteSet(entryId: entryId, weightKg: weight, reps: reps, rpe: rpe));
+
+    Future<void> focusOn(String exerciseId, {int at = 100}) => db
+        .into(db.exerciseSettings)
+        .insert(ExerciseSettingsCompanion.insert(exerciseId: exerciseId, focusedAt: Value(at)));
+
+    Future<Map<String, int>> focus() async => {
+      for (final s in await db.select(db.exerciseSettings).get()) s.exerciseId: ?s.focusedAt,
+    };
+
+    /// Un ancien programme, inactif, qui fait [exerciseId] en séries à [weight].
+    Future<void> oldProgram(String exerciseId, double weight) async {
+      await db.into(db.programs).insert(ProgramsCompanion.insert(id: 'a-old', name: 'Ancien', isActive: false));
+      await db
+          .into(db.sessionTemplates)
+          .insert(SessionTemplatesCompanion.insert(id: 'a-old-t', programId: 'a-old', name: 'Ancien', position: 0));
+      await db
+          .into(db.templateItems)
+          .insert(
+            TemplateItemsCompanion.insert(
+              id: 'a-old-i',
+              templateId: 'a-old-t',
+              position: 0,
+              exerciseId: Value(exerciseId),
+              format: ExerciseFormat.series,
+              sets: const Value(3),
+              repsMin: const Value(8),
+              repsMax: const Value(12),
+              referenceWeightKg: Value(weight),
+            ),
+          );
+    }
+
+    test('E08-REQ-02.2 launch without references: no loaded exercise at 0 kg; the template is not written', () async {
+      await db.update(db.templateItems).write(const TemplateItemsCompanion(referenceWeightKg: Value(null)));
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals('u2'))).write(const TemplateItemsCompanion(referenceWeightKg: Value(0)));
+      final before = await db.select(db.templateItems).get();
+      await launched();
+      final entries = (await active(repository)).entries;
+      expect(entries[0].plannedWeightKg, 40, reason: 'jamais fait : charge courante à la barre');
+      expect(entries[1].plannedWeightKg, greaterThan(0), reason: '0 kg à la poulie n\'est pas une charge');
+      expect(entries[2].plannedWeightKg, isNull, reason: 'tractions sans charge');
+      expect(await db.select(db.templateItems).get(), before);
+    });
+
+    test('E08-REQ-02.1 launch without a reference: the last load done in sets', () async {
+      final first = await launched();
+      await note(first, 72.5);
+      okValue(await repository.finish());
+      clock.advance(const Duration(days: 2));
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals('u1'))).write(const TemplateItemsCompanion(referenceWeightKg: Value(null)));
+      await launched();
+      expect((await active(repository)).entries.first.plannedWeightKg, 72.5);
+    });
+
+    test('E08-REQ-02 replaced, then back to an exercise without a reference: its starting load again', () async {
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals('u1'))).write(const TemplateItemsCompanion(referenceWeightKg: Value(null)));
+      final first = await launched();
+      await replace(first, x, SwapReason.machineTaken);
+      await replace(first, bench, SwapReason.machineTaken);
+      expect((await active(repository)).entries.first.plannedWeightKg, 40);
+    });
+
+    test(
+      'E08-REQ-03.1 a focus movement replaced for good: the template and the choice go to the replacement',
+      () async {
+        await focusOn(bench);
+        final first = await launched();
+        await replace(first, x, SwapReason.preferred);
+        await note(first, 24);
+        expect(await focus(), {bench: 100}, reason: 'rien avant la fin');
+        okValue(await repository.finish());
+        expect((await item('u1')).exerciseId, x);
+        expect(await focus(), {x: 100});
+      },
+    );
+
+    test('E08-REQ-03.1 both already chosen: no duplicate, the replacement keeps its rank', () async {
+      await focusOn(bench);
+      await focusOn(x, at: 200);
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await note(first, 24);
+      okValue(await repository.finish());
+      expect(await focus(), {x: 200});
+    });
+
+    test('E08-REQ-03.1 INV-2 machine taken: the choice stays', () async {
+      await focusOn(bench);
+      final first = await launched();
+      await replace(first, x, SwapReason.machineTaken);
+      await note(first, 24);
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, bench);
+      expect(await focus(), {bench: 100});
+    });
+
+    test('E08-REQ-03.1 INV-3 the end is cut: still running, neither the template nor the choice moves', () async {
+      await focusOn(bench);
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await note(first, 24);
+      final items = await db.select(db.templateItems).get();
+      repository.beforeCommit = (op) async {
+        if (op == 'finish') throw StateError('disque plein');
+      };
+      expect(await repository.finish(), isA<Error<Object?>>());
+      expect(await db.select(db.templateItems).get(), items);
+      expect(await focus(), {bench: 100});
+      expect((await active(repository)).entries.first.isKeptInTemplate, isTrue);
+    });
+
+    test('E08-REQ-03.2 X preferred without a set, then Y and Z machine taken: the template takes X', () async {
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await replace(first, y, SwapReason.machineTaken);
+      expect(await element(), [(y, x, false)]);
+      await replace(first, z, SwapReason.machineTaken);
+      expect(await element(), [(z, x, false)]);
+      await note(first, 20);
+      okValue(await repository.finish());
+      final u1 = await item('u1');
+      expect((u1.exerciseId, u1.referenceReps, u1.referenceRpe), (x, null, null));
+      expect(u1.referenceWeightKg, 20, reason: 'jamais fait, plus d\'entrée : sa charge de départ');
+      expect((await item('f1')).exerciseId, bench);
+    });
+
+    test('E08-REQ-03.2 X preferred with sets, then Y machine taken: X with its last load, Y in the Séance', () async {
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await note(first, 26, rpe: 8);
+      final second = await replace(first, y, SwapReason.machineTaken);
+      expect(await element(), [(x, bench, true), (y, bench, false)]);
+      await note(second, 50);
+      okValue(await repository.finish());
+      final u1 = await item('u1');
+      expect((u1.exerciseId, u1.referenceWeightKg, u1.referenceRpe), (x, 26, 8));
+    });
+
+    test(
+      'E08-REQ-03.1, 03.2 X preferred and done, then Y preferred and done: Y wins, with its load and the choice',
+      () async {
+        await focusOn(bench);
+        final first = await launched();
+        await replace(first, x, SwapReason.preferred);
+        await note(first, 26, rpe: 8);
+        final second = await replace(first, y, SwapReason.preferred);
+        await note(second, 50, rpe: 9);
+        expect(await element(), [(x, bench, true), (y, bench, true)]);
+        okValue(await repository.finish());
+        final u1 = await item('u1');
+        expect((u1.exerciseId, u1.referenceWeightKg, u1.referenceRpe), (y, 50, 9));
+        expect(await focus(), {y: 100});
+      },
+    );
+
+    test('E08-REQ-03.2 X preferred, Y done, then Z machine taken: Y keeps the preference for X', () async {
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await replace(first, y, SwapReason.machineTaken);
+      await note(first, 50);
+      final second = await replace(first, z, SwapReason.machineTaken);
+      expect(await element(), [(y, x, false), (z, bench, false)]);
+      await note(second, 20);
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, x);
+    });
+
+    test('E08-REQ-03.2 X preferred, Y, then X again even as « machine prise »: X is kept', () async {
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await replace(first, y, SwapReason.machineTaken);
+      final choices = okValue(await repository.replacements(first));
+      expect((choices.originExerciseId, choices.preferredExerciseId), (bench, x));
+      await replace(first, x, SwapReason.machineTaken);
+      expect(await element(), [(x, bench, true)]);
+      expect((await active(repository)).entries.first.swapReason, SwapReason.preferred);
+      await note(first, 26);
+      okValue(await repository.finish());
+      expect(((await item('u1')).exerciseId, (await item('u1')).referenceWeightKg), (x, 26));
+    });
+
+    test('E08-REQ-03.2 X preferred, then the template exercise as « machine prise »: X waits', () async {
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await replace(first, bench, SwapReason.machineTaken);
+      expect(await element(), [(bench, x, false)]);
+      final e = (await active(repository)).entries.first;
+      expect((e.isReplacement, e.plannedWeightKg), (false, 60));
+      await repository.setFavorite(first, true);
+      expect(await element(), [
+        (bench, x, false),
+      ], reason: 'un favori sur l\'exercice prévu : une préférence, rien d\'autre');
+      await note(first, 60);
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, x);
+    });
+
+    for (final sets in [0, 1]) {
+      test('E08-REQ-03.2 X preferred ($sets set), Y, then the template exercise preferred: unchanged', () async {
+        await focusOn(bench);
+        var entry = await launched();
+        await replace(entry, x, SwapReason.preferred);
+        if (sets > 0) await note(entry, 26);
+        entry = await replace(entry, y, SwapReason.machineTaken);
+        if (sets > 0) await note(entry, 50);
+        entry = await replace(entry, bench, SwapReason.preferred);
+        expect((await element()).last, (bench, null, false));
+        expect((await element()).map((e) => e.$3), everyElement(isFalse));
+        await note(entry, 60);
+        okValue(await repository.finish());
+        expect((await item('u1')).exerciseId, bench);
+        expect(await focus(), {bench: 100});
+      });
+    }
+
+    test('E08-REQ-03.2 Y done while X waits, then the template exercise preferred: nothing waits any more', () async {
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await replace(first, y, SwapReason.machineTaken);
+      await note(first, 50);
+      final second = await replace(first, bench, SwapReason.preferred);
+      expect(await element(), [(y, bench, false), (bench, null, false)]);
+      await note(second, 60);
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, bench);
+    });
+
+    test('E08-REQ-03.2 a star on Y keeps Y; removed, X waits again', () async {
+      final first = await launched();
+      await replace(first, x, SwapReason.preferred);
+      await replace(first, y, SwapReason.machineTaken);
+      okValue(await repository.setFavorite(first, true));
+      expect(await element(), [(y, x, true)]);
+      okValue(await repository.setFavorite(first, false));
+      expect(await element(), [(y, x, false)]);
+      await note(first, 50);
+      okValue(await repository.finish());
+      expect((await item('u1')).exerciseId, x);
+    });
+
+    test('E08-REQ-04.1 26 kg in an old program, 24 kg in the current one: the summary tells the current one', () async {
+      // L'ancien est rangé avant en base, avec une fourchette plus haute (8-12) qui ne ferait pas monter la charge.
+      await oldProgram(x, 26);
+      await (db.delete(db.templateItems)..where((i) => i.id.equals('f1'))).go();
+      await db
+          .into(db.templateItems)
+          .insert(
+            TemplateItemsCompanion.insert(
+              id: 'f1',
+              templateId: fullBodyId,
+              position: 0,
+              exerciseId: const Value(x),
+              format: ExerciseFormat.series,
+              sets: const Value(3),
+              repsMin: const Value(6),
+              repsMax: const Value(10),
+              referenceWeightKg: const Value(24),
+            ),
+          );
+      final first = await launched();
+      await replace(first, x, SwapReason.machineTaken);
+      for (var i = 0; i < 3; i++) {
+        await note(first, 24, reps: 10);
+      }
+      final next = okValue(await repository.finish()).nextLoads[first]!;
+      final f1 = await item('f1'), old = await item('a-old-i');
+      expect((next.weightKg, next.reps), (f1.referenceWeightKg, f1.referenceReps));
+      expect((f1.referenceWeightKg, f1.referenceReps), (26, 6));
+      expect((old.referenceWeightKg, old.referenceReps), (24, 11), reason: 'l\'ancien programme est écrit comme avant');
+    });
+
+    test('E08-REQ-04.1 an exercise only an old program does: no next time announced', () async {
+      await oldProgram(x, 26);
+      final first = await launched();
+      await replace(first, x, SwapReason.machineTaken);
+      await note(first, 24);
+      final finished = okValue(await repository.finish());
+      expect(finished.nextLoads, isEmpty);
+      expect((await item('a-old-i')).referenceWeightKg, 24);
+    });
+
+    test('E08-REQ-04.2 the last set clears the finished rest with it; cut, neither is written (INV-3)', () async {
+      await (db.delete(db.templateItems)..where((i) => i.id.isIn(['u2', 'u3']))).go();
+      final first = await launched();
+      await note(first, 60);
+      await note(first, 60);
+      okValue(await repository.startRest(90));
+      clock.advance(const Duration(seconds: 91));
+      repository.beforeCommit = (op) async {
+        if (op == 'noteSet') throw StateError('disque plein');
+      };
+      expect(await repository.noteSet(entryId: first, weightKg: 60, reps: 8), isA<Error<Object?>>());
+      var w = await active(repository);
+      expect((w.entries.single.sets.length, w.restEndsAt != null, w.restSeconds), (2, true, 90));
+      repository.beforeCommit = null;
+      await note(first, 60);
+      w = await active(repository);
+      expect((w.allSetsDone, w.currentEntryId, w.restEndsAt, w.restSeconds), (true, null, null, null));
     });
   });
 
