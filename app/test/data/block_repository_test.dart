@@ -177,6 +177,16 @@ void main() {
       expect(finished.nextLoads, hasLength(3));
     });
 
+    test('E02-REQ-73.1 a deload finished with exercises left: they come back as not started', () async {
+      okValue(await workouts.launch(upperId));
+      expect((await db.select(db.sessions).getSingle()).isDeload, isTrue);
+      final entries = (await active(workouts)).entries;
+      okValue(await workouts.noteSet(entryId: entries.first.id, weightKg: 60, reps: 10));
+      final finished = okValue(await workouts.finish());
+      expect(finished.entries.map((e) => e.exerciseId), [bench]);
+      expect(finished.notStarted.map((e) => e.exerciseId), [cableCrunch, pullUp]);
+    });
+
     test('07.1 the same workout out of a deload does progress', () async {
       clock.current = december(23);
       okValue(await workouts.launch(upperId));

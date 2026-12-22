@@ -4,6 +4,8 @@
 // s'ouvre avant Aujourd'hui, par la redirection du routeur (E02-REQ-52.2).
 // Le lieu du jour se choisit ici (E05-REQ-06) ; ce qu'il change à la séance proposée est annoncé, puis recalculé au
 // moment de « Start ».
+// Quand la semaine ne peut plus être complète, Aujourd'hui le dit une fois par semaine, puis garde la jauge de l'objectif
+// visé (E04-REQ-17).
 
 import 'dart:async';
 
@@ -12,6 +14,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/models/place_adaptation.dart';
 import '../../data/models/program_overview.dart';
+import '../../data/models/week_aim.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
 import '../../data/repositories/block_repository.dart';
@@ -62,6 +65,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
         case Error():
           _failed = true;
       }
+      _updateAim();
       _adapt();
       notifyListeners();
     });
@@ -78,6 +82,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     });
     _weekSubscription = _weekRepository.watch().listen(_showWeek);
     _readExplanation();
+    _readWeekNotice();
   }
 
   final SettingsRepository _settingsRepository;
@@ -115,6 +120,12 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     final week = await _weekRepository.load();
     if (_disposed) return;
     if (_explainedAt case final at? when !isSameDay(at, _now())) _explanationSeen = true;
+    // Un autre jour, peut-être une autre semaine : le message montré hier ne reste pas, et ce qui a été vu est relu.
+    if (_weekNoticeReadAt case final at? when !isSameDay(at, _now())) {
+      _weekNoticeShownAt = null;
+      await _readWeekNotice();
+      if (_disposed) return;
+    }
     _showWeek(week);
   }
 
@@ -122,6 +133,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   void _showWeek(Result<WeekOverview> result) {
     _weekRead = true;
     _week = result is Ok<WeekOverview> ? result.value : null;
+    _updateAim();
     _adapt();
     notifyListeners();
   }
@@ -144,6 +156,48 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     _hasAdapted = true;
     _adaptation = result is Ok<PlaceAdaptation> ? result.value : null;
     notifyListeners();
+  }
+
+  /// L'objectif visé, recalculé quand le programme ou la semaine change. Un calcul en échec ne dit rien.
+  void _updateAim() {
+    final week = _week;
+    try {
+      _aim = week == null ? null : aimOfWeek(_program, week);
+    } on Object {
+      _aim = null;
+    }
+  }
+
+  /// Illisible : le message n'est pas montré, la jauge l'est.
+  Future<void> _readWeekNotice() async {
+    final seen = await _explanationRepository.isSeenThisWeek(Explanation.weekIncomplete);
+    if (_disposed) return;
+    _weekNoticeSeen = seen is Ok<bool> ? seen.value : true;
+    _weekNoticeReadAt = _now();
+    notifyListeners();
+  }
+
+  /// Le message de la semaine incomplète vient de s'afficher : marqué vu pour la semaine, il reste jusqu'à « Got it »,
+  /// jusqu'à ce qu'Aujourd'hui ne se voie plus ([weekNoticeLeft]) ou que le jour change (E04-REQ-17.3). Le marquage
+  /// en échec, il revient le lendemain.
+  Future<void> weekNoticeShown() async {
+    if (_weekNoticeShownAt != null) return;
+    _weekNoticeShownAt = _now();
+    await _explanationRepository.markSeenThisWeek(Explanation.weekIncomplete);
+  }
+
+  /// Aujourd'hui ne se voit plus : un message déjà montré laisse la place à la jauge au retour (E04-REQ-17.3).
+  void weekNoticeLeft() {
+    if (_weekNoticeShownAt == null || _weekNoticeSeen != false || _disposed) return;
+    _weekNoticeSeen = true;
+    notifyListeners();
+  }
+
+  /// « Got it » : le message laisse la place à la jauge.
+  Future<void> dismissWeekNotice() async {
+    _weekNoticeSeen = true;
+    notifyListeners();
+    await weekNoticeShown();
   }
 
   /// Illisible : la phrase d'explication n'est pas montrée.
@@ -175,15 +229,20 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   String? _message;
   bool? _explanationSeen;
   DateTime? _explainedAt;
+  bool? _weekNoticeSeen;
+  DateTime? _weekNoticeReadAt;
+  DateTime? _weekNoticeShownAt;
+  WeekAim? _aim;
   ProgramOverview? _program;
   CurrentWorkout? _activeWorkout;
   WeekOverview? _week;
 
-  /// La semaine, la séance en cours, la phrase déjà vue ou non, le lieu et ce qu'il change sont attendus aussi : une
+  /// La semaine, la séance en cours, les phrases déjà vues ou non, le lieu et ce qu'il change sont attendus aussi : une
   /// séance n'est jamais proposée pendant une autre, et rien ne se déplace sous le doigt.
   bool get loading =>
       _loading ||
-      (_program != null && !(_weekRead && _workoutRead && _placeRead && _explanationSeen != null)) ||
+      (_program != null &&
+          !(_weekRead && _workoutRead && _placeRead && _explanationSeen != null && _weekNoticeSeen != null)) ||
       (_adapting && !_hasAdapted);
   bool get failed => _failed;
 
@@ -228,6 +287,20 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
 
   /// Montrer la phrase qui explique le choix : la première fois seulement (E04-REQ-20.1).
   bool get showExplanation => _explanationSeen == false;
+
+  /// Ce que la semaine peut encore donner (E04-REQ-17, 18) ; null s'il n'y a plus rien à jouer.
+  WeekAim? get weekAim => _aim;
+
+  bool get _isWeekIncomplete => !(_aim?.isComplete ?? true);
+
+  /// Dire que la semaine ne sera pas complète : une fois par semaine (E04-REQ-17.1, 17.3).
+  bool get showWeekNotice => _isWeekIncomplete && _weekNoticeSeen == false;
+
+  /// Le message vu, la jauge fait / visé reste (E04-REQ-17.2) ; elle part quand la semaine redevient complète.
+  bool get showWeekGauge => _isWeekIncomplete && !showWeekNotice;
+
+  /// Séances prévues de la semaine ; null sans Ta semaine.
+  int? get plannedSessions => _week?.plannedSessions;
 
   /// Une séance est déjà faite aujourd'hui : la proposée est la prochaine.
   bool get isDoneToday => _week?.isDoneToday ?? false;

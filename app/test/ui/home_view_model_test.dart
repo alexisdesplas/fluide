@@ -54,14 +54,14 @@ void main() {
   });
   tearDown(() => db.close());
 
-  HomeViewModel open({PlaceAdaptationRepository? adaptations}) {
+  HomeViewModel open({PlaceAdaptationRepository? adaptations, ExplanationRepository? explanations}) {
     final vm = HomeViewModel(
       programRepository: ProgramRepository(db, catalogue),
       settingsRepository: SettingsRepository(db),
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
       blockRepository: BlockRepository(db, catalogue, now: clock.now),
-      explanationRepository: ExplanationRepository(db),
+      explanationRepository: explanations ?? ExplanationRepository(db, now: clock.now),
       placesRepository: PlacesRepository(db, now: clock.now),
       adaptationRepository: adaptations ?? placeAdaptations(db, catalogue, clock.now),
       sessionPlanRepository: sessionPlans(db, catalogue, clock.now, adaptations: adaptations),
@@ -288,4 +288,125 @@ void main() {
     expect(vm.lateMuscles, isEmpty);
     expect(vm.proposedTemplate!.name, 'Haut');
   });
+
+  group('E04-REQ-17 the week can no longer be complete', () {
+    /// Quadris à 40 séries : seul le squat les travaille. Haut fait lundi.
+    Future<void> seedIncomplete() async {
+      await seedWeek(db);
+      await (db.update(
+        db.muscleSettings,
+      )..where((m) => m.muscle.equalsValue(Muscle.quads))).write(const MuscleSettingsCompanion(targetSets: Value(40)));
+      await done(21, [bench, pullUp]);
+    }
+
+    Future<int> seenRows() async => (await db.select(db.seenExplanations).get()).length;
+
+    test(
+      '17.1, 17.2, 17.3 Friday: the notice, kept once shown; « Got it »: the gauge; Saturday: the gauge only',
+      () async {
+        await seedIncomplete();
+        clock.current = december(25);
+        final vm = open();
+        await pumpEventQueue();
+        expect((vm.weekAim!.donePercent, vm.weekAim!.aimPercent), (20, 72));
+        expect((vm.showWeekNotice, vm.showWeekGauge, vm.doneSessions, vm.plannedSessions), (true, false, 1, 4));
+        await vm.weekNoticeShown();
+        expect(await seenRows(), 1);
+        await vm.refresh();
+        expect(vm.showWeekNotice, isTrue, reason: 'le même jour, le message ne disparaît pas sous les yeux');
+        await vm.dismissWeekNotice();
+        expect((vm.showWeekNotice, vm.showWeekGauge), (false, true));
+
+        clock.current = december(26);
+        final saturday = open();
+        await pumpEventQueue();
+        expect((saturday.showWeekNotice, saturday.showWeekGauge, saturday.weekAim!.aimPercent), (false, true, 58));
+      },
+    );
+
+    test('17.3 shown, never dismissed: the next day, the gauge only', () async {
+      await seedIncomplete();
+      clock.current = december(25);
+      final vm = open();
+      await pumpEventQueue();
+      await vm.weekNoticeShown();
+      clock.current = december(26);
+      await vm.refresh();
+      expect((vm.showWeekNotice, vm.showWeekGauge), (false, true));
+    });
+
+    test('17.3 the marking fails: the notice again the next day', () async {
+      await seedIncomplete();
+      clock.current = december(25);
+      final vm = open(explanations: _MarksFail(db, now: clock.now));
+      await pumpEventQueue();
+      await vm.weekNoticeShown();
+      await vm.dismissWeekNotice();
+      expect(vm.showWeekNotice, isFalse);
+      clock.current = december(26);
+      await vm.refresh();
+      expect(vm.showWeekNotice, isTrue);
+    });
+
+    test('17.3 a new week: the notice may come once more', () async {
+      await seedIncomplete();
+      clock.current = december(25);
+      final vm = open();
+      await pumpEventQueue();
+      await vm.weekNoticeShown();
+      await vm.dismissWeekNotice();
+      clock.current = december(28);
+      await vm.refresh();
+      expect((vm.weekAim!.isComplete, vm.showWeekNotice), (false, true));
+    });
+
+    test('unreadable seen state: no notice, the gauge', () async {
+      await seedIncomplete();
+      await db.customStatement('DROP TABLE seen_explanations');
+      clock.current = december(25);
+      final vm = open();
+      await pumpEventQueue();
+      expect((vm.showWeekNotice, vm.showWeekGauge), (false, true));
+    });
+
+    test('a week within reach: neither notice nor gauge', () async {
+      await seedWeek(db);
+      final monday = open();
+      await pumpEventQueue();
+      expect((monday.weekAim!.isComplete, monday.showWeekNotice, monday.showWeekGauge), (true, false, false));
+    });
+
+    test('every planned workout done: no aim, neither notice nor gauge', () async {
+      await seedIncomplete();
+      for (final day in [22, 23, 24]) {
+        await done(day, [squat]);
+      }
+      clock.current = december(25);
+      final over = open();
+      await pumpEventQueue();
+      expect((over.weekAim, over.showWeekNotice, over.showWeekGauge), (null, false, false));
+    });
+
+    test('the aimed percentage back to 100 when a target drops: the gauge leaves', () async {
+      await seedIncomplete();
+      clock.current = december(25);
+      final vm = open();
+      await pumpEventQueue();
+      await vm.dismissWeekNotice();
+      expect(vm.showWeekGauge, isTrue);
+      await (db.update(
+        db.muscleSettings,
+      )..where((m) => m.muscle.equalsValue(Muscle.quads))).write(const MuscleSettingsCompanion(targetSets: Value(12)));
+      await pumpEventQueue();
+      expect((vm.weekAim!.aimPercent, vm.showWeekGauge), (100, false));
+    });
+  });
+}
+
+/// Le marquage « vu cette semaine » échoue ; la lecture, elle, marche.
+class _MarksFail extends ExplanationRepository {
+  _MarksFail(super.db, {super.now});
+
+  @override
+  Future<Result<void>> markSeenThisWeek(Explanation explanation) async => Result.error(StateError('écriture refusée'));
 }

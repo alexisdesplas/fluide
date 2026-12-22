@@ -676,6 +676,18 @@ abstract final class En {
   /// Lu par le lecteur d'écran sur un chiffre qui change : « 19 sets instead of 15 ».
   static String factChange(int before, int after, String unit) => '$after $unit instead of $before';
 
+  // ——— Semaine incomplète (E04, story 3)
+  static const weekIncompleteTitle = 'Your week won\'t be complete';
+  static String weekIncompleteBody(int done, int planned, int aim) =>
+      '${_count(done, 'workout', 'workouts')} done out of $planned. With the days left, Fluide aims for $aim% of your '
+      'sets. Your workouts won\'t get longer.';
+  static const gotIt = 'Got it';
+  static String aimingFor(int aim) => 'Aiming for $aim% this week';
+  static String percentDone(int done) => '$done% done';
+
+  /// Lu par le lecteur d'écran sur la jauge de la semaine.
+  static String weekGaugeLabel(int aim, int done) => 'Aiming for $aim% of your sets this week, $done% done.';
+
   // ——— Séance : série à faire
   static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';
   static String exercisesOf(String workout, int first, int last, int total) => first + 1 == last
@@ -1051,6 +1063,9 @@ abstract final class En {
   static String finishBody(int sets) =>
       '${summarySets(sets)} logged. Fluide saves ${sets == 1 ? 'it' : 'them'} and keeps the weight and reps for next time.';
   static const finishNoSets = 'No set logged: there is nothing to save.';
+
+  /// Exercices dont rien ne sera enregistré, sous le texte de la feuille « Finish » (E02-REQ-72.1).
+  static String notStarted(int n) => '${_count(n, 'exercise', 'exercises')} not started';
   static const keepGoing = 'Keep going';
   static const finishError = 'The workout couldn\'t be saved. It is still in progress, nothing is lost.';
   static const abandon = 'Discard workout';
@@ -1069,6 +1084,9 @@ abstract final class En {
   static String setCount(int n) => '$n ${setsUnit(n)}';
   static String exercisesUnit(int n) => n == 1 ? 'exercise' : 'exercises';
   static String minutesUnit(int n) => n == 1 ? 'minute' : 'minutes';
+
+  /// Exercice du bilan dont rien n'a été enregistré, en gris sous les exercices faits (E02-REQ-73.1).
+  static const notStartedTag = 'Not started';
 
   /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Next time: 42.5 kg × 8 ».
   static String nextTime(String load, int reps) => 'Next time: $load × $reps';

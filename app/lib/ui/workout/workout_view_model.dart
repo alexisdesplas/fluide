@@ -1089,6 +1089,9 @@ class WorkoutViewModel extends ChangeNotifier {
       min(e.sets.length, _workout!.amrapOf(e)?.roundsDone ?? e.sets.length),
   ].fold(0, (sum, n) => sum + n);
 
+  /// Exercices dont « Terminer » n'enregistrera rien (E02-REQ-72.1).
+  int get notStartedCount => _workout?.notStarted.length ?? 0;
+
   /// Toutes les séries écrites, que « Abandonner » supprime.
   int get loggedSetCount => (_workout?.entries ?? const <WorkoutEntry>[]).fold(0, (sum, e) => sum + e.sets.length);
 
