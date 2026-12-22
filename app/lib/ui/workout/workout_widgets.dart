@@ -1,6 +1,9 @@
 // Pièces communes aux écrans de la Séance : le cadre (Haut, contenu, actions en bas), le titre, la valeur en très
 // grand, les tuiles de réglage, le chrono, la bande du tour, les séries notées, les photos du mouvement.
 
+import 'dart:async';
+
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
@@ -25,6 +28,8 @@ class WorkoutFrame extends StatelessWidget {
     this.scrollId,
     this.gap = 20,
     this.swipes = false,
+    this.pinned,
+    this.pinnedHeight = 0,
   });
 
   final WorkoutViewModel vm;
@@ -41,13 +46,54 @@ class WorkoutFrame extends StatelessWidget {
   /// Un balayage du contenu change d'exercice, et la rangée ‹ n / N › se fixe juste au-dessus de la barre (E02-REQ-59).
   final bool swipes;
 
+  /// Sous le contenu qui défile, fixé en bas de la zone de l'exercice, sous le pouce : la charge et les reps de la série
+  /// (E02-REQ-71). Texte agrandi, ou zone plus courte que [pinnedHeight] : il rejoint la fin du contenu qui défile, rien
+  /// ne déborde.
+  final Widget? pinned;
+
+  /// Hauteur prévue de [pinned], écart de 8 au-dessus compris.
+  final double pinnedHeight;
+
+  static const _pinnedGap = 8.0;
+
   @override
   Widget build(BuildContext context) {
-    final content = SingleChildScrollView(
+    Widget scroll({required bool withPinned}) => SingleChildScrollView(
       key: ValueKey(scrollId),
       padding: EdgeInsets.fromLTRB(20, gap, 20, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...children,
+          if (withPinned) ...[const SizedBox(height: _pinnedGap), pinned!],
+        ],
+      ),
     );
+    final Widget content = switch (pinned) {
+      null => scroll(withPinned: false),
+      final pinned => LayoutBuilder(
+        builder: (context, constraints) {
+          final pins = !usesLargeText(context) && constraints.maxHeight >= pinnedHeight;
+          if (!pins) return scroll(withPinned: true);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Le contenu reste le premier à défiler, le bloc ne prend que ce qui lui manque.
+              Expanded(child: scroll(withPinned: false)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, _pinnedGap, 20, 0),
+                // [pinnedHeight] n'est qu'une estimation : plus haut que prévu, le bloc défile en lui-même (inerte tant
+                // qu'il tient), jamais il ne déborde.
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: constraints.maxHeight - _pinnedGap),
+                  child: SingleChildScrollView(physics: const ClampingScrollPhysics(), child: pinned),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    };
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -811,6 +857,253 @@ class SecondValueTile extends StatelessWidget {
           onDecrease: vm.fewerReps,
           onIncrease: vm.moreReps,
         );
+}
+
+// ——— Charge et reps sous le pouce (E02-REQ-68 à 71)
+
+/// Un − ou un + de 64 (E02-REQ-68.1) : un tap fait un pas ; tenu, il répète son pas, toutes les 250 ms dès que l'appui
+/// long est reconnu, puis toutes les 100 ms passée une seconde (E02-REQ-69). Le lâcher arrête tout. Au bout de
+/// l'échelle, le pas ne change rien et le ViewModel ne vibre pas.
+class HoldButton extends StatefulWidget {
+  const HoldButton({super.key, required this.icon, required this.tooltip, required this.onStep});
+  final FluideIcons icon;
+  final String tooltip;
+  final VoidCallback onStep;
+
+  static const size = 64.0;
+  static const slowInterval = Duration(milliseconds: 250), fastInterval = Duration(milliseconds: 100);
+
+  /// Tenu depuis cette durée, appui compris, le pas s'accélère.
+  static const fastAfter = Duration(seconds: 1);
+
+  @override
+  State<HoldButton> createState() => _HoldButtonState();
+}
+
+class _HoldButtonState extends State<HoldButton> {
+  Timer? _timer;
+
+  /// Durée de l'appui, comptée en additionnant les intervalles : pas d'horloge à lire.
+  Duration _held = Duration.zero;
+
+  void _start() {
+    _stop();
+    _held = kLongPressTimeout;
+    widget.onStep();
+    _next();
+  }
+
+  void _next() {
+    final interval = _held >= HoldButton.fastAfter ? HoldButton.fastInterval : HoldButton.slowInterval;
+    _timer = Timer(interval, () {
+      if (!mounted) return;
+      _held += interval;
+      widget.onStep();
+      _next();
+    });
+  }
+
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    // L'appui long gagne contre le tap du bouton : pas de pas en plus au lâcher. Le lecteur d'écran garde le tap.
+    excludeFromSemantics: true,
+    onLongPressStart: (_) => _start(),
+    onLongPressEnd: (_) => _stop(),
+    onLongPressCancel: _stop,
+    child: TooltipTheme(
+      // Pas de bulle à l'appui long : il répète le pas. La bulle garde le nom de l'action pour le lecteur d'écran.
+      data: TooltipTheme.of(context).copyWith(triggerMode: TooltipTriggerMode.manual),
+      child: RoundButton(
+        icon: widget.icon,
+        tooltip: widget.tooltip,
+        size: HoldButton.size,
+        iconSize: 24,
+        radius: 16,
+        onPressed: widget.onStep,
+      ),
+    ),
+  );
+}
+
+/// Une valeur de la série et ses − + côte à côte à droite, côté pouce (E02-REQ-71.2). [ThumbValue.large] : la valeur
+/// principale en très grand, puis son unité, le tout touchable s'il y a [onValueTap] ; sinon une tuile de 72 : le nom à
+/// gauche, puis la valeur en 44. Texte agrandi, la tuile passe le nom au-dessus de la valeur.
+class ThumbValue extends StatelessWidget {
+  const ThumbValue({
+    super.key,
+    required this.label,
+    this.caption,
+    required this.value,
+    required this.decreaseLabel,
+    required this.increaseLabel,
+    required this.onDecrease,
+    required this.onIncrease,
+    this.onValueTap,
+  }) : unit = null,
+       size = null,
+       lineHeight = null,
+       valueKey = null;
+
+  const ThumbValue.large({
+    super.key,
+    required this.label,
+    required this.value,
+    required String this.unit,
+    required double this.size,
+    required double this.lineHeight,
+    required this.decreaseLabel,
+    required this.increaseLabel,
+    required this.onDecrease,
+    required this.onIncrease,
+    this.onValueTap,
+    this.valueKey,
+  }) : caption = null;
+
+  /// Le nom de la valeur : à l'écran dans la tuile, lu par le lecteur d'écran sur la valeur en grand.
+  final String label;
+  final String? caption;
+  final String value;
+  final String? unit;
+  final double? size, lineHeight;
+  final String decreaseLabel, increaseLabel;
+  final VoidCallback onDecrease, onIncrease;
+
+  /// Un tap sur la valeur : les charges proches (E02-REQ-70.1).
+  final VoidCallback? onValueTap;
+  final Key? valueKey;
+
+  /// Hauteur de la ligne d'unité sous la valeur en grand.
+  static const unitLine = 20.0;
+
+  /// Hauteur de la tuile : 64 et 4 de chaque côté.
+  static const tileHeight = HoldButton.size + 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = [
+      HoldButton(icon: FluideIcons.minus, tooltip: decreaseLabel, onStep: onDecrease),
+      const SizedBox(width: 8),
+      HoldButton(icon: FluideIcons.plus, tooltip: increaseLabel, onStep: onIncrease),
+    ];
+    return size == null ? _tile(context, buttons) : _large(context, buttons);
+  }
+
+  /// La valeur, touchable s'il y a [onValueTap], avec l'indication du choix rapide.
+  Widget _tappable(Widget child, {required double radius}) => switch (onValueTap) {
+    null => child,
+    final onTap => Semantics(
+      button: true,
+      hint: En.nearbyWeightsHint,
+      child: InkWell(
+        key: const ValueKey('pick-load'),
+        borderRadius: BorderRadius.circular(radius),
+        onTap: onTap,
+        child: child,
+      ),
+    ),
+  };
+
+  Widget _large(BuildContext context, List<Widget> buttons) {
+    final value = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            // L'italique dépasse un peu de sa boîte à droite.
+            padding: const EdgeInsets.only(right: 8),
+            child: _LargeValue(
+              this.value,
+              key: valueKey,
+              size: size!,
+              lineHeight: lineHeight!,
+              color: Theme.of(context).colorScheme.primary,
+              semanticsLabel: '$label: ${this.value} $unit',
+            ),
+          ),
+        ),
+        ExcludeSemantics(child: DisplayText(unit!, size: 20, lineHeight: unitLine, maxLines: 1)),
+      ],
+    );
+    return Row(
+      children: [
+        Expanded(child: _tappable(value, radius: 16)),
+        const SizedBox(width: 8),
+        ...buttons,
+      ],
+    );
+  }
+
+  Widget _tile(BuildContext context, List<Widget> buttons) {
+    final theme = Theme.of(context), isLarge = usesLargeText(context);
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: theme.textTheme.titleMedium),
+        if (caption case final caption?) Text(caption, style: theme.textTheme.bodySmall),
+      ],
+    );
+    final number = _tappable(
+      ConstrainedBox(
+        // Une valeur trop longue rétrécit : les − + gardent leurs 64.
+        constraints: const BoxConstraints(minWidth: 44, maxWidth: 112, minHeight: HoldButton.size),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: DisplayText(value, size: 44, maxLines: 1, semanticsLabel: '$label: $value'),
+            ),
+          ),
+        ),
+      ),
+      radius: 12,
+    );
+    final row = Row(
+      children: [
+        if (isLarge)
+          Expanded(
+            child: Align(alignment: Alignment.centerLeft, child: number),
+          )
+        else ...[
+          Expanded(
+            child: Padding(padding: const EdgeInsets.only(right: 8), child: name),
+          ),
+          number,
+        ],
+        const SizedBox(width: 4),
+        ...buttons,
+      ],
+    );
+    return FluideTile(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      child: isLarge
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(padding: const EdgeInsets.only(top: 8, right: 12), child: name),
+                const SizedBox(height: 4),
+                row,
+              ],
+            )
+          : row,
+    );
+  }
 }
 
 /// Effort facultatif, de 7 à 10 (E02-REQ-42), en contrôle segmenté sur une ligne (E02-REQ-67.1) : un tap choisit, un

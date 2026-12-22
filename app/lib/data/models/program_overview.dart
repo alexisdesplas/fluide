@@ -98,6 +98,9 @@ class TemplateItemOverview {
     this.offSeconds,
     this.timeSeconds,
     this.restSeconds,
+    this.muscle,
+    this.isFocus = false,
+    this.isDiscarded = false,
   });
 
   /// Ligne de la séance type en base ; null dans l'aperçu d'un programme proposé.
@@ -131,28 +134,55 @@ class TemplateItemOverview {
   /// Repos après chaque série, ou après le format ; null : la séance type n'en dit rien.
   final int? restSeconds;
 
+  /// Muscle travaillé ; null pour un exercice inconnu et dans l'aperçu d'un programme proposé.
+  final Muscle? muscle;
+
+  /// Mouvement à faire progresser (E03-REQ-16).
+  final bool isFocus;
+
+  /// Écarté par l'utilisateur : en douleur, ou absent de la salle.
+  final bool isDiscarded;
+
+  /// La même ligne avec [sets] séries (E04-REQ-08) ; [isAdded] : prise dans une autre séance type, hors de son superset.
+  TemplateItemOverview withSets(int sets, {bool isAdded = false}) =>
+      _copy(sets: sets, rounds: rounds, timeSeconds: timeSeconds, groupKey: isAdded ? null : groupKey);
+
+  /// Vue par l'adaptation à la semaine ; pour une ligne enregistrée en base seulement ([id]).
+  AdaptableItem get adaptable => _EstimatedTemplateItem(this);
+
   bool get isTimed => format == ExerciseFormat.emom || format == ExerciseFormat.tabata;
 
-  TemplateItemOverview _withVolume(PlannedExercise volume) => TemplateItemOverview(
+  TemplateItemOverview _withVolume(PlannedExercise volume) =>
+      _copy(sets: volume.sets, rounds: volume.rounds, timeSeconds: volume.timeSeconds, groupKey: groupKey);
+
+  TemplateItemOverview _copy({
+    required int? sets,
+    required int? rounds,
+    required int? timeSeconds,
+    required String? groupKey,
+  }) => TemplateItemOverview(
     id: id,
     exerciseId: exerciseId,
     name: name,
     equipment: equipment,
     format: format,
     isCircuit: isCircuit,
-    sets: volume.sets,
+    sets: sets,
     repsMin: repsMin,
     repsMax: repsMax,
     referenceReps: referenceReps,
     referenceWeightKg: referenceWeightKg,
     pulleyRatio: pulleyRatio,
     groupKey: groupKey,
-    rounds: volume.rounds,
+    rounds: rounds,
     everySeconds: everySeconds,
     workSeconds: workSeconds,
     offSeconds: offSeconds,
-    timeSeconds: volume.timeSeconds,
+    timeSeconds: timeSeconds,
     restSeconds: restSeconds,
+    muscle: muscle,
+    isFocus: isFocus,
+    isDiscarded: isDiscarded,
   );
 
   /// Repos joué en séance : celui de la séance type, sinon le repos par défaut.
@@ -182,8 +212,9 @@ PlannedExercise plannedExercise({
   );
 }
 
-/// Une ligne de séance type, vue par l'estimation de durée : réglages absents, ceux que la séance prend au lancement.
-class _EstimatedTemplateItem implements EstimatedItem {
+/// Une ligne de séance type, vue par le moteur (durée, adaptation à la semaine) : réglages absents, ceux que la séance
+/// prend au lancement.
+class _EstimatedTemplateItem implements AdaptableItem {
   _EstimatedTemplateItem(this._item)
     : _plan = IntervalPlan.of(
         _item.format,
@@ -213,4 +244,24 @@ class _EstimatedTemplateItem implements EstimatedItem {
   int? get offSeconds => _plan?.offSeconds;
   @override
   int? get timeSeconds => _item.timeSeconds;
+
+  @override
+  String get id => _item.id!;
+  @override
+  String? get exerciseId => _item.exerciseId;
+  @override
+  Muscle? get muscle => _item.muscle;
+  @override
+  bool get isCircuit => _item.isCircuit;
+  @override
+  bool get isFocus => _item.isFocus;
+  @override
+  bool get isDiscarded => _item.isDiscarded;
+
+  /// Comme la semaine compte une séance type : un AMRAP prévoit ses tours visés, ses séries tant qu'il n'a pas été fait.
+  @override
+  int get volumeSets {
+    final amrapRounds = _item.format == ExerciseFormat.amrap ? _item.rounds ?? 0 : 0;
+    return _plan?.rounds ?? (amrapRounds > 0 ? amrapRounds : sets);
+  }
 }

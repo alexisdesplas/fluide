@@ -71,6 +71,8 @@ enum FluideIcons {
         'M 13.75 1.875 L 13.75 5.625 M 6.25 1.875 L 6.25 5.625 M 3.125 6.875 L 16.875 6.875 '
         'M 3.125 3.75 L 16.875 3.75 L 16.875 16.875 L 3.125 16.875 L 3.125 3.75 Z',
   ),
+
+  /// Un échec à lire : triangle et point d'exclamation.
   warning(
     box: 20,
     offset: Offset.zero,

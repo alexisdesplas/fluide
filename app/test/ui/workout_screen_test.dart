@@ -15,6 +15,7 @@ import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/core/fluide_components.dart';
 import 'package:fluide/ui/core/fluide_icon.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
+import 'package:fluide/ui/core/formatters.dart' show formatNumber;
 import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/ui/workout/finish_panels.dart';
 import 'package:fluide/ui/workout/replace_sheet.dart';
@@ -1908,6 +1909,157 @@ void main() {
       expect(shown(En.replaceExerciseTitle), findsOneWidget);
       expect(find.text(En.replaceSubtitle('Barbell bench press')), findsOneWidget);
       expectOnWorkoutRoute();
+    });
+  });
+
+  group('story 11 load and reps made for the thumb (E02-REQ-68 to 71)', () {
+    final scheme = fluideTheme.colorScheme;
+
+    Color cellColor(WidgetTester tester, String cell) =>
+        tester.widget<Material>(find.descendant(of: key(cell), matching: find.byType(Material)).first).color!;
+
+    /// Les valeurs de la feuille des charges proches, dans l'ordre.
+    List<String> cells(WidgetTester tester) => [
+      for (final e
+          in find
+              .descendant(
+                of: key('nearby-loads'),
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is ValueChip &&
+                      w.key is ValueKey<String> &&
+                      (w.key! as ValueKey<String>).value.startsWith('load:'),
+                ),
+              )
+              .evaluate())
+        (e.widget.key! as ValueKey<String>).value.substring('load:'.length),
+    ];
+
+    Future<void> pickLoad(WidgetTester tester) async {
+      await tester.tap(key('pick-load'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'E02-REQ-70.1 barbell at 40 kg: a tap on the load, a tap on 60, the sheet closes; closed without a pick, '
+      'the load stays',
+      (tester) async {
+        await pumpApp(tester);
+        await pickLoad(tester);
+        await tester.tap(key('load:40'));
+        await tester.pumpAndSettle();
+        expect(mainValue(tester), '40');
+        haptics.calls.clear();
+
+        // Deux gestes : la charge, puis 60.
+        await pickLoad(tester);
+        expect(shown(En.pickWeight('kg')), findsOneWidget);
+        expect(cells(tester), [for (var kg = 15.0; kg <= 65; kg += 2.5) formatNumber(kg)]);
+        expect(cellColor(tester, 'load:40'), scheme.primary, reason: 'the current load');
+        expect(cellColor(tester, 'load:60'), isNot(scheme.primary));
+        await tester.tap(key('load:60'));
+        await tester.pumpAndSettle();
+        expect(key('nearby-loads'), findsNothing, reason: 'the sheet closes');
+        expect(mainValue(tester), '60');
+        expect(haptics.calls, ['light']);
+
+        // Fermée sans choisir : la charge reste.
+        await pickLoad(tester);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(key('nearby-loads'), findsNothing);
+        expect(mainValue(tester), '60');
+        expect(haptics.calls, ['light']);
+        await tapAndSettle(tester, key('note-set'));
+        expect(find.text('60 kg × 10'), findsOneWidget);
+      },
+    );
+
+    testWidgets('E02-REQ-70.1 a cable with its stack: lbs from the stack itself, the pulley line unchanged', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      expect(mainValue(tester), '75');
+      expect(shown('lbs · ½ pulley'), findsOneWidget);
+      await pickLoad(tester);
+      expect(shown(En.pickWeight('lbs')), findsOneWidget);
+      // Par 5 jusqu'à 80, puis par 15 : la pile réglée, rien d'inventé entre deux plaques.
+      expect(cells(tester), [
+        '25', '30', '35', '40', '45', '50', '55', '60', '65', '70', '75', //
+        '80', '95', '110', '125', '140', '155', '170', '185', '200', '215',
+      ]);
+      expect(cellColor(tester, 'load:75'), scheme.primary);
+      await tester.tap(key('load:110'));
+      await tester.pumpAndSettle();
+      expect(mainValue(tester), '110');
+      expect(shown('lbs · ½ pulley'), findsOneWidget);
+      await tester.tap(find.byTooltip(En.lighter));
+      await tester.pump();
+      expect(mainValue(tester), '95', reason: '± still follow the stack');
+    });
+
+    testWidgets('E02-REQ-69.1, 69.2 + held 2 s: steps that speed up after 1 s, release stops; a tap is one step', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final gesture = await tester.startGesture(tester.getCenter(find.byTooltip(En.heavier)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(mainValue(tester), '60', reason: 'not a long press yet');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(mainValue(tester), '62.5', reason: 'a step as soon as the long press is recognised');
+      // Avant 1 s : un pas toutes les 250 ms ; après, toutes les 100 ms.
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(mainValue(tester), '67.5', reason: '2 steps from 0.5 to 1 s');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(mainValue(tester), '80', reason: '5 steps from 1 to 1.5 s');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(mainValue(tester), '92.5');
+      await gesture.up();
+      await tester.pump(const Duration(seconds: 1));
+      expect(mainValue(tester), '92.5', reason: 'released: no more steps, no extra tap');
+      expect(haptics.calls, List.filled(13, 'light'));
+      expect(find.text(En.heavier), findsNothing, reason: 'no tooltip bubble while held');
+
+      await tester.tap(find.byTooltip(En.heavier));
+      await tester.pump(const Duration(seconds: 1));
+      expect(mainValue(tester), '95', reason: 'a plain tap is still one step');
+
+      // Les reps aussi.
+      final reps = await tester.startGesture(tester.getCenter(find.byTooltip(En.fewerReps)));
+      await tester.pump(const Duration(milliseconds: 800));
+      await reps.up();
+      await tester.pump();
+      expect(tileValue('8'), findsOneWidget);
+    });
+
+    testWidgets('E02-REQ-69 bodyweight: − held at no added weight changes nothing and does not vibrate; the added '
+        'weight from the nearby loads', (tester) async {
+      await pumpApp(tester);
+      for (var i = 0; i < 2; i++) {
+        await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      }
+      expect(mainValue(tester), '10');
+      expect(tileValue('0'), findsOneWidget);
+      haptics.calls.clear();
+      final gesture = await tester.startGesture(tester.getCenter(find.byTooltip(En.lighter)));
+      await tester.pump(const Duration(milliseconds: 1500));
+      await gesture.up();
+      await tester.pump();
+      expect(tileValue('0'), findsOneWidget);
+      expect(haptics.calls, isEmpty, reason: 'the end of the scale');
+      // Le lest ouvre les mêmes charges, coupées au bas de l'échelle.
+      await pickLoad(tester);
+      expect(cells(tester), [for (var kg = 0.0; kg <= 25; kg += 2.5) formatNumber(kg)]);
+      await tester.tap(key('load:5'));
+      await tester.pumpAndSettle();
+      expect(tileValue('5'), findsOneWidget);
+      expect(mainValue(tester), '10');
+      await tester.tap(find.byTooltip(En.moreReps));
+      await tester.pump();
+      expect(mainValue(tester), '11');
+      await tapAndSettle(tester, key('note-set'));
+      expect(find.text('+5 kg × 11'), findsOneWidget);
     });
   });
 }

@@ -18,6 +18,7 @@ import '../data/repositories/import_repository.dart';
 import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
 import '../data/repositories/progress_repository.dart';
+import '../data/repositories/session_plan_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/week_repository.dart';
 import '../data/repositories/workout_repository.dart';
@@ -36,6 +37,8 @@ import '../ui/home/change_screen.dart';
 import '../ui/home/change_view_model.dart';
 import '../ui/home/home_screen.dart';
 import '../ui/home/home_view_model.dart';
+import '../ui/home/session_changes_screen.dart';
+import '../ui/home/session_changes_view_model.dart';
 import '../ui/progress/lift_screen.dart';
 import '../ui/progress/lifts_screen.dart';
 import '../ui/progress/progress_screen.dart';
@@ -135,6 +138,7 @@ GoRouter createRouter({
                     weekRepository: context.read<WeekRepository>(),
                     blockRepository: context.read<BlockRepository>(),
                     explanationRepository: context.read<ExplanationRepository>(),
+                    sessionPlanRepository: context.read<SessionPlanRepository>(),
                     restAlarm: context.read<RestAlarm>(),
                     now: context.read<Now>(),
                   ),
@@ -192,9 +196,22 @@ GoRouter createRouter({
             programRepository: context.read<ProgramRepository>(),
             weekRepository: context.read<WeekRepository>(),
             workoutRepository: context.read<WorkoutRepository>(),
+            sessionPlanRepository: context.read<SessionPlanRepository>(),
             restAlarm: context.read<RestAlarm>(),
           ),
           child: Consumer<ChangeViewModel>(builder: (context, vm, _) => ChangeScreen(viewModel: vm)),
+        ),
+      ),
+      GoRoute(
+        path: Routes.sessionChangesPattern,
+        builder: (context, state) => ChangeNotifierProvider(
+          create: (context) => SessionChangesViewModel(
+            templateId: state.pathParameters['templateId']!,
+            sessionPlanRepository: context.read<SessionPlanRepository>(),
+            workoutRepository: context.read<WorkoutRepository>(),
+            restAlarm: context.read<RestAlarm>(),
+          ),
+          child: Consumer<SessionChangesViewModel>(builder: (context, vm, _) => SessionChangesScreen(viewModel: vm)),
         ),
       ),
       GoRoute(

@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/routes.dart';
 import '../../data/models/program_overview.dart';
 import '../../l10n/en.dart';
+import '../../utils/result.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
@@ -21,6 +22,8 @@ import '../workout/workout_widgets.dart' show FactTile;
 import 'block_sheets.dart';
 import 'home_view_model.dart';
 import 'late_reasons.dart';
+import 'plan_failure.dart';
+import 'session_start.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.viewModel});
@@ -45,10 +48,59 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _launch(String templateId) async {
+  final _scroll = ScrollController();
+  final _planFailure = GlobalKey();
+
+  /// « Start » et « Try again » (E04-REQ-13.1).
+  Future<void> _start(String templateId) async {
+    await viewModel.start.execute(templateId);
+    if (!mounted) return;
+    switch (viewModel.start.result) {
+      case Ok(value: StartStep.launched):
+        context.go(Routes.workout);
+      case Ok(value: StartStep.showChanges):
+        context.push(Routes.sessionChanges(templateId));
+      case _:
+        if (viewModel.failedTemplateId == templateId) await _revealPlanFailure();
+    }
+  }
+
+  /// Calcul impossible : la liste revient en haut, puis descend juste assez si l'erreur dépasse encore (petit écran,
+  /// texte agrandi).
+  Future<void> _revealPlanFailure() async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_scroll.hasClients) return;
+    const duration = Duration(milliseconds: 200);
+    await _scroll.animateTo(0, duration: duration, curve: Curves.easeOut);
+    // La liste ne construit que ce qui est proche de l'écran : on descend jusqu'à ce que l'erreur existe.
+    while (mounted &&
+        viewModel.failedTemplateId != null &&
+        _planFailure.currentContext == null &&
+        _scroll.hasClients &&
+        _scroll.position.extentAfter > 0) {
+      final next = _scroll.offset + _scroll.position.viewportDimension;
+      await _scroll.animateTo(
+        next.clamp(0, _scroll.position.maxScrollExtent),
+        duration: duration,
+        curve: Curves.easeOut,
+      );
+    }
+    final tile = _planFailure.currentContext;
+    if (tile == null || !tile.mounted) return;
+    await Scrollable.ensureVisible(
+      tile,
+      duration: duration,
+      curve: Curves.easeOut,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
+
+  /// « As planned », quand l'adaptation n'a pas pu être calculée.
+  Future<void> _launchAsPlanned(String templateId) async {
     await viewModel.launch.execute(templateId);
     if (viewModel.launch.completed && mounted) context.go(Routes.workout);
   }
@@ -84,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
           bottom: false,
           child: ListView(
             key: const ValueKey('today-list'),
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             children: page.children,
           ),
@@ -119,6 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.explanationShown());
     }
     final accents = FluideAccents.of(context);
+    final planFailed = viewModel.failedTemplateId == proposed.id;
     return (
       children: [
         if (viewModel.isDoneToday) ...[
@@ -154,6 +208,10 @@ class _HomeScreenState extends State<HomeScreen> {
         LateReasons(lateMuscles: viewModel.lateMuscles, explain: explain),
         const SizedBox(height: 16),
         if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
+        if (planFailed) ...[
+          KeyedSubtree(key: _planFailure, child: const PlanFailureTile()),
+          const SizedBox(height: 16),
+        ],
         _Facts(template: proposed),
         const SizedBox(height: 24),
         _Overline(
@@ -171,11 +229,16 @@ class _HomeScreenState extends State<HomeScreen> {
           onItemTap: viewModel.editing ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
         ),
       ],
-      action: PrimaryButton(
-        key: const ValueKey('start-today'),
-        label: En.launchTemplate(proposed.name),
-        onPressed: viewModel.launch.running || proposed.items.isEmpty ? null : () => _launch(proposed.id),
-      ),
+      action: planFailed
+          ? PlanFailureActions(
+              onAsPlanned: viewModel.starting ? null : () => _launchAsPlanned(proposed.id),
+              onTryAgain: viewModel.starting ? null : () => _start(proposed.id),
+            )
+          : PrimaryButton(
+              key: const ValueKey('start-today'),
+              label: En.launchTemplate(proposed.name),
+              onPressed: viewModel.starting || proposed.items.isEmpty ? null : () => _start(proposed.id),
+            ),
     );
   }
 

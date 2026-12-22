@@ -11,6 +11,10 @@ abstract final class Routes {
 
   /// Les autres séances types, en plein écran (E02-REQ-51).
   static const change = '/change';
+
+  /// « Ce qui change » dans une séance type avant de la lancer (E04-REQ-13).
+  static const sessionChangesPattern = '/templates/:templateId/changes';
+  static String sessionChanges(String templateId) => '/templates/${Uri.encodeComponent(templateId)}/changes';
   static const pwaImport = '/import';
 
   /// Mes données : exporter, importer un fichier.

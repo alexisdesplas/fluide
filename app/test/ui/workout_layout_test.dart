@@ -84,9 +84,12 @@ final _journeys = <_Journey>[
           await p.tapKey('rpe:8');
         },
       ),
+      // Les charges proches, en feuille, au tap sur la charge (E02-REQ-70.1).
+      ('2.11 nearby loads', (p) => p.tapKey('pick-load')),
       (
         '2.3 rest',
         (p) async {
+          await p.tap(find.byTooltip('Close'));
           await p.tapKey('note-set');
           await p.wait(35);
         },
@@ -419,7 +422,8 @@ void main() {
   /// rangée − valeur + compte une fois, l'effort segmenté une fois, une tuile une fois, un bouton une fois. On compte
   /// chaque enfant direct du contenu qui porte une cible touchable à l'écran, plus l'action de la barre. L'en-tête fixe
   /// (« Finish », « ⋯ ») et la rangée ‹ n / N › sont le cadre de la Séance, le même au repos et pendant un chrono : ils
-  /// ne comptent pas, comme dans la maquette de l'audit (✕ ⋯ en haut, 6 dessous).
+  /// ne comptent pas, comme dans la maquette de l'audit (✕ ⋯ en haut, 6 dessous). Charge, reps et effort, fixés sous
+  /// le contenu (E02-REQ-71), comptent chacun une fois, comme les enfants du contenu.
   List<String> setElements(WidgetTester tester) {
     bool isTarget(Widget w) => switch (w) {
       InkWell(:final onTap) => onTap != null,
@@ -427,11 +431,15 @@ void main() {
       IconButton(:final onPressed) => onPressed != null,
       _ => false,
     };
-    final content = tester.widget<Column>(
-      find.descendant(of: find.byKey(const ValueKey('exercise-zone')), matching: find.byType(Column)).first,
-    );
+    // Le contenu : le premier qui défile ; le bloc fixé a le sien, inerte tant qu'il tient.
+    final scroll = find
+        .descendant(of: find.byKey(const ValueKey('exercise-zone')), matching: find.byType(SingleChildScrollView))
+        .first;
+    final content = tester.widget<Column>(find.descendant(of: scroll, matching: find.byType(Column)).first);
+    final controls = tester.widget<Column>(find.byKey(const ValueKey('set-controls')));
+    expect(find.descendant(of: scroll, matching: find.byKey(const ValueKey('set-controls'))), findsNothing);
     return [
-      for (final child in content.children)
+      for (final child in [...content.children, ...controls.children])
         if (find
             .descendant(of: find.byWidget(child), matching: find.byWidgetPredicate(isTarget))
             .hitTestable()
@@ -456,7 +464,7 @@ void main() {
     expect(find.byKey(const ValueKey('previous-set')), findsOneWidget);
     final elements = setElements(tester);
     expect(elements, hasLength(lessThanOrEqualTo(6)));
-    expect(elements, hasLength(6), reason: 'movement, load, set before, reps, effort, Set done: $elements');
+    expect(elements, hasLength(6), reason: 'movement, set before, load, reps, effort, Set done: $elements');
     for (final key in ['favorite', 'replace']) {
       expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
     }
@@ -479,7 +487,8 @@ void main() {
       );
       final mainValue = find.byKey(const ValueKey('main-value'));
       final load = tester.getSize(find.descendant(of: mainValue, matching: find.byType(RichText))).height;
-      expect(load, 120);
+      // 104 depuis que charge et reps sont sous le pouce (E02-REQ-71) : toujours le plus haut.
+      expect(load, 104);
       final inLoad = find.descendant(of: mainValue, matching: find.byType(RichText)).evaluate().toSet();
       for (final e in [...find.byType(RichText).evaluate(), ...find.byType(Image).evaluate()]) {
         if (inLoad.contains(e)) continue;
@@ -505,6 +514,11 @@ void main() {
         expect(find.ancestor(of: fixed, matching: find.byType(Scrollable)), findsNothing);
       }
       final before = (tester.getRect(rank), tester.getRect(title));
+      // Texte agrandi : charge, reps et effort rejoignent le contenu qui défile, rien ne déborde (E02-REQ-71.3).
+      expect(
+        find.ancestor(of: find.byKey(const ValueKey('set-controls')), matching: find.byType(Scrollable)),
+        findsOneWidget,
+      );
       final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       expect(scroll.maxScrollExtent, greaterThan(0));
       scroll.jumpTo(scroll.maxScrollExtent);
@@ -557,6 +571,148 @@ void main() {
         );
       });
     }
+  }
+
+  // ——— Charge et reps faits pour le pouce (E02-REQ-68 à 71)
+
+  /// Les quatre ± de la série : charge et reps, ou reps et lest au poids du corps.
+  final thumbButtons = [En.lighter, En.heavier, En.fewerReps, En.moreReps];
+
+  for (final (name, nexts) in [('barbell', 0), ('bodyweight', 2)]) {
+    testWidgets('E02-REQ-68.1 at 393 × 852, $name: the four ± are at least 64 × 64', (tester) async {
+      final phone = await pumpApp(
+        tester,
+        upperId,
+        size: const Size(393, 852),
+        padding: const FakeViewPadding(top: 59 * 3, bottom: 34 * 3),
+      );
+      for (var i = 0; i < nexts; i++) {
+        await phone.next();
+      }
+      for (final tooltip in thumbButtons) {
+        final size = tester.getSize(find.byTooltip(tooltip));
+        expect(size.width, greaterThanOrEqualTo(64), reason: tooltip);
+        expect(size.height, greaterThanOrEqualTo(64), reason: tooltip);
+      }
+    });
+  }
+
+  for (final set in [1, 2]) {
+    testWidgets('E02-REQ-71.1, 71.2 at 393 × 852, set $set: load, reps and their ± in the lower half, ± on the right', (
+      tester,
+    ) async {
+      const size = Size(393, 852);
+      final phone = await pumpApp(
+        tester,
+        upperId,
+        size: size,
+        padding: const FakeViewPadding(top: 59 * 3, bottom: 34 * 3),
+      );
+      if (set == 2) await phone.doSet();
+      expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels, 0);
+      for (final value in ['main-value', 'second-value']) {
+        final finder = find.byKey(ValueKey(value));
+        expect(finder.hitTestable(), findsOneWidget, reason: value);
+        expect(tester.getRect(finder).top, greaterThanOrEqualTo(size.height / 2), reason: value);
+      }
+      for (final tooltip in thumbButtons) {
+        final finder = find.byTooltip(tooltip);
+        expect(finder.hitTestable(), findsOneWidget, reason: tooltip);
+        expect(tester.getRect(finder).top, greaterThanOrEqualTo(size.height / 2), reason: tooltip);
+        expect(tester.getCenter(finder).dx, greaterThan(size.width / 2), reason: tooltip);
+      }
+    });
+  }
+
+  // Le nom le plus long de `layoutId` (trois lignes de 32), un superset, puis le nom le plus long dans un triset.
+  for (final (name, template, act) in <(String, String, Future<void> Function(_Phone))>[
+    (
+      'longest name',
+      layoutId,
+      (p) async {
+        for (var i = 0; i < 3; i++) {
+          await p.next();
+        }
+      },
+    ),
+    ('superset', layoutSupersetId, (p) => p.doSet()),
+    (
+      'longest name in a triset',
+      layoutTrisetId,
+      (p) async {
+        await p.doSet();
+        await p.doSet();
+      },
+    ),
+  ]) {
+    testWidgets('E02-REQ-71.3 iPhone SE at 375 × 667, no home bar, $name: load, reps and the four ± whole, '
+        'above the pager, without scrolling', (tester) async {
+      final phone = await pumpApp(
+        tester,
+        template,
+        size: const Size(375, 667),
+        padding: const FakeViewPadding(top: 60),
+      );
+      await act(phone);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(WorkoutTitle)).height, name.startsWith('longest') ? 96 : 40);
+      final controls = find.byKey(const ValueKey('set-controls'));
+      expect(
+        find.descendant(of: find.byType(Scrollable).first, matching: controls),
+        findsNothing,
+        reason: 'pinned',
+      );
+      expect(tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels, 0);
+      final pagerTop = tester.getRect(find.byKey(const ValueKey('exercise-pager'))).top;
+      for (final finder in [
+        find.byKey(const ValueKey('main-value')),
+        find.byKey(const ValueKey('second-value')),
+        for (final tooltip in thumbButtons) find.byTooltip(tooltip),
+      ]) {
+        expect(finder.hitTestable(), findsOneWidget, reason: '$finder');
+        expect(tester.getRect(finder).bottom, lessThanOrEqualTo(pagerTop), reason: '$finder');
+      }
+      expect(find.byKey(const ValueKey('note-set')).hitTestable(), findsOneWidget);
+    });
+  }
+
+  // Au poids du corps avec un lest qui s'écrit long, puis le texte agrandi juste sous le seuil des colonnes : le bloc
+  // reste fixé, rien ne déborde.
+  for (final (name, nexts, scale) in [('bodyweight with 12.5 kg added', 2, 1.0), ('bench at text × 1.3', 0, 1.3)]) {
+    testWidgets('E02-REQ-71.3 iPhone SE at 375 × 667, no home bar, $name: the block pinned, the four ± to touch', (
+      tester,
+    ) async {
+      final phone = await pumpApp(
+        tester,
+        upperId,
+        size: const Size(375, 667),
+        padding: const FakeViewPadding(top: 20 * 3),
+        textScale: scale,
+      );
+      for (var i = 0; i < nexts; i++) {
+        await phone.next();
+      }
+      if (nexts > 0) {
+        for (var i = 0; i < 5; i++) {
+          await phone.tap(find.byTooltip(En.heavier));
+        }
+        expect(
+          find.descendant(of: find.byKey(const ValueKey('second-value')), matching: find.text('12.5')),
+          findsOneWidget,
+        );
+      }
+      expect(tester.takeException(), isNull);
+      final controls = find.byKey(const ValueKey('set-controls'));
+      expect(controls, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(Scrollable).first, matching: controls),
+        findsNothing,
+        reason: 'pinned',
+      );
+      for (final tooltip in thumbButtons) {
+        expect(find.byTooltip(tooltip).hitTestable(), findsOneWidget, reason: tooltip);
+      }
+    });
   }
 
   // ——— La barre d'action ne bouge plus (E02-REQ-58)

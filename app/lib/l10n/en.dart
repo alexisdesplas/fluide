@@ -559,6 +559,33 @@ abstract final class En {
   static const launchError = 'The workout couldn\'t be started. Nothing was created, try again.';
   static const launchEmptyTemplate = 'This workout template has no exercises.';
 
+  // ——— Séance adaptée à la semaine (E04, story 2)
+  static const suggested = 'Suggested';
+  static const asPlanned = 'As planned';
+  static const planError = 'The workout couldn\'t be adapted. Nothing was created. Try again, or start it as planned.';
+  static const planChanged = 'Your week changed, so did this workout. Nothing was created. Check it, then start.';
+  static String catchUpTitle(String name) => '$name, to catch up';
+  static String lastOfWeekTitle(String name) => '$name, last of the week';
+  static String asPlannedTitle(String name) => '$name, as planned';
+  static const catchUpSection = 'To catch up';
+
+  /// Séries en plus ou en moins : « +2 sets », « −1 set ».
+  static String setsDelta(int n) => '${n < 0 ? '−' : '+'}${_count(n.abs(), 'set', 'sets')}';
+  static const newExercise = 'New';
+  static String setsPlanned(int n) => '${_count(n, 'set', 'sets')} planned';
+  static String setsMissing(Muscle m, int n) => '${muscleName(m)}: ${_count(n, 'set', 'sets')} missing this week.';
+  static String fromTemplate(String template) => 'From your $template workout.';
+
+  /// Pourquoi un exercice perd des séries (maquette 8.4).
+  static String setsRemoved(Muscle m, int n, int minutes) =>
+      'Your week no longer needs ${n == 1 ? 'this' : 'these $n'} ${_muscleOfSets(m)} ${n == 1 ? 'set' : 'sets'}. '
+      'Removed to fit your $minutes min.';
+  static String unchangedExercises(int n) => n == 1 ? '1 exercise doesn\'t change.' : '$n exercises don\'t change.';
+  static String withinTime(int minutes) => 'Within your $minutes min.';
+
+  /// Lu par le lecteur d'écran sur un chiffre qui change : « 19 sets instead of 15 ».
+  static String factChange(int before, int after, String unit) => '$after $unit instead of $before';
+
   // ——— Séance : série à faire
   static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';
   static String exercisesOf(String workout, int first, int last, int total) => first + 1 == last
@@ -613,6 +640,10 @@ abstract final class En {
       ? 'nothing left'
       : '${reps(_rpe(10 - rpe))} left';
   static String rpeChip(int rpe) => 'RPE $rpe';
+
+  /// Le choix rapide des charges proches, au tap sur la charge (E02-REQ-70.1) : « Pick a weight · kg ».
+  static String pickWeight(String unit) => 'Pick a weight · $unit';
+  static const nearbyWeightsHint = 'Tap for nearby weights';
   static const lighter = 'Lighter';
   static const heavier = 'Heavier';
   static const fewerReps = 'One rep fewer';
@@ -736,6 +767,18 @@ abstract final class En {
     Muscle.forearms => 'Forearms',
     Muscle.warmup => 'Warm-up',
     Muscle.mobility => 'Mobility',
+  };
+
+  /// Le muscle devant « sets » : « 2 shoulder sets ».
+  static String _muscleOfSets(Muscle m) => switch (m) {
+    Muscle.shoulders => 'shoulder',
+    Muscle.quads => 'quad',
+    Muscle.hamstrings => 'hamstring',
+    Muscle.glutes => 'glute',
+    Muscle.calves => 'calf',
+    Muscle.abs => 'ab',
+    Muscle.forearms => 'forearm',
+    _ => musclePhrase(m),
   };
 
   /// Le muscle dans une phrase : « chest », « back », « warm-up ».
