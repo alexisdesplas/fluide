@@ -1,0 +1,333 @@
+// Rapports du physique visé : cibles de l'epic, mouvements de référence (port de `PATTERNS`, js/athletic.js), charge
+// d'un groupe sur 8 semaines, puis la matrice de la story E03 3.2 (montée refusée, bord, pecs qui distancent,
+// rattrapage, groupe sans référence, sans physique).
+
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:test/test.dart';
+
+import 'support/catalogue.dart';
+
+const _bench = 'developpe-couche-avec-barre';
+const _squat = 'squat-avec-barre';
+const _row = 'rowing-barre-buste-penche';
+
+/// Une montée (pas de matériel par défaut) partie de [from] kg × [fromReps].
+NextLoad _up(double weightKg, {double from = 60, int fromReps = 12, ProgressionHint hint = ProgressionHint.step}) =>
+    NextLoad(weightKg: weightKg, reps: 8, hint: hint, fromWeightKg: from, fromReps: fromReps, fromSets: 3);
+
+/// [next] jugée pour un exercice de [group] à la barre, fourchette 8-12 : le 1RM demandé vaut charge × 4/3.
+NextLoad _balanced(
+  NextLoad next,
+  MuscleGroup group,
+  Map<MuscleGroup, double> loads, {
+  PhysiqueTarget? physique = PhysiqueTarget.gymnast,
+  double factor = 1,
+  Equipment equipment = Equipment.barbell,
+  StackSetting? stack,
+  double pulleyRatio = 1,
+}) => balancedNextLoad(
+  next,
+  physique: physique,
+  groupLoads: loads,
+  reference: ReferenceMovement(group, factor),
+  repsMin: 8,
+  repsMax: 12,
+  equipment: equipment,
+  stack: stack,
+  pulleyRatio: pulleyRatio,
+);
+
+(double, int, ProgressionHint, MuscleGroup?) _summary(NextLoad n) => (n.weightKg, n.reps, n.hint, n.ratioGroup);
+
+void main() {
+  test('target ratios of every physique, chest = 1 (decision of 2026-12-21)', () {
+    (double, double, double) targets(PhysiqueTarget p) =>
+        (targetRatio(p, MuscleGroup.back), targetRatio(p, MuscleGroup.arms), targetRatio(p, MuscleGroup.legs));
+    expect(
+      {for (final p in PhysiqueTarget.values) p: targets(p)},
+      {
+        PhysiqueTarget.sprinter: (0.85, 0.45, 1.4),
+        PhysiqueTarget.gymnast: (1.0, 0.55, 0.9),
+        PhysiqueTarget.swimmer: (1.0, 0.45, 1.0),
+        PhysiqueTarget.climber: (1.1, 0.55, 0.8),
+        PhysiqueTarget.boxer: (0.85, 0.45, 1.1),
+        PhysiqueTarget.classicBodybuilder: (0.85, 0.5, 1.3),
+        PhysiqueTarget.rugbyPlayer: (0.85, 0.5, 1.5),
+        PhysiqueTarget.weightlifter: (0.9, 0.4, 1.6),
+      },
+    );
+    for (final p in PhysiqueTarget.values) {
+      expect(targetRatio(p, MuscleGroup.chest), 1);
+    }
+    expect(ratioTolerance, 0.10);
+  });
+
+  group('reference movements (PATTERNS of the PWA, by catalogue id)', () {
+    test('chest: bench press; barbell, smith, machine 1; dumbbells 1.25 / 0.42; incline ÷ 0.85', () {
+      expect(referenceMovement(_bench, Muscle.chest, Equipment.barbell), const ReferenceMovement(MuscleGroup.chest, 1));
+      expect(referenceMovement('developpe-couche-a-la-smith-machine', Muscle.chest, Equipment.smith)!.factor, 1);
+      expect(referenceMovement('developpe-couche-a-la-machine', Muscle.chest, Equipment.machine)!.factor, 1);
+      expect(
+        referenceMovement('developpe-couche-avec-halteres', Muscle.chest, Equipment.dumbbell)!.factor,
+        1.25 / 0.42,
+      );
+      expect(referenceMovement('developpe-couche-incline', Muscle.chest, Equipment.barbell)!.factor, 1 / 0.85);
+      expect(referenceMovement('developpe-couche-au-cable', Muscle.chest, Equipment.cable), isNull);
+      expect(referenceMovement('developpe-incline-avec-halteres', Muscle.chest, Equipment.dumbbell), isNull);
+      expect(
+        referenceMovement('developpe-couche-prise-serree', Muscle.triceps, Equipment.barbell),
+        isNull,
+        reason: 'close-grip bench works the triceps',
+      );
+    });
+
+    test('back: rows, not inverted, suspended or renegade; machine 1 / 1.1, dumbbells 2', () {
+      expect(referenceMovement(_row, Muscle.back, Equipment.barbell), const ReferenceMovement(MuscleGroup.back, 1));
+      expect(referenceMovement('rowing-assis-a-la-poulie', Muscle.back, Equipment.cable)!.factor, 1);
+      expect(
+        referenceMovement('rowing-poitrine-appuyee-a-la-machine', Muscle.back, Equipment.machine)!.factor,
+        1 / 1.1,
+      );
+      expect(referenceMovement('rowing-unilateral-avec-haltere', Muscle.back, Equipment.dumbbell)!.factor, 2);
+      expect(referenceMovement('rowing-inverse', Muscle.back, Equipment.bodyweight), isNull);
+      expect(referenceMovement('rowing-en-suspension', Muscle.back, Equipment.bodyweight), isNull);
+      expect(referenceMovement('rowing-renegat-alterne', Muscle.back, Equipment.dumbbell), isNull);
+      expect(referenceMovement('rowing-penche-avec-kettlebell', Muscle.back, Equipment.kettlebell), isNull);
+      expect(referenceMovement('rowing-menton-a-la-barre-prise-large', Muscle.shoulders, Equipment.barbell), isNull);
+    });
+
+    test('arms: biceps curls; barbell, cable, machine 1; dumbbells 0.6 / 0.26', () {
+      expect(
+        referenceMovement('curl-a-la-barre', Muscle.biceps, Equipment.barbell),
+        const ReferenceMovement(MuscleGroup.arms, 1),
+      );
+      expect(referenceMovement('curl-biceps-a-la-machine', Muscle.biceps, Equipment.machine)!.factor, 1);
+      expect(referenceMovement('curl-biceps-avec-halteres', Muscle.biceps, Equipment.dumbbell)!.factor, 0.6 / 0.26);
+      expect(referenceMovement('curl-des-ischio-jambiers-assis', Muscle.hamstrings, Equipment.machine), isNull);
+      expect(referenceMovement('curl-inverse-a-la-poulie', Muscle.forearms, Equipment.cable), isNull);
+      expect(referenceMovement('curl-biceps-avec-elastique', Muscle.biceps, Equipment.band), isNull);
+    });
+
+    test('legs: squat with a bar, smith, front, hack, leg press (two legs); machine 1.5 / 2.5', () {
+      expect(referenceMovement(_squat, Muscle.quads, Equipment.barbell), const ReferenceMovement(MuscleGroup.legs, 1));
+      expect(referenceMovement('squat-a-la-smith-machine', Muscle.quads, Equipment.smith)!.factor, 1);
+      expect(referenceMovement('squat-avant', Muscle.quads, Equipment.barbell)!.factor, 1);
+      expect(referenceMovement('squat-hack-a-la-machine', Muscle.quads, Equipment.machine)!.factor, 1.5 / 2.5);
+      expect(referenceMovement('presse-a-cuisses', Muscle.quads, Equipment.machine)!.factor, 1.5 / 2.5);
+      expect(referenceMovement('presse-a-cuisses-a-une-jambe', Muscle.quads, Equipment.machine), isNull);
+      expect(referenceMovement('squat-bulgare-avec-halteres', Muscle.quads, Equipment.dumbbell), isNull);
+      expect(referenceMovement('squat-avant-avec-halteres', Muscle.quads, Equipment.dumbbell), isNull);
+      expect(referenceMovement('squat-gobelet-avec-kettlebell', Muscle.glutes, Equipment.kettlebell), isNull);
+    });
+
+    test('the equipment set by the user wins: a bench press on dumbbells takes the dumbbell factor', () {
+      expect(referenceMovement(_bench, Muscle.chest, Equipment.dumbbell)!.factor, 1.25 / 0.42);
+    });
+
+    test('every id named here is in the shipped catalogue, with that muscle', () {
+      final muscles = {for (final e in loadCatalogueOptions()) e.id: e.muscle};
+      expect(muscles[_bench], Muscle.chest);
+      expect(muscles[_row], Muscle.back);
+      expect(muscles[_squat], Muscle.quads);
+      expect(muscles['curl-a-la-barre'], Muscle.biceps);
+      expect(muscles['developpe-couche-incline'], Muscle.chest);
+      expect(muscles['developpe-couche-prise-serree'], Muscle.triceps);
+      expect(muscles['presse-a-cuisses'], Muscle.quads);
+      expect(muscles['squat-hack-a-la-machine'], Muscle.quads);
+      expect(muscles['rowing-renegat-alterne'], Muscle.back);
+    });
+  });
+
+  group('load of a group: best estimated 1RM × factor over 8 weeks', () {
+    final at = DateTime(2026, 12, 21, 19);
+    ReferenceSet set(MuscleGroup g, double kg, int reps, DateTime doneAt, {double factor = 1, double? pulley}) =>
+        ReferenceSet(
+          movement: ReferenceMovement(g, factor),
+          set: DoneSet(weightKg: kg, reps: reps, pulleyRatio: pulley),
+          doneAt: doneAt,
+        );
+
+    test('the best set of each group, with its factor and its real load (pulley)', () {
+      final loads = groupLoads([
+        set(MuscleGroup.chest, 60, 10, at), // 80
+        set(MuscleGroup.chest, 70, 1, at), // 70
+        set(MuscleGroup.back, 30, 1, at, factor: 2), // 60 (dumbbell row)
+        set(MuscleGroup.arms, 100, 1, at, pulley: 0.5), // 50 (cable ½)
+      ], at: at);
+      expect(loads, {MuscleGroup.chest: 80, MuscleGroup.back: 60, MuscleGroup.arms: 50});
+    });
+
+    test('56 days before the end, the end included; older or later sets do not count', () {
+      final loads = groupLoads([
+        set(MuscleGroup.chest, 80, 1, at.subtract(const Duration(days: 56))),
+        set(MuscleGroup.chest, 120, 1, at.subtract(const Duration(days: 56, minutes: 1))),
+        set(MuscleGroup.chest, 130, 1, at.add(const Duration(minutes: 1))),
+        set(MuscleGroup.legs, 100, 1, at.subtract(const Duration(days: 57))),
+      ], at: at);
+      expect(loads, {MuscleGroup.chest: 80});
+    });
+
+    test('a group without a loaded set has no load', () {
+      expect(groupLoads([set(MuscleGroup.chest, 0, 10, at)], at: at), isEmpty);
+    });
+  });
+
+  group('story E03 3.2 matrix (Gymnaste unless stated)', () {
+    test('E03-REQ-10.1, 10.2 bench 80, squat 70 in estimated 1RM: legs / chest 0.875 against 0.9, within', () {
+      final at = DateTime(2026, 12, 21);
+      final loads = groupLoads([
+        ReferenceSet(
+          movement: referenceMovement(_bench, Muscle.chest, Equipment.barbell)!,
+          set: const DoneSet(weightKg: 60, reps: 10),
+          doneAt: at,
+        ),
+        ReferenceSet(
+          movement: referenceMovement(_squat, Muscle.quads, Equipment.barbell)!,
+          set: const DoneSet(weightKg: 52.5, reps: 10),
+          doneAt: at,
+        ),
+      ], at: at);
+      expect(loads, {MuscleGroup.chest: 80, MuscleGroup.legs: 70});
+      expect(groupRatios(loads), {MuscleGroup.legs: 0.875});
+      expect(isWithinTolerance(0.875, targetRatio(PhysiqueTarget.gymnast, MuscleGroup.legs)), isTrue);
+      expect(brokenRatio(PhysiqueTarget.gymnast, loads, loads), isNull);
+    });
+
+    test('E03-REQ-10.3, 11.1 a squat increase that makes legs 1.1: the done load is kept, legs named', () {
+      // 66 × 4/3 = 88, soit 1,1 × 80. Gardé : la charge faite (60) et le haut de la fourchette, comme le RPE 10.
+      final next = _balanced(_up(66), MuscleGroup.legs, {MuscleGroup.chest: 80, MuscleGroup.legs: 72});
+      expect(_summary(next), (60, 12, ProgressionHint.ratio, MuscleGroup.legs));
+      expect((next.fromWeightKg, next.fromReps, next.fromSets), (60, 12, 3));
+    });
+
+    test('E03-REQ-10.3 edge of the tolerance: legs 0.99 for a target of 0.9 is accepted; 1.0 is not', () {
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.legs: 72.0};
+      final edge = _up(59.4); // 59,4 × 4/3 = 79,2 = 0,99 × 80
+      expect(_balanced(edge, MuscleGroup.legs, loads), same(edge));
+      expect(_balanced(_up(60), MuscleGroup.legs, loads).hint, ProgressionHint.ratio);
+    });
+
+    test('E03-REQ-11.1 chest pulling ahead: back 0.92, a bench increase that makes it ≈ 0.85: bench kept', () {
+      // 65 × 4/3 = 86,7 kg aux pecs : dos 73,6 / 86,7 = 0,85.
+      final next = _balanced(_up(65), MuscleGroup.chest, {MuscleGroup.chest: 80, MuscleGroup.back: 73.6});
+      expect(_summary(next), (60, 12, ProgressionHint.ratio, MuscleGroup.back));
+    });
+
+    test('E03-REQ-11.2 catching up: back 0.7 for 1.0, a row increase is accepted, even past the target', () {
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.back: 56.0};
+      final closer = _up(45); // 60 : 0,75
+      expect(_balanced(closer, MuscleGroup.back, loads), same(closer));
+      final past = _up(75); // 100 : 1,25, plus près de 1,0 que 0,7
+      expect(_balanced(past, MuscleGroup.back, loads), same(past));
+      final tooFar = _up(81); // 108 : 1,35, plus loin que 0,7
+      expect(_balanced(tooFar, MuscleGroup.back, loads).ratioGroup, MuscleGroup.back);
+    });
+
+    test('E03-REQ-11.3 no squat in 8 weeks: legs ignored, bench, row and curl increases accepted', () {
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.back: 80.0, MuscleGroup.arms: 44.0};
+      for (final (group, next) in [
+        (MuscleGroup.chest, _up(61.5)), // pecs 82 : dos 0,98, bras 0,54
+        (MuscleGroup.back, _up(63)), // dos 84 : 1,05
+        (MuscleGroup.arms, _up(34.5)), // bras 46 : 0,575
+      ]) {
+        expect(_balanced(next, group, loads), same(next), reason: group.name);
+      }
+    });
+
+    test('E03-REQ-11.3 no bench in 8 weeks: no ratio, double progression alone', () {
+      final next = _up(150);
+      expect(_balanced(next, MuscleGroup.back, {MuscleGroup.back: 80, MuscleGroup.legs: 300}), same(next));
+      expect(groupRatios({MuscleGroup.back: 80}), isEmpty);
+    });
+
+    test('E03-REQ-11.1 no physique (no profile): double progression alone', () {
+      final next = _up(66);
+      expect(
+        _balanced(next, MuscleGroup.legs, {MuscleGroup.chest: 80, MuscleGroup.legs: 72}, physique: null),
+        same(next),
+      );
+    });
+
+    test('not a reference movement: double progression alone', () {
+      final next = _up(66);
+      expect(
+        balancedNextLoad(
+          next,
+          physique: PhysiqueTarget.gymnast,
+          groupLoads: const {MuscleGroup.chest: 80, MuscleGroup.legs: 72},
+          reference: null,
+          repsMin: 8,
+          repsMax: 12,
+          equipment: Equipment.barbell,
+        ),
+        same(next),
+      );
+    });
+
+    test('only increases are checked: reps, held and down stay as they are', () {
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.legs: 72.0};
+      for (final hint in [ProgressionHint.reps, ProgressionHint.held, ProgressionHint.down]) {
+        final next = _up(100, hint: hint);
+        expect(_balanced(next, MuscleGroup.legs, loads), same(next), reason: hint.name);
+      }
+      expect(_balanced(_up(100, hint: ProgressionHint.jump), MuscleGroup.legs, loads).hint, ProgressionHint.ratio);
+    });
+
+    test('an increase below the current load of its group changes no ratio, even one already out', () {
+      // Jambes déjà à 1,25 : une montée qui demande 90 kg (< 100) ne bouge pas la charge du groupe.
+      final next = _up(67.5);
+      expect(_balanced(next, MuscleGroup.legs, {MuscleGroup.chest: 80, MuscleGroup.legs: 100}), same(next));
+    });
+
+    test('several ratios broken: the first is named, in the order arms, back, legs', () {
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.arms: 44.0, MuscleGroup.back: 80.0, MuscleGroup.legs: 72.0};
+      // Pecs à 100 : bras 0,44, dos 0,8, jambes 0,72, tous hors de leur cible et plus loin.
+      expect(_balanced(_up(75), MuscleGroup.chest, loads).ratioGroup, MuscleGroup.arms);
+    });
+
+    test('the requested 1RM counts the pulley and the factor; the kept load is the stack value', () {
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.arms: 44.0};
+      // Curl poulie ½, 60 kg affichés : 60 × 0,5 × 4/3 (fourchette 8-12) = 40 < 44 : la charge du groupe ne bouge pas.
+      final light = _up(60, from: 20);
+      expect(_balanced(light, MuscleGroup.arms, loads, equipment: Equipment.cable, pulleyRatio: 0.5), same(light));
+      // 90 kg affichés : 60 kg demandés, bras 0,75. Gardé à la pile de la charge faite : 20 kg réels → 40 kg affichés.
+      final heavy = _balanced(_up(90, from: 20), MuscleGroup.arms, loads, equipment: Equipment.cable, pulleyRatio: 0.5);
+      expect(heavy.ratioGroup, MuscleGroup.arms);
+      expect(heavy.weightKg, nearestWeight(Equipment.cable, 40));
+      // Rowing aux haltères (facteur 2) : 30 kg × 2 × 4/3 = 80, dos 1,0 ; 36 kg : 96, dos 1,2.
+      final row = {MuscleGroup.chest: 80.0, MuscleGroup.back: 80.0};
+      final ok = _up(30, from: 28);
+      expect(_balanced(ok, MuscleGroup.back, row, factor: 2, equipment: Equipment.dumbbell), same(ok));
+      final kept = _balanced(_up(36, from: 28), MuscleGroup.back, row, factor: 2, equipment: Equipment.dumbbell);
+      expect(_summary(kept), (28, 12, ProgressionHint.ratio, MuscleGroup.back));
+    });
+
+    test('with the double progression: 3 × 8 squat at 70 kg in 6-8 with bench 80 for a sprinter', () {
+      // Squat 70 × 8 : 1RM 88,7 (jambes 1,11 pour 1,4 : rattrapage). Montée 72,5 : 1RM demandé 91,8, plus près.
+      final done = [for (var i = 0; i < 3; i++) const DoneSet(weightKg: 70, reps: 8)];
+      final next = nextLoad(done, plannedSets: 3, repsMin: 6, repsMax: 8, equipment: Equipment.barbell);
+      final at = DateTime(2026, 12, 21);
+      final loads = groupLoads([
+        ReferenceSet(
+          movement: const ReferenceMovement(MuscleGroup.chest, 1),
+          set: const DoneSet(weightKg: 80, reps: 1),
+          doneAt: at,
+        ),
+        for (final s in done) ReferenceSet(movement: const ReferenceMovement(MuscleGroup.legs, 1), set: s, doneAt: at),
+      ], at: at);
+      NextLoad judge(PhysiqueTarget p) => balancedNextLoad(
+        next,
+        physique: p,
+        groupLoads: loads,
+        reference: const ReferenceMovement(MuscleGroup.legs, 1),
+        repsMin: 6,
+        repsMax: 8,
+        equipment: Equipment.barbell,
+      );
+      expect((next.weightKg, next.hint), (72.5, ProgressionHint.step));
+      expect(judge(PhysiqueTarget.sprinter), same(next));
+      // Grimpeur (jambes 0,8) : 1,11 déjà hors cible, 1,15 plus loin → gardé à 70 × 8.
+      expect(_summary(judge(PhysiqueTarget.climber)), (70, 8, ProgressionHint.ratio, MuscleGroup.legs));
+    });
+  });
+}

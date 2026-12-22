@@ -4,6 +4,7 @@ library;
 export 'src/enums.dart';
 export 'src/load_measures.dart';
 export 'src/loads.dart';
+export 'src/physique.dart';
 export 'src/profile.dart';
 export 'src/program_generator.dart';
 export 'src/progression.dart';
