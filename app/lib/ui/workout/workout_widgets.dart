@@ -174,26 +174,42 @@ class ExercisePager extends StatelessWidget {
   }
 }
 
-/// Le Haut : où on en est, « Finish », et un segment par exercice (E02-REQ-39, 46).
+/// Le Haut : où on en est, « Finish », et un segment par exercice (E02-REQ-39, 46). Sur la série à faire, [below] porte
+/// le rang et le nom de l'exercice sous les segments, fixes eux aussi (E02-REQ-65) : la ligne du haut ne dit plus que
+/// le nom de la séance, à côté de « Finish » et du [menu] « ⋯ » (E02-REQ-45.2).
 class WorkoutHeader extends StatelessWidget {
-  const WorkoutHeader({super.key, required this.vm, required this.onFinish, this.restedRound});
+  const WorkoutHeader({
+    super.key,
+    required this.vm,
+    required this.onFinish,
+    this.restedRound,
+    this.menu,
+    this.below = const [],
+  });
   final WorkoutViewModel vm;
   final VoidCallback onFinish;
 
   /// Le tour de superset qui vient de finir, pendant son repos.
   final int? restedRound;
 
+  /// Après « Finish » : le menu « ⋯ » des actions rares.
+  final Widget? menu;
+
+  /// Sous les segments : le rang et le nom de l'exercice à l'écran.
+  final List<Widget> below;
+
   @override
   Widget build(BuildContext context) {
     final isAllDone = vm.mode == WorkoutMode.allDone;
     final progress = WorkoutProgress.of(vm.workout!, isAllDone ? null : vm.entry, restedRound: restedRound);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(
               child: Text(
-                progress.label,
+                below.isEmpty ? progress.label : vm.workout!.name,
                 key: const ValueKey('workout-progress'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -210,13 +226,105 @@ class WorkoutHeader extends StatelessWidget {
                 onPressed: vm.finish.running || vm.abandon.running ? null : onFinish,
               ),
             ),
+            if (menu case final menu?) ...[const SizedBox(width: 4), menu],
           ],
         ),
         const SizedBox(height: 12),
         ProgressSegments(stages: progress.stages, semanticsLabel: En.progress(progress.done, progress.stages.length)),
+        ...below,
       ],
     );
   }
+}
+
+/// La ligne du rang au-dessus du nom : « EXERCISE 2 / 5 · SET 1 / 3 · 6–10 REPS », précédée de « Your turn » en vert
+/// quand le repos vient de finir (E02-REQ-43.2, 65.1).
+class RankLine extends StatelessWidget {
+  const RankLine(this.text, {super.key, this.ready = false});
+  final String text;
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w600);
+    if (!ready) return Text(text.toUpperCase(), key: const ValueKey('set-label'), semanticsLabel: text, style: style);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: En.restOver.toUpperCase(),
+            style: TextStyle(color: FluideAccents.of(context).done),
+          ),
+          TextSpan(text: ' · ${text.toUpperCase()}'),
+        ],
+      ),
+      key: const ValueKey('rest-over'),
+      semanticsLabel: En.rankLine([En.restOver, text]),
+      style: style,
+    );
+  }
+}
+
+enum _MenuAction { favorite, replace }
+
+/// « ⋯ » en haut de la série : le favori et « Replace », aux mêmes effets qu'à côté du nom (E02-REQ-13 à 20, 45.2). Un
+/// menu, pas un écran. null quand il n'y a rien à y mettre (circuit).
+Widget? workoutMenu(BuildContext context, WorkoutViewModel vm, {required VoidCallback onReplace}) {
+  final entry = vm.entry;
+  final canFavorite = entry?.exerciseId != null, canReplace = vm.canReplace;
+  if (!canFavorite && !canReplace) return null;
+  final scheme = Theme.of(context).colorScheme;
+  Widget item(FluideIcons icon, String label, {bool filled = false, Color? color}) => Row(
+    children: [
+      FluideIcon(icon, size: 20, filled: filled, color: color ?? scheme.onSurface),
+      const SizedBox(width: 12),
+      Flexible(child: Text(label)),
+    ],
+  );
+  return PopupMenuButton<_MenuAction>(
+    key: const ValueKey('workout-menu'),
+    tooltip: En.moreActions,
+    padding: EdgeInsets.zero,
+    position: PopupMenuPosition.under,
+    color: scheme.surfaceContainerHighest,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    style: IconButton.styleFrom(
+      fixedSize: const Size.square(44),
+      minimumSize: const Size.square(44),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+    ),
+    icon: FluideIcon(FluideIcons.more, color: scheme.onSurface),
+    onSelected: (action) => switch (action) {
+      _MenuAction.favorite => toggleFavorite(context, vm),
+      _MenuAction.replace => onReplace(),
+    },
+    itemBuilder: (context) {
+      final isFavorite = vm.entry?.isFavorite ?? false;
+      return [
+        if (canFavorite)
+          PopupMenuItem(
+            key: const ValueKey('favorite'),
+            value: _MenuAction.favorite,
+            enabled: !vm.toggleFavorite.running,
+            child: item(
+              FluideIcons.star,
+              isFavorite ? En.removeFavorite : En.addFavorite,
+              filled: isFavorite,
+              color: isFavorite ? scheme.primary : null,
+            ),
+          ),
+        if (canReplace)
+          PopupMenuItem(
+            key: const ValueKey('replace'),
+            value: _MenuAction.replace,
+            enabled: !vm.loadReplacements.running && !vm.replace.running,
+            child: item(FluideIcons.swap, En.replaceExercise),
+          ),
+      ];
+    },
+  );
 }
 
 /// Nom de l'exercice en 40, ou en 32 quand il dépasse deux lignes ([compact] : une ligne), avec une action à droite.
@@ -336,15 +444,16 @@ class FavoriteButton extends StatelessWidget {
         color: isFavorite ? scheme.primary : scheme.onSurfaceVariant,
         filled: isFavorite,
       ),
-      onPressed: vm.toggleFavorite.running
-          ? null
-          : () async {
-              final messenger = ScaffoldMessenger.of(context);
-              await vm.toggleFavorite.execute();
-              showConfirmation(messenger, vm);
-            },
+      onPressed: vm.toggleFavorite.running ? null : () => toggleFavorite(context, vm),
     );
   }
+}
+
+/// Met l'exercice en favori, ou l'en retire, puis dit ce que ça change.
+Future<void> toggleFavorite(BuildContext context, WorkoutViewModel vm) async {
+  final messenger = ScaffoldMessenger.of(context);
+  await vm.toggleFavorite.execute();
+  showConfirmation(messenger, vm);
 }
 
 /// Dit une fois ce qu'un remplacement ou un favori vient de faire.
@@ -438,6 +547,89 @@ class _MovementPhoto extends StatelessWidget {
   );
 }
 
+/// Le mouvement de la série à faire (E02-REQ-66) : replié, une tuile avec la vignette de la première photo, qui ouvre la
+/// feuille du mouvement ; ouvert (première série d'un exercice jamais fait), les photos côte à côte, qu'un tap replie.
+/// Toujours plus basses que la charge (E02-REQ-64.2). L'appelant ne la montre que si `hasMovement(entry)` (E02-REQ-28).
+class MovementTile extends StatefulWidget {
+  const MovementTile({super.key, required this.entry, this.isOpen = false, this.photoHeight = 88});
+  final WorkoutEntry entry;
+
+  /// Ouvert à l'arrivée ; seulement avec des photos.
+  final bool isOpen;
+  final double photoHeight;
+
+  @override
+  State<MovementTile> createState() => _MovementTileState();
+}
+
+class _MovementTileState extends State<MovementTile> {
+  late bool _isOpen = widget.isOpen && widget.entry.photoAssets.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry, scheme = Theme.of(context).colorScheme;
+    if (_isOpen) {
+      return Semantics(
+        button: true,
+        label: En.hideTheMove,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _isOpen = false),
+          child: Row(
+            children: [
+              for (final (i, path) in entry.photoAssets.take(2).indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    height: widget.photoHeight,
+                    width: widget.photoHeight * 3 / 2,
+                    child: _photo(path, key: ValueKey('inline-photo:$path')),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+    final first = entry.photoAssets.firstOrNull;
+    return FluideTile(
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+      onTap: () => showMovementSheet(context, entry),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: 64,
+              height: 40,
+              color: scheme.surfaceContainerHighest,
+              alignment: Alignment.center,
+              child: first == null
+                  ? FluideIcon(FluideIcons.play, color: scheme.primary)
+                  : _photo(first, key: ValueKey('move-thumb:$first')),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              En.showTheMove,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.primary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FluideIcon(FluideIcons.caretRight, color: scheme.primary),
+        ],
+      ),
+    );
+  }
+
+  /// Lue dans les assets de l'app, rien ne passe par le réseau (INV-5) ; entière, sans recadrage.
+  Widget _photo(String path, {required Key key}) =>
+      Image(key: key, image: ExactAssetImage(path), fit: BoxFit.contain, excludeFromSemantics: true);
+}
+
 // ——— La valeur en très grand (E02-REQ-36)
 
 /// Étiquette centrée au-dessus d'une valeur ou d'un chrono ; [ready] la fait précéder de « Your turn » en vert quand le
@@ -476,7 +668,7 @@ class MainValue extends StatelessWidget {
     required this.vm,
     required this.entry,
     required this.draft,
-    required this.label,
+    this.label,
     this.pulleyRatio,
     this.size = 136,
   });
@@ -484,7 +676,9 @@ class MainValue extends StatelessWidget {
   final WorkoutViewModel vm;
   final WorkoutEntry entry;
   final SetDraft draft;
-  final Widget label;
+
+  /// Au-dessus de la valeur ; la série à faire le porte dans son en-tête.
+  final Widget? label;
   final double? pulleyRatio;
   final double size;
 
@@ -495,7 +689,7 @@ class MainValue extends StatelessWidget {
     final unit = isReps ? En.repsUnit(draft.reps) : formatLoadUnit(entry.equipment, pulleyRatio);
     return Column(
       children: [
-        label,
+        ?label,
         Row(
           children: [
             RoundButton(
@@ -619,48 +813,68 @@ class SecondValueTile extends StatelessWidget {
         );
 }
 
-/// Effort facultatif, de 7 à 10 (E02-REQ-42) : un tap choisit, un second tap sur la même puce retire.
+/// Effort facultatif, de 7 à 10 (E02-REQ-42), en contrôle segmenté sur une ligne (E02-REQ-67.1) : un tap choisit, un
+/// second tap sur le même segment retire. À gauche, deux lignes fixes : « Effort », puis une indication courte ; la
+/// tuile garde sa hauteur quand on choisit ou retire un effort. Texte agrandi ou tuile étroite (moins de 320, un écran
+/// de moins de 360 de large) : le libellé passe au-dessus des segments.
 class EffortTile extends StatelessWidget {
   const EffortTile({super.key, required this.selected, required this.onToggle});
   final double? selected;
   final ValueChanged<int> onToggle;
 
+  static const _narrow = 320.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return FluideTile(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Aligné sur « Reps », à 16 du bord ; les puces restent à 12.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: '${En.rpeLabel}  '),
-                  TextSpan(
-                    text: selected == null ? En.optional : En.effortLeft(selected!),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-              key: const ValueKey('effort-hint'),
-              style: theme.textTheme.titleMedium,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final (i, rpe) in rpeChoices.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: _chip(context, rpe)),
-              ],
+    final label = Column(
+      key: const ValueKey('effort-hint'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(En.rpeLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+        Text(
+          En.effortHint(selected),
+          semanticsLabel: selected == null ? En.optional : En.effortLeft(selected!),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isStacked = usesLargeText(context) || constraints.maxWidth < _narrow;
+        final segments = Row(
+          mainAxisSize: isStacked ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            for (final (i, rpe) in rpeChoices.indexed) ...[
+              if (i > 0) const SizedBox(width: 4),
+              if (isStacked) Expanded(child: _chip(context, rpe)) else SizedBox(width: 48, child: _chip(context, rpe)),
             ],
-          ),
-        ],
-      ),
+          ],
+        );
+        return FluideTile(
+          // Le libellé aligné sur « Reps », à 16 du bord ; les segments à 4.
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+          child: isStacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(padding: const EdgeInsets.only(top: 8, right: 12), child: label),
+                    const SizedBox(height: 8),
+                    segments,
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: label),
+                    const SizedBox(width: 8),
+                    segments,
+                  ],
+                ),
+        );
+      },
     );
   }
 

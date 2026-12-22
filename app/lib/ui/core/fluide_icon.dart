@@ -26,6 +26,8 @@ enum FluideIcons {
   ),
   play(box: 20, offset: Offset(6.875, 4.375), path: 'M 0 0 L 8.75 5.625 L 0 11.25 Z'),
   skip(box: 20, offset: Offset(5.625, 3.75), path: 'M 10 0 L 10 12.5 M 0 0 L 7.5 6.25 L 0 12.5 Z'),
+  // Trois points ronds : des traits presque nuls, aux bouts ronds.
+  more(box: 20, offset: Offset(4, 10), stroke: 3, path: 'M 0 0 L 0.01 0 M 6 0 L 6.01 0 M 12 0 L 12.01 0'),
   minus(box: 20, offset: Offset(3.125, 10), path: 'M 0 0 L 13.75 0'),
   plus(box: 20, offset: Offset(3.125, 3.125), path: 'M 0 6.875 L 13.75 6.875 M 6.875 0 L 6.875 13.75'),
   trend(

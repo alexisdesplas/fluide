@@ -511,6 +511,18 @@ abstract final class En {
   /// Lu par le lecteur d'écran à la place des segments d'avancement.
   static String progress(int done, int total) => '$done of ${_count(total, 'exercise', 'exercises')} done';
   static String setOf(int n, int total) => 'Set $n / $total';
+
+  /// Le rang de l'exercice dans l'en-tête de la série : « Exercise 2 / 5 », « Exercises 1–2 / 5 » pour un superset.
+  static String exerciseRank(int n, int total) => 'Exercise $n / $total';
+  static String exercisesRank(int first, int last, int total) => 'Exercises $first–$last / $total';
+
+  /// « Exercise 2 / 5 · Set 1 / 3 · 6–10 reps ».
+  static String rankLine(List<String> parts) => parts.join(' · ');
+
+  /// Le bouton « ⋯ » de la série : favori et Remplacer (E02-REQ-45.2).
+  static const moreActions = 'More actions';
+  static const showTheMove = 'Show the move';
+  static const hideTheMove = 'Hide the move';
   static String restAfterSet(String clock) => 'rest $clock';
   static String restAfterRound(String clock) => 'rest $clock after the round';
   static const movement = 'Movement';
@@ -533,6 +545,13 @@ abstract final class En {
   /// « 8: 2 reps left in the tank ».
   static String effortLeft(double rpe) =>
       '${_rpe(rpe)}: ${rpe >= 10 ? 'nothing left' : reps(_rpe(10 - rpe))}${rpe >= 10 ? '' : ' left in the tank'}';
+
+  /// L'indication courte sous « Effort », sur une ligne : « optional », « 2 reps left », « nothing left ».
+  static String effortHint(double? rpe) => rpe == null
+      ? optional
+      : rpe >= 10
+      ? 'nothing left'
+      : '${reps(_rpe(10 - rpe))} left';
   static String rpeChip(int rpe) => 'RPE $rpe';
   static const lighter = 'Lighter';
   static const heavier = 'Heavier';

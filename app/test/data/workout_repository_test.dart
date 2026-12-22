@@ -243,6 +243,27 @@ void main() {
     });
   });
 
+  group('E02-REQ-66.2 an exercise never done', () {
+    test('never done on a first workout, done before once a set is noted in another one', () async {
+      okValue(await repository.launch(upperId));
+      final first = await active(repository);
+      expect(first.entries.map((e) => e.wasDoneBefore), [false, false, false]);
+      // Une série dans la séance en cours ne compte pas.
+      okValue(await repository.noteSet(entryId: first.entries.first.id, weightKg: 60, reps: 10));
+      expect((await active(repository)).entries.first.wasDoneBefore, isFalse);
+      okValue(await repository.finish());
+
+      okValue(await repository.launch(upperId));
+      final second = await active(repository);
+      expect(second.entries.map((e) => e.wasDoneBefore), [true, false, false], reason: 'only the bench had a set');
+      // Le même exercice dans une autre séance type compte aussi.
+      okValue(await repository.abandon());
+      okValue(await repository.launch(fullBodyId));
+      final other = (await active(repository)).entries.where((e) => e.exerciseId == bench);
+      expect(other.map((e) => e.wasDoneBefore), [true]);
+    });
+  });
+
   group('E02-REQ-21, 22, 26 finish (AD-8)', () {
     test('dated, no longer running; next load, reps and last RPE of each exercise in every template', () async {
       okValue(await repository.launch(upperId));
