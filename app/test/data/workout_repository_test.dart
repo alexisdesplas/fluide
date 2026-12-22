@@ -11,6 +11,7 @@ import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
@@ -135,6 +136,197 @@ void main() {
         (null, null, null, null, null),
         (8, 60, 20, 10, 240),
       ]);
+    });
+  });
+
+  group('E04-REQ-15.1 launch an adapted workout (AD-7, INV-2)', () {
+    /// « Haut » : 5 séries de développé couché, une seule de tractions, puis le développé couché de « Full body » ajouté.
+    Future<TemplateOverview> adapted() async {
+      final program = okValue<ProgramOverview?>(await ProgramRepository(db, catalogue).loadActiveProgram())!;
+      final [upper, full, ...] = program.templates;
+      return TemplateOverview(
+        id: upper.id,
+        name: upper.name,
+        weekdays: upper.weekdays,
+        items: [
+          upper.items[0].withSets(5),
+          upper.items[1],
+          upper.items[2].withSets(1),
+          full.items[0].withSets(2, isAdded: true),
+        ],
+      );
+    }
+
+    test('the copy takes the sets and the added exercise; the rest comes from each template row', () async {
+      final before = await db.select(db.templateItems).get();
+      okValue(await repository.launch(upperId, adapted: await adapted()));
+      final session = await db.select(db.sessions).getSingle();
+      expect((session.templateId, session.name), (upperId, 'Haut'));
+      final w = await active(repository);
+      expect(w.entries.map((e) => (e.exerciseId, e.plannedSets, e.repsMin, e.restSeconds, e.plannedWeightKg)), [
+        (bench, 5, 6, 90, 60),
+        (cableCrunch, 2, 10, 60, lbsToKg(75)),
+        (pullUp, 1, 6, 120, 0),
+        (bench, 2, 8, 90, 50),
+      ]);
+      expect(w.entries.map((e) => e.templateItemId), ['u1', 'u2', 'u3', 'f1']);
+      expect(w.entries.map((e) => e.groupKey), everyElement(isNull));
+      expect(await db.select(db.templateItems).get(), before, reason: 'ligne pour ligne');
+    });
+
+    test('E04-REQ-10.1 an added exercise leaves its superset; the superset of the workout stays', () async {
+      await seedSuperset(db);
+      final program = okValue<ProgramOverview?>(await ProgramRepository(db, catalogue).loadActiveProgram())!;
+      final linked = program.templates.firstWhere((t) => t.id == supersetId);
+      final upper = program.templates.first;
+      okValue(
+        await repository.launch(
+          supersetId,
+          adapted: TemplateOverview(
+            id: linked.id,
+            name: linked.name,
+            weekdays: const [],
+            items: [...linked.items, upper.items[1].withSets(1, isAdded: true)],
+          ),
+        ),
+      );
+      expect((await active(repository)).entries.map((e) => e.groupKey), ['g', 'g', null, null]);
+      await repository.abandon();
+      okValue(
+        await repository.launch(
+          upperId,
+          adapted: TemplateOverview(
+            id: upper.id,
+            name: upper.name,
+            weekdays: const [],
+            items: [...upper.items, linked.items[1].withSets(2, isAdded: true)],
+          ),
+        ),
+      );
+      expect((await active(repository)).entries.last.groupKey, isNull);
+    });
+
+    test('E03-REQ-17 the focus lifts still come first', () async {
+      await db
+          .into(db.exerciseSettings)
+          .insert(ExerciseSettingsCompanion.insert(exerciseId: pullUp, focusedAt: const Value(1)));
+      okValue(await repository.launch(upperId, adapted: await adapted()));
+      expect((await active(repository)).entries.map((e) => e.templateItemId), ['u3', 'u1', 'u2', 'f1']);
+    });
+
+    test('an exercise gone from the templates, or a cut write: nothing is created', () async {
+      final version = await adapted();
+      repository.beforeCommit = (_) async => throw StateError('disque plein');
+      expect(await repository.launch(upperId, adapted: version), isA<Error<String>>());
+      repository.beforeCommit = null;
+      await (db.delete(db.templateItems)..where((i) => i.id.equals('f1'))).go();
+      expect(
+        await repository.launch(upperId, adapted: version),
+        isA<Error<String>>().having(
+          (e) => (e.error as WorkoutException).failure,
+          'failure',
+          WorkoutFailure.templateNotFound,
+        ),
+      );
+      expect(await db.select(db.sessions).get(), isEmpty);
+      expect(await db.select(db.sessionEntries).get(), isEmpty);
+      expect(await db.select(db.activeWorkouts).get(), isEmpty);
+    });
+
+    test('INV-7 finishing it moves the loads on, and never the sets of the templates', () async {
+      okValue(await repository.launch(upperId, adapted: await adapted()));
+      Future<Map<String, int?>> sets() async => {for (final i in await db.select(db.templateItems).get()) i.id: i.sets};
+      final before = await sets();
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 5, weight: 60, reps: 10);
+      okValue(await repository.finish());
+      expect(await sets(), before);
+      expect((await templateLoads())['u1']!.$1, greaterThan(60));
+    });
+  });
+
+  group('INV-7 the load after an adapted workout is judged on the sets of the template', () {
+    /// « Haut » avec [sets] séries de développé couché, 3 dans la séance type ; tel que prévu sans [sets].
+    Future<String> launchBench({int? sets}) async {
+      final program = okValue<ProgramOverview?>(await ProgramRepository(db, catalogue).loadActiveProgram())!;
+      final upper = program.templates.first;
+      final adapted = sets == null
+          ? null
+          : TemplateOverview(
+              id: upper.id,
+              name: upper.name,
+              weekdays: const [],
+              items: [upper.items[0].withSets(sets), ...upper.items.skip(1)],
+            );
+      okValue(await repository.launch(upperId, adapted: adapted));
+      return (await active(repository)).entries.firstWhere((e) => e.exerciseId == bench).id;
+    }
+
+    Future<void> noteReps(String entryId, List<(int, double)> sets) async {
+      for (final (reps, rpe) in sets) {
+        okValue(await repository.noteSet(entryId: entryId, weightKg: 60, reps: reps, rpe: rpe));
+      }
+    }
+
+    const goodThree = [(10, 8.0), (10, 8.0), (10, 8.5)];
+    const weakTwo = [(7, 9.5), (6, 10.0)];
+
+    test('5 sets instead of 3: the 3 first ones raise the load, with their reps and RPE', () async {
+      await noteReps(await launchBench(), goodThree);
+      okValue(await repository.finish());
+      final asPlanned = (await templateNext())['u1']!;
+      expect(asPlanned.$1, greaterThan(60));
+
+      await (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
+        const TemplateItemsCompanion(
+          referenceWeightKg: Value(60),
+          referenceReps: Value(null),
+          referenceRpe: Value(null),
+        ),
+      );
+      final entry = await launchBench(sets: 5);
+      await noteReps(entry, [...goodThree, ...weakTwo]);
+      final finished = okValue(await repository.finish());
+      expect((await templateNext())['u1'], asPlanned, reason: 'comme les 3 séries de la séance type');
+      expect(asPlanned.$3, 8.5, reason: 'le RPE de la troisième série');
+      expect(finished.nextLoads[entry]!.weightKg, asPlanned.$1);
+      expect(finished.entries.first.sets, hasLength(5), reason: 'toutes les séries restent notées');
+    });
+
+    test('3 weak sets, then 2 better ones: the load does not go up', () async {
+      await noteReps(await launchBench(sets: 5), const [(8, 9), (8, 9), (8, 9), (11, 7), (11, 7)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 9));
+    });
+
+    test('1 set instead of 3, at the top of the range: the load stays; above the range, it goes up', () async {
+      await noteReps(await launchBench(sets: 1), const [(10, 8)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 8));
+      await noteReps(await launchBench(sets: 1), const [(11, 8)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1']!.$1, greaterThan(60));
+    });
+
+    test('E03-REQ-18 a focus lift still goes up on a single set', () async {
+      await db
+          .into(db.exerciseSettings)
+          .insert(ExerciseSettingsCompanion.insert(exerciseId: bench, focusedAt: const Value(1)));
+      await noteReps(await launchBench(sets: 1), const [(10, 8)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1']!.$1, greaterThan(60));
+    });
+
+    test('not adapted: every set the user adds still counts, a replacement in between included', () async {
+      await noteReps(await launchBench(), [...goodThree, ...weakTwo]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 10));
+
+      final entry = await launchBench();
+      await noteReps(entry, [...goodThree, (7, 9)]);
+      okValue(await repository.replaceExercise(entry, 'developpe-couche-avec-halteres', SwapReason.machineTaken));
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 9), reason: 'la quatrième série, à 7 reps, retient la charge');
     });
   });
 

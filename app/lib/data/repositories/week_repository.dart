@@ -69,8 +69,8 @@ class WeekRepository {
 
   Future<WeekOverview> _read(DateTime day) async {
     final progress = await _readProgress(_db, _catalogue, day);
-    final planned =
-        await _plannedSessions(_db, day) ?? (await _db.select(_db.weekSettings).getSingleOrNull())?.sessionsPerWeek;
+    final settings = await _db.select(_db.weekSettings).getSingleOrNull();
+    final planned = await _plannedSessions(_db, day) ?? settings?.sessionsPerWeek;
     // Dimanche, séance faite : la prochaine est pour lundi, où tout repart de zéro. Le retard de cette semaine ne la
     // choisit pas.
     final isWeekOver = trainingDaysLeft(sessions: progress.sessions, day: day) == 0;
@@ -82,6 +82,7 @@ class WeekRepository {
       remainingSessions: remainingSessions(planned: planned ?? 0, sessions: progress.sessions, day: day),
       isDoneToday: progress.sessions.any((s) => isSameDay(s, day)),
       isWeekOver: isWeekOver,
+      minutesPerSession: settings?.minutesPerSession,
       proposal: isWeekOver
           ? null
           : proposeSession(await _templateVolumes(isDeload: block?.isDeload ?? false), progress.gaps),

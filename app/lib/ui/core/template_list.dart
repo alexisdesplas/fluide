@@ -63,7 +63,7 @@ class ExerciseList extends StatelessWidget {
     final item = template.items[i];
     final members = template.supersetAt(i);
     final hasLoad = (item.referenceWeightKg ?? 0) > 0;
-    final load = item.referenceWeightKg == null && item.equipment.isBodyweight ? En.bodyweight : formatItemLoad(item);
+    final load = formatListedLoad(item);
     final isAmrapClock = item.format == ExerciseFormat.amrap && item.timeSeconds != null;
     return [
       formatPrescription(item),
