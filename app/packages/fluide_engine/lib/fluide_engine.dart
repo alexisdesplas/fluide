@@ -10,6 +10,7 @@ export 'src/profile.dart';
 export 'src/program_generator.dart';
 export 'src/progression.dart';
 export 'src/rest_timer.dart';
+export 'src/superset.dart';
 export 'src/units.dart';
 export 'src/volume.dart';
 export 'src/week.dart';

@@ -471,6 +471,20 @@ abstract final class Fr {
   static const restOverTitle = 'Repos terminé';
   static const restOverBody = 'À toi : série suivante.';
 
+  // ——— Séance : superset (E07-REQ-15, 16)
+  static const triset = 'Triset';
+  static String roundOf(int n, int total) => n >= total ? 'Dernier tour · $n / $total' : 'Tour $n / $total';
+  static String startRound(int n) => 'Lancer le tour $n';
+  static const roundDone = 'Fait';
+  static const roundUpcoming = 'À venir';
+  static const roundFinished = 'Fini';
+  static String chainWith(String name) => 'Enchaîne avec $name, sans repos.';
+  static String restThenRound(String rest, int round) => 'Puis repos $rest, et tour $round.';
+  static String restThenExercise(String rest, String name) => 'Puis repos $rest, et $name.';
+  static const lastRound = 'Dernier tour.';
+  static const lastSetOfWorkout = 'Dernière série de la séance.';
+  static String roundTileCorrect(String name) => 'Corriger $name';
+
   // ——— Séance : corriger une série (E02-REQ-08)
   static const correctSetTitle = 'Corriger la série';
   static String correctSetSubtitle(String exercise, int n) => '$exercise · série $n';
@@ -563,6 +577,8 @@ abstract final class Fr {
         'Programme « $s » : séance type illisible, ${_count(i.count, 'séance type rejetée', 'séances types rejetées')}.',
       UnreadableField.templateItem =>
         'Séance type « $s » : exercice illisible, ${_count(i.count, 'exercice rejeté', 'exercices rejetés')}.',
+      UnreadableField.supersetSize =>
+        'Séance type « $s » : un superset lie trois exercices au plus, ${_count(i.count, 'exercice sorti', 'exercices sortis')} du superset.',
       UnreadableField.sessionEntry =>
         '${s.isEmpty ? 'Séance' : '« $s »'} : exercice illisible, ${_count(i.count, 'exercice rejeté', 'exercices rejetés')}.',
       UnreadableField.workoutSet => '« $s » : série illisible, ${_count(i.count, 'série rejetée', 'séries rejetées')}.',
