@@ -299,7 +299,8 @@ void main() {
     Size size = const Size(390, 844),
     FakeViewPadding padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3),
     double textScale = 1,
-    Future<void> Function()? afterLaunch,
+    Future<void> Function()? seed,
+    Future<void> Function(WorkoutRepository repository)? started,
   }) async {
     tester.view
       ..devicePixelRatio = 3
@@ -324,8 +325,10 @@ void main() {
               updatedAt: 0,
             ),
           );
-      okValue(await WorkoutRepository(db, catalogue, now: clock.now).launch(template));
-      await afterLaunch?.call();
+      await seed?.call();
+      final repository = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await repository.launch(template));
+      await started?.call(repository);
     });
     await tester.pumpWidget(
       FluideApp(
@@ -417,6 +420,119 @@ void main() {
       await phone.tapKey('note-set');
     }
   });
+
+  // ——— Le bilan (E02-REQ-79)
+
+  /// Séance type de huit exercices d'une série chacun : un long bilan.
+  const eightId = 't-eight';
+  Future<void> seedEight() async {
+    await db
+        .into(db.sessionTemplates)
+        .insert(SessionTemplatesCompanion.insert(id: eightId, programId: 'prog', name: 'Full body', position: 20));
+    for (final (i, (exercise, weight)) in [
+      (bench, 80.0),
+      (romanianDeadlift, 62.5),
+      (pullUp, 0.0),
+      (longestName, 24.0),
+      (row, 40.0),
+      (curl, 30.0),
+      (cableCrunch, lbsToKg(75)),
+      (kettlebellPress, 16.0),
+    ].indexed) {
+      await db
+          .into(db.templateItems)
+          .insert(
+            TemplateItemsCompanion.insert(
+              id: '$eightId-$i',
+              templateId: eightId,
+              position: i,
+              exerciseId: Value(exercise),
+              format: ExerciseFormat.series,
+              sets: const Value(1),
+              repsMin: const Value(8),
+              repsMax: const Value(12),
+              restSeconds: const Value(120),
+              referenceWeightKg: Value(weight),
+            ),
+          );
+    }
+  }
+
+  /// Lance la séance de huit exercices, chaque série au haut de la fourchette (les charges montent, la carte « Going up »
+  /// allonge le bilan), puis l'enregistre : tout est fait, sans feuille.
+  Future<void> pumpEightSummary(WidgetTester tester, Size size, double scale) async {
+    final phone = await pumpApp(
+      tester,
+      eightId,
+      size: size,
+      padding: const FakeViewPadding(top: 60),
+      textScale: scale,
+      seed: seedEight,
+      started: (repository) async {
+        for (final e in (await active(repository)).entries) {
+          okValue(await repository.noteSet(entryId: e.id, weightKg: e.plannedWeightKg ?? 0, reps: 12, rpe: 8));
+        }
+      },
+    );
+    await phone.tapKey('save-workout');
+    expect(find.byKey(const ValueKey('summary-facts')), findsOneWidget);
+    expect(find.byKey(const ValueKey('summary-progress')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }
+
+  for (final (label, scale) in [('', 1.0), (', text × 1.6', 1.6)]) {
+    testWidgets('E02-REQ-79.1 iPhone SE at 375 × 667$label, 8 exercises done: « Back to Today » in the fixed bar', (
+      tester,
+    ) async {
+      await pumpEightSummary(tester, const Size(375, 667), scale);
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      expect(scroll.maxScrollExtent, greaterThan(0), reason: 'a long summary');
+      expect(scroll.pixels, 0);
+      final home = find.byKey(const ValueKey('back-home'));
+      expect(home.hitTestable(), findsOneWidget);
+      expect(
+        find.ancestor(of: home, matching: find.byType(Scrollable)),
+        findsNothing,
+        reason: 'in the bar',
+      );
+      final rect = tester.getRect(home);
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(667));
+      expect(rect.height, 64);
+    });
+  }
+
+  testWidgets(
+    'E02-REQ-78.1 at 320 × 568, text × 1.6: « Going up » stacks the increase under the name, nothing clipped',
+    (tester) async {
+      await pumpEightSummary(tester, const Size(320, 568), 1.6);
+      final card = tester.getRect(find.byKey(const ValueKey('summary-progress')));
+      final rows = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('progress:'),
+      );
+      expect(rows, findsWidgets);
+      for (final row in rows.evaluate()) {
+        final texts = find.descendant(of: find.byWidget(row.widget), matching: find.byType(Text));
+        expect(texts, findsNWidgets(2));
+        final name = tester.getRect(texts.first), increase = tester.getRect(texts.last);
+        expect(increase.top, greaterThanOrEqualTo(name.bottom), reason: 'under the name');
+        for (final r in [name, increase]) {
+          expect(r.left, greaterThanOrEqualTo(card.left));
+          expect(r.right, lessThanOrEqualTo(card.right));
+        }
+        // Le nom garde la largeur de la carte, la hausse tient entière.
+        expect(name.width, greaterThan(card.width / 2));
+        final label = tester.widget<Text>(texts.last);
+        final painter = TextPainter(
+          text: TextSpan(text: label.data, style: label.style),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(tester.element(texts.last)),
+        )..layout();
+        expect(increase.width, greaterThanOrEqualTo(painter.width - 0.5), reason: '${label.data}');
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   // ——— L'écran de série au strict nécessaire (E02-REQ-64 à 67, 45.2)
 
@@ -849,7 +965,7 @@ void main() {
       testWidgets('$label: the orange pill between the load and the reps, everything to touch without scrolling', (
         tester,
       ) async {
-        final phone = await pumpApp(tester, upperId, size: size, padding: padding, afterLaunch: benchInTempo);
+        final phone = await pumpApp(tester, upperId, size: size, padding: padding, started: (_) => benchInTempo());
         expect(tester.takeException(), isNull);
         expect(find.text('EXERCISE 1 / 3 · SET 1 / 3 · 15–20 REPS'), findsOneWidget);
         expect(pill.hitTestable(), findsOneWidget);
@@ -885,7 +1001,7 @@ void main() {
     }
 
     testWidgets('never on the rest screen, nor on an exercise without tempo', (tester) async {
-      final phone = await pumpApp(tester, upperId, afterLaunch: benchInTempo);
+      final phone = await pumpApp(tester, upperId, started: (_) => benchInTempo());
       expect(pill, findsOneWidget);
       await phone.tapKey('note-set');
       expect(find.byKey(const ValueKey('start-set')), findsOneWidget);
@@ -904,7 +1020,7 @@ void main() {
         size: const Size(320, 568),
         padding: const FakeViewPadding(top: 20 * 3),
         textScale: 1.6,
-        afterLaunch: benchInTempo,
+        started: (_) => benchInTempo(),
       );
       expect(tester.takeException(), isNull);
       expect(pill, findsOneWidget);

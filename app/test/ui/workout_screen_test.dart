@@ -15,7 +15,7 @@ import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/core/fluide_components.dart';
 import 'package:fluide/ui/core/fluide_icon.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
-import 'package:fluide/ui/core/formatters.dart' show formatNumber;
+import 'package:fluide/ui/core/formatters.dart' show formatNumber, formatVolume;
 import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/ui/workout/finish_panels.dart';
 import 'package:fluide/ui/workout/replace_sheet.dart';
@@ -364,10 +364,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Monday, December 21 · workout complete'), findsOneWidget);
     expect(shown('Haut'), findsOneWidget);
+    // E02-REQ-77.1 : durée, séries, volume ; plus le nombre d'exercices, que la liste dessous montre.
     Finder fact(String text) => find.descendant(of: key('summary-facts'), matching: find.text(text));
-    for (final text in ['1', 'set', 'exercise', '51', 'minutes']) {
-      expect(fact(text), text == '1' ? findsNWidgets(2) : findsOneWidget, reason: text);
+    for (final text in ['51', 'minutes', '1', 'set', '600', En.volumeUnit]) {
+      expect(fact(text), findsOneWidget, reason: text);
     }
+    expect(fact('exercise'), findsNothing);
+    // Même charge la prochaine fois : rien ne monte, pas de carte.
+    expect(key('summary-progress'), findsNothing);
     expect(find.text('Barbell bench press'), findsOneWidget);
     expect(find.text('1 set'), findsOneWidget);
     // E03-REQ-15.1 : 1 série sur 3 prévues, dans la fourchette 6-10 : même charge, reps au haut de la fourchette.
@@ -1010,6 +1014,214 @@ void main() {
     expect(find.text('Weight kept: legs / chest ratio'), findsOneWidget);
     expect(find.text(En.nextTime('65 kg', 6)), findsOneWidget);
     expect(find.textContaining('Weight kept'), findsOneWidget, reason: 'no reason under an increase');
+  });
+
+  group('story 13 the summary rewards the workout (E02-REQ-77, 78)', () {
+    WorkoutEntry entry(String id, String name, Equipment equipment, List<(double, int)> sets) => WorkoutEntry(
+      id: id,
+      position: 0,
+      name: name,
+      equipment: equipment,
+      format: ExerciseFormat.series,
+      isCircuit: false,
+      sets: [for (final (i, (kg, reps)) in sets.indexed) NotedSet(id: '$id-$i', position: i, weightKg: kg, reps: reps)],
+    );
+    NextLoad next(double kg, ProgressionHint hint, {required double from}) =>
+        NextLoad(weightKg: kg, reps: 6, hint: hint, fromWeightKg: from, fromReps: 10, fromSets: 3);
+
+    final benchEntry = entry('bench', 'Barbell bench press', Equipment.barbell, List.filled(7, (60.0, 10)));
+    final rowEntry = entry('row', 'Seated cable row', Equipment.cable, List.filled(6, (35.0, 10)));
+    final pullUpEntry = entry('pull-up', 'Pull-up', Equipment.bodyweight, [(0, 8)]);
+    final start = DateTime(2026, 12, 21, 18);
+
+    FinishedWorkout summary(Map<String, NextLoad> nextLoads) => FinishedWorkout(
+      name: 'Haut',
+      startedAt: start,
+      endedAt: start.add(const Duration(minutes: 52)),
+      entries: [benchEntry, rowEntry, pullUpEntry],
+      nextLoads: nextLoads,
+    );
+
+    Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
+      MaterialApp(
+        theme: fluideTheme,
+        home: Scaffold(body: Column(children: [child])),
+      ),
+    );
+
+    testWidgets('E02-REQ-77.1 facts: duration, sets, volume, in that order; a bodyweight set counts 0 kg', (
+      tester,
+    ) async {
+      await pump(tester, SummaryFacts(summary: summary(const {})));
+      Finder fact(String text) => find.descendant(of: key('summary-facts'), matching: find.text(text));
+      final values = ['52', '14', '6,300'];
+      for (final text in [...values, 'minutes', 'sets', En.volumeUnit]) {
+        expect(fact(text), findsOneWidget, reason: text);
+      }
+      final xs = [for (final v in values) tester.getTopLeft(fact(v)).dx];
+      expect(xs, orderedEquals([...xs]..sort()), reason: 'minutes, then sets, then volume');
+      expect(fact('exercises'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('E02-REQ-77.1 large text: one tile per line, nothing clipped', (tester) async {
+      tester.view
+        ..devicePixelRatio = 3
+        ..physicalSize = const Size(320, 568) * 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, SummaryFacts(summary: summary(const {})));
+      expect(tester.takeException(), isNull);
+      final ys = [
+        for (final v in ['52', '14', '6,300']) tester.getTopLeft(find.text(v)).dy,
+      ];
+      expect(ys[0], lessThan(ys[1]));
+      expect(ys[1], lessThan(ys[2]));
+    });
+
+    testWidgets('E02-REQ-78.1 one exercise up 2.5 kg among three: one « Going up » line, green; next time muted', (
+      tester,
+    ) async {
+      final workout = summary({
+        'bench': next(62.5, ProgressionHint.step, from: 60),
+        'row': next(35, ProgressionHint.reps, from: 35),
+        'pull-up': next(0, ProgressionHint.held, from: 0),
+      });
+      await pump(
+        tester,
+        Column(
+          children: [
+            SummaryProgress(summary: workout),
+            SummaryEntry(entry: benchEntry, next: workout.nextLoads['bench']),
+          ],
+        ),
+      );
+      expect(key('summary-progress'), findsOneWidget);
+      final title = find.text(En.summaryProgressTitle.toUpperCase());
+      expect(title, findsOneWidget);
+      // VoiceOver lit « Going up », pas des capitales épelées.
+      expect(tester.widget<Text>(title).semanticsLabel, En.summaryProgressTitle);
+      final rows = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('progress:'),
+      );
+      expect(rows, findsOneWidget);
+      expect(key('progress:bench'), findsOneWidget);
+      final increase = find.descendant(of: key('progress:bench'), matching: find.text('+2.5 kg next time'));
+      expect(increase, findsOneWidget);
+      expect(find.descendant(of: key('progress:bench'), matching: find.text('Barbell bench press')), findsOneWidget);
+      final accents = FluideAccents.of(tester.element(increase));
+      expect(tester.widget<Text>(increase).style!.color, accents.done);
+      // Le vert ne marque plus que ce qui monte : « Next time » passe en gris.
+      final nextTime = find.text(En.nextTime('62.5 kg', 6));
+      expect(nextTime, findsOneWidget);
+      expect(tester.widget<Text>(nextTime).style!.color, accents.textMuted);
+    });
+
+    testWidgets('E02-REQ-78.1 a cable up one plate: « +5 lbs next time »', (tester) async {
+      final cable = WorkoutEntry(
+        id: 'crunch',
+        position: 0,
+        name: 'Kneeling cable crunch',
+        equipment: Equipment.cable,
+        format: ExerciseFormat.series,
+        isCircuit: false,
+        pulleyRatio: 0.5,
+        sets: [NotedSet(id: 'c1', position: 0, weightKg: lbsToKg(50), pulleyRatio: 0.5, reps: 15)],
+      );
+      await pump(
+        tester,
+        SummaryProgress(
+          summary: FinishedWorkout(
+            name: 'Haut',
+            startedAt: start,
+            endedAt: start.add(const Duration(minutes: 30)),
+            entries: [cable],
+            nextLoads: {'crunch': next(lbsToKg(55), ProgressionHint.step, from: lbsToKg(50) * 0.5)},
+          ),
+        ),
+      );
+      expect(find.descendant(of: key('progress:crunch'), matching: find.text('+5 lbs next time')), findsOneWidget);
+    });
+
+    testWidgets('E02-REQ-78.1 nothing goes up: no card at all', (tester) async {
+      await pump(
+        tester,
+        SummaryProgress(
+          summary: summary({
+            'bench': next(60, ProgressionHint.reps, from: 60),
+            'row': next(30, ProgressionHint.down, from: 35),
+            'pull-up': next(0, ProgressionHint.ratio, from: 0),
+          }),
+        ),
+      );
+      expect(key('summary-progress'), findsNothing);
+      expect(find.text(En.summaryProgressTitle.toUpperCase()), findsNothing);
+    });
+
+    testWidgets('E02-REQ-78.1 timed formats only: no card at all', (tester) async {
+      WorkoutEntry timed(String id, ExerciseFormat format) => WorkoutEntry(
+        id: id,
+        position: 0,
+        name: 'Timed $id',
+        equipment: Equipment.dumbbell,
+        format: format,
+        isCircuit: false,
+        plannedWeightKg: 20,
+        sets: [NotedSet(id: '$id-0', position: 0, weightKg: 20, reps: 10)],
+      );
+      // EMOM : des reps par round ; AMRAP : des tours visés ; aucun NextLoad.
+      await pump(
+        tester,
+        SummaryProgress(
+          summary: FinishedWorkout(
+            name: 'Formats',
+            startedAt: start,
+            endedAt: start.add(const Duration(minutes: 20)),
+            entries: [timed('emom', ExerciseFormat.emom), timed('amrap', ExerciseFormat.amrap)],
+            nextRoundReps: const {'emom': 6},
+            nextAmraps: const {'amrap': (rounds: 5, weightKg: 22.5)},
+          ),
+        ),
+      );
+      expect(key('summary-progress'), findsNothing);
+    });
+
+    testWidgets('E02-REQ-78.1 one exercise in two entries: one row, the gap from its last entry', (tester) async {
+      // `finish()` donne le même NextLoad à chaque entrée d'un exercice, calculé avec la poulie de la dernière.
+      WorkoutEntry crunch(String id, double? ratio) => WorkoutEntry(
+        id: id,
+        position: 0,
+        exerciseId: 'crunch-a-la-poulie-a-genoux',
+        name: 'Kneeling cable crunch',
+        equipment: Equipment.cable,
+        format: ExerciseFormat.series,
+        isCircuit: false,
+        pulleyRatio: ratio,
+        sets: [NotedSet(id: '$id-0', position: 0, weightKg: lbsToKg(50), pulleyRatio: ratio, reps: 15)],
+      );
+      final pooled = next(lbsToKg(55), ProgressionHint.step, from: lbsToKg(50) * 0.5);
+      await pump(
+        tester,
+        SummaryProgress(
+          summary: FinishedWorkout(
+            name: 'Haut',
+            startedAt: start,
+            endedAt: start.add(const Duration(minutes: 30)),
+            entries: [crunch('c1', null), benchEntry, crunch('c2', 0.5)],
+            nextLoads: {'c1': pooled, 'c2': pooled, 'bench': next(62.5, ProgressionHint.step, from: 60)},
+          ),
+        ),
+      );
+      final rows = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('progress:'),
+      );
+      expect(rows, findsNWidgets(2));
+      final crunchRow = key('progress:crunch-a-la-poulie-a-genoux');
+      expect(find.descendant(of: crunchRow, matching: find.text('+5 lbs next time')), findsOneWidget);
+      // Ordre de première apparition : le crunch avant le développé couché.
+      expect(tester.getTopLeft(crunchRow).dy, lessThan(tester.getTopLeft(key('progress:bench')).dy));
+    });
   });
 
   testWidgets('E07-REQ-16 superset: the round, its band and what follows, on the same route', (tester) async {
@@ -2095,10 +2307,14 @@ void main() {
       expect(find.text('4 exercises not started'), findsOneWidget);
       await save(tester);
 
-      // Les chiffres du bilan ne comptent que l'exercice fait.
+      // Les chiffres du bilan ne comptent que l'exercice fait : sa série, et son volume.
+      final logged = (await tester.runAsync(() => db.select(db.workoutSets).get()))!;
+      expect(logged, hasLength(1));
+      final volume = formatVolume(logged.single.weightKg * logged.single.reps);
+      expect(volume, isNot('0'));
       Finder fact(String text) => find.descendant(of: key('summary-facts'), matching: find.text(text));
-      for (final text in ['1', 'set', 'exercise', '20', 'minutes']) {
-        expect(fact(text), text == '1' ? findsNWidgets(2) : findsOneWidget, reason: text);
+      for (final text in ['20', 'minutes', '1', 'set', volume, En.volumeUnit]) {
+        expect(fact(text), findsOneWidget, reason: text);
       }
       final entries = (await tester.runAsync(() => db.select(db.sessionEntries).get()))!
         ..sort((a, b) => a.position.compareTo(b.position));
