@@ -1,6 +1,7 @@
 // « Ce qui change » (E04-REQ-13 à 16) : la séance prévue face à sa version adaptée à la semaine, celle qui est montrée,
 // et son lancement. Rien n'est créé avant « Start ».
 
+import 'package:fluide_engine/fluide_engine.dart' show ExerciseFormat;
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/program_overview.dart';
@@ -62,6 +63,18 @@ class SessionChangesViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _keep = false;
+
+  /// « Keep… in Upper » (E07-REQ-28.1, 31.2) : seulement sur Suggested, quand un format est proposé ; décochée à
+  /// l'ouverture.
+  bool get canKeep => version == SessionVersion.suggested && _plan?.format != null;
+  bool get keep => canKeep && _keep;
+
+  void setKeep(bool keep) {
+    _keep = keep;
+    notifyListeners();
+  }
+
   /// La version montrée, avec les séries que « Start » copiera ; null tant que le calcul n'a pas réussi.
   TemplateOverview? get shown => switch (_plan) {
     final plan? => plan.asLaunched(version == SessionVersion.suggested ? plan.adapted! : plan.planned),
@@ -100,14 +113,20 @@ class SessionChangesViewModel extends ChangeNotifier {
       }
     }
     final adapted = version == SessionVersion.suggested ? _plan?.adapted : null;
-    final result = await launchTemplate(_workoutRepository, _alarm, templateId, adapted: adapted);
+    final result = await launchTemplate(
+      _workoutRepository,
+      _alarm,
+      templateId,
+      adapted: adapted,
+      keep: keep ? _plan?.format?.proposal : null,
+    );
     _message = launchMessageOf(result);
     return result;
   }
 
-  /// Les séries que « Start » copierait, dans l'ordre ; null sans séance montrée.
-  List<(String?, int, int?)>? _setsShown() => switch (shown) {
-    final shown? => [for (final i in shown.items) (i.id, i.plannedSets, i.timeSeconds)],
+  /// Les séries que « Start » copierait, dans l'ordre, avec leur format et leur groupe ; null sans séance montrée.
+  List<(String?, int, int?, ExerciseFormat, String?)>? _setsShown() => switch (shown) {
+    final shown? => [for (final i in shown.items) (i.id, i.plannedSets, i.timeSeconds, i.format, i.groupKey)],
     null => null,
   };
 

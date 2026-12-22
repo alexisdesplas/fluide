@@ -2,6 +2,7 @@
 // Rien à adapter, elle part tout de suite ; sinon l'écran « ce qui change » s'ouvre (E04-REQ-13.1). Un calcul impossible
 // garde l'écran, avec « As planned » et « Try again » (maquette 8.7).
 
+import 'package:fluide_engine/fluide_engine.dart' show FormatProposal;
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/program_overview.dart';
@@ -84,15 +85,17 @@ class SessionStarter extends ChangeNotifier {
   }
 }
 
-/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour ; sur le geste qui
+/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour, en gardant le
+/// format [keep] dans la séance type si demandé (E07-REQ-28.1) ; sur le geste qui
 /// la lance, demande les notifications dont le bip de fin de repos a besoin (E02-REQ-11).
 Future<Result<String>> launchTemplate(
   WorkoutRepository repository,
   RestAlarm alarm,
   String templateId, {
   TemplateOverview? adapted,
+  FormatProposal? keep,
 }) async {
-  final result = await repository.launch(templateId, adapted: adapted);
+  final result = await repository.launch(templateId, adapted: adapted, keep: keep);
   if (result is Ok<String>) await alarm.requestPermission();
   return result;
 }

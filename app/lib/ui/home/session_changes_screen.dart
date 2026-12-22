@@ -1,6 +1,10 @@
-// « Ce qui change » (E04, maquettes 8.2 à 8.4) : écran complet, sans barre d'onglets, entre « Start » et la séance.
-// « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi ; « As planned » montre la séance type.
-// Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui, sans séance.
+// « Ce qui change » (E04, maquettes 8.2 à 8.4 ; E07, maquettes 11.1 à 11.5) : écran complet, sans barre d'onglets, entre
+// « Start » et la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi, la semaine
+// d'abord, puis le format proposé ; « As planned » montre la séance type. Une case garde le format dans la séance type,
+// sur « Suggested » seulement. Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui,
+// sans séance.
+
+import 'package:fluide_engine/fluide_engine.dart' show FormatReason, TrainingFormat;
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,6 +97,14 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
               ErrorTile(message, key: const ValueKey('launch-error'), onClose: viewModel.clearMessage),
               const SizedBox(height: 8),
             ],
+            if (viewModel.canKeep && plan != null) ...[
+              _KeepTile(
+                label: En.keepFormat(plan.format!.format, plan.planned.name, plural: _isPlural(plan)),
+                value: viewModel.keep,
+                onChanged: viewModel.busy ? null : viewModel.setKeep,
+              ),
+              const SizedBox(height: 8),
+            ],
             if (viewModel.failed)
               PlanFailureActions(
                 onAsPlanned: viewModel.busy ? null : () => _launch(context),
@@ -119,9 +131,43 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
   List<Widget> _children(BuildContext context, SessionPlan plan) {
     final name = plan.planned.name, planned = plan.asLaunched(plan.planned);
     final isSuggested = viewModel.version == SessionVersion.suggested;
+    final format = plan.format, minutes = plan.minutesPerSession;
+    // Le format seul se dit dans une tuile ; avec la semaine, sa section suffit.
+    final formatNote = switch (format) {
+      final format? when isSuggested && plan.changes.isEmpty => switch (format.reason) {
+        _ when viewModel.keep => (
+          format.reason == FormatReason.time ? FluideIcons.timer : FluideIcons.bolt,
+          En.formatKept(format.format, name, plural: _isPlural(plan)),
+        ),
+        FormatReason.time => (
+          FluideIcons.timer,
+          En.supersetsSave(
+            format.proposal.minutesBefore,
+            minutes!,
+            format.proposal.minutesBefore - viewModel.shown!.estimatedMinutes,
+          ),
+        ),
+        FormatReason.variety => (
+          FluideIcons.bolt,
+          En.formatDue(format.format, [
+            ...{for (final id in format.ids) ?format.before[id]?.muscle},
+          ]),
+        ),
+      },
+      _ when !isSuggested && minutes != null && planned.estimatedMinutes > minutes => (
+        FluideIcons.timer,
+        En.overTime(planned.estimatedMinutes, minutes),
+      ),
+      _ => null,
+    };
     return [
       DisplayTitle(switch (isSuggested) {
         false => En.asPlannedTitle(name),
+        true when plan.changes.isEmpty && format != null => En.formatTitle(
+          name,
+          format.format,
+          forTime: format.reason == FormatReason.time,
+        ),
         true when plan.isLastSession => En.lastOfWeekTitle(name),
         true => En.catchUpTitle(name),
       }, size: 40),
@@ -132,6 +178,10 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
       ],
       _Facts(planned: planned, shown: viewModel.shown!),
       const SizedBox(height: 16),
+      if (formatNote case (final icon, final text)) ...[
+        _FormatNote(key: const ValueKey('format-note'), icon: icon, text: text),
+        const SizedBox(height: 16),
+      ],
       if (isSuggested) ..._changes(context, plan) else ExerciseList(template: planned),
     ];
   }
@@ -140,9 +190,11 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     final accents = FluideAccents.of(context);
     final sections = changeSectionsOf(plan, Theme.of(context).colorScheme, accents);
     final minutes = plan.minutesPerSession;
+    // Le format seul dit le temps dans sa tuile.
+    final fits = minutes != null && viewModel.shown!.estimatedMinutes <= minutes;
     final footer = [
       if (plan.unchangedCount > 0) En.unchangedExercises(plan.unchangedCount),
-      if (minutes != null && !plan.hasRemovedSets) En.withinTime(minutes),
+      if (fits && plan.changes.isNotEmpty && !plan.hasRemovedSets) En.withinTime(minutes),
     ].join(' ');
     return [
       for (final section in sections) ...[
@@ -250,8 +302,8 @@ class _Facts extends StatelessWidget {
     final facts = [
       _ChangingFact(
         key: const ValueKey('change-sets'),
-        before: planned.plannedSets,
-        after: shown.plannedSets,
+        before: planned.volumeSets,
+        after: shown.volumeSets,
         unitOf: En.setsUnit,
       ),
       _ChangingFact(
@@ -329,6 +381,7 @@ class _ChangeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (change.members.isNotEmpty) return _group(context);
     final name = Text(change.name, style: theme.textTheme.titleMedium);
     final tags = Wrap(spacing: 4, runSpacing: 4, children: [for (final tag in change.tags) _Tag(tag)]);
     return FluideTile(
@@ -358,6 +411,133 @@ class _ChangeTile extends StatelessWidget {
     );
   }
 }
+
+extension on _ChangeTile {
+  /// Un superset ou un circuit AMRAP (maquette 11.1) : son titre et son tour, puis ses exercices.
+  Widget _group(BuildContext context) {
+    final theme = Theme.of(context);
+    final title = DisplayText(change.name, size: 20, color: theme.colorScheme.primary);
+    final round = NoteText(change.detail);
+    return FluideTile(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (usesLargeText(context)) ...[
+            title,
+            round,
+          ] else
+            Row(
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 8),
+                round,
+              ],
+            ),
+          for (final m in change.members) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              key: ValueKey('member:${m.id}'),
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(m.name, style: theme.textTheme.titleMedium),
+                  NoteText(m.detail),
+                ],
+              ),
+            ),
+          ],
+          for (final reason in change.reasons) ...[
+            const SizedBox(height: 4),
+            Text(reason.text, style: theme.textTheme.bodySmall?.copyWith(color: reason.color)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pourquoi le format est proposé, ou ce que la case garde (maquettes 11.1, 11.2, 11.4) ; en « As planned », le temps
+/// qu'elle dépasse (11.3).
+class _FormatNote extends StatelessWidget {
+  const _FormatNote({super.key, required this.icon, required this.text});
+  final FluideIcons icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: FluideAccents.of(context).selectionSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FluideIcon(icon, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
+        ],
+      ),
+    );
+  }
+}
+
+/// « Keep… in Upper » (E07-REQ-28.1, 31.2) : décochée à l'ouverture.
+class _KeepTile extends StatelessWidget {
+  const _KeepTile({required this.label, required this.value, required this.onChanged});
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      checked: value,
+      enabled: onChanged != null,
+      child: Material(
+        key: const ValueKey('keep-format'),
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onChanged == null ? null : () => onChanged!(!value),
+          borderRadius: BorderRadius.circular(16),
+          child: FluideTile(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 24),
+              child: Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: value ? scheme.primary : Colors.transparent,
+                      border: Border.all(color: value ? scheme.primary : scheme.onSurfaceVariant, width: 2),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: value
+                        ? Center(child: FluideIcon(FluideIcons.check, size: 16, color: scheme.onPrimary))
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Plusieurs supersets : la case et la tuile en parlent au pluriel.
+bool _isPlural(SessionPlan plan) =>
+    plan.format?.format == TrainingFormat.superset && plan.format!.proposal.groups.length > 1;
 
 class _Tag extends StatelessWidget {
   const _Tag(this.tag);

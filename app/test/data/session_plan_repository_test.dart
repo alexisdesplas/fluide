@@ -6,6 +6,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/session_plan.dart';
+import 'package:fluide/data/repositories/format_history_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/session_plan_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
@@ -32,7 +33,11 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     // Dimanche : dernière séance.
     clock = TestClock(december(27));
-    plans = SessionPlanRepository(ProgramRepository(db, catalogue), WeekRepository(db, catalogue, now: clock.now));
+    plans = SessionPlanRepository(
+      ProgramRepository(db, catalogue),
+      WeekRepository(db, catalogue, now: clock.now),
+      FormatHistoryRepository(db, now: clock.now),
+    );
   });
   tearDown(() => db.close());
 
@@ -66,16 +71,22 @@ void main() {
     expect(plan.adapted!.estimatedMinutes, lessThanOrEqualTo(60));
   });
 
-  test('E04-REQ-12.1, 12.2 30 min a workout: within the time, sets leave the least late muscle', () async {
-    await seedWeekToCatchUp(db, minutes: 30);
-    final plan = await load();
-    expect(plan.adapted!.estimatedMinutes, lessThanOrEqualTo(30));
-    expect(
-      [for (final c in plan.changes) (c.item.id, c.plannedSets, c.item.sets)],
-      [(rowItem, 3, 5), (cableRowItem, 0, 2), (raiseItem, 3, 1)],
-    );
-    expect((plan.unchangedCount, plan.hasRemovedSets), (1, true));
-  });
+  test(
+    'E04-REQ-12.1, 12.2, E07-REQ-33.1 30 min a workout: a superset first, then sets leave the least late muscle',
+    () async {
+      await seedWeekToCatchUp(db, minutes: 30);
+      final plan = await load();
+      expect(plan.adapted!.estimatedMinutes, lessThanOrEqualTo(30));
+      // Le superset du développé et du rowing garde une série de plus au tirage horizontal et une aux épaules.
+      expect(
+        [for (final c in plan.changes) (c.item.id, c.plannedSets, c.item.sets)],
+        [(rowItem, 3, 5), (cableRowItem, 0, 3), (raiseItem, 3, 2)],
+      );
+      expect((plan.format!.format, plan.format!.reason), (TrainingFormat.superset, FormatReason.time));
+      expect(plan.format!.ids, {benchItem, rowItem});
+      expect((plan.unchangedCount, plan.hasRemovedSets), (0, true));
+    },
+  );
 
   test('two workouts left: the share of the day only', () async {
     await seedWeekToCatchUp(db);
@@ -175,7 +186,13 @@ void main() {
           if (plan.hasRemovedSets) reduced++;
           final reason = '$target séries, $minutes min', shown = plan.asLaunched(plan.adapted!);
           expect(await launchedSets(plan.adapted), sets(shown), reason: reason);
-          expect(shown.estimatedMinutes, lessThanOrEqualTo(minutes), reason: reason);
+          if (plan.changes.isNotEmpty) {
+            expect(shown.estimatedMinutes, lessThanOrEqualTo(minutes), reason: reason);
+          } else {
+            // Rien à retirer pour la semaine : les supersets rapprochent du temps sans toujours l'atteindre (E07-REQ-23.1).
+            expect(plan.format?.reason, FormatReason.time, reason: reason);
+            expect(shown.estimatedMinutes, lessThan(plan.asLaunched(plan.planned).estimatedMinutes), reason: reason);
+          }
           for (final c in plan.changes) {
             expect(shown.items.firstWhere((i) => i.id == c.item.id).sets, c.item.sets, reason: reason);
           }
@@ -189,6 +206,158 @@ void main() {
       await seedWeekToCatchUp(db);
       await seedDeload(db);
       expect((await load()).adapted, isNull);
+    });
+  });
+
+  group('E07, story 4 a format at launch', () {
+    // Une séance faite le 1er décembre : 26 jours d'historique, sans aucun format.
+    Future<void> oldHistory() =>
+        insertDone(db, december(1), [(exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3)]);
+    TemplateItemOverview itemOf(TemplateOverview t, String id) => t.items.firstWhere((i) => i.id == id);
+
+    test('E07-REQ-24.1, 26.1, 27.1 no EMOM for 2 weeks: the raise in EMOM, for the day only', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await oldHistory();
+      final before = await templateRows(db);
+      final plan = await load();
+      expect(plan.changes, isEmpty, reason: 'rien à rattraper');
+      expect((plan.format!.format, plan.format!.reason), (TrainingFormat.emom, FormatReason.variety));
+      expect(plan.format!.ids, {raiseItem});
+      final raise = itemOf(plan.adapted!, raiseItem);
+      expect(
+        (raise.format, raise.sets, raise.rounds, raise.everySeconds, raise.repsMin, raise.repsMax, raise.referenceReps),
+        (ExerciseFormat.emom, null, 9, 60, 6, 6, null),
+      );
+      expect(raise.referenceWeightKg, 6, reason: 'la même charge');
+      expect(plan.format!.before[raiseItem]!.sets, 3);
+      expect(plan.unchangedCount, 2);
+      expect(countedSets(raise.format, raise.rounds!), 3, reason: 'le même volume (E07-REQ-25.1)');
+
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted));
+      final entry = (await active(workouts)).entries.firstWhere((e) => e.templateItemId == raiseItem);
+      expect(
+        (entry.format, entry.rounds, entry.everySeconds, entry.plannedSets, entry.repsMin, entry.repsMax),
+        (ExerciseFormat.emom, 9, 60, null, 6, 6),
+      );
+      expect(await templateRows(db), before, reason: 'la séance type ne change pas sans « Keep » (INV-2)');
+    });
+
+    test('E07-REQ-24.1, 27.1 EMOM and Tabata done 2 weeks ago, AMRAP never: the row and the raise in AMRAP', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await oldHistory();
+      await insertDone(db, december(10), [
+        (exercise: lateralRaise, circuit: null, format: ExerciseFormat.emom, sets: 9),
+        (exercise: lateralRaise, circuit: null, format: ExerciseFormat.tabata, sets: 8),
+      ]);
+      final plan = await load();
+      expect(plan.format!.format, TrainingFormat.amrap);
+      expect(plan.format!.ids, {rowItem, raiseItem});
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted));
+      final entries = (await active(workouts)).entries;
+      expect(
+        [for (final e in entries) (e.templateItemId, e.format, e.plannedSets, e.timeSeconds)],
+        [
+          (benchItem, ExerciseFormat.series, 3, null),
+          (rowItem, ExerciseFormat.amrap, 3, null),
+          (raiseItem, ExerciseFormat.amrap, 3, null),
+        ],
+      );
+      expect(entries[1].groupKey, isNotNull);
+      expect(entries[2].groupKey, entries[1].groupKey);
+    });
+
+    test('E07-REQ-24.1 a deload week: no change of pace', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await oldHistory();
+      await seedDeload(db);
+      final plan = await load();
+      expect((plan.adapted, plan.format), (null, null));
+    });
+
+    test('E07-REQ-22.2, 32.1 the week and the format in one proposal: the week first, then the format', () async {
+      await seedWeekToCatchUp(db);
+      await oldHistory();
+      final plan = await load();
+      expect(
+        [for (final c in plan.changes) (c.item.id, c.plannedSets, c.item.sets)],
+        [(rowItem, 3, 5), (cableRowItem, 0, 3)],
+      );
+      expect(plan.format!.format, TrainingFormat.emom);
+      expect(plan.format!.ids, {raiseItem});
+      expect(sets(plan.adapted!), [(benchItem, 3), (rowItem, 5), (raiseItem, null), (cableRowItem, 3)]);
+    });
+
+    test('E07-REQ-28.1, 31.2 Keep: the EMOM written in Upper, never the sets of the week', () async {
+      await seedWeekToCatchUp(db);
+      await oldHistory();
+      final before = {for (final r in await templateRows(db)) r.id: r};
+      final plan = await load();
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, keep: plan.format!.proposal));
+      final after = {for (final r in await templateRows(db)) r.id: r};
+      final raise = after[raiseItem]!;
+      expect(
+        (raise.format, raise.sets, raise.rounds, raise.everySeconds, raise.repsMin, raise.repsMax, raise.referenceReps),
+        (ExerciseFormat.emom, null, 9, 60, 6, 6, null),
+      );
+      expect((raise.referenceWeightKg, raise.restSeconds, raise.position), (6, 90, 2));
+      // Le rowing garde ses 3 séries, le rowing à la poulie reste dans Pull.
+      expect(after[rowItem], before[rowItem]);
+      expect(after[cableRowItem], before[cableRowItem]);
+      expect(after[benchItem], before[benchItem]);
+      expect((await load()).format, isNull, reason: 'un EMOM est déjà dans la séance');
+    });
+
+    test('E07-REQ-28.1 Keep supersets: their group and their order in Upper, the sets as planned', () async {
+      await seedWeekToCatchUp(db, minutes: 30);
+      final before = {for (final r in await templateRows(db)) r.id: r};
+      final plan = await load();
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, keep: plan.format!.proposal));
+      final after = {for (final r in await templateRows(db)) r.id: r};
+      final key = after[benchItem]!.groupKey;
+      expect(key, isNotNull);
+      expect(after[rowItem]!.groupKey, key);
+      expect(
+        [
+          for (final id in [benchItem, rowItem, raiseItem]) (after[id]!.position, after[id]!.sets),
+        ],
+        [(0, 3), (1, 3), (2, 3)],
+      );
+      expect(after[raiseItem], before[raiseItem]);
+      expect(after[cableRowItem], before[cableRowItem]);
+    });
+
+    test('INV-7 an EMOM for the day only: the workout ends, the template keeps its sets and its load', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await oldHistory();
+      final before = await templateRows(db);
+      final plan = await load();
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted));
+      final entry = (await active(workouts)).entries.firstWhere((e) => e.templateItemId == raiseItem);
+      // Tous les rounds faits, et des reps au-dessus de ce que proposait le jour.
+      okValue(await workouts.startClock(entry.id, weightKg: 6, reps: 12));
+      okValue(await workouts.noteRounds(entry.id, upTo: 9, weightKg: 6, reps: 12));
+      okValue(await workouts.finish());
+      expect(await templateRows(db), before);
+    });
+
+    test('INV-7 an EMOM kept: the template follows the EMOM done', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await oldHistory();
+      final plan = await load();
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, keep: plan.format!.proposal));
+      final entry = (await active(workouts)).entries.firstWhere((e) => e.templateItemId == raiseItem);
+      okValue(await workouts.startClock(entry.id, weightKg: 6, reps: 8));
+      okValue(await workouts.noteRounds(entry.id, upTo: 9, weightKg: 6, reps: 8));
+      okValue(await workouts.finish());
+      final raise = (await templateRows(db)).firstWhere((r) => r.id == raiseItem);
+      expect((raise.format, raise.rounds), (ExerciseFormat.emom, 9));
+      expect(raise.referenceReps, isNotNull, reason: 'la progression de l\'EMOM (E07-REQ-12)');
     });
   });
 }

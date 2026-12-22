@@ -16,6 +16,7 @@ import 'package:fluide/ui/core/tab_bar.dart';
 import 'package:fluide/ui/data/data_screen.dart';
 import 'package:fluide/ui/home/change_screen.dart';
 import 'package:fluide/ui/home/home_screen.dart';
+import 'package:fluide/ui/home/session_changes_screen.dart';
 import 'package:fluide/ui/onboarding/week_screen.dart';
 import 'package:fluide/ui/places/places_screen.dart';
 import 'package:fluide/ui/replace_exercise/replace_exercise_screen.dart';
@@ -305,6 +306,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(key('start-today').hitTestable(), findsOneWidget);
     await tester.tap(key('start-today'));
+    await tester.pumpAndSettle();
+    // 66 min pour les 60 de la semaine : Fluide propose un superset (E07-REQ-22.1), « Start » le lance.
+    expect(find.byType(SessionChangesScreen), findsOneWidget);
+    await tester.tap(key('start-version'));
     await tester.pumpAndSettle();
     expect(find.byType(WorkoutScreen), findsOneWidget);
     expect(find.byType(FluideTabBar), findsNothing, reason: 'pas de barre pendant la séance');

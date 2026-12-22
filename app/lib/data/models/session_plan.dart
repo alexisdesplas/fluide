@@ -1,4 +1,5 @@
-// La séance à lancer, comparée à ce que la semaine demande (E04, story 2) : telle que prévue et, s'il y a lieu, adaptée.
+// La séance à lancer, comparée à ce que la semaine demande (E04, story 2) : telle que prévue et, s'il y a lieu, adaptée,
+// puis dans le format que Fluide propose (E07, story 4).
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -12,13 +13,14 @@ class SessionPlan {
     required this.remainingSessions,
     this.minutesPerSession,
     this.isDeload = false,
+    this.format,
   });
 
   /// La séance type, telle quelle, entière même pendant un deload.
   final TemplateOverview planned;
 
-  /// La même, adaptée à la semaine ; null s'il n'y a rien à adapter. Entière elle aussi : c'est elle que reçoit le
-  /// lancement, qui la divise une seule fois pendant un deload (E06-REQ-09).
+  /// La même, adaptée à la semaine puis dans le format proposé ; null s'il n'y a rien à changer. Entière elle aussi :
+  /// c'est elle que reçoit le lancement, qui la divise une seule fois pendant un deload (E06-REQ-09).
   final TemplateOverview? adapted;
 
   /// Ce que [adapted] change, dans l'ordre où le montrer, avec les séries que la séance fera ; vide sans adaptation.
@@ -33,6 +35,10 @@ class SessionPlan {
   /// Semaine de deload : la séance lancée a la moitié des séries (E06-REQ-05).
   final bool isDeload;
 
+  /// Le format proposé, dans la même proposition que l'adaptation à la semaine, après elle (E07-REQ-32.1) ; null sans
+  /// format.
+  final SessionFormat? format;
+
   /// [template], [planned] ou [adapted], avec les séries que son lancement copiera : la version à montrer.
   TemplateOverview asLaunched(TemplateOverview template) => isDeload ? template.inDeload() : template;
 
@@ -42,8 +48,15 @@ class SessionPlan {
   /// Des séries partent pour tenir le temps (E04-REQ-12.2).
   bool get hasRemovedSets => changes.any((c) => c.setsDelta < 0);
 
-  /// Exercices de la séance type que l'adaptation laisse tels quels.
-  int get unchangedCount => planned.items.length - changes.where((c) => !c.isAdded).length;
+  /// Exercices de la séance type que l'adaptation et le format laissent tels quels.
+  int get unchangedCount {
+    final touched = {
+      for (final c in changes)
+        if (!c.isAdded) c.item.id,
+      ...?format?.ids,
+    };
+    return planned.items.where((i) => !touched.contains(i.id)).length;
+  }
 }
 
 /// Un exercice que la séance adaptée ajoute, allonge ou raccourcit.
@@ -64,4 +77,20 @@ class SessionChange {
 
   bool get isAdded => originTemplateName != null;
   int get setsDelta => item.plannedSets - plannedSets;
+}
+
+/// Le format proposé au lancement (E07-REQ-22) et les exercices qu'il transforme.
+class SessionFormat {
+  const SessionFormat({required this.proposal, required this.before});
+
+  final FormatProposal proposal;
+
+  /// Chaque exercice transformé, tel qu'avant le format, avec les séries que la séance fera.
+  final Map<String, TemplateItemOverview> before;
+
+  TrainingFormat get format => proposal.format;
+  FormatReason get reason => proposal.reason;
+
+  /// Les exercices transformés.
+  Set<String> get ids => {for (final c in proposal.changed) c.id};
 }

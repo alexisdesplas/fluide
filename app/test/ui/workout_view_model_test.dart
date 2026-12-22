@@ -10,6 +10,7 @@ import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
+import 'package:fluide/data/repositories/format_history_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/session_plan_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
@@ -705,6 +706,7 @@ void main() {
         sessionPlanRepository: SessionPlanRepository(
           ProgramRepository(db, catalogue),
           WeekRepository(db, catalogue, now: clock.now),
+          FormatHistoryRepository(db, now: clock.now),
         ),
         restAlarm: alarm,
       );
@@ -729,6 +731,7 @@ void main() {
         sessionPlanRepository: SessionPlanRepository(
           ProgramRepository(db, catalogue),
           WeekRepository(db, catalogue, now: clock.now),
+          FormatHistoryRepository(db, now: clock.now),
         ),
         restAlarm: alarm,
       );

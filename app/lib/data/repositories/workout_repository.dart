@@ -101,14 +101,19 @@ class WorkoutRepository {
   ///
   /// [adapted] : la séance adaptée du jour (INV-2), entière : le deload la divise ici, une seule fois. Seule la copie prend
   /// ses exercices, leur ordre, leurs séries et leur superset ; tout le reste est relu dans la ligne de séance type de
-  /// chacun, celle d'une autre séance type pour un exercice ajouté. Une ligne disparue : rien n'est créé.
-  Future<Result<String>> launch(String templateId, {TemplateOverview? adapted}) => _guard(
+  /// chacun, celle d'une autre séance type pour un exercice ajouté. Un exercice que le format du jour transforme
+  /// (E07-REQ-27.1) prend aussi son format, son chrono et ses reps par round. Une ligne disparue : rien n'est créé.
+  ///
+  /// [keep] : le format proposé, gardé dans la séance type (E07-REQ-28.1, INV-1), dans la même transaction : seulement
+  /// son format et l'ordre de ses exercices, jamais les séries de la semaine (E07-REQ-31.2).
+  Future<Result<String>> launch(String templateId, {TemplateOverview? adapted, FormatProposal? keep}) => _guard(
     () => _db.transaction(() async {
       if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
       final template = await (_db.select(
         _db.sessionTemplates,
       )..where((t) => t.id.equals(templateId))).getSingleOrNull();
       if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
+      if (keep != null) await _keepFormat(templateId, keep);
       final focus = await _focusIds();
       var items = focusFirst(
         adapted == null
@@ -199,11 +204,70 @@ class WorkoutRepository {
     };
     return [
       for (final item in adapted.items)
-        (rows[item.id] ?? (throw const WorkoutException(WorkoutFailure.templateNotFound))).copyWith(
-          sets: Value(item.sets),
-          groupKey: Value(item.groupKey),
-        ),
+        if (rows[item.id] case final row?)
+          // Un format du jour : la copie prend aussi son chrono et ses reps ; les reps visées des séries n'y valent rien.
+          item.format == row.format
+              ? row.copyWith(sets: Value(item.sets), groupKey: Value(item.groupKey))
+              : row.copyWith(
+                  format: item.format,
+                  sets: Value(item.sets),
+                  groupKey: Value(item.groupKey),
+                  repsMin: Value(item.repsMin),
+                  repsMax: Value(item.repsMax),
+                  referenceReps: Value(item.referenceReps),
+                  rounds: Value(item.rounds),
+                  everySeconds: Value(item.everySeconds),
+                  workSeconds: Value(item.workSeconds),
+                  offSeconds: Value(item.offSeconds),
+                )
+        else
+          throw const WorkoutException(WorkoutFailure.templateNotFound),
     ];
+  }
+
+  /// Écrit le format [proposal] dans la séance type [templateId] (E07-REQ-28.1) : le format de chaque exercice transformé,
+  /// puis l'ordre de ses exercices. Séries, charges et repos ne changent pas. Un exercice d'une autre séance type : rien
+  /// n'est écrit, le format ne se garde que dans celle-ci.
+  Future<void> _keepFormat(String templateId, FormatProposal proposal) async {
+    final rows =
+        await (_db.select(_db.templateItems)
+              ..where((i) => i.templateId.equals(templateId))
+              ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+            .get();
+    final own = {for (final r in rows) r.id: r};
+    for (final change in proposal.changed) {
+      if (!own.containsKey(change.id)) throw const WorkoutException(WorkoutFailure.templateNotFound);
+      final timed = change.isTimed;
+      await (_db.update(_db.templateItems)..where((i) => i.id.equals(change.id))).write(
+        TemplateItemsCompanion(
+          format: Value(change.format),
+          groupKey: Value(change.groupKey),
+          // Un EMOM ou un Tabata prévoit ses rounds, pas des séries (E08-REQ-05.16).
+          sets: timed ? const Value(null) : const Value.absent(),
+          repsMin: change.reps == null ? const Value.absent() : Value(change.reps),
+          repsMax: change.reps == null ? const Value.absent() : Value(change.reps),
+          referenceReps: timed ? const Value(null) : const Value.absent(),
+          rounds: timed ? Value(change.rounds) : const Value.absent(),
+          everySeconds: timed ? Value(change.everySeconds) : const Value.absent(),
+          workSeconds: timed ? Value(change.workSeconds) : const Value.absent(),
+          offSeconds: timed ? Value(change.offSeconds) : const Value.absent(),
+        ),
+      );
+    }
+    final order = [
+      for (final id in proposal.order)
+        if (own.containsKey(id)) id,
+    ];
+    final rest = [
+      for (final r in rows)
+        if (!order.contains(r.id)) r.id,
+    ];
+    for (final (position, id) in [...order, ...rest].indexed) {
+      if (own[id]!.position == position) continue;
+      await (_db.update(
+        _db.templateItems,
+      )..where((i) => i.id.equals(id))).write(TemplateItemsCompanion(position: Value(position)));
+    }
   }
 
   /// Les mouvements à faire progresser (story 3.3) : les exercices dont le réglage porte un instant de choix.
