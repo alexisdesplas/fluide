@@ -63,6 +63,8 @@ void main() {
   late AppDatabase db;
   late TestClock clock;
   late FakeRestAlarm alarm;
+  late FakeHaptics haptics;
+  late FakeScreenWake wake;
   late _PhotoBundle bundle;
 
   /// Réglages du superset lancé par [pumpApp] ; null : couché et rowing, 3 séries.
@@ -80,6 +82,8 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     clock = TestClock();
     alarm = FakeRestAlarm();
+    haptics = FakeHaptics();
+    wake = FakeScreenWake();
     bundle = _PhotoBundle();
   });
   tearDown(() => db.close());
@@ -122,6 +126,8 @@ void main() {
           database: db,
           catalogue: catalogue,
           restAlarm: alarm,
+          haptics: haptics,
+          screenWake: wake,
           now: clock.now,
           initialLocation: running ? Routes.workout : Routes.home,
         ),
@@ -267,6 +273,34 @@ void main() {
     expect(await setCount(tester), 1);
   });
 
+  testWidgets(
+    'E02-REQ-60, 61 relaunched on /workout: the screen stays on, ± and « Set done » vibrate; left, it sleeps',
+    (tester) async {
+      await pumpApp(tester);
+      expectOnWorkoutRoute();
+      expect(wake.isOn, isTrue);
+      await tester.tap(find.byTooltip(En.heavier));
+      await tester.pump();
+      await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+      expect(shown(En.rest), findsOneWidget);
+      expect(haptics.calls, ['light', 'medium']);
+      // Retour au premier plan : le garde-écran est réappliqué.
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect((wake.isOn, wake.keepOns), (true, 2));
+      await tester.pumpWidget(const SizedBox());
+      expect(wake.isOn, isFalse, reason: 'the route is gone');
+    },
+  );
+
   testWidgets('E02-REQ-09.1, 10 the rest counts down, then the next exercise comes after its last set', (tester) async {
     await pumpApp(tester);
     for (var i = 0; i < 3; i++) {
@@ -301,6 +335,8 @@ void main() {
     await tester.tap(find.byTooltip(En.heavier));
     await tester.tap(key('rpe:8'));
     await tester.pump();
+    // E02-REQ-84.1 : « Save » de la correction, bouton principal, fait 64 pt de haut.
+    expect(tester.getSize(key('save-set')).height, 64);
     await tapAndSettle(tester, key('save-set'));
     expect(find.text('62.5 kg × 10'), findsOneWidget);
     expectOnWorkoutRoute();
@@ -331,6 +367,8 @@ void main() {
     // E03-REQ-15.1 : 1 série sur 3 prévues, dans la fourchette 6-10 : même charge, reps au haut de la fourchette.
     expect(find.text(En.nextTime('60 kg', 10)), findsOneWidget);
     expectOnWorkoutRoute();
+    // E02-REQ-84.1 : « Back to Today », bouton principal, fait 64 pt de haut.
+    expect(tester.getSize(key('back-home')).height, 64);
     await tester.tap(key('back-home'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);

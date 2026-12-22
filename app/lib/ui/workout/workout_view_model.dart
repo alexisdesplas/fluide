@@ -2,7 +2,8 @@
 // Les séries sont écrites par le dépôt dès qu'elles sont notées (INV-3) ; le ViewModel garde seulement le brouillon
 // de la série à l'écran. EMOM et Tabata (E07) : chrono ancré sur son heure de fin (AD-10), rounds notés tout seuls à
 // chaque seconde et à chaque relecture, bips programmés en notifications. AMRAP (E07) : même chrono, un bip à la fin ;
-// l'utilisateur note chaque exercice, le suivant s'enchaîne sans repos.
+// l'utilisateur note chaque exercice, le suivant s'enchaîne sans repos. Écran gardé allumé tant que la séance est
+// ouverte, vibrations sur ± et « Set done » (E02-REQ-60, 61).
 
 import 'dart:async';
 import 'dart:math';
@@ -12,7 +13,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/models/workout.dart';
 import '../../data/repositories/workout_repository.dart';
+import '../../data/services/haptics.dart';
 import '../../data/services/rest_alarm.dart';
+import '../../data/services/screen_wake.dart';
 import '../../l10n/en.dart';
 import '../../utils/clock.dart';
 import '../../utils/command.dart';
@@ -117,6 +120,8 @@ class WorkoutViewModel extends ChangeNotifier {
   WorkoutViewModel({
     required WorkoutRepository workoutRepository,
     required RestAlarm restAlarm,
+    this._haptics = const NoHaptics(),
+    this._screenWake = const NoScreenWake(),
     Now? now,
     this.tick = const Duration(seconds: 1),
   }) : _repository = workoutRepository,
@@ -139,10 +144,13 @@ class WorkoutViewModel extends ChangeNotifier {
     startClock = Command0(_startClock)..addListener(notifyListeners);
     stopClock = Command0(_stopClock)..addListener(notifyListeners);
     _subscription = _repository.watchActive().listen(_onWorkout);
+    _syncWake();
   }
 
   final WorkoutRepository _repository;
   final RestAlarm _alarm;
+  final Haptics _haptics;
+  final ScreenWake _screenWake;
   final Now _now;
 
   /// Cadence de redessin du temps restant pendant un repos ou un chrono, et du rattrapage des rounds.
@@ -194,6 +202,9 @@ class WorkoutViewModel extends ChangeNotifier {
   DateTime? _beepsFor;
   bool _catchingUp = false;
   bool _disposed = false;
+
+  /// L'écran est gardé allumé.
+  bool _awake = false;
 
   late final Command0<void> noteSet;
   late final Command0<void> startSet;
@@ -405,6 +416,7 @@ class WorkoutViewModel extends ChangeNotifier {
       return Result.error(error);
     }
     _lock();
+    _vibrate(_haptics.medium);
     _message = null;
     return const Result.ok(null);
   }
@@ -631,7 +643,10 @@ class WorkoutViewModel extends ChangeNotifier {
   void _changeWeight(double Function(Equipment, double, {StackSetting? stack}) step) {
     final d = _editing, e = _editingEntry;
     if (d == null || e == null) return;
+    final before = d.weightKg;
     d.weightKg = step(e.equipment, d.weightKg, stack: e.stack);
+    // Au bout du matériel, ± ne change rien : pas de vibration.
+    if (d.weightKg != before) _vibrate(_haptics.light);
     _keepClockDraft(d);
     notifyListeners();
   }
@@ -645,6 +660,7 @@ class WorkoutViewModel extends ChangeNotifier {
     final reps = d.reps + delta;
     if (reps < 0) return;
     d.reps = reps;
+    _vibrate(_haptics.light);
     _keepClockDraft(d);
     notifyListeners();
   }
@@ -760,6 +776,7 @@ class WorkoutViewModel extends ChangeNotifier {
         return Result.error(error);
       case Ok(:final value):
         _lock();
+        _vibrate(_haptics.medium);
         _message = null;
         _lastNotedEntryId = e.id;
         if (value.restEndsAt case final endsAt?) {
@@ -843,12 +860,26 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Sans notification (refusée, plateforme en panne), le repos s'affiche quand même.
-  Future<void> _quietly(Future<void> Function() action) async {
+  Future<void> _quietly(Future<void> Function() action, [String failure = 'bip indisponible']) async {
     try {
       await action();
     } on Object catch (e) {
-      debugPrint('WorkoutViewModel: bip indisponible ($e)');
+      debugPrint('WorkoutViewModel: $failure ($e)');
     }
+  }
+
+  // ——— Le téléphone : vibrations et écran allumé (E02-REQ-60, 61)
+
+  /// Une vibration de [_haptics], sans attendre : une erreur de la plateforme n'empêche ni une série ni un repos.
+  void _vibrate(Future<void> Function() vibration) => unawaited(_quietly(vibration, 'vibration indisponible'));
+
+  /// L'écran reste allumé tant que la route vit et que la séance n'est ni enregistrée ni abandonnée : de la lecture au
+  /// bilan, qui rend la veille. [force] le réapplique au retour au premier plan.
+  void _syncWake({bool force = false}) {
+    final on = !_disposed && _summary == null && (_loading || _workout != null);
+    if (on == _awake && !force) return;
+    _awake = on;
+    unawaited(_quietly(on ? _screenWake.keepOn : _screenWake.release, 'garde-écran indisponible'));
   }
 
   // ——— Changer d'exercice
@@ -1050,6 +1081,7 @@ class WorkoutViewModel extends ChangeNotifier {
       case Ok(:final value):
         _summary = value;
         _message = null;
+        _syncWake();
         await _quietly(_alarm.cancel);
         return const Result.ok(null);
       case Error(:final error):
@@ -1080,6 +1112,7 @@ class WorkoutViewModel extends ChangeNotifier {
         _message = En.saveError;
     }
     _syncTicker();
+    _syncWake();
     notifyListeners();
     // Reprise (app rouverte, séance relue) : les rounds écoulés sont notés, les bips qui restent reprogrammés.
     unawaited(_resumeClock());
@@ -1089,8 +1122,12 @@ class WorkoutViewModel extends ChangeNotifier {
     }
   }
 
-  /// Redessine tout de suite, au retour au premier plan : le verrou d'un repos juste fini part de ce redessin.
-  void refresh() => notifyListeners();
+  /// Redessine tout de suite, au retour au premier plan : le verrou d'un repos juste fini part de ce redessin. L'écran
+  /// allumé est réappliqué, au cas où le téléphone l'aurait rendu.
+  void refresh() {
+    _syncWake(force: true);
+    notifyListeners();
+  }
 
   /// Une seconde du ticker : l'écran se redessine et les rounds finis sont notés. Les tests l'appellent à la main.
   @visibleForTesting
@@ -1116,6 +1153,7 @@ class WorkoutViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _syncWake();
     _ticker?.cancel();
     _subscription.cancel();
     for (final c in [

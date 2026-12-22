@@ -267,6 +267,9 @@ abstract final class En {
     RetiredFormat.amrap => formatName(ExerciseFormat.amrap),
     RetiredFormat.circuit => 'circuit',
   };
+
+  /// Titre du bloc replié des alertes, sous le programme (E02-REQ-82).
+  static String programAlerts(int count) => '${_count(count, 'alert', 'alerts')} on this program';
   static const plannedVolumeTitle = 'Sets per week';
   static String plannedVolume(int planned, int target) => '$planned / $target';
   static const validateProgram = 'Accept this program';
