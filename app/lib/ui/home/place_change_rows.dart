@@ -1,5 +1,5 @@
-// Ce que le lieu change (E05-REQ-18, maquettes 7.3, 7.4, 8.5) : les textes de chaque changement. `session_changes.dart` en
-// fait la section du lieu, ou les ajoute à l'exercice que la semaine change aussi.
+// Ce que le lieu change (E05-REQ-18, maquettes 7.3, 7.4, 8.5) : les textes de chaque changement. `session_changes.dart`
+// en fait la section du lieu, ou les ajoute à l'exercice que la semaine change aussi.
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart';

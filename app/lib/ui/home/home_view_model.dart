@@ -335,13 +335,14 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     return null;
   }
 
-  /// Retient [kind] comme lieu du jour ; il restera présélectionné (E05-REQ-06.1).
-  Future<void> choosePlace(PlaceKind kind) async {
+  /// Retient un lieu comme lieu du jour ; il restera présélectionné (E05-REQ-06.1).
+  late final Command1<void, PlaceKind> choosePlace = Command1((kind) async {
     final result = await _placesRepository.choose(kind);
-    if (_disposed) return;
+    if (_disposed) return result;
     _message = result is Ok<void> ? null : En.placeChooseError;
     notifyListeners();
-  }
+    return result;
+  });
 
   bool _editing = false;
 

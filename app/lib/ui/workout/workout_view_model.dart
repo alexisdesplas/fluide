@@ -976,7 +976,8 @@ class WorkoutViewModel extends ChangeNotifier {
         _confirmation = isBack
             ? En.replacedBack(choice.name)
             : switch (choice.reason) {
-                // « Lieu » est posé au lancement, jamais choisi ici : pour cette séance seulement, comme « machine prise ».
+                // « Lieu » est posé au lancement, jamais choisi ici : pour cette séance seulement, comme « machine
+                // prise ».
                 SwapReason.machineTaken || SwapReason.place => En.replacedForSession(choice.name),
                 SwapReason.preferred => En.replacedInTemplate(
                   choice.name,

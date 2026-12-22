@@ -1,5 +1,5 @@
-// La séance à lancer, comparée à ce que la semaine demande (E04, story 2), puis au lieu du jour (E05, story 2) : telle que
-// prévue et, s'il y a lieu, adaptée. Le lieu s'applique aux deux versions : le matériel qui manque manque aux deux.
+// La séance à lancer, comparée à ce que la semaine demande (E04, story 2), puis au lieu du jour (E05, story 2) : telle
+// que prévue et, s'il y a lieu, adaptée. Le lieu s'applique aux deux versions : le matériel qui manque manque aux deux.
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -35,8 +35,8 @@ class SessionPlan {
   /// Où la séance se fait.
   PlaceKind get place => plannedAtPlace.place;
 
-  /// Ce que la semaine change dans [adapted], dans l'ordre où le montrer, avec les séries que la séance fera ; vide sans
-  /// adaptation.
+  /// Ce que la semaine change dans [adapted], dans l'ordre où le montrer, avec les séries que la séance fera ; vide
+  /// sans adaptation.
   final List<SessionChange> changes;
 
   /// Séances qui restent dans la semaine, celle-ci comprise.

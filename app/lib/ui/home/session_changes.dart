@@ -51,7 +51,8 @@ class ChangeReason {
   final Color color;
 }
 
-/// Les sections de la version suggérée, ou de celle prévue, que seul le lieu change (maquette 8.6) ; vide si rien ne change.
+/// Les sections de la version suggérée, ou de celle prévue, que seul le lieu change (maquette 8.6) ; vide si rien ne
+/// change.
 List<ChangeSection> changeSectionsOf(
   SessionPlan plan,
   ColorScheme scheme,

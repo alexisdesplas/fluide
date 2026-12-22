@@ -32,7 +32,8 @@ class SessionStarter extends ChangeNotifier {
   /// laisse voir ce qui change.
   late final Command1<StartStep, String> start;
 
-  /// Lance la séance type dont l'id est passé telle quelle (« As planned »), au lieu du jour ; renvoie l'id de la Séance créée.
+  /// Lance la séance type dont l'id est passé telle quelle (« As planned »), au lieu du jour ; renvoie l'id de la
+  /// Séance créée.
   late final Command1<String, String> launch;
 
   bool get running => start.running || launch.running;
@@ -92,8 +93,8 @@ class SessionStarter extends ChangeNotifier {
   }
 }
 
-/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour, faite à [place] ; sur
-/// le geste qui la lance, demande les notifications dont le bip de fin de repos a besoin (E02-REQ-11).
+/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour, faite à [place] ;
+/// sur le geste qui la lance, demande les notifications dont le bip de fin de repos a besoin (E02-REQ-11).
 Future<Result<String>> launchTemplate(
   WorkoutRepository repository,
   RestAlarm alarm,

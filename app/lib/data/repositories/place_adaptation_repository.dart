@@ -1,6 +1,6 @@
-// La séance adaptée au lieu du jour (E05-REQ-07 à 18) : lit d'un coup ce que le moteur attend (lieu, réglages, dernières
-// charges), lui laisse décider (`adaptToPlace`, AD-3) et rend la copie du jour avec ses changements. N'écrit rien
-// (INV-2), sans réseau (INV-5).
+// La séance adaptée au lieu du jour (E05-REQ-07 à 18) : lit d'un coup ce que le moteur attend (lieu, réglages,
+// dernières charges), lui laisse décider (`adaptToPlace`, AD-3) et rend la copie du jour avec ses changements. N'écrit
+// rien (INV-2), sans réseau (INV-5).
 
 import 'dart:math' as math;
 
@@ -163,7 +163,8 @@ class PlaceAdaptationRepository {
     final before = shown(template).items, after = shown(adapted).items.iterator;
 
     final removed = <TemplateItemOverview>[];
-    // Les changements dans l'ordre de la séance ; un retrait garde sa place jusqu'à ce qu'on sache s'il reste du muscle.
+    // Les changements dans l'ordre de la séance ; un retrait garde sa place jusqu'à ce qu'on sache s'il reste du
+    // muscle.
     final inOrder = <Object>[];
     final changedIds = <String?>{};
     for (final (index, decision) in decisions.indexed) {

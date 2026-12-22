@@ -101,9 +101,9 @@ class WorkoutRepository {
   /// la copie a la moitié des séries et des formats, aux mêmes charges (E06-REQ-05, 06). Renvoie l'id de la Séance.
   ///
   /// [place] : où la séance se fait. [adapted] : la séance adaptée du jour (INV-2), entière : le deload la divise ici,
-  /// une seule fois. Seule la copie prend ses exercices, leur ordre, leurs séries, leur superset, leurs charges, repos et
-  /// durée ; le reste est relu dans la ligne de séance type de chacun, celle d'une autre séance type pour un exercice
-  /// ajouté. Un exercice changé garde celui de la séance type dans
+  /// une seule fois. Seule la copie prend ses exercices, leur ordre, leurs séries, leur superset, leurs charges, repos
+  /// et durée ; le reste est relu dans la ligne de séance type de chacun, celle d'une autre séance type pour un
+  /// exercice ajouté. Un exercice changé garde celui de la séance type dans
   /// `swapped_from_exercise_id`, pour la raison « lieu » (E05-REQ-17). Une ligne disparue : rien n'est créé.
   Future<Result<String>> launch(String templateId, {TemplateOverview? adapted, PlaceKind place = PlaceKind.gym}) =>
       _guard(
@@ -1049,18 +1049,18 @@ class WorkoutRepository {
     targetKg,
   );
 
-  /// Le lieu a-t-il tiré la charge de [entry] sous [referenceKg], la référence d'un élément de séance type ? Hors de la
-  /// salle : l'exercice remplace celui prévu, sa charge prévue est sous la référence, ou le lieu n'a pas cette charge.
-  /// Ce qui s'y note ne dit alors rien d'une charge trop lourde (E05-REQ-17.1).
+  /// Le lieu a-t-il écarté la charge de [entry] de [referenceKg], la référence d'un élément de séance type ? Hors de la
+  /// salle : l'exercice remplace celui prévu, sa charge prévue n'est pas la référence, ou le lieu n'a pas cette charge.
+  /// Plus légère ou plus lourde, ce qui s'y note ne dit pas que la référence est trop lourde (E05-REQ-17.1).
   bool _isHeldByPlace(PlaceDescription place, WorkoutEntry entry, double? referenceKg) {
     if (place.isGym) return false;
     if (entry.isPlaceSwap) return true;
     if (referenceKg == null || referenceKg <= 0) return false;
     final planned = entry.plannedWeightKg, exercise = _catalogue.byId(entry.exerciseId ?? '');
-    if (planned != null && planned < referenceKg) return true;
+    if (planned != null && (planned - referenceKg).abs() > 0.01) return true;
     if (exercise == null) return false;
     if (_obstacleAt(place, exercise, entry.equipment, referenceKg) != null) return true;
-    return closeLoad(place, entry.equipment, referenceKg)! < referenceKg - 0.01;
+    return (closeLoad(place, entry.equipment, referenceKg)! - referenceKg).abs() > 0.01;
   }
 
   /// Charge proposée pour un remplaçant jamais fait. Le même mouvement avec un autre matériel reprend la charge en
@@ -1119,9 +1119,9 @@ class WorkoutRepository {
   /// haut de la fourchette (E03-REQ-18) ; une charge qui casse un rapport du physique visé laisse l'ancienne, pour ces
   /// mouvements aussi (E03-REQ-11, INV-8). Une séance adaptée se juge sur les séries de la séance type : d'un exercice
   /// allongé, seules les premières comptent, pour la charge, les reps et le RPE. Une séance de deload ne fait rien
-  /// progresser : seuls ses remplaçants gardés sont écrits (E06-REQ-07). Hors de la salle, un exercice remplacé ou allégé
-  /// par le lieu ne baisse aucune charge de référence et ne fait progresser ni les rounds ni les tours (E05-REQ-17.1). Une
-  /// écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
+  /// progresser : seuls ses remplaçants gardés sont écrits (E06-REQ-07). Hors de la salle, un exercice ou
+  /// une charge changés par le lieu ne baisse aucune charge de référence et ne fait progresser ni les rounds ni les tours
+  /// (E05-REQ-17.1). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
       final active = await _requireActive();
@@ -1319,8 +1319,8 @@ class WorkoutRepository {
       ? null
       : (await (_db.select(_db.templateItems)..where((i) => i.id.equals(itemId))).getSingleOrNull())?.referenceWeightKg;
 
-  /// Le lieu a-t-il changé, allégé ou retiré un exercice du circuit AMRAP ? Ses tours ne se comparent alors plus à ceux
-  /// de la séance type.
+  /// Le lieu a-t-il changé ou retiré un exercice du circuit AMRAP, ou sa charge ? Ses tours ne se comparent alors plus
+  /// à ceux de la séance type.
   Future<bool> _isCircuitChanged(PlaceDescription place, String? templateId, Amrap amrap) async {
     for (final e in amrap.members) {
       if (_isHeldByPlace(place, e, await _referenceOf(e.templateItemId))) return true;

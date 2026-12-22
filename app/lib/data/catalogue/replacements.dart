@@ -12,9 +12,9 @@ export 'package:fluide_engine/fluide_engine.dart' show movementKey;
 typedef ReplacementLists = ({List<CatalogueExercise> sameMovement, List<CatalogueExercise> sameMuscle});
 
 /// L'ordre d'utilité des exercices (`byUsefulness` de la PWA), partagé par la feuille Remplacer et la séance adaptée au
-/// lieu : favoris d'abord, le moins récemment fait en tête (jamais fait avant tout) pour varier d'une séance à l'autre ;
-/// puis les exercices déjà faits ; puis le rang du catalogue. Les exercices de [disliked] passent après tous les autres
-/// non favoris. [history] : la dernière fois que chaque exercice a été fait.
+/// lieu : favoris d'abord, le moins récemment fait en tête (jamais fait avant tout) pour varier d'une séance à l'autre
+/// ; puis les exercices déjà faits ; puis le rang du catalogue. Les exercices de [disliked] passent après tous les
+/// autres non favoris. [history] : la dernière fois que chaque exercice a été fait.
 Comparator<CatalogueExercise> byUsefulness({
   Set<String> favorites = const {},
   Map<String, DateTime> history = const {},

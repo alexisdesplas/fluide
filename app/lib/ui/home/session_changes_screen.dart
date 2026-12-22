@@ -1,6 +1,6 @@
-// « Ce qui change » (E04, maquettes 8.2 à 8.6 ; E05, 7.3 et 7.4) : écran complet, sans barre d'onglets, entre « Start » et
-// la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi ; « As planned » montre la
-// séance type, avec ce que le lieu change : le matériel qui manque manque aux deux versions.
+// « Ce qui change » (E04, maquettes 8.2 à 8.6 ; E05, 7.3 et 7.4) : écran complet, sans barre d'onglets, entre « Start »
+// et la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi ; « As planned » montre
+// la séance type, avec ce que le lieu change : le matériel qui manque manque aux deux versions.
 // Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui, sans séance.
 
 import 'package:go_router/go_router.dart';

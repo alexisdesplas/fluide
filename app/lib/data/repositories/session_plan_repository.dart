@@ -1,5 +1,6 @@
-// La séance à lancer face à la semaine (E04, story 2), puis au lieu du jour (E05, story 2) : lit le programme en cours, la
-// semaine et le lieu, et laisse le moteur adapter la séance (AD-3), la semaine d'abord. N'écrit rien : c'est le lancement qui copie la version choisie (INV-1, INV-2, INV-5).
+// La séance à lancer face à la semaine (E04, story 2), puis au lieu du jour (E05, story 2) : lit le programme en cours,
+// la semaine et le lieu, et laisse le moteur adapter la séance (AD-3), la semaine d'abord. N'écrit rien : c'est le
+// lancement qui copie la version choisie (INV-1, INV-2, INV-5).
 //
 // Pendant un deload, les cibles de la semaine sont déjà divisées (E06-REQ-08) : le moteur les compare aux séries que la
 // séance fera vraiment. La séance rendue, elle, reste entière, car le lancement la divise (E06-REQ-09).
@@ -34,8 +35,9 @@ class SessionPlanRepository {
     Error() => PlaceKind.gym,
   };
 
-  /// La séance type [templateId] du programme en cours, et sa version adaptée à la semaine s'il y a lieu, toutes deux au
-  /// lieu du jour. Une lecture en échec, une séance type introuvable : une erreur, jamais une séance « sans adaptation ».
+  /// La séance type [templateId] du programme en cours, et sa version adaptée à la semaine s'il y a lieu, toutes deux
+  /// au lieu du jour. Une lecture en échec, une séance type introuvable : une erreur, jamais une séance « sans
+  /// adaptation ».
   Future<Result<SessionPlan>> load(String templateId) async {
     final program = await _programRepository.loadActiveProgram();
     if (program is Error<ProgramOverview?>) return Result.error(program.error);

@@ -45,8 +45,8 @@ class SessionChangesViewModel extends ChangeNotifier {
   bool _explanationSeen = true;
   bool _explanationMarked = false;
 
-  /// Compare la séance à la semaine et au lieu ; « Try again » le refait, et le retour dans l'app aussi : la semaine ou le deload ont
-  /// pu changer depuis.
+  /// Compare la séance à la semaine et au lieu ; « Try again » le refait, et le retour dans l'app aussi : la semaine ou
+  /// le deload ont pu changer depuis.
   late final Command0<SessionPlan> load;
 
   /// Lance la version montrée ; telle que prévue si l'adaptation n'a pas pu être calculée. Renvoie l'id de la Séance.
@@ -131,7 +131,8 @@ class SessionChangesViewModel extends ChangeNotifier {
       final result = await _load();
       if (result is Error<SessionPlan>) return Result.error(result.error);
       if (!listEquals(before, _copyShown())) {
-        _message = En.planChanged;
+        // Plus rien à lancer au lieu : ce message-là reste.
+        _message ??= En.planChanged;
         return Result.error(StateError('séance changée depuis son affichage'));
       }
     }

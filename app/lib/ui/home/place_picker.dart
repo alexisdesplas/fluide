@@ -1,5 +1,5 @@
-// Le lieu du jour sur Aujourd'hui (E05-REQ-06, maquettes 7.1, 7.2, 7.5, 7.6) : trois pastilles, une phrase sur ce que le
-// lieu change, et la feuille d'un lieu qui n'est pas encore décrit.
+// Le lieu du jour sur Aujourd'hui (E05-REQ-06, maquettes 7.1, 7.2, 7.5, 7.6) : trois pastilles, une phrase sur ce que
+// le lieu change, et la feuille d'un lieu qui n'est pas encore décrit.
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:material_ui/material_ui.dart';

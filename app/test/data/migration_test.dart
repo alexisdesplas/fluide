@@ -440,6 +440,27 @@ void main() {
     },
   );
 
+  test('v10 → v11 (E05-REQ-23): replaced with a reason, by hand; without one, from the PWA, unknown', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          schemaSeeds[10]!(raw);
+          for (final (id, from, reason) in [('h1', "'crunch'", "'machine_taken'"), ('h2', "'crunch'", 'NULL')]) {
+            raw.execute(
+              'INSERT INTO session_entries (id, session_id, position, exercise_id, format, swapped_from_exercise_id, '
+              "swap_reason) VALUES ('$id', 's1', 5, 'traction', 'series', $from, $reason)",
+            );
+          }
+        },
+      ),
+    );
+    addTearDown(db.close);
+    expect(
+      {for (final e in await db.select(db.sessionEntries).get()) e.id: e.isReplacedByHand},
+      {'e1': false, 'h1': true, 'h2': null},
+    );
+  });
+
   test(
     'INV-1, INV-6 v9 → current keeps the program and the finished Séance; its first block starts at the opening',
     () async {

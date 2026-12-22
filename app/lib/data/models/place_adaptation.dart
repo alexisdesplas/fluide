@@ -28,7 +28,8 @@ class PlaceAdaptation {
   /// La copie à lancer au lieu, entière elle aussi : le lancement la divise (E06-REQ-09).
   final TemplateOverview adapted;
 
-  /// Ce qui change, avec les séries que la séance fera, dans l'ordre où ça se lit : les muscles retirés d'abord, puis l'ordre de la séance (E05-REQ-18).
+  /// Ce qui change, avec les séries que la séance fera, dans l'ordre où ça se lit : les muscles retirés d'abord, puis
+  /// l'ordre de la séance (E05-REQ-18).
   final List<PlaceChange> changes;
 
   /// Les lignes de [planned] remplacées, retirées ou à une autre charge.

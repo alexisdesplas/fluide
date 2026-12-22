@@ -158,7 +158,7 @@ void main() {
     expect((vm.loading, vm.place), (false, PlaceKind.gym));
     final loading = <bool>{};
     vm.addListener(() => loading.add(vm.loading));
-    await vm.choosePlace(PlaceKind.street);
+    await vm.choosePlace.execute(PlaceKind.street);
     await pumpEventQueue();
     expect((vm.place, vm.adaptation?.place), (PlaceKind.street, PlaceKind.street));
     expect(loading, {false});

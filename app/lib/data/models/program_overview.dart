@@ -203,8 +203,8 @@ class TemplateItemOverview {
   /// séries n'y comptent pas), sinon ses séries.
   int get plannedSets => isTimed ? IntervalPlan.of(format, rounds: rounds)!.rounds : sets ?? defaultPlannedSets;
 
-  /// Ce que la ligne compte pour l'objectif de la semaine (AD-4), comme `WeekRepository` : un format vaut moins de séries
-  /// que de rounds, un AMRAP ses tours visés.
+  /// Ce que la ligne compte pour l'objectif de la semaine (AD-4), comme `WeekRepository` : un format vaut moins de
+  /// séries que de rounds, un AMRAP ses tours visés.
   int get countedVolume {
     final item = adaptable;
     return countedSets(format, item.volumeSets, workSeconds: item.workSeconds);

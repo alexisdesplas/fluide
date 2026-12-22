@@ -1,5 +1,5 @@
-// Une séance lancée à un autre lieu (E05-REQ-17, 23) : la copie adaptée, le remplacement à la main compté, et la fin qui
-// laisse les séances types intactes.
+// Une séance lancée à un autre lieu (E05-REQ-17, 23) : la copie adaptée, le remplacement à la main compté, et la fin
+// qui laisse les séances types intactes.
 
 import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -264,6 +264,37 @@ void main() {
       final item = await (db.select(db.templateItems)..where((i) => i.id.equals('e1'))).getSingle();
       expect(item.referenceWeightKg, 6);
       expect(summary.nextLoads[entry.id]!.weightKg, 6);
+    });
+
+    test('a load made heavier by the place, too few reps: the reference stays, and the summary says nothing', () async {
+      await seedRaises(10);
+      await describePlace(db, homeWith([12]));
+      final before = await templateItems();
+      final entry = (await launchAt(_shoulderId, PlaceKind.home)).entries.single;
+      expect(entry.plannedWeightKg, 12);
+      await note(entry.id, 3, kg: 12, reps: 2);
+      final summary = okValue(await repository.finish());
+      expect(await templateItems(), before);
+      expect(summary.nextLoads, isEmpty);
+    });
+
+    test('an AMRAP made heavier by the place: its rounds aren\'t the ones of the template', () async {
+      await seedAmrap(db, timeSeconds: 600);
+      await (db.update(db.templateItems)..where((i) => i.templateId.equals(amrapId))).write(
+        const TemplateItemsCompanion(rounds: Value(8), referenceWeightKg: Value(14)),
+      );
+      await describePlace(
+        db,
+        PlaceDescription(kind: PlaceKind.home, families: const [EquipmentFamily.kettlebell], kettlebellsKg: const [16]),
+      );
+      final before = await templateItems();
+      final circuit = (await launchAt(amrapId, PlaceKind.home)).entries.where((e) => e.isAmrap).toList();
+      expect([for (final e in circuit) (e.swapReason, e.plannedWeightKg)], everyElement((null, 16)));
+      for (final e in circuit) {
+        await note(e.id, 1, kg: 16);
+      }
+      expect(okValue(await repository.finish()).nextAmraps, isEmpty);
+      expect(await templateItems(), before);
     });
 
     test('replaced then back to an exercise at the place\'s load: still protected', () async {

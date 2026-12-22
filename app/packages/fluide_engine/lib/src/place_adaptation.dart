@@ -1,8 +1,8 @@
 // La séance au lieu du jour (E05-REQ-07 à 16) : chaque exercice qui ne s'y fait pas devient le même mouvement avec un
-// autre matériel, sinon un autre exercice du muscle, sinon il sort de la séance. Porté de la PWA (`needsOf`, `needsMet`,
-// `placeLoads`, `loadFit`, `NOT_AUTO`, `setWorkoutGear` dans js/store.js), sans le tempo lent ni les formats en densité.
-// Appliqué à la copie du jour, après la semaine (AD-3, INV-2). Les règles se lisent sur le nom français de la PWA,
-// jamais sur le nom affiché.
+// autre matériel, sinon un autre exercice du muscle, sinon il sort de la séance. Porté de la PWA (`needsOf`,
+// `needsMet`, `placeLoads`, `loadFit`, `NOT_AUTO`, `setWorkoutGear` dans js/store.js), sans le tempo lent ni les
+// formats en densité. Appliqué à la copie du jour, après la semaine (AD-3, INV-2). Les règles se lisent sur le nom français de la
+// PWA, jamais sur le nom affiché.
 
 import 'dart:math' as math;
 
@@ -148,8 +148,8 @@ const minCloseLoadRatio = 0.85;
 const maxCloseLoadRatio = 1.25;
 
 /// La charge du lieu à prendre pour [targetKg] : la plus lourde qui ne la dépasse pas si elle en fait au moins 85 %,
-/// sinon la plus légère au-dessus jusqu'à 125 % ; null si aucune ne convient (`loadFit`, sans le tempo lent). Sans liste
-/// de charges au lieu, la charge visée.
+/// sinon la plus légère au-dessus jusqu'à 125 % ; null si aucune ne convient (`loadFit`, sans le tempo lent). Sans
+/// liste de charges au lieu, la charge visée.
 double? closeLoad(PlaceDescription place, Equipment equipment, double targetKg) {
   final loads = placeLoads(place, equipment);
   if (loads == null) return targetKg;

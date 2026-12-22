@@ -68,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!await askToSetUpPlace(context, kind, current: current) || !mounted) return;
       if (!await ensurePlaceDescribed(context, kind)) return;
     }
-    await viewModel.choosePlace(kind);
+    await viewModel.choosePlace.execute(kind);
   }
 
   final _scroll = ScrollController();

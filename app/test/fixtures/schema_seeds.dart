@@ -322,8 +322,8 @@ void seedV10(dynamic raw) {
   raw.execute('PRAGMA user_version = 10');
 }
 
-/// Une base v11 : les données de la v9 et un bloc, une maison choisie en dernier, et une séance faite chez soi avec un exercice
-/// changé par le lieu puis un autre remplacé à la main.
+/// Une base v11 : les données de la v9 et un bloc, une maison choisie en dernier, et une séance faite chez soi avec un
+/// exercice changé par le lieu puis un autre remplacé à la main.
 void _seedV11(dynamic raw) {
   for (final statement in schemaV11) {
     raw.execute(statement);
