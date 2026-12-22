@@ -1,7 +1,8 @@
-// Lancer une séance type, depuis Aujourd'hui et depuis « Change » : « Start » compare d'abord la séance à la semaine.
-// Rien à adapter, elle part tout de suite ; sinon l'écran « ce qui change » s'ouvre (E04-REQ-13.1). Un calcul impossible
-// garde l'écran, avec « As planned » et « Try again » (maquette 8.7).
+// Lancer une séance type, depuis Aujourd'hui et depuis « Change » : « Start » compare d'abord la séance à la semaine et
+// au lieu du jour. Rien à adapter, elle part tout de suite ; sinon l'écran « ce qui change » s'ouvre (E04-REQ-13.1,
+// E05-REQ-06). Un calcul impossible garde l'écran, avec « As planned » et « Try again » (maquette 8.7).
 
+import 'package:fluide_engine/fluide_engine.dart' show PlaceKind;
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/program_overview.dart';
@@ -27,11 +28,12 @@ class SessionStarter extends ChangeNotifier {
   final WorkoutRepository _workoutRepository;
   final RestAlarm _alarm;
 
-  /// « Start » et « Try again » : compare la séance type dont l'id est passé à la semaine, puis la lance ou laisse voir
-  /// ce qui change.
+  /// « Start » et « Try again » : compare la séance type dont l'id est passé à la semaine et au lieu, puis la lance ou
+  /// laisse voir ce qui change.
   late final Command1<StartStep, String> start;
 
-  /// Lance la séance type dont l'id est passé telle quelle (« As planned ») ; renvoie l'id de la Séance créée.
+  /// Lance la séance type dont l'id est passé telle quelle (« As planned »), au lieu du jour ; renvoie l'id de la
+  /// Séance créée.
   late final Command1<String, String> launch;
 
   bool get running => start.running || launch.running;
@@ -58,20 +60,27 @@ class SessionStarter extends ChangeNotifier {
       case Error(:final error):
         _failedTemplateId = templateId;
         return Result.error(error);
-      case Ok(value: SessionPlan(adapted: _?)):
+      case Ok(value: SessionPlan(isNothingFeasible: true, :final planned, :final place)):
+        _failedTemplateId = null;
+        _message = En.nothingFeasible(planned.name, place);
+        return Result.error(StateError('rien de faisable au lieu du jour'));
+      case Ok(value: SessionPlan(needsReview: true)):
         _failedTemplateId = null;
         return const Result.ok(StartStep.showChanges);
-      case Ok():
+      case Ok(value: SessionPlan(:final place)):
         _failedTemplateId = null;
-        return switch (await _launch(templateId)) {
+        return switch (await _launchAt(place, templateId)) {
           Ok() => const Result.ok(StartStep.launched),
           Error(:final error) => Result.error(error),
         };
     }
   }
 
-  Future<Result<String>> _launch(String templateId) async {
-    final result = await launchTemplate(_workoutRepository, _alarm, templateId);
+  Future<Result<String>> _launch(String templateId) async =>
+      _launchAt(await _sessionPlanRepository.placeOfTheDay(), templateId);
+
+  Future<Result<String>> _launchAt(PlaceKind place, String templateId) async {
+    final result = await launchTemplate(_workoutRepository, _alarm, templateId, place: place);
     _message = launchMessageOf(result);
     return result;
   }
@@ -84,15 +93,16 @@ class SessionStarter extends ChangeNotifier {
   }
 }
 
-/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour ; sur le geste qui
-/// la lance, demande les notifications dont le bip de fin de repos a besoin (E02-REQ-11).
+/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour, faite à [place] ;
+/// sur le geste qui la lance, demande les notifications dont le bip de fin de repos a besoin (E02-REQ-11).
 Future<Result<String>> launchTemplate(
   WorkoutRepository repository,
   RestAlarm alarm,
   String templateId, {
   TemplateOverview? adapted,
+  PlaceKind place = PlaceKind.gym,
 }) async {
-  final result = await repository.launch(templateId, adapted: adapted);
+  final result = await repository.launch(templateId, adapted: adapted, place: place);
   if (result is Ok<String>) await alarm.requestPermission();
   return result;
 }

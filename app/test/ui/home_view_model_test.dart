@@ -5,24 +5,39 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/place_adaptation.dart';
+import 'package:fluide/data/models/program_overview.dart';
+import 'package:fluide/data/models/week_overview.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
+import 'package:fluide/data/repositories/place_adaptation_repository.dart';
+import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
-import 'package:fluide/data/repositories/session_plan_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/ui/home/home_view_model.dart';
 import 'package:fluide/ui/home/late_reasons.dart';
+import 'package:fluide/ui/home/session_changes_view_model.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/fakes.dart';
 import '../fixtures/onboarding.dart';
+import '../fixtures/place_fixtures.dart';
 import '../fixtures/pwa_export.dart';
 import '../fixtures/week_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
+
+/// Une adaptation qui ne se calcule pas hors de la salle.
+class _FailingAdaptations extends PlaceAdaptationRepository {
+  _FailingAdaptations(super.db, super.catalogue, {required super.placesRepository, required super.weekRepository});
+
+  @override
+  Future<Result<PlaceAdaptation>> adapt(TemplateOverview template, PlaceKind kind, {WeekOverview? week}) async =>
+      kind == PlaceKind.gym ? super.adapt(template, kind, week: week) : Result.error(StateError('illisible'));
+}
 
 void main() {
   late Catalogue catalogue;
@@ -39,7 +54,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  HomeViewModel open({ExplanationRepository? explanations}) {
+  HomeViewModel open({PlaceAdaptationRepository? adaptations, ExplanationRepository? explanations}) {
     final vm = HomeViewModel(
       programRepository: ProgramRepository(db, catalogue),
       settingsRepository: SettingsRepository(db),
@@ -47,10 +62,9 @@ void main() {
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
       blockRepository: BlockRepository(db, catalogue, now: clock.now),
       explanationRepository: explanations ?? ExplanationRepository(db, now: clock.now),
-      sessionPlanRepository: SessionPlanRepository(
-        ProgramRepository(db, catalogue),
-        WeekRepository(db, catalogue, now: clock.now),
-      ),
+      placesRepository: PlacesRepository(db, now: clock.now),
+      adaptationRepository: adaptations ?? placeAdaptations(db, catalogue, clock.now),
+      sessionPlanRepository: sessionPlans(db, catalogue, clock.now, adaptations: adaptations),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );
@@ -96,13 +110,59 @@ void main() {
       expect(before, isNotNull);
       final proposed = <String?>{};
       vm.addListener(() => proposed.add(vm.proposedTemplate?.name));
-      await vm.launch.execute(weekLegsId);
+      await vm.launch.execute(vm.proposedTemplate!.id);
       await pumpEventQueue();
       expect(vm.launch.completed, isTrue);
       expect(vm.activeWorkout, isNotNull);
       expect(proposed, {before}, reason: 'la séance en cours passe par la redirection du routeur');
     },
   );
+
+  test('E05 the adaptation can\'t be computed: Start and the changes screen launch nothing and say so; « As planned » '
+      'launches, at the place of the day', () async {
+    await seedWeek(db);
+    await describePlace(db, streetPark, chosen: true);
+    final places = PlacesRepository(db, now: clock.now);
+    final weeks = WeekRepository(db, catalogue, now: clock.now);
+    final failing = _FailingAdaptations(db, catalogue, placesRepository: places, weekRepository: weeks);
+    final vm = open(adaptations: failing);
+    await pumpEventQueue();
+    expect((vm.loading, vm.place, vm.adaptation), (false, PlaceKind.street, null));
+    await vm.start.execute(weekLegsId);
+    expect((vm.start.error, vm.failedTemplateId, vm.message), (true, weekLegsId, null));
+
+    final changes = SessionChangesViewModel(
+      templateId: weekLegsId,
+      sessionPlanRepository: sessionPlans(db, catalogue, clock.now, adaptations: failing),
+      workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
+      explanationRepository: ExplanationRepository(db),
+      restAlarm: FakeRestAlarm(),
+    );
+    addTearDown(changes.dispose);
+    await pumpEventQueue();
+    expect((changes.busy, changes.plan, changes.failed), (false, null, true));
+    expect(await db.select(db.sessions).get(), isEmpty);
+
+    await changes.launch.execute();
+    expect((changes.launch.completed, changes.message), (true, null));
+    final session = await db.select(db.sessions).getSingle();
+    final place = await (db.select(db.places)..where((p) => p.id.equals(session.placeId))).getSingle();
+    expect(place.kind, PlaceKind.street, reason: 'le lieu où elle se fait vraiment');
+  });
+
+  test('E05-REQ-06.1 the first switch from Gym to another place never replaces Today with a loader', () async {
+    await seedWeek(db);
+    await describePlace(db, streetPark);
+    final vm = open();
+    await pumpEventQueue();
+    expect((vm.loading, vm.place), (false, PlaceKind.gym));
+    final loading = <bool>{};
+    vm.addListener(() => loading.add(vm.loading));
+    await vm.choosePlace.execute(PlaceKind.street);
+    await pumpEventQueue();
+    expect((vm.place, vm.adaptation?.place), (PlaceKind.street, PlaceKind.street));
+    expect(loading, {false});
+  });
 
   test('the running workout can\'t be read: Today still shows the proposal', () async {
     await seedWeek(db);
@@ -167,10 +227,9 @@ void main() {
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
       blockRepository: BlockRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
-      sessionPlanRepository: SessionPlanRepository(
-        ProgramRepository(db, catalogue),
-        WeekRepository(db, catalogue, now: clock.now),
-      ),
+      placesRepository: PlacesRepository(db, now: clock.now),
+      adaptationRepository: placeAdaptations(db, catalogue, clock.now),
+      sessionPlanRepository: sessionPlans(db, catalogue, clock.now),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );

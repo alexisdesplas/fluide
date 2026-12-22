@@ -1327,6 +1327,17 @@ class $PlacesTable extends Places with TableInfo<$PlacesTable, Place> {
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<List<String>>($PlacesTable.$converterextras);
+  static const VerificationMeta _lastChosenAtMeta = const VerificationMeta(
+    'lastChosenAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastChosenAt = GeneratedColumn<int>(
+    'last_chosen_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1336,6 +1347,7 @@ class $PlacesTable extends Places with TableInfo<$PlacesTable, Place> {
     kettlebellsKg,
     barbellMaxKg,
     extras,
+    lastChosenAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1360,6 +1372,15 @@ class $PlacesTable extends Places with TableInfo<$PlacesTable, Place> {
         barbellMaxKg.isAcceptableOrUnknown(
           data['barbell_max_kg']!,
           _barbellMaxKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_chosen_at')) {
+      context.handle(
+        _lastChosenAtMeta,
+        lastChosenAt.isAcceptableOrUnknown(
+          data['last_chosen_at']!,
+          _lastChosenAtMeta,
         ),
       );
     }
@@ -1410,6 +1431,10 @@ class $PlacesTable extends Places with TableInfo<$PlacesTable, Place> {
           data['${effectivePrefix}extras'],
         )!,
       ),
+      lastChosenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_chosen_at'],
+      ),
     );
   }
 
@@ -1442,6 +1467,10 @@ class Place extends DataClass implements Insertable<Place> {
   final List<double>? kettlebellsKg;
   final double? barbellMaxKg;
   final List<String> extras;
+
+  /// La dernière fois que le lieu a été choisi sur Today, en millisecondes : le plus récent est présélectionné
+  /// (E05-REQ-06). `null` : jamais choisi.
+  final int? lastChosenAt;
   const Place({
     required this.id,
     required this.kind,
@@ -1450,6 +1479,7 @@ class Place extends DataClass implements Insertable<Place> {
     this.kettlebellsKg,
     this.barbellMaxKg,
     required this.extras,
+    this.lastChosenAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1481,6 +1511,9 @@ class Place extends DataClass implements Insertable<Place> {
         $PlacesTable.$converterextras.toSql(extras),
       );
     }
+    if (!nullToAbsent || lastChosenAt != null) {
+      map['last_chosen_at'] = Variable<int>(lastChosenAt);
+    }
     return map;
   }
 
@@ -1499,6 +1532,9 @@ class Place extends DataClass implements Insertable<Place> {
           ? const Value.absent()
           : Value(barbellMaxKg),
       extras: Value(extras),
+      lastChosenAt: lastChosenAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastChosenAt),
     );
   }
 
@@ -1517,6 +1553,7 @@ class Place extends DataClass implements Insertable<Place> {
       kettlebellsKg: serializer.fromJson<List<double>?>(json['kettlebellsKg']),
       barbellMaxKg: serializer.fromJson<double?>(json['barbellMaxKg']),
       extras: serializer.fromJson<List<String>>(json['extras']),
+      lastChosenAt: serializer.fromJson<int?>(json['lastChosenAt']),
     );
   }
   @override
@@ -1532,6 +1569,7 @@ class Place extends DataClass implements Insertable<Place> {
       'kettlebellsKg': serializer.toJson<List<double>?>(kettlebellsKg),
       'barbellMaxKg': serializer.toJson<double?>(barbellMaxKg),
       'extras': serializer.toJson<List<String>>(extras),
+      'lastChosenAt': serializer.toJson<int?>(lastChosenAt),
     };
   }
 
@@ -1543,6 +1581,7 @@ class Place extends DataClass implements Insertable<Place> {
     Value<List<double>?> kettlebellsKg = const Value.absent(),
     Value<double?> barbellMaxKg = const Value.absent(),
     List<String>? extras,
+    Value<int?> lastChosenAt = const Value.absent(),
   }) => Place(
     id: id ?? this.id,
     kind: kind ?? this.kind,
@@ -1553,6 +1592,7 @@ class Place extends DataClass implements Insertable<Place> {
         : this.kettlebellsKg,
     barbellMaxKg: barbellMaxKg.present ? barbellMaxKg.value : this.barbellMaxKg,
     extras: extras ?? this.extras,
+    lastChosenAt: lastChosenAt.present ? lastChosenAt.value : this.lastChosenAt,
   );
   Place copyWithCompanion(PlacesCompanion data) {
     return Place(
@@ -1571,6 +1611,9 @@ class Place extends DataClass implements Insertable<Place> {
           ? data.barbellMaxKg.value
           : this.barbellMaxKg,
       extras: data.extras.present ? data.extras.value : this.extras,
+      lastChosenAt: data.lastChosenAt.present
+          ? data.lastChosenAt.value
+          : this.lastChosenAt,
     );
   }
 
@@ -1583,7 +1626,8 @@ class Place extends DataClass implements Insertable<Place> {
           ..write('dumbbellsKg: $dumbbellsKg, ')
           ..write('kettlebellsKg: $kettlebellsKg, ')
           ..write('barbellMaxKg: $barbellMaxKg, ')
-          ..write('extras: $extras')
+          ..write('extras: $extras, ')
+          ..write('lastChosenAt: $lastChosenAt')
           ..write(')'))
         .toString();
   }
@@ -1597,6 +1641,7 @@ class Place extends DataClass implements Insertable<Place> {
     kettlebellsKg,
     barbellMaxKg,
     extras,
+    lastChosenAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -1608,7 +1653,8 @@ class Place extends DataClass implements Insertable<Place> {
           other.dumbbellsKg == this.dumbbellsKg &&
           other.kettlebellsKg == this.kettlebellsKg &&
           other.barbellMaxKg == this.barbellMaxKg &&
-          other.extras == this.extras);
+          other.extras == this.extras &&
+          other.lastChosenAt == this.lastChosenAt);
 }
 
 class PlacesCompanion extends UpdateCompanion<Place> {
@@ -1619,6 +1665,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
   final Value<List<double>?> kettlebellsKg;
   final Value<double?> barbellMaxKg;
   final Value<List<String>> extras;
+  final Value<int?> lastChosenAt;
   final Value<int> rowid;
   const PlacesCompanion({
     this.id = const Value.absent(),
@@ -1628,6 +1675,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
     this.kettlebellsKg = const Value.absent(),
     this.barbellMaxKg = const Value.absent(),
     this.extras = const Value.absent(),
+    this.lastChosenAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PlacesCompanion.insert({
@@ -1638,6 +1686,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
     this.kettlebellsKg = const Value.absent(),
     this.barbellMaxKg = const Value.absent(),
     required List<String> extras,
+    this.lastChosenAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        kind = Value(kind),
@@ -1651,6 +1700,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
     Expression<String>? kettlebellsKg,
     Expression<double>? barbellMaxKg,
     Expression<String>? extras,
+    Expression<int>? lastChosenAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1661,6 +1711,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
       if (kettlebellsKg != null) 'kettlebells_kg': kettlebellsKg,
       if (barbellMaxKg != null) 'barbell_max_kg': barbellMaxKg,
       if (extras != null) 'extras': extras,
+      if (lastChosenAt != null) 'last_chosen_at': lastChosenAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1673,6 +1724,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
     Value<List<double>?>? kettlebellsKg,
     Value<double?>? barbellMaxKg,
     Value<List<String>>? extras,
+    Value<int?>? lastChosenAt,
     Value<int>? rowid,
   }) {
     return PlacesCompanion(
@@ -1683,6 +1735,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
       kettlebellsKg: kettlebellsKg ?? this.kettlebellsKg,
       barbellMaxKg: barbellMaxKg ?? this.barbellMaxKg,
       extras: extras ?? this.extras,
+      lastChosenAt: lastChosenAt ?? this.lastChosenAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1721,6 +1774,9 @@ class PlacesCompanion extends UpdateCompanion<Place> {
         $PlacesTable.$converterextras.toSql(extras.value),
       );
     }
+    if (lastChosenAt.present) {
+      map['last_chosen_at'] = Variable<int>(lastChosenAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1737,6 +1793,7 @@ class PlacesCompanion extends UpdateCompanion<Place> {
           ..write('kettlebellsKg: $kettlebellsKg, ')
           ..write('barbellMaxKg: $barbellMaxKg, ')
           ..write('extras: $extras, ')
+          ..write('lastChosenAt: $lastChosenAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5178,6 +5235,21 @@ class $SessionEntriesTable extends SessionEntries
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isReplacedByHandMeta = const VerificationMeta(
+    'isReplacedByHand',
+  );
+  @override
+  late final GeneratedColumn<bool> isReplacedByHand = GeneratedColumn<bool>(
+    'is_replaced_by_hand',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_replaced_by_hand" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5205,6 +5277,7 @@ class $SessionEntriesTable extends SessionEntries
     swapReason,
     isKeptInTemplate,
     plannedReps,
+    isReplacedByHand,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5383,6 +5456,15 @@ class $SessionEntriesTable extends SessionEntries
         ),
       );
     }
+    if (data.containsKey('is_replaced_by_hand')) {
+      context.handle(
+        _isReplacedByHandMeta,
+        isReplacedByHand.isAcceptableOrUnknown(
+          data['is_replaced_by_hand']!,
+          _isReplacedByHandMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5499,6 +5581,10 @@ class $SessionEntriesTable extends SessionEntries
         DriftSqlType.int,
         data['${effectivePrefix}planned_reps'],
       ),
+      isReplacedByHand: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_replaced_by_hand'],
+      ),
     );
   }
 
@@ -5546,7 +5632,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
   final int? timeSeconds;
   final String? templateItemId;
 
-  /// Raison du remplacement : « machine prise » ou « je préfère celui-ci » ; `null` sans remplacement.
+  /// Raison du remplacement : « machine prise », « je préfère celui-ci », ou le lieu du jour, posé au lancement (E05) ;
+  /// `null` sans remplacement.
   final SwapReason? swapReason;
 
   /// Le remplaçant prend la place de l'exercice dans sa séance type à la fin de la séance (INV-9).
@@ -5557,6 +5644,10 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
   /// Reps de référence de la séance type au lancement (E03) : la première série les propose ; pour un AMRAP, celles
   /// réglées au départ du chrono.
   final int? plannedReps;
+
+  /// L'exercice a été remplacé à la main pendant la séance (E05-REQ-23) : avec le lieu de la séance, on sait si
+  /// l'adaptation suffit. Nullable comme [isKeptInTemplate], pour la reprise PWA ; `null` : on ne sait pas.
+  final bool? isReplacedByHand;
   const SessionEntry({
     required this.id,
     required this.sessionId,
@@ -5583,6 +5674,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     this.swapReason,
     this.isKeptInTemplate,
     this.plannedReps,
+    this.isReplacedByHand,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5660,6 +5752,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     if (!nullToAbsent || plannedReps != null) {
       map['planned_reps'] = Variable<int>(plannedReps);
     }
+    if (!nullToAbsent || isReplacedByHand != null) {
+      map['is_replaced_by_hand'] = Variable<bool>(isReplacedByHand);
+    }
     return map;
   }
 
@@ -5728,6 +5823,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       plannedReps: plannedReps == null && nullToAbsent
           ? const Value.absent()
           : Value(plannedReps),
+      isReplacedByHand: isReplacedByHand == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isReplacedByHand),
     );
   }
 
@@ -5766,6 +5864,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       swapReason: serializer.fromJson<SwapReason?>(json['swapReason']),
       isKeptInTemplate: serializer.fromJson<bool?>(json['isKeptInTemplate']),
       plannedReps: serializer.fromJson<int?>(json['plannedReps']),
+      isReplacedByHand: serializer.fromJson<bool?>(json['isReplacedByHand']),
     );
   }
   @override
@@ -5799,6 +5898,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       'swapReason': serializer.toJson<SwapReason?>(swapReason),
       'isKeptInTemplate': serializer.toJson<bool?>(isKeptInTemplate),
       'plannedReps': serializer.toJson<int?>(plannedReps),
+      'isReplacedByHand': serializer.toJson<bool?>(isReplacedByHand),
     };
   }
 
@@ -5828,6 +5928,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     Value<SwapReason?> swapReason = const Value.absent(),
     Value<bool?> isKeptInTemplate = const Value.absent(),
     Value<int?> plannedReps = const Value.absent(),
+    Value<bool?> isReplacedByHand = const Value.absent(),
   }) => SessionEntry(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -5864,6 +5965,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
         ? isKeptInTemplate.value
         : this.isKeptInTemplate,
     plannedReps: plannedReps.present ? plannedReps.value : this.plannedReps,
+    isReplacedByHand: isReplacedByHand.present
+        ? isReplacedByHand.value
+        : this.isReplacedByHand,
   );
   SessionEntry copyWithCompanion(SessionEntriesCompanion data) {
     return SessionEntry(
@@ -5920,6 +6024,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       plannedReps: data.plannedReps.present
           ? data.plannedReps.value
           : this.plannedReps,
+      isReplacedByHand: data.isReplacedByHand.present
+          ? data.isReplacedByHand.value
+          : this.isReplacedByHand,
     );
   }
 
@@ -5950,7 +6057,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           ..write('templateItemId: $templateItemId, ')
           ..write('swapReason: $swapReason, ')
           ..write('isKeptInTemplate: $isKeptInTemplate, ')
-          ..write('plannedReps: $plannedReps')
+          ..write('plannedReps: $plannedReps, ')
+          ..write('isReplacedByHand: $isReplacedByHand')
           ..write(')'))
         .toString();
   }
@@ -5982,6 +6090,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     swapReason,
     isKeptInTemplate,
     plannedReps,
+    isReplacedByHand,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -6011,7 +6120,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           other.templateItemId == this.templateItemId &&
           other.swapReason == this.swapReason &&
           other.isKeptInTemplate == this.isKeptInTemplate &&
-          other.plannedReps == this.plannedReps);
+          other.plannedReps == this.plannedReps &&
+          other.isReplacedByHand == this.isReplacedByHand);
 }
 
 class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
@@ -6040,6 +6150,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
   final Value<SwapReason?> swapReason;
   final Value<bool?> isKeptInTemplate;
   final Value<int?> plannedReps;
+  final Value<bool?> isReplacedByHand;
   final Value<int> rowid;
   const SessionEntriesCompanion({
     this.id = const Value.absent(),
@@ -6067,6 +6178,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.swapReason = const Value.absent(),
     this.isKeptInTemplate = const Value.absent(),
     this.plannedReps = const Value.absent(),
+    this.isReplacedByHand = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionEntriesCompanion.insert({
@@ -6095,6 +6207,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.swapReason = const Value.absent(),
     this.isKeptInTemplate = const Value.absent(),
     this.plannedReps = const Value.absent(),
+    this.isReplacedByHand = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sessionId = Value(sessionId),
@@ -6126,6 +6239,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Expression<String>? swapReason,
     Expression<bool>? isKeptInTemplate,
     Expression<int>? plannedReps,
+    Expression<bool>? isReplacedByHand,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6155,6 +6269,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       if (swapReason != null) 'swap_reason': swapReason,
       if (isKeptInTemplate != null) 'is_kept_in_template': isKeptInTemplate,
       if (plannedReps != null) 'planned_reps': plannedReps,
+      if (isReplacedByHand != null) 'is_replaced_by_hand': isReplacedByHand,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6185,6 +6300,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Value<SwapReason?>? swapReason,
     Value<bool?>? isKeptInTemplate,
     Value<int?>? plannedReps,
+    Value<bool?>? isReplacedByHand,
     Value<int>? rowid,
   }) {
     return SessionEntriesCompanion(
@@ -6214,6 +6330,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       swapReason: swapReason ?? this.swapReason,
       isKeptInTemplate: isKeptInTemplate ?? this.isKeptInTemplate,
       plannedReps: plannedReps ?? this.plannedReps,
+      isReplacedByHand: isReplacedByHand ?? this.isReplacedByHand,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6306,6 +6423,9 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     if (plannedReps.present) {
       map['planned_reps'] = Variable<int>(plannedReps.value);
     }
+    if (isReplacedByHand.present) {
+      map['is_replaced_by_hand'] = Variable<bool>(isReplacedByHand.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6340,6 +6460,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
           ..write('swapReason: $swapReason, ')
           ..write('isKeptInTemplate: $isKeptInTemplate, ')
           ..write('plannedReps: $plannedReps, ')
+          ..write('isReplacedByHand: $isReplacedByHand, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10002,6 +10123,7 @@ typedef $$PlacesTableCreateCompanionBuilder = PlacesCompanion Function({
   Value<List<double>?> kettlebellsKg,
   Value<double?> barbellMaxKg,
   required List<String> extras,
+  Value<int?> lastChosenAt,
   Value<int> rowid,
 });
 typedef $$PlacesTableUpdateCompanionBuilder = PlacesCompanion Function({
@@ -10012,6 +10134,7 @@ typedef $$PlacesTableUpdateCompanionBuilder = PlacesCompanion Function({
   Value<List<double>?> kettlebellsKg,
   Value<double?> barbellMaxKg,
   Value<List<String>> extras,
+  Value<int?> lastChosenAt,
   Value<int> rowid,
 });
 
@@ -10088,6 +10211,11 @@ class $$PlacesTableFilterComposer
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
+  ColumnFilters<int> get lastChosenAt => $composableBuilder(
+    column: $table.lastChosenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> sessionsRefs(
     Expression<bool> Function($$SessionsTableFilterComposer f) f,
   ) {
@@ -10157,6 +10285,11 @@ class $$PlacesTableOrderingComposer
     column: $table.extras,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get lastChosenAt => $composableBuilder(
+    column: $table.lastChosenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlacesTableAnnotationComposer
@@ -10199,6 +10332,11 @@ class $$PlacesTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<List<String>, String> get extras =>
       $composableBuilder(column: $table.extras, builder: (column) => column);
+
+  GeneratedColumn<int> get lastChosenAt => $composableBuilder(
+    column: $table.lastChosenAt,
+    builder: (column) => column,
+  );
 
   Expression<T> sessionsRefs<T extends Object>(
     Expression<T> Function($$SessionsTableAnnotationComposer a) f,
@@ -10261,6 +10399,7 @@ class $$PlacesTableTableManager
                 Value<List<double>?> kettlebellsKg = const Value.absent(),
                 Value<double?> barbellMaxKg = const Value.absent(),
                 Value<List<String>> extras = const Value.absent(),
+                Value<int?> lastChosenAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlacesCompanion(
                 id: id,
@@ -10270,6 +10409,7 @@ class $$PlacesTableTableManager
                 kettlebellsKg: kettlebellsKg,
                 barbellMaxKg: barbellMaxKg,
                 extras: extras,
+                lastChosenAt: lastChosenAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10281,6 +10421,7 @@ class $$PlacesTableTableManager
                 Value<List<double>?> kettlebellsKg = const Value.absent(),
                 Value<double?> barbellMaxKg = const Value.absent(),
                 required List<String> extras,
+                Value<int?> lastChosenAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlacesCompanion.insert(
                 id: id,
@@ -10290,6 +10431,7 @@ class $$PlacesTableTableManager
                 kettlebellsKg: kettlebellsKg,
                 barbellMaxKg: barbellMaxKg,
                 extras: extras,
+                lastChosenAt: lastChosenAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -13466,6 +13608,7 @@ typedef $$SessionEntriesTableCreateCompanionBuilder =
       Value<SwapReason?> swapReason,
       Value<bool?> isKeptInTemplate,
       Value<int?> plannedReps,
+      Value<bool?> isReplacedByHand,
       Value<int> rowid,
     });
 typedef $$SessionEntriesTableUpdateCompanionBuilder =
@@ -13495,6 +13638,7 @@ typedef $$SessionEntriesTableUpdateCompanionBuilder =
       Value<SwapReason?> swapReason,
       Value<bool?> isKeptInTemplate,
       Value<int?> plannedReps,
+      Value<bool?> isReplacedByHand,
       Value<int> rowid,
     });
 
@@ -13732,6 +13876,11 @@ class $$SessionEntriesTableFilterComposer
 
   ColumnFilters<int> get plannedReps => $composableBuilder(
     column: $table.plannedReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isReplacedByHand => $composableBuilder(
+    column: $table.isReplacedByHand,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13999,6 +14148,11 @@ class $$SessionEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isReplacedByHand => $composableBuilder(
+    column: $table.isReplacedByHand,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionsTableOrderingComposer get sessionId {
     final $$SessionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -14169,6 +14323,11 @@ class $$SessionEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get plannedReps => $composableBuilder(
     column: $table.plannedReps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isReplacedByHand => $composableBuilder(
+    column: $table.isReplacedByHand,
     builder: (column) => column,
   );
 
@@ -14379,6 +14538,7 @@ class $$SessionEntriesTableTableManager
                 Value<SwapReason?> swapReason = const Value.absent(),
                 Value<bool?> isKeptInTemplate = const Value.absent(),
                 Value<int?> plannedReps = const Value.absent(),
+                Value<bool?> isReplacedByHand = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion(
                 id: id,
@@ -14406,6 +14566,7 @@ class $$SessionEntriesTableTableManager
                 swapReason: swapReason,
                 isKeptInTemplate: isKeptInTemplate,
                 plannedReps: plannedReps,
+                isReplacedByHand: isReplacedByHand,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14435,6 +14596,7 @@ class $$SessionEntriesTableTableManager
                 Value<SwapReason?> swapReason = const Value.absent(),
                 Value<bool?> isKeptInTemplate = const Value.absent(),
                 Value<int?> plannedReps = const Value.absent(),
+                Value<bool?> isReplacedByHand = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion.insert(
                 id: id,
@@ -14462,6 +14624,7 @@ class $$SessionEntriesTableTableManager
                 swapReason: swapReason,
                 isKeptInTemplate: isKeptInTemplate,
                 plannedReps: plannedReps,
+                isReplacedByHand: isReplacedByHand,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

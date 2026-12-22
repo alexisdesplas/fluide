@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import '../fixtures/adapted_week_fixtures.dart';
 import '../fixtures/fakes.dart';
 import '../fixtures/fonts.dart';
+import '../fixtures/place_fixtures.dart';
 import '../fixtures/week_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
 
@@ -339,6 +340,103 @@ void main() {
     await expectNothingCreated(tester);
   });
 
+  group('E05 the week and the place together (8.5, 8.6)', () {
+    Future<void> atHome() => describePlace(db, homeWith([6, 20], extras: [PlaceExtra.bench]), chosen: true);
+
+    changesTest('E05-REQ-06.2 one screen: « To catch up », then « At Home », and a single Start', (tester) async {
+      await pumpApp(tester, seed: atHome);
+      final before = await read(tester, () => templateRows(db));
+      await tap(tester, key('start-today'));
+      expect(find.byType(SessionChangesScreen), findsOneWidget);
+      expect(display('Upper at Home'), findsOneWidget);
+      expect(isSelected(tester, 'suggested'), isTrue);
+      expect(find.text(En.placeExplained), findsOneWidget);
+      double top(Finder f) => tester.getTopLeft(f).dy;
+      await tester.drag(key('changes-list'), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      final row = 'change:$rowItem', cable = 'change:$cableRowItem', bench = 'change:$benchItem';
+      expect(
+        [top(display('To catch up')), top(key(row)), top(key(cable)), top(display('At Home')), top(key(bench))],
+        [
+          for (final y in [display('To catch up'), key(row), key(cable), display('At Home'), key(bench)].map(top)) y,
+        ]..sort(),
+        reason: 'la semaine, puis le lieu',
+      );
+      // Changé par les deux : une seule tuile, les deux étiquettes, les deux raisons.
+      expect(within(row, display('+2 sets')), findsOneWidget);
+      expect(within(row, display(En.tagSwapped)), findsOneWidget);
+      expect(within(row, find.text('Back: 8 sets missing this week.')), findsOneWidget);
+      expect(within(row, find.text('Instead of Bent-over barbell row. No barbell at Home.')), findsOneWidget);
+      expect(within(row, find.textContaining('3 sets planned')), findsOneWidget);
+      expect(within(cable, display('New')), findsOneWidget);
+      expect(within(cable, display(En.tagSwapped)), findsOneWidget);
+      expect(within(bench, display(En.tagSwapped)), findsOneWidget);
+      expect(within(bench, find.textContaining('same movement with dumbbells.')), findsOneWidget);
+      expect(find.byType(PrimaryButton), findsOneWidget);
+      await expectNothingCreated(tester);
+
+      await tap(tester, key('start-version'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(await runningSets(tester), [(benchItem, 3), (rowItem, 5), (raiseItem, 3), (cableRowItem, 3)]);
+      expect(await read(tester, () => templateRows(db)), before, reason: 'INV-2');
+    });
+
+    changesTest('E05-REQ-06.2 As planned, but at home: the equipment is still missing', (tester) async {
+      await pumpApp(tester, seed: atHome);
+      await tap(tester, key('start-today'));
+      await tap(tester, key('version:asPlanned'));
+      expect(display('Upper at Home'), findsOneWidget);
+      expect(display('To catch up'), findsNothing);
+      expect(display('At Home'), findsOneWidget);
+      expect(key('change:$cableRowItem'), findsNothing);
+      final row = 'change:$rowItem';
+      expect(within(row, display('+2 sets')), findsNothing);
+      expect(within(row, find.textContaining('No barbell at Home: ')), findsOneWidget);
+      await tester.drag(key('changes-list'), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(find.text('1 exercise doesn\'t change.'), findsOneWidget);
+      await tap(tester, key('start-version'));
+      expect(await runningSets(tester), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
+      final swapped = await read(
+        tester,
+        () => (db.select(db.sessionEntries)..where((e) => e.swapReason.equalsValue(SwapReason.place))).get(),
+      );
+      expect({for (final e in swapped) e.templateItemId}, {benchItem, rowItem});
+    });
+
+    changesTest('the place only: no choice of version, no section title', (tester) async {
+      await pumpApp(tester, backTarget: 6, seed: atHome);
+      await tap(tester, key('start-today'));
+      expect(display('Upper at Home'), findsOneWidget);
+      expect(key('version:suggested'), findsNothing);
+      expect(display('At Home'), findsNothing);
+      expect(find.byKey(ValueKey('change:$benchItem')), findsOneWidget);
+    });
+
+    changesTest('the place is described again before Start: the new workout shows, nothing is created', (tester) async {
+      await pumpApp(tester, seed: atHome);
+      await tap(tester, key('start-today'));
+      await tester.runAsync(() => describePlace(db, homeWith([6, 18]), chosen: true));
+      await tap(tester, key('start-version'));
+      expect(find.byType(SessionChangesScreen), findsOneWidget);
+      expect(find.text(En.planChanged).hitTestable(), findsOneWidget);
+      await expectNothingCreated(tester);
+      await tap(tester, key('start-version'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+    });
+
+    changesTest('320 px, text × 1.6: nothing overflows, Start stays in reach', (tester) async {
+      await pumpApp(tester, size: const Size(320, 568), text: 1.6, seed: atHome);
+      await tap(tester, key('start-today'));
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(key('changes-list'), const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      expect(key('start-version').hitTestable(), findsOneWidget);
+    });
+  });
+
   group('8.7 the adaptation can\'t be worked out', () {
     changesTest('on Today: the error in view, As planned and Try again instead of Start', (tester) async {
       await pumpApp(tester, size: const Size(375, 667));
@@ -350,7 +448,7 @@ void main() {
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text(En.planError).hitTestable(), findsOneWidget, reason: 'la liste est revenue en haut');
       expect(tester.getRect(key('plan-error')).top, greaterThan(tester.getRect(key('late-line')).top));
-      expect(tester.getRect(key('plan-error')).bottom, lessThan(tester.getRect(key('fact-sets')).top));
+      expect(tester.getRect(key('plan-error')).bottom, lessThan(tester.getRect(key('place:gym')).top));
       expect(key('start-today'), findsNothing);
       expect(tester.getSize(key('as-planned')).height, 64);
       expect(tester.getSize(key('try-again')).height, 64);

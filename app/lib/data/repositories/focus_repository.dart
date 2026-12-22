@@ -273,29 +273,37 @@ Future<ExerciseSetting?> _settingOf(AppDatabase db, String exerciseId) =>
 /// La charge la plus lourde de la dernière séance terminée où [exerciseId] a été fait en séries avec son matériel,
 /// hors tempo lent ; null s'il ne l'a jamais été. [loadedOnly] : les séries à 0 kg ne comptent pas.
 Future<double?> _lastHeaviestInSets(AppDatabase db, String exerciseId, {required bool loadedOnly}) async {
-  var inSets =
-      db.sessionEntries.exerciseId.equals(exerciseId) &
-      db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
-      db.sessionEntries.equipmentOverride.isNull() &
-      db.sessionEntries.isTempo.equals(false);
-  if (loadedOnly) inSets = inSets & db.workoutSets.weightKg.isBiggerThanValue(0);
-  final lastSession =
-      await (db.select(db.sessionEntries).join([
-              innerJoin(db.sessions, db.sessions.id.equalsExp(db.sessionEntries.sessionId)),
-              innerJoin(db.workoutSets, db.workoutSets.entryId.equalsExp(db.sessionEntries.id)),
-            ])
-            ..where(db.sessions.endedAt.isNotNull() & inSets)
-            ..orderBy([OrderingTerm.desc(db.sessions.startedAt)])
-            ..limit(1))
-          .map((row) => row.readTable(db.sessions).id)
-          .getSingleOrNull();
-  if (lastSession == null) return null;
+  final last = (await lastHeaviestInSets(db, exerciseId: exerciseId))[exerciseId];
+  return loadedOnly ? last?.loadedKg : last?.anyKg;
+}
 
-  final weights =
-      await (db.select(db.workoutSets).join([
-            innerJoin(db.sessionEntries, db.sessionEntries.id.equalsExp(db.workoutSets.entryId)),
-          ])..where(db.sessionEntries.sessionId.equals(lastSession) & inSets))
-          .map((row) => row.readTable(db.workoutSets).weightKg)
-          .get();
-  return weights.reduce((a, b) => a > b ? a : b);
+/// La charge la plus lourde de la dernière séance terminée où un exercice a été fait en séries avec son matériel, hors
+/// tempo lent : [anyKg] toutes séries comprises, [loadedKg] sans les séries à 0 kg (null si toutes l'étaient).
+typedef LastHeaviest = ({double anyKg, double? loadedKg});
+
+/// [LastHeaviest] de chaque exercice déjà fait, en une requête ; [exerciseId] : de celui-là seulement.
+Future<Map<String, LastHeaviest>> lastHeaviestInSets(AppDatabase db, {String? exerciseId}) async {
+  final entries = db.sessionEntries, heaviest = db.workoutSets.weightKg.max();
+  final query =
+      db.selectOnly(entries).join([
+          innerJoin(db.sessions, db.sessions.id.equalsExp(entries.sessionId), useColumns: false),
+          innerJoin(db.workoutSets, db.workoutSets.entryId.equalsExp(entries.id), useColumns: false),
+        ])
+        ..addColumns([entries.exerciseId, heaviest])
+        ..where(
+          db.sessions.endedAt.isNotNull() &
+              (exerciseId == null ? entries.exerciseId.isNotNull() : entries.exerciseId.equals(exerciseId)) &
+              entries.format.equalsValue(ExerciseFormat.series) &
+              entries.equipmentOverride.isNull() &
+              entries.isTempo.equals(false),
+        )
+        ..groupBy([entries.exerciseId, db.sessions.id])
+        ..orderBy([OrderingTerm(expression: db.sessions.startedAt)]);
+  final last = <String, LastHeaviest>{};
+  for (final row in await query.get()) {
+    // De la plus ancienne séance à la plus récente : la dernière l'emporte.
+    final id = row.read(entries.exerciseId)!, kg = row.read(heaviest)!;
+    last[id] = (anyKg: kg, loadedKg: kg > 0 ? kg : last[id]?.loadedKg);
+  }
+  return last;
 }

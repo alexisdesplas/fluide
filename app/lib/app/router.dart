@@ -15,6 +15,7 @@ import '../data/repositories/block_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
+import '../data/repositories/place_adaptation_repository.dart';
 import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
 import '../data/repositories/progress_repository.dart';
@@ -138,6 +139,8 @@ GoRouter createRouter({
                     weekRepository: context.read<WeekRepository>(),
                     blockRepository: context.read<BlockRepository>(),
                     explanationRepository: context.read<ExplanationRepository>(),
+                    placesRepository: context.read<PlacesRepository>(),
+                    adaptationRepository: context.read<PlaceAdaptationRepository>(),
                     sessionPlanRepository: context.read<SessionPlanRepository>(),
                     restAlarm: context.read<RestAlarm>(),
                     now: context.read<Now>(),
@@ -209,6 +212,7 @@ GoRouter createRouter({
             templateId: state.pathParameters['templateId']!,
             sessionPlanRepository: context.read<SessionPlanRepository>(),
             workoutRepository: context.read<WorkoutRepository>(),
+            explanationRepository: context.read<ExplanationRepository>(),
             restAlarm: context.read<RestAlarm>(),
           ),
           child: Consumer<SessionChangesViewModel>(builder: (context, vm, _) => SessionChangesScreen(viewModel: vm)),
