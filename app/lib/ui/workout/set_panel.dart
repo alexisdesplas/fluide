@@ -1,8 +1,9 @@
 // Série à faire (maquettes 2.1, 2.2, 2.4, 2.5) et tour de superset (3.1, 3.2, 3.4), au strict nécessaire : en-tête fixe
 // avec le rang et le nom de l'exercice (E02-REQ-65), favori et « Replace » dans le menu « ⋯ » (E02-REQ-45.2), puis le
-// mouvement en vignette, la charge en très grand, la série d'avant, les reps et l'effort sur une ligne (E02-REQ-64, 66,
-// 67), « Set done » en bas. Tout tient sans défiler à 390 × 844 (E02-REQ-38) ; sur un écran court, tout se resserre pour
-// que charge, reps et effort se touchent sans défiler.
+// mouvement en vignette et la série d'avant (E02-REQ-64, 66), « Set done » en bas. Charge, reps et effort forment un
+// bloc fixé en bas de la zone de l'exercice, sous le pouce : − et + de 64 côte à côte à droite, qui répètent tenus, et
+// un tap sur la charge pour les charges proches (E02-REQ-67 à 71). Tout tient sans défiler à 390 × 844 (E02-REQ-38) ;
+// sur un iPhone SE, le bloc reste entier au-dessus de la rangée ‹ n / N ›, seul le haut défile s'il le faut.
 
 import 'dart:math';
 
@@ -15,6 +16,7 @@ import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../core/formatters.dart';
+import 'nearby_loads_sheet.dart';
 import 'replace_sheet.dart';
 import 'rest_panel.dart';
 import 'workout_progress.dart';
@@ -28,7 +30,7 @@ class SetPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final entry = vm.entry!, draft = vm.draft!, superset = vm.superset;
+    final entry = vm.entry!, superset = vm.superset;
     final isShort = MediaQuery.sizeOf(context).height < RestPanel.shortScreen, gap = isShort ? 8.0 : 12.0;
     // Première série d'un exercice jamais fait : ses photos s'ouvrent (E02-REQ-66.2).
     final isOpen = !entry.wasDoneBefore && entry.sets.isEmpty && entry.photoAssets.isNotEmpty;
@@ -43,7 +45,7 @@ class SetPanel extends StatelessWidget {
           SizedBox(height: isShort ? 4 : 12),
           RankLine(_rank(entry, superset), ready: vm.restOver),
           const SizedBox(height: 4),
-          // Plus serré : la série d'avant et la suite tiennent toutes les deux sous la charge.
+          // Plus serré : la série d'avant et la suite tiennent toutes les deux au-dessus de la charge.
           WorkoutTitle(entry.name, compact: isShort || superset != null),
         ],
       ),
@@ -51,6 +53,8 @@ class SetPanel extends StatelessWidget {
       gap: superset == null ? (isShort ? 4 : 8) : gap,
       swipes: true,
       actions: PrimaryButton(key: const ValueKey('note-set'), label: En.setDone, onPressed: vm.noteSet.execute),
+      pinned: _controls(context, isShort: isShort),
+      pinnedHeight: _controlsHeight(context, isShort: isShort),
       children: [
         if (superset == null)
           Text.rich(
@@ -79,21 +83,101 @@ class SetPanel extends StatelessWidget {
           ),
         ],
         SizedBox(height: gap),
-        MainValue(
-          vm: vm,
-          entry: entry,
-          draft: draft,
-          pulleyRatio: entry.pulleyRatio,
-          size: isShort ? 96 : (superset == null ? 136 : 112),
-        ),
-        // Photos ouvertes, la première série n'a pas de série d'avant : sa place réservée irait aux photos.
+        // Photos ouvertes, la première série n'a pas de série d'avant : sa place réservée irait aux photos. En dernier :
+        // « Aim for 10 reps again » se lit juste au-dessus de la charge.
         _Reminder(vm: vm, entry: entry, superset: superset, reservesPlace: !isOpen),
-        // Seul, le rappel tient sur une ligne au milieu de ses 44 : l'air y est déjà.
-        if (superset != null) const SizedBox(height: 8),
-        SecondValueTile(vm: vm, entry: entry, draft: draft, repsLabel: En.repsLabel),
-        const SizedBox(height: 8),
-        EffortTile(selected: draft.rpe, onToggle: vm.toggleRpe),
       ],
+    );
+  }
+
+  /// Taille de la charge en très grand, et sa ligne : plus petite sur un écran court ou dans un superset, toujours
+  /// l'élément le plus haut de l'écran (E02-REQ-64.2).
+  (double, double) _loadSize({required bool isShort}) => isShort
+      ? (96, 80)
+      : vm.superset == null
+      ? (120, 104)
+      : (112, 96);
+
+  /// Hauteur du bloc fixé en bas, écart de 8 au-dessus compris : charge, 8, reps, 8, effort. L'effort passe sur deux
+  /// lignes sur un écran de moins de 360 de large.
+  double _controlsHeight(BuildContext context, {required bool isShort}) {
+    final (_, line) = _loadSize(isShort: isShort);
+    final effort = MediaQuery.sizeOf(context).width < 360 ? 116.0 : 52.0;
+    return 8 + line + ThumbValue.unitLine + 8 + ThumbValue.tileHeight + 8 + effort;
+  }
+
+  /// Charge et reps sous le pouce, en bas de la zone de l'exercice, juste au-dessus de la rangée ‹ n / N › : la valeur à
+  /// gauche, − et + de 64 côte à côte à droite (E02-REQ-68, 71). Un tap sur la charge ouvre les charges proches
+  /// (E02-REQ-70.1). Au poids du corps, les reps en très grand et le lest dans la tuile, qui ouvre les mêmes charges.
+  Widget _controls(BuildContext context, {required bool isShort}) {
+    final entry = vm.entry!, draft = vm.draft!, isBodyweight = entry.equipment.isBodyweight;
+    final (size, line) = _loadSize(isShort: isShort);
+    void pickLoad() => showNearbyLoads(context, vm);
+    final load = formatLoadValue(draft.weightKg, entry.equipment);
+    // Un autre exercice, un autre bloc : un appui long encore tenu s'arrête avec l'exercice qu'il réglait.
+    return KeyedSubtree(
+      key: ValueKey('controls:${entry.id}:${entry.exerciseId}'),
+      child: Column(
+        key: const ValueKey('set-controls'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isBodyweight)
+            ThumbValue.large(
+              key: const ValueKey('load-row'),
+              valueKey: const ValueKey('main-value'),
+              label: En.repsLabel,
+              value: '${draft.reps}',
+              unit: En.repsUnit(draft.reps),
+              size: size,
+              lineHeight: line,
+              decreaseLabel: En.fewerReps,
+              increaseLabel: En.moreReps,
+              onDecrease: vm.fewerReps,
+              onIncrease: vm.moreReps,
+            )
+          else
+            ThumbValue.large(
+              key: const ValueKey('load-row'),
+              valueKey: const ValueKey('main-value'),
+              label: En.load,
+              value: load,
+              unit: formatLoadUnit(entry.equipment, entry.pulleyRatio),
+              size: size,
+              lineHeight: line,
+              decreaseLabel: En.lighter,
+              increaseLabel: En.heavier,
+              onDecrease: vm.lighter,
+              onIncrease: vm.heavier,
+              onValueTap: pickLoad,
+            ),
+          const SizedBox(height: 8),
+          if (isBodyweight)
+            ThumbValue(
+              key: const ValueKey('second-value'),
+              label: En.addedWeight,
+              caption: En.addedWeightHint,
+              value: load,
+              decreaseLabel: En.lighter,
+              increaseLabel: En.heavier,
+              onDecrease: vm.lighter,
+              onIncrease: vm.heavier,
+              onValueTap: pickLoad,
+            )
+          else
+            ThumbValue(
+              key: const ValueKey('second-value'),
+              label: En.repsLabel,
+              value: '${draft.reps}',
+              decreaseLabel: En.fewerReps,
+              increaseLabel: En.moreReps,
+              onDecrease: vm.fewerReps,
+              onIncrease: vm.moreReps,
+            ),
+          const SizedBox(height: 8),
+          EffortTile(selected: draft.rpe, onToggle: vm.toggleRpe),
+        ],
+      ),
     );
   }
 

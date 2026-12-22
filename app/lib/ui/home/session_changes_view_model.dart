@@ -8,6 +8,7 @@ import '../../data/models/session_plan.dart';
 import '../../data/repositories/session_plan_repository.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
+import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
 import 'session_start.dart';
@@ -36,7 +37,8 @@ class SessionChangesViewModel extends ChangeNotifier {
   SessionVersion _version = SessionVersion.suggested;
   String? _message;
 
-  /// Compare la séance à la semaine ; « Try again » le refait.
+  /// Compare la séance à la semaine ; « Try again » le refait, et le retour dans l'app aussi : la semaine ou le deload ont
+  /// pu changer depuis.
   late final Command0<SessionPlan> load;
 
   /// Lance la version montrée ; telle que prévue si l'adaptation n'a pas pu être calculée. Renvoie l'id de la Séance.
@@ -76,18 +78,38 @@ class SessionChangesViewModel extends ChangeNotifier {
 
   Future<Result<SessionPlan>> _load() async {
     final result = await _sessionPlanRepository.load(templateId);
-    // L'erreur reste en vue pendant un nouvel essai.
+    // L'erreur reste en vue pendant un nouvel essai. Une adaptation d'avant l'échec n'est plus sûre : elle s'efface.
     _failed = result is Error<SessionPlan>;
-    if (result case Ok(:final value)) _plan = value;
+    _plan = switch (result) {
+      Ok(:final value) => value,
+      Error() => null,
+    };
     return result;
   }
 
   Future<Result<String>> _launch() async {
+    // La semaine ou le deload ont pu changer écran allumé, à minuit : la séance montrée est refaite juste avant d'être
+    // copiée. Si elle n'est plus la même, la nouvelle s'affiche et rien n'est créé.
+    if (_setsShown() case final before?) {
+      _message = null;
+      final result = await _load();
+      if (result is Error<SessionPlan>) return Result.error(result.error);
+      if (!listEquals(before, _setsShown())) {
+        _message = En.planChanged;
+        return Result.error(StateError('séance changée depuis son affichage'));
+      }
+    }
     final adapted = version == SessionVersion.suggested ? _plan?.adapted : null;
     final result = await launchTemplate(_workoutRepository, _alarm, templateId, adapted: adapted);
     _message = launchMessageOf(result);
     return result;
   }
+
+  /// Les séries que « Start » copierait, dans l'ordre ; null sans séance montrée.
+  List<(String?, int, int?)>? _setsShown() => switch (shown) {
+    final shown? => [for (final i in shown.items) (i.id, i.plannedSets, i.timeSeconds)],
+    null => null,
+  };
 
   @override
   void dispose() {

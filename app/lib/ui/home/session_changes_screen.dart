@@ -17,9 +17,31 @@ import 'plan_failure.dart';
 import 'session_changes.dart';
 import 'session_changes_view_model.dart';
 
-class SessionChangesScreen extends StatelessWidget {
+class SessionChangesScreen extends StatefulWidget {
   const SessionChangesScreen({super.key, required this.viewModel});
   final SessionChangesViewModel viewModel;
+
+  @override
+  State<SessionChangesScreen> createState() => _SessionChangesScreenState();
+}
+
+class _SessionChangesScreenState extends State<SessionChangesScreen> {
+  SessionChangesViewModel get viewModel => widget.viewModel;
+
+  // L'app reste ouverte d'un jour à l'autre : au retour, l'adaptation est refaite pour la bonne semaine.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => viewModel.busy ? null : viewModel.load.execute());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   Future<void> _launch(BuildContext context) async {
     await viewModel.launch.execute();

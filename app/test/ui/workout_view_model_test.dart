@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
@@ -566,6 +567,34 @@ void main() {
       vm.clearConfirmation();
       expect(vm.confirmation, isNull);
       expect(vm.message, isNull);
+    });
+
+    test('INV-1 an exercise added from another workout: the names are of the template it changes', () async {
+      final program = okValue<ProgramOverview?>(await ProgramRepository(db, catalogue).loadActiveProgram())!;
+      final upper = program.templates.firstWhere((t) => t.id == upperId);
+      final full = program.templates.firstWhere((t) => t.id == fullBodyId);
+      final added = full.items.first.withSets(2, isAdded: true);
+      okValue(
+        await repository.launch(
+          upperId,
+          adapted: TemplateOverview(id: upperId, name: upper.name, weekdays: const [], items: [added, upper.items[1]]),
+        ),
+      );
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      expect(vm.workout!.entries.map((e) => e.originTemplateName), ['Full body', null]);
+      await vm.loadReplacements.execute();
+      expect((vm.loadReplacements.result! as Ok<ReplacementChoices?>).value!.templateName, 'Full body');
+      await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.preferred));
+      await pumpEventQueue();
+      expect(vm.confirmation, En.replacedInTemplate('Dumbbell bench press', 'Barbell bench press', 'Full body'));
+      okValue(await repository.finish());
+      final items = await db.select(db.templateItems).get();
+      expect(
+        (items.firstWhere((i) => i.id == added.id).exerciseId, items.firstWhere((i) => i.id == 'u1').exerciseId),
+        (dumbbellBench, bench),
+      );
     });
 
     test('« je préfère », then back to the original: the confirmations say so', () async {
@@ -1813,6 +1842,78 @@ void main() {
       await pumpEventQueue();
       expect(vm.mode, WorkoutMode.summary);
       expect((failingWake.keepOns, failingWake.releases), (1, 1));
+    });
+  });
+
+  group('story 11 the nearby loads (E02-REQ-70.1)', () {
+    late FakeHaptics haptics;
+
+    Future<WorkoutViewModel> openWithHaptics({String template = upperId, int nexts = 0}) async {
+      okValue(await repository.launch(template));
+      haptics = FakeHaptics();
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, haptics: haptics, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      for (var i = 0; i < nexts; i++) {
+        await vm.goToEntry.execute(1);
+        await pumpEventQueue();
+      }
+      return vm;
+    }
+
+    test('a barbell at 40 kg: ten steps of 2.5 below, 40, ten above', () async {
+      final vm = await openWithHaptics();
+      vm.setWeight(40);
+      expect(vm.nearbyWeights, [for (var i = -10; i <= 10; i++) 40 + 2.5 * i]);
+    });
+
+    test('dumbbells: their own scale, by 1 up to 10, then by 2', () async {
+      await seedLayout(db);
+      final vm = await openWithHaptics(template: layoutId, nexts: 3);
+      expect((vm.entry!.exerciseId, vm.entry!.equipment), (longestName, Equipment.dumbbell));
+      expect(vm.draft!.weightKg, 24);
+      expect(vm.nearbyWeights, [7, 8, 9, 10, for (var kg = 12; kg <= 44; kg += 2) kg]);
+    });
+
+    test('a machine with its stack: by 5 lbs up to 80, then by 15', () async {
+      final vm = await openWithHaptics(nexts: 1);
+      expect(vm.entry!.stack, const StackSetting(fromLbs: 80, stepLbs: 15));
+      expect(
+        [for (final kg in vm.nearbyWeights) kgToLbs(kg)],
+        [for (var lbs = 25; lbs <= 80; lbs += 5) lbs, for (var lbs = 95; lbs <= 215; lbs += 15) lbs],
+      );
+      expect(vm.nearbyWeights, everyElement(isIn(weightScale(Equipment.cable, stack: vm.entry!.stack))));
+    });
+
+    test('at the bottom and the top of the scale: clipped, never an invented load', () async {
+      final vm = await openWithHaptics();
+      vm.setWeight(0);
+      expect(vm.nearbyWeights, [for (var i = 0; i <= 10; i++) 2.5 * i]);
+      vm.setWeight(300);
+      expect(vm.nearbyWeights, [for (var i = -10; i <= 0; i++) 300 + 2.5 * i]);
+    });
+
+    test('setWeight snaps to the equipment and vibrates only when the load changes', () async {
+      final vm = await openWithHaptics();
+      vm.setWeight(41);
+      expect(vm.draft!.weightKg, 40);
+      expect(haptics.calls, ['light']);
+      vm.setWeight(40);
+      vm.setWeight(39.9);
+      expect(vm.draft!.weightKg, 40);
+      expect(haptics.calls, ['light'], reason: 'the same load: nothing vibrates');
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      expect((await db.select(db.workoutSets).getSingle()).weightKg, 40);
+    });
+
+    test('in a correction: the corrected set, not the set to do', () async {
+      final vm = await openWithHaptics();
+      await note(vm);
+      vm.startCorrection(vm.restedEntry!.sets.single.id);
+      vm.setWeight(70);
+      expect((vm.correction!.weightKg, vm.draft!.weightKg), (70, 60));
+      expect(vm.nearbyWeights.first, 45);
     });
   });
 }

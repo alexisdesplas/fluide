@@ -503,6 +503,7 @@ abstract final class En {
   static const suggested = 'Suggested';
   static const asPlanned = 'As planned';
   static const planError = 'The workout couldn\'t be adapted. Nothing was created. Try again, or start it as planned.';
+  static const planChanged = 'Your week changed, so did this workout. Nothing was created. Check it, then start.';
   static String catchUpTitle(String name) => '$name, to catch up';
   static String lastOfWeekTitle(String name) => '$name, last of the week';
   static String asPlannedTitle(String name) => '$name, as planned';
@@ -591,6 +592,10 @@ abstract final class En {
       ? 'nothing left'
       : '${reps(_rpe(10 - rpe))} left';
   static String rpeChip(int rpe) => 'RPE $rpe';
+
+  /// Le choix rapide des charges proches, au tap sur la charge (E02-REQ-70.1) : « Pick a weight · kg ».
+  static String pickWeight(String unit) => 'Pick a weight · $unit';
+  static const nearbyWeightsHint = 'Tap for nearby weights';
   static const lighter = 'Lighter';
   static const heavier = 'Heavier';
   static const fewerReps = 'One rep fewer';
