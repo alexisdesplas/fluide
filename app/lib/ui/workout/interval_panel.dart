@@ -30,6 +30,7 @@ class IntervalPanel extends StatelessWidget {
       vm: vm,
       scrollId: '${entry.id}:${stage.name}',
       header: WorkoutHeader(vm: vm, onFinish: onFinish),
+      swipes: true,
       actions: actions,
       children: children,
     );
@@ -91,13 +92,10 @@ class IntervalPanel extends StatelessWidget {
         ],
         if (other != null) ...[const SizedBox(height: 20), OtherClockNote(other)],
       ],
-      ArrowActions(
-        vm: vm,
-        child: PrimaryButton(
-          key: const ValueKey('start-clock'),
-          label: En.startClock,
-          onPressed: other != null || vm.startClock.running ? null : vm.startClock.execute,
-        ),
+      PrimaryButton(
+        key: const ValueKey('start-clock'),
+        label: En.startClock,
+        onPressed: other != null || vm.startClock.running ? null : vm.startClock.execute,
       ),
     );
   }
@@ -194,15 +192,12 @@ class IntervalPanel extends StatelessWidget {
           ],
         ),
       ],
-      ArrowActions(
-        vm: vm,
-        child: OutlineActionButton(
-          key: const ValueKey('stop-clock'),
-          label: En.stopClock,
-          height: 64,
-          radius: 16,
-          onPressed: vm.stopClock.running ? null : () => _confirmStop(context, entry),
-        ),
+      OutlineActionButton(
+        key: const ValueKey('stop-clock'),
+        label: En.stopClock,
+        height: 64,
+        radius: 16,
+        onPressed: vm.stopClock.running ? null : () => _confirmStop(context, entry),
       ),
     );
   }
