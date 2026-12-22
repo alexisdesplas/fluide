@@ -68,7 +68,7 @@ void main() {
     // iPad : la feuille part de la zone du bouton.
     expect(sharer.origins.single, button);
     final (fileName, content) = sharer.shared.single;
-    expect(fileName, 'fluide-sauvegarde-2026-12-21.json');
+    expect(fileName, 'fluide-backup-2026-12-21.json');
     final root = jsonDecode(content) as Map<String, Object?>;
     expect(root['format'], 'fluide-backup');
     expect((root['tables'] as Map)['sessions'], hasLength(2));

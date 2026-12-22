@@ -59,7 +59,7 @@ void main() {
     if (e == null) return false;
     if (e['circuit'] == true || e['mix'] == true) return true;
     final name = (e['name'] as String? ?? '').trim();
-    return catalogue.byName(name) != null || catalogue.byName(legacyNames[name] ?? name) != null;
+    return catalogue.byPwaName(name) != null || catalogue.byPwaName(legacyNames[name] ?? name) != null;
   }
 
   Iterable<Map<String, dynamic>> knownEntries(Map<String, dynamic> session) =>

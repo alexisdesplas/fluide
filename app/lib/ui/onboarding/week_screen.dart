@@ -4,7 +4,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
@@ -20,15 +20,15 @@ class WeekScreen extends StatelessWidget {
       builder: (context, _) {
         if (viewModel.load.error) {
           return OnboardingScaffold(
-            title: Fr.weekTitle,
+            title: En.weekTitle,
             actions: const [],
-            children: const [OnboardingError(message: Fr.regenerateLoadError)],
+            children: const [OnboardingError(message: En.regenerateLoadError)],
           );
         }
         if (viewModel.loading) {
           // Dans la mise en page du parcours : son bouton retour permet de quitter pendant la lecture.
           return const OnboardingScaffold(
-            title: Fr.weekTitle,
+            title: En.weekTitle,
             actions: [],
             children: [Center(child: CircularProgressIndicator())],
           );
@@ -39,27 +39,27 @@ class WeekScreen extends StatelessWidget {
   }
 
   Widget _form(BuildContext context) => OnboardingScaffold(
-    title: Fr.weekTitle,
-    intro: viewModel.regenerating ? Fr.regenerateWeekIntro : Fr.weekIntro,
+    title: En.weekTitle,
+    intro: viewModel.regenerating ? En.regenerateWeekIntro : En.weekIntro,
     actions: [
-      FilledButton(onPressed: () => context.push(viewModel.mode.paths.goal), child: const Text(Fr.continueButton)),
+      FilledButton(onPressed: () => context.push(viewModel.mode.paths.goal), child: const Text(En.continueButton)),
     ],
     children: [
       ValueStepper(
-        label: Fr.sessionsPerWeekLabel,
-        value: Fr.sessionsValue(viewModel.sessionsPerWeek),
-        decreaseLabel: Fr.fewerSessions,
-        increaseLabel: Fr.moreSessions,
+        label: En.sessionsPerWeekLabel,
+        value: En.sessionsValue(viewModel.sessionsPerWeek),
+        decreaseLabel: En.fewerSessions,
+        increaseLabel: En.moreSessions,
         onDecrease: viewModel.canRemoveSession ? viewModel.removeSession : null,
         onIncrease: viewModel.canAddSession ? viewModel.addSession : null,
       ),
       const SizedBox(height: 16),
       ValueStepper(
-        label: Fr.minutesPerSessionLabel,
-        hint: Fr.minutesPerSessionHint,
-        value: Fr.minutesValue(viewModel.minutesPerSession),
-        decreaseLabel: Fr.lessTime,
-        increaseLabel: Fr.moreTime,
+        label: En.minutesPerSessionLabel,
+        hint: En.minutesPerSessionHint,
+        value: En.minutesValue(viewModel.minutesPerSession),
+        decreaseLabel: En.lessTime,
+        increaseLabel: En.moreTime,
         onDecrease: viewModel.canRemoveTime ? viewModel.removeTime : null,
         onIncrease: viewModel.canAddTime ? viewModel.addTime : null,
       ),

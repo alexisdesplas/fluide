@@ -7,7 +7,7 @@ import 'package:fluide_engine/fluide_engine.dart' show IntervalPhase, IntervalPl
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../core/formatters.dart';
 import 'workout_view_model.dart';
 import 'workout_widgets.dart';
@@ -44,19 +44,19 @@ class IntervalPanel extends StatelessWidget {
     final draft = vm.draft!;
     return [
       ValueStepper(
-        label: Fr.load,
+        label: En.load,
         value: formatLoadWithPulley(draft.weightKg, entry.equipment, entry.pulleyRatio),
-        decreaseLabel: Fr.lighter,
-        increaseLabel: Fr.heavier,
+        decreaseLabel: En.lighter,
+        increaseLabel: En.heavier,
         onDecrease: vm.lighter,
         onIncrease: vm.heavier,
       ),
       const SizedBox(height: 16),
       ValueStepper(
-        label: Fr.roundReps,
+        label: En.roundReps,
         value: '${draft.reps}',
-        decreaseLabel: Fr.fewerReps,
-        increaseLabel: Fr.moreReps,
+        decreaseLabel: En.fewerReps,
+        increaseLabel: En.moreReps,
         onDecrease: vm.fewerReps,
         onIncrease: vm.moreReps,
       ),
@@ -70,18 +70,18 @@ class IntervalPanel extends StatelessWidget {
     final other = vm.otherClockEntry;
     final work = formatSeconds(plan.workSeconds), off = formatSeconds(plan.offSeconds);
     final explained = plan.isEmom
-        ? Fr.emomExplained(vm.draft!.reps, formatSeconds(plan.everySeconds))
+        ? En.emomExplained(vm.draft!.reps, formatSeconds(plan.everySeconds))
         : entry.moves.isNotEmpty
-        ? Fr.tabataMovesExplained(entry.moves.length, work, off)
-        : Fr.tabataExplained(work, off);
+        ? En.tabataMovesExplained(entry.moves.length, work, off)
+        : En.tabataExplained(work, off);
     return [
       ExercisePhotos(assets: entry.photoAssets),
-      ..._title(context, entry, Fr.formatName(entry.format)),
+      ..._title(context, entry, En.formatName(entry.format)),
       const SizedBox(height: 8),
       Text(
         plan.isEmom
-            ? Fr.emomSettings(plan.rounds, formatSeconds(plan.everySeconds))
-            : Fr.tabataSettings(plan.rounds, work, off),
+            ? En.emomSettings(plan.rounds, formatSeconds(plan.everySeconds))
+            : En.tabataSettings(plan.rounds, work, off),
         key: const ValueKey('interval-settings'),
         style: theme.textTheme.titleMedium,
       ),
@@ -91,7 +91,7 @@ class IntervalPanel extends StatelessWidget {
       ],
       if (entry.moves.isNotEmpty) ...[
         const SizedBox(height: 16),
-        Text(Fr.movesTitle, style: theme.textTheme.titleSmall),
+        Text(En.movesTitle, style: theme.textTheme.titleSmall),
         for (final (i, move) in entry.moves.indexed)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -105,7 +105,7 @@ class IntervalPanel extends StatelessWidget {
       const SizedBox(height: 24),
       if (other != null) ...[
         Text(
-          Fr.clockRunningElsewhere(other.isAmrap ? Fr.formatName(other.format) : other.name),
+          En.clockRunningElsewhere(other.isAmrap ? En.formatName(other.format) : other.name),
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 8),
@@ -115,11 +115,11 @@ class IntervalPanel extends StatelessWidget {
         child: FilledButton(
           key: const ValueKey('start-clock'),
           onPressed: other != null || vm.startClock.running ? null : vm.startClock.execute,
-          child: const Text(Fr.startClock),
+          child: const Text(En.startClock),
         ),
       ),
       const SizedBox(height: 8),
-      TextButton(onPressed: vm.passTimed.execute, child: const Text(Fr.skipFormat)),
+      TextButton(onPressed: vm.passTimed.execute, child: const Text(En.skipFormat)),
       const SizedBox(height: 8),
     ];
   }
@@ -131,8 +131,8 @@ class IntervalPanel extends StatelessWidget {
     final resting = st.phase == IntervalPhase.rest;
     // « Minute » seulement quand un round dure une minute.
     final phase = plan.isEmom
-        ? (plan.everySeconds == 60 ? Fr.minuteOf : Fr.intervalRoundOf)(st.round, plan.rounds)
-        : '${resting ? Fr.restPhase : Fr.effortPhase} · ${Fr.intervalRoundOf(st.round, plan.rounds)}';
+        ? (plan.everySeconds == 60 ? En.minuteOf : En.intervalRoundOf)(st.round, plan.rounds)
+        : '${resting ? En.restPhase : En.effortPhase} · ${En.intervalRoundOf(st.round, plan.rounds)}';
     final color = resting ? theme.colorScheme.tertiary : theme.colorScheme.primary;
     // Tabata à mouvements variés : pendant l'effort, le mouvement du round ; pendant le repos, le suivant.
     final last = st.round >= plan.rounds;
@@ -140,12 +140,12 @@ class IntervalPanel extends StatelessWidget {
     if (entry.moves.isEmpty) {
       (moveLabel, move) = (null, null);
     } else if (resting) {
-      (moveLabel, move) = last ? (Fr.lastRoundDone, null) : (Fr.nextMove, entry.moveOf(st.round + 1));
+      (moveLabel, move) = last ? (En.lastRoundDone, null) : (En.nextMove, entry.moveOf(st.round + 1));
     } else {
-      (moveLabel, move) = (Fr.nowMove, entry.moveOf(st.round));
+      (moveLabel, move) = (En.nowMove, entry.moveOf(st.round));
     }
     return [
-      ..._title(context, entry, Fr.formatName(entry.format)),
+      ..._title(context, entry, En.formatName(entry.format)),
       const SizedBox(height: 16),
       Text(
         phase,
@@ -161,14 +161,14 @@ class IntervalPanel extends StatelessWidget {
         if (move != null) Text(move, key: const ValueKey('interval-move'), style: theme.textTheme.headlineMedium),
       ],
       const SizedBox(height: 8),
-      Text(Fr.roundsNoted(entry.sets.length), style: theme.textTheme.bodyMedium),
+      Text(En.roundsNoted(entry.sets.length), style: theme.textTheme.bodyMedium),
       const SizedBox(height: 24),
       ..._steppers(entry),
       const SizedBox(height: 24),
       OutlinedButton(
         key: const ValueKey('stop-clock'),
         onPressed: vm.stopClock.running ? null : () => _confirmStop(context, entry),
-        child: const Text(Fr.stopClock),
+        child: const Text(En.stopClock),
       ),
       DoneSets(entry: entry, onTap: vm.startCorrection),
       const SizedBox(height: 8),
@@ -179,10 +179,10 @@ class IntervalPanel extends StatelessWidget {
     final noted = vm.intervalState?.roundsDone ?? entry.sets.length;
     final ok = await showConfirmSheet(
       context,
-      title: Fr.stopClockTitle,
-      message: Fr.stopClockBody(noted),
-      confirmLabel: Fr.stopClock,
-      cancelLabel: Fr.continueClock,
+      title: En.stopClockTitle,
+      message: En.stopClockBody(noted),
+      confirmLabel: En.stopClock,
+      cancelLabel: En.continueClock,
     );
     if (ok) await vm.stopClock.execute();
   }
@@ -192,16 +192,16 @@ class IntervalPanel extends StatelessWidget {
   List<Widget> _after(BuildContext context, WorkoutEntry entry, IntervalPlan plan) {
     final theme = Theme.of(context);
     return [
-      ..._title(context, entry, Fr.formatName(entry.format)),
+      ..._title(context, entry, En.formatName(entry.format)),
       const SizedBox(height: 8),
-      Text(Fr.roundsDoneTitle(entry.sets.length, plan.rounds), style: theme.textTheme.titleMedium),
+      Text(En.roundsDoneTitle(entry.sets.length, plan.rounds), style: theme.textTheme.titleMedium),
       const SizedBox(height: 24),
       SizedBox(
         height: 64,
         child: FilledButton(
           key: const ValueKey('interval-next'),
           onPressed: vm.passTimed.execute,
-          child: const Text(Fr.next),
+          child: const Text(En.next),
         ),
       ),
       DoneSets(entry: entry, onTap: vm.startCorrection),

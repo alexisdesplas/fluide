@@ -24,7 +24,7 @@ void main() {
   test('E01-REQ-15.1 the catalogue ships in the app assets, readable offline', () async {
     final fromAssets = await Catalogue.load();
     expect(fromAssets.exercises, hasLength(catalogue.exercises.length));
-    expect(fromAssets.version, 2);
+    expect(fromAssets.version, 3);
   });
 
   test('E01-REQ-15.2 every exercise has a stable id, a muscle and an equipment', () {
@@ -36,8 +36,16 @@ void main() {
       expect(Muscle.values, contains(e.muscle));
       expect(Equipment.values, contains(e.equipment));
     }
-    expect(catalogue.byId('traction')!.name, 'Traction');
+    expect(catalogue.byId('traction')!.name, 'Pull-up');
+    expect(catalogue.byId('traction')!.pwaName, 'Traction');
     expect(catalogue.byId('traction')!.muscle, Muscle.back);
+  });
+
+  test('every exercise has its own English name, without French left in it', () {
+    final names = [for (final e in catalogue.exercises) e.name.toLowerCase()];
+    expect(names.toSet(), hasLength(names.length), reason: 'deux exercices ne se distinguent plus dans une liste');
+    final french = RegExp(r"[àâçéèêëîïôûùœ]|\b(avec|à|au|aux|sur|des|du|une?|barre|haltères?|poulie|prise)\b");
+    expect(names.where(french.hasMatch), isEmpty);
   });
 
   test('E01-REQ-15.3 read only: the list refuses any change', () {
@@ -52,25 +60,25 @@ void main() {
     final names = pwaCatalogueNames();
     expect(names, hasLength(1041));
     for (final name in names) {
-      expect(catalogue.byName(name)?.name, name, reason: name);
+      expect(catalogue.byPwaName(name)?.pwaName, name, reason: name);
     }
     for (final MapEntry(:key, :value) in legacyNames.entries) {
-      expect(catalogue.byName(value), isNotNull, reason: '$key → $value');
+      expect(catalogue.byPwaName(value), isNotNull, reason: '$key → $value');
     }
   });
 
   test('names that differ only by case keep two ids; exact duplicates are removed', () {
-    final lower = catalogue.byName('Développé épaules avec haltères en position demi-agenouillée')!;
-    final upper = catalogue.byName('Développé Épaules avec Haltères en Position Demi-Agenouillée')!;
+    final lower = catalogue.byPwaName('Développé épaules avec haltères en position demi-agenouillée')!;
+    final upper = catalogue.byPwaName('Développé Épaules avec Haltères en Position Demi-Agenouillée')!;
     expect(lower.id, isNot(upper.id));
     expect(upper.id, '${lower.id}-2');
-    expect(catalogue.exercises.where((e) => e.name == 'Relevé en V'), hasLength(1));
+    expect(catalogue.exercises.where((e) => e.pwaName == 'Relevé en V'), hasLength(1));
   });
 
   test('name lookup ignores case when only one exercise matches', () {
-    expect(catalogue.byName('traction')?.id, 'traction');
-    expect(catalogue.byName('  Traction ')?.id, 'traction');
-    expect(catalogue.byName('Développé licorne'), isNull);
+    expect(catalogue.byPwaName('traction')?.id, 'traction');
+    expect(catalogue.byPwaName('  Traction ')?.id, 'traction');
+    expect(catalogue.byPwaName('Développé licorne'), isNull);
   });
 
   test('a malformed catalogue file is refused', () {
@@ -122,11 +130,12 @@ void main() {
     test('the photo field is read, and a malformed one refused', () {
       String file(Object? photo) => jsonEncode({
         'format': catalogueFormat,
-        'version': 2,
+        'version': 3,
         'exercises': [
           {
             'id': 'traction',
-            'name': 'Traction',
+            'name': 'Pull-up',
+            'pwaName': 'Traction',
             'muscle': 'back',
             'equipment': 'bodyweight',
             'rank': 0,

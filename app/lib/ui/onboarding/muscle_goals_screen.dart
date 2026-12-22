@@ -5,7 +5,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
@@ -30,23 +30,23 @@ class MuscleGoalsScreen extends StatelessWidget {
       builder: (context, _) {
         final muscles = viewModel.muscles;
         return OnboardingScaffold(
-          title: Fr.muscleGoalsTitle,
-          intro: Fr.muscleGoalsIntro,
+          title: En.muscleGoalsTitle,
+          intro: En.muscleGoalsIntro,
           actions: [
             FilledButton(
               onPressed: () {
                 viewModel.propose();
                 context.push(viewModel.mode.paths.program);
               },
-              child: const Text(Fr.seeProgram),
+              child: const Text(En.seeProgram),
             ),
           ],
           children: [
             for (final m in Muscle.tracked)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(Fr.muscleName(m)),
-                subtitle: Text(Fr.muscleSetting(muscles[m]!.status, muscles[m]!.targetSets, muscles[m]!.goal)),
+                title: Text(En.muscleName(m)),
+                subtitle: Text(En.muscleSetting(muscles[m]!.status, muscles[m]!.targetSets, muscles[m]!.goal)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _pickGoal(context, m),
               ),
@@ -73,7 +73,7 @@ class _GoalSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(Fr.muscleGoalSheetTitle(muscle), style: Theme.of(context).textTheme.titleLarge),
+            child: Text(En.muscleGoalSheetTitle(muscle), style: Theme.of(context).textTheme.titleLarge),
           ),
           RadioGroup<TrainingGoal>(
             groupValue: current,
@@ -83,8 +83,8 @@ class _GoalSheet extends StatelessWidget {
                 for (final g in TrainingGoal.values)
                   RadioListTile<TrainingGoal>(
                     value: g,
-                    title: Text(Fr.trainingGoalName(g)),
-                    subtitle: Text(Fr.trainingGoalDescription(g)),
+                    title: Text(En.trainingGoalName(g)),
+                    subtitle: Text(En.trainingGoalDescription(g)),
                   ),
               ],
             ),

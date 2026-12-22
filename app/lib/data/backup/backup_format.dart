@@ -69,10 +69,10 @@ class BackupException implements Exception {
   String toString() => 'BackupException(${failure.name}${detail == null ? '' : ': $detail'})';
 }
 
-/// Nom du fichier partagé : `fluide-sauvegarde-AAAA-MM-JJ.json`, à la date locale de l'export.
+/// Nom du fichier partagé : `fluide-backup-AAAA-MM-JJ.json`, à la date locale de l'export.
 String backupFileName(DateTime localDate) {
   String two(int n) => n.toString().padLeft(2, '0');
-  return 'fluide-sauvegarde-${localDate.year}-${two(localDate.month)}-${two(localDate.day)}.json';
+  return 'fluide-backup-${localDate.year}-${two(localDate.month)}-${two(localDate.day)}.json';
 }
 
 /// Écrit une sauvegarde : format, schéma, instant de l'export (ms UTC) et tables dans l'ordre donné.

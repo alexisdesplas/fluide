@@ -1,6 +1,6 @@
 // Résumé d'un lieu dans Mes lieux.
 
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/places/place_summary.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,9 +22,9 @@ void main() {
   );
 
   test('the gym has everything; an undescribed place is to describe', () {
-    expect(placeSummary(PlaceDescription.gym), Fr.placeAllEquipment);
-    expect(placeSummary(PlaceDescription.gym), 'Tout le matériel');
-    expect(placeSummary(null), 'À décrire');
+    expect(placeSummary(PlaceDescription.gym), En.placeAllEquipment);
+    expect(placeSummary(PlaceDescription.gym), 'All equipment');
+    expect(placeSummary(null), 'Not set up yet');
   });
 
   test('one dumbbell load reads as a pair', () {
@@ -32,24 +32,24 @@ void main() {
       placeSummary(
         place([EquipmentFamily.dumbbell, EquipmentFamily.bodyweight], dumbbells: [8], extras: [PlaceExtra.bench]),
       ),
-      '2 haltères de 8 kg, poids du corps, banc plat',
+      '2 × 8 kg dumbbells, bodyweight, flat bench',
     );
   });
 
   test('two or three loads are listed, more read as a range', () {
-    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [10, 5])), 'Haltères de 5 et 10 kg');
-    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [5, 8, 10])), 'Haltères de 5, 8 et 10 kg');
-    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [2, 4, 8, 12])), 'Haltères de 2 à 12 kg');
-    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [2.5, 5])), 'Haltères de 2,5 et 5 kg');
+    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [10, 5])), '5 and 10 kg dumbbells');
+    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [5, 8, 10])), '5, 8 and 10 kg dumbbells');
+    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [2, 4, 8, 12])), '2 to 12 kg dumbbells');
+    expect(placeSummary(place([EquipmentFamily.dumbbell], dumbbells: [2.5, 5])), '2.5 and 5 kg dumbbells');
   });
 
   test('kettlebells the same way', () {
-    expect(placeSummary(place([EquipmentFamily.kettlebell], kettlebells: [16])), 'Kettlebell de 16 kg');
-    expect(placeSummary(place([EquipmentFamily.kettlebell], kettlebells: [12, 16])), 'Kettlebells de 12 et 16 kg');
+    expect(placeSummary(place([EquipmentFamily.kettlebell], kettlebells: [16])), '16 kg kettlebell');
+    expect(placeSummary(place([EquipmentFamily.kettlebell], kettlebells: [12, 16])), '12 and 16 kg kettlebells');
   });
 
   test('the whole range reads as the family name', () {
-    expect(placeSummary(place([EquipmentFamily.dumbbell, EquipmentFamily.kettlebell])), 'Haltères, kettlebells');
+    expect(placeSummary(place([EquipmentFamily.dumbbell, EquipmentFamily.kettlebell])), 'Dumbbells, kettlebells');
   });
 
   test('barbell with its maximum load, families in order, then extras in lower case', () {
@@ -61,15 +61,15 @@ void main() {
           extras: [PlaceExtra.pullup, PlaceExtra.bench],
         ),
       ),
-      'Machines et poulies, barre jusqu\'à 60 kg, élastiques, poids du corps, banc plat, barre de traction',
+      'Machines and cables, barbell up to 60 kg, resistance bands, bodyweight, flat bench, pull-up bar',
     );
-    expect(placeSummary(place([EquipmentFamily.barbell])), 'Barres');
+    expect(placeSummary(place([EquipmentFamily.barbell])), 'Barbells');
   });
 
   test('street with a pull-up bar and rings', () {
     expect(
       placeSummary(place([EquipmentFamily.bodyweight], extras: [PlaceExtra.rings, PlaceExtra.pullup])),
-      'Poids du corps, barre de traction, anneaux ou sangles',
+      'Bodyweight, pull-up bar, rings or straps',
     );
   });
 }

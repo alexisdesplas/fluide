@@ -7,7 +7,7 @@ import 'package:fluide/app/app.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +49,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Le type de programme sélectionné dans l'aperçu.
+  String selectedChip(WidgetTester tester) => [
+    for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)))
+      if (chip.selected) (chip.label as Text).data!,
+  ].single;
+
   Future<void> scrollTo(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(finder, 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -73,28 +79,28 @@ void main() {
     final replacement = catalogue.exercises
         .where((e) => e.muscle == current.muscle && e.id != current.id)
         .reduce((a, b) => a.rank < b.rank || (a.rank == b.rank && a.name.compareTo(b.name) <= 0) ? a : b);
-    expect(find.text(Fr.tapExerciseHint), findsOneWidget);
+    expect(find.text(En.tapExerciseHint), findsOneWidget);
     // Le remplaçant peut déjà figurer dans une autre séance type.
     final shown = find.text(replacement.name).evaluate().length;
 
     // E01-REQ-13.1 : écran dédié, exercices du même muscle, sans l'actuel.
     await tapText(tester, current.name);
-    expect(find.text(Fr.changeExerciseTitle), findsOneWidget);
-    expect(find.text(Fr.replaceExerciseIntro(current.name, current.muscle)), findsOneWidget);
+    expect(find.text(En.changeExerciseTitle), findsOneWidget);
+    expect(find.text(En.replaceExerciseIntro(current.name, current.muscle)), findsOneWidget);
     expect(find.text(current.name), findsNothing);
     expect(find.text(replacement.name), findsOneWidget);
 
     // E01-REQ-13.2, 13.3 : feuille de confirmation ; Annuler ne change rien.
     final before = await dbSnapshot(tester);
     await tapText(tester, replacement.name);
-    expect(find.text(Fr.replaceConfirmTitle), findsOneWidget);
+    expect(find.text(En.replaceConfirmTitle), findsOneWidget);
     // E01-REQ-13.7 : la charge de départ est annoncée pour un exercice qui se charge.
-    final startingLoad = find.textContaining('une charge de départ à ajuster');
+    final startingLoad = find.textContaining('a starting weight to adjust');
     expect(replacement.equipment, isNot(Equipment.bodyweight));
     expect(startingLoad, findsOneWidget);
-    await tapText(tester, Fr.cancel);
-    expect(find.text(Fr.replaceConfirmTitle), findsNothing);
-    expect(find.text(Fr.changeExerciseTitle), findsOneWidget);
+    await tapText(tester, En.cancel);
+    expect(find.text(En.replaceConfirmTitle), findsNothing);
+    expect(find.text(En.changeExerciseTitle), findsOneWidget);
     expect(await dbSnapshot(tester), before);
 
     // Recherche dans tout le catalogue.
@@ -108,17 +114,17 @@ void main() {
     await tester.enterText(find.byType(TextField), bodyweight.name.substring(0, bodyweight.name.length - 1));
     await tester.pumpAndSettle();
     await tapText(tester, bodyweight.name);
-    expect(find.text(Fr.replaceConfirmTitle), findsOneWidget);
+    expect(find.text(En.replaceConfirmTitle), findsOneWidget);
     expect(startingLoad, findsNothing);
-    await tapText(tester, Fr.cancel);
+    await tapText(tester, En.cancel);
     expect(await dbSnapshot(tester), before);
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
 
     // E01-REQ-13.4, 13.7 : Confirmer remplace, séries et reps gardées, charge de départ ; retour à l'accueil.
     await tapText(tester, replacement.name);
-    await tapText(tester, Fr.confirm);
-    expect(find.text(Fr.homeTitle), findsOneWidget);
+    await tapText(tester, En.confirm);
+    expect(find.text(En.homeTitle), findsOneWidget);
     expect(find.text(replacement.name), findsNWidgets(shown + 1));
     expect(find.text(current.name), findsNothing);
     final row = await firstItem(tester);
@@ -131,7 +137,7 @@ void main() {
         item.repsMin,
         item.repsMax,
         item.restSeconds,
-        typicalLoad(replacement.equipment, replacement.muscle, replacement.name),
+        typicalLoad(replacement.equipment, replacement.muscle, replacement.pwaName),
       ),
     );
   });
@@ -140,58 +146,58 @@ void main() {
       'nothing changed', (tester) async {
     await pumpApp(tester);
     final before = await dbSnapshot(tester);
-    await tapText(tester, Fr.editProgram);
+    await tapText(tester, En.editProgram);
 
     // Prérempli avec les réglages en base.
-    expect(find.text(Fr.weekTitle), findsOneWidget);
-    expect(find.text(Fr.regenerateWeekIntro), findsOneWidget);
-    expect(find.text(Fr.sessionsValue(3)), findsOneWidget);
-    await tester.tap(find.byTooltip(Fr.moreSessions));
+    expect(find.text(En.weekTitle), findsOneWidget);
+    expect(find.text(En.regenerateWeekIntro), findsOneWidget);
+    expect(find.text(En.sessionsValue(3)), findsOneWidget);
+    await tester.tap(find.byTooltip(En.moreSessions));
     await tester.pump();
-    await tapText(tester, Fr.continueButton);
-    expect(find.text(Fr.globalGoalTitle), findsOneWidget);
-    await tapText(tester, Fr.continueButton);
-    expect(find.text(Fr.physiqueTitle), findsOneWidget);
-    await tapText(tester, Fr.continueButton);
-    expect(find.text(Fr.pointsTitle), findsOneWidget);
+    await tapText(tester, En.continueButton);
+    expect(find.text(En.globalGoalTitle), findsOneWidget);
+    await tapText(tester, En.continueButton);
+    expect(find.text(En.physiqueTitle), findsOneWidget);
+    await tapText(tester, En.continueButton);
+    expect(find.text(En.pointsTitle), findsOneWidget);
     final calves = find.descendant(
       of: find.byKey(const ValueKey('strong')),
-      matching: find.widgetWithText(FilterChip, Fr.muscleName(Muscle.calves)),
+      matching: find.widgetWithText(FilterChip, En.muscleName(Muscle.calves)),
     );
     expect(tester.widget<FilterChip>(calves).selected, isTrue);
-    await tapText(tester, Fr.continueButton);
-    await tapText(tester, Fr.seeProgram);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.seeProgram);
 
     // E01-REQ-14.1, 14.2 : une proposition à 4 séances ; la base et l'accueil gardent l'ancien programme.
-    expect(find.text(Fr.regenerateProposedTitle), findsOneWidget);
-    expect(find.text(Fr.programName(SplitKind.upperLower)), findsOneWidget);
-    expect(find.text('Haut A'), findsOneWidget);
+    expect(find.text(En.regenerateProposedTitle), findsOneWidget);
+    expect(find.text(En.programName(SplitKind.upperLower)), findsOneWidget);
+    expect(find.text('Upper A'), findsOneWidget);
     expect(find.text('Full body A', skipOffstage: false), findsOneWidget, reason: 'l\'accueil, dessous');
     expect(await dbSnapshot(tester), before);
 
-    // E01-REQ-14.5 : une autre répartition, toujours à 4 séances.
-    await tapText(tester, Fr.otherProposal);
-    expect(find.text(Fr.programName(SplitKind.fullBody)), findsOneWidget);
+    // E01-REQ-08, 14.5 : le type de Fluide présélectionné, un autre au choix, toujours à 4 séances.
+    expect(find.text(En.recommendedSplit), findsOneWidget);
+    for (final split in [SplitKind.fullBody, SplitKind.upperLower, SplitKind.pushPullLegs]) {
+      expect(find.widgetWithText(ChoiceChip, En.programName(split)), findsOneWidget);
+    }
+    expect(selectedChip(tester), En.programName(SplitKind.upperLower));
+    await tapText(tester, En.programName(SplitKind.fullBody));
+    expect(selectedChip(tester), En.programName(SplitKind.fullBody));
+    expect(find.text(En.otherThanRecommended(SplitKind.upperLower)), findsOneWidget);
     await scrollTo(tester, find.text('Full body D'));
     expect(await dbSnapshot(tester), before);
 
-    // E01-REQ-14.6 : plus d'autre répartition, la dernière reste.
-    await tapText(tester, Fr.otherProposal);
-    expect(find.text(Fr.noOtherProposal), findsOneWidget);
-    expect(find.text('Full body D'), findsOneWidget, reason: 'la même proposition, au même endroit');
-    expect(await dbSnapshot(tester), before);
-
     // E01-REQ-14.7 : Annuler ramène à l'accueil, rien n'a changé.
-    await tapText(tester, Fr.cancel);
-    expect(find.text(Fr.homeTitle), findsOneWidget);
+    await tapText(tester, En.cancel);
+    expect(find.text(En.homeTitle), findsOneWidget);
     await scrollTo(tester, find.text('Full body C'));
     expect(find.text('Full body D', skipOffstage: false), findsNothing);
     expect(await dbSnapshot(tester), before);
 
     // Une nouvelle regénération repart des réglages en base : 3 séances.
-    await tester.scrollUntilVisible(find.text(Fr.editProgram), -300, scrollable: find.byType(Scrollable).first);
-    await tapText(tester, Fr.editProgram);
-    expect(find.text(Fr.sessionsValue(3)), findsOneWidget);
+    await tester.scrollUntilVisible(find.text(En.editProgram), -300, scrollable: find.byType(Scrollable).first);
+    await tapText(tester, En.editProgram);
+    expect(find.text(En.sessionsValue(3)), findsOneWidget);
   });
 
   for (final (name, withFormats) in [
@@ -212,22 +218,22 @@ void main() {
         await tester.pumpAndSettle();
       }
       final before = await dbSnapshot(tester);
-      await tapText(tester, Fr.editProgram);
+      await tapText(tester, En.editProgram);
       for (var i = 0; i < 4; i++) {
-        await tapText(tester, Fr.continueButton);
+        await tapText(tester, En.continueButton);
       }
-      await tapText(tester, Fr.seeProgram);
+      await tapText(tester, En.seeProgram);
 
-      expect(find.text(Fr.validateProgram), findsOneWidget);
-      final warning = find.textContaining('tout en séries');
+      expect(find.text(En.validateProgram), findsOneWidget);
+      final warning = find.textContaining('all in sets');
       if (withFormats) {
         expect(
-          find.text('Ton nouveau programme sera tout en séries. Retirés de l\'actuel : superset et EMOM.'),
+          find.text('Your new program will be all in sets. Removed from the current one: superset and EMOM.'),
           findsOneWidget,
         );
         expect(tester.getTopLeft(warning).dy, lessThan(tester.getTopLeft(find.text('Full body A')).dy));
-        // Une autre proposition retire les mêmes formats.
-        await tapText(tester, Fr.otherProposal);
+        // Un autre type retire les mêmes formats.
+        await tapText(tester, En.programName(SplitKind.upperLower));
         expect(warning, findsOneWidget);
       } else {
         expect(warning, findsNothing);
@@ -241,16 +247,16 @@ void main() {
   ) async {
     await pumpApp(tester);
     Future<void> openPreview() async {
-      await tapText(tester, Fr.editProgram);
+      await tapText(tester, En.editProgram);
       for (var i = 0; i < 4; i++) {
-        await tapText(tester, Fr.continueButton);
+        await tapText(tester, En.continueButton);
       }
-      await tapText(tester, Fr.seeProgram);
+      await tapText(tester, En.seeProgram);
     }
 
     await openPreview();
-    expect(find.textContaining('Autre cause'), findsNothing);
-    await tapText(tester, Fr.cancel);
+    expect(find.textContaining('Another cause'), findsNothing);
+    await tapText(tester, En.cancel);
 
     await tester.runAsync(() async {
       for (final e in catalogue.exercises.where((e) => e.muscle == Muscle.calves)) {
@@ -261,7 +267,7 @@ void main() {
     });
     await openPreview();
     expect(
-      find.textContaining('Autre cause, des exercices en douleur ou absents de ta salle : Mollets.'),
+      find.textContaining('Another cause, exercises marked as painful or missing from your gym: Calves.'),
       findsOneWidget,
     );
   });
@@ -275,19 +281,19 @@ void main() {
     }))!;
     final oldExercises = {for (final i in oldItems) i.exerciseId};
 
-    await tapText(tester, Fr.editProgram);
-    await tester.tap(find.byTooltip(Fr.moreSessions));
+    await tapText(tester, En.editProgram);
+    await tester.tap(find.byTooltip(En.moreSessions));
     await tester.pump();
     for (var i = 0; i < 4; i++) {
-      await tapText(tester, Fr.continueButton);
+      await tapText(tester, En.continueButton);
     }
-    await tapText(tester, Fr.seeProgram);
-    await tapText(tester, Fr.validateProgram);
+    await tapText(tester, En.seeProgram);
+    await tapText(tester, En.validateProgram);
 
-    expect(find.text(Fr.homeTitle), findsOneWidget);
-    expect(find.text(Fr.programName(SplitKind.upperLower)), findsOneWidget);
-    expect(find.text(Fr.otherPrograms(1)), findsOneWidget);
-    expect(find.text('Haut A'), findsOneWidget);
+    expect(find.text(En.homeTitle), findsOneWidget);
+    expect(find.text(En.programName(SplitKind.upperLower)), findsOneWidget);
+    expect(find.text(En.otherPrograms(1)), findsOneWidget);
+    expect(find.text('Upper A'), findsOneWidget);
     final (programs, items) = (await tester.runAsync(() async {
       final programs = await db.select(db.programs).get();
       final active = programs.singleWhere((p) => p.isActive);
@@ -307,7 +313,7 @@ void main() {
       final e = catalogue.byId(i.exerciseId!)!;
       expect(
         i.referenceWeightKg,
-        e.equipment == Equipment.bodyweight ? isNull : typicalLoad(e.equipment, e.muscle, e.name),
+        e.equipment == Equipment.bodyweight ? isNull : typicalLoad(e.equipment, e.muscle, e.pwaName),
         reason: e.id,
       );
     }

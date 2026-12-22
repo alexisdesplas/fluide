@@ -62,7 +62,7 @@ void main() {
         [
           for (final it in generated)
             if (catalogue.byId(it.exerciseId) case final e?)
-              e.equipment == Equipment.bodyweight ? null : typicalLoad(e.equipment, e.muscle, e.name),
+              e.equipment == Equipment.bodyweight ? null : typicalLoad(e.equipment, e.muscle, e.pwaName),
         ],
       );
     }

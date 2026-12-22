@@ -8,9 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 
-/// Un bip d'EMOM ou de Tabata : son heure et son texte, tiré de `fr.dart`.
+/// Un bip d'EMOM ou de Tabata : son heure et son texte, tiré de `en.dart`.
 class Beep {
   const Beep({required this.at, required this.title, required this.body});
   final DateTime at;
@@ -73,8 +73,8 @@ class LocalNotificationRestAlarm implements RestAlarm {
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
       _channelId,
-      Fr.restChannelName,
-      channelDescription: Fr.restChannelDescription,
+      En.restChannelName,
+      channelDescription: En.restChannelDescription,
       importance: Importance.max,
       priority: Priority.high,
       category: AndroidNotificationCategory.alarm,
@@ -131,8 +131,8 @@ class LocalNotificationRestAlarm implements RestAlarm {
       final mode = await _scheduleMode();
       await _plugin.zonedSchedule(
         id: _notificationId,
-        title: Fr.restOverTitle,
-        body: Fr.restOverBody,
+        title: En.restOverTitle,
+        body: En.restOverBody,
         // Un instant absolu : l'heure UTC suffit, pas besoin du fuseau du téléphone.
         scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
         notificationDetails: _details,

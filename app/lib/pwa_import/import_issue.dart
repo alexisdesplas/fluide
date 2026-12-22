@@ -1,4 +1,4 @@
-// Ce que l'import ne reprend pas, avec sa raison (INV-4, E01-REQ-17). Le texte affiché vient de l10n/fr.dart.
+// Ce que l'import ne reprend pas, avec sa raison (INV-4, E01-REQ-17). Le texte affiché vient de l10n/en.dart.
 
 enum ImportIssueKind {
   /// Exercice sans équivalent dans le catalogue (créé dans la PWA, ou absent du catalogue v1).

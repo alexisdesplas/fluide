@@ -10,7 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/catalogue/catalogue.dart';
 import '../../data/models/focus.dart';
 import '../../data/repositories/focus_repository.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
 import '../../utils/search.dart';
@@ -80,7 +80,7 @@ class FocusViewModel extends ChangeNotifier {
   String? get confirmation => _confirmation;
   void clearConfirmation() => _confirmation = null;
 
-  /// Message d'échec d'un choix ou d'un retrait, tiré de `fr.dart` ; null sinon.
+  /// Message d'échec d'un choix ou d'un retrait, tiré de `en.dart` ; null sinon.
   String? get message => _message;
 
   /// Choisit l'exercice dont l'id est passé ; renvoie le nom de la séance type où il a été ajouté, ou null.
@@ -95,9 +95,9 @@ class FocusViewModel extends ChangeNotifier {
     switch (result) {
       case Ok(value: final template):
         _message = null;
-        _confirmation = template == null ? Fr.focusChosen(name) : Fr.focusAddedTo(name, template);
+        _confirmation = template == null ? En.focusChosen(name) : En.focusAddedTo(name, template);
       case Error():
-        _message = Fr.focusChooseError;
+        _message = En.focusChooseError;
     }
     return result;
   }
@@ -107,9 +107,9 @@ class FocusViewModel extends ChangeNotifier {
     switch (result) {
       case Ok():
         _message = null;
-        _confirmation = Fr.focusRemoved(_exerciseCatalogue.byId(exerciseId)?.name ?? exerciseId);
+        _confirmation = En.focusRemoved(_exerciseCatalogue.byId(exerciseId)?.name ?? exerciseId);
       case Error():
-        _message = Fr.focusRemoveError;
+        _message = En.focusRemoveError;
     }
     return result;
   }

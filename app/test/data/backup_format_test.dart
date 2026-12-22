@@ -37,8 +37,8 @@ void main() {
     });
   });
 
-  test('E01-REQ-20.3 file name is fluide-sauvegarde-AAAA-MM-JJ.json', () {
-    expect(backupFileName(DateTime(2026, 3, 7, 23, 59)), 'fluide-sauvegarde-2026-03-07.json');
+  test('E01-REQ-20.3 file name is fluide-backup-AAAA-MM-JJ.json', () {
+    expect(backupFileName(DateTime(2026, 3, 7, 23, 59)), 'fluide-backup-2026-03-07.json');
   });
 
   group('decodeImportJson', () {

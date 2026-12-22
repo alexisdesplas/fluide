@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'focus_view_model.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -14,7 +14,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(Fr.settingsTitle)),
+      appBar: AppBar(title: const Text(En.settingsTitle)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: viewModel,
@@ -23,17 +23,17 @@ class SettingsScreen extends StatelessWidget {
             children: [
               ListTile(
                 leading: const Icon(Icons.place_outlined),
-                title: const Text(Fr.myPlaces),
-                subtitle: const Text(Fr.myPlacesSubtitle),
+                title: const Text(En.myPlaces),
+                subtitle: const Text(En.myPlacesSubtitle),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push(Routes.places),
               ),
               ListTile(
                 leading: const Icon(Icons.trending_up),
-                title: const Text(Fr.focusSettingsRow),
+                title: const Text(En.focusSettingsRow),
                 subtitle: viewModel.loading || viewModel.failed
                     ? null
-                    : Text(Fr.focusCount(viewModel.count, viewModel.max)),
+                    : Text(En.focusCount(viewModel.count, viewModel.max)),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push(Routes.focus),
               ),

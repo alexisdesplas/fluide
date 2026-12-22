@@ -4,7 +4,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../pwa_import/import_issue.dart';
 import '../core/template_list.dart';
 import 'pwa_import_view_model.dart';
@@ -54,16 +54,16 @@ class _PwaImportScreenState extends State<PwaImportScreen> {
         if (vm.imported) {
           body = ImportResultView(viewModel: vm);
         } else if (vm.pickFile.running) {
-          body = const _Busy(label: Fr.reading);
+          body = const _Busy(label: En.reading);
         } else if (vm.confirmImport.running) {
-          body = const _Busy(label: Fr.importing);
+          body = const _Busy(label: En.importing);
         } else if (vm.preview != null) {
           body = _PreviewView(viewModel: vm, onImport: _onImport);
         } else {
           body = _IntroView(viewModel: vm);
         }
         return Scaffold(
-          appBar: AppBar(title: Text(vm.imported ? Fr.resultTitle : Fr.importTitle)),
+          appBar: AppBar(title: Text(vm.imported ? En.resultTitle : En.importTitle)),
           body: SafeArea(child: body),
         );
       },
@@ -92,11 +92,11 @@ class _ErrorMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (title, body) = switch (error) {
-      PwaImportError.unreadableFile => (Fr.unreadableFileTitle, Fr.unreadableFileBody),
-      PwaImportError.notFluideFile => (Fr.notFluideFileTitle, Fr.notFluideFileBody),
-      PwaImportError.newerBackup => (Fr.newerBackupTitle, Fr.newerBackupBody),
-      PwaImportError.pickerFailed => (null, Fr.pickerError),
-      PwaImportError.writeFailed => (null, Fr.writeError),
+      PwaImportError.unreadableFile => (En.unreadableFileTitle, En.unreadableFileBody),
+      PwaImportError.notFluideFile => (En.notFluideFileTitle, En.notFluideFileBody),
+      PwaImportError.newerBackup => (En.newerBackupTitle, En.newerBackupBody),
+      PwaImportError.pickerFailed => (null, En.pickerError),
+      PwaImportError.writeFailed => (null, En.writeError),
     };
     return Card(
       color: theme.colorScheme.errorContainer,
@@ -128,9 +128,9 @@ class _IntroView extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     children: [
       if (viewModel.error case final error?) _ErrorMessage(error: error),
-      Text(Fr.importIntro, style: Theme.of(context).textTheme.bodyLarge),
+      Text(En.importIntro, style: Theme.of(context).textTheme.bodyLarge),
       const SizedBox(height: 24),
-      FilledButton(onPressed: viewModel.pickFile.execute, child: const Text(Fr.chooseFile)),
+      FilledButton(onPressed: viewModel.pickFile.execute, child: const Text(En.chooseFile)),
     ],
   );
 }
@@ -146,36 +146,36 @@ class _PreviewView extends StatelessWidget {
     final summary = viewModel.summary!;
     final week = summary.week;
     final counts = [
-      if (week != null) Fr.week(week.sessionsPerWeek, week.minutesPerSession),
-      Fr.countMuscles(summary.muscles),
-      Fr.countPrograms(summary.programs),
-      Fr.countTemplates(summary.templates),
-      Fr.countTemplateItems(summary.templateItems),
-      Fr.countSessions(summary.sessions),
-      Fr.countSets(summary.sets),
-      Fr.countPlaces(summary.places),
-      Fr.countExerciseSettings(summary.exerciseSettings),
-      if (summary.circuits > 0) Fr.countCircuits(summary.circuits),
+      if (week != null) En.week(week.sessionsPerWeek, week.minutesPerSession),
+      En.countMuscles(summary.muscles),
+      En.countPrograms(summary.programs),
+      En.countTemplates(summary.templates),
+      En.countTemplateItems(summary.templateItems),
+      En.countSessions(summary.sessions),
+      En.countSets(summary.sets),
+      En.countPlaces(summary.places),
+      En.countExerciseSettings(summary.exerciseSettings),
+      if (summary.circuits > 0) En.countCircuits(summary.circuits),
     ];
     final issues = viewModel.issues;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (viewModel.error case final error?) _ErrorMessage(error: error),
-        Text(Fr.previewTitle, style: theme.textTheme.titleLarge),
+        Text(En.previewTitle, style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         for (final line in counts) _Line(icon: Icons.check, text: line),
         const SizedBox(height: 24),
-        Text(Fr.issuesTitle, style: theme.textTheme.titleLarge),
+        Text(En.issuesTitle, style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
-        if (issues.isEmpty) Text(Fr.noIssues, style: theme.textTheme.bodyMedium),
+        if (issues.isEmpty) Text(En.noIssues, style: theme.textTheme.bodyMedium),
         for (final issue in issues)
-          _Line(icon: issue.kind == ImportIssueKind.notImported ? Icons.remove : Icons.close, text: Fr.issue(issue)),
+          _Line(icon: issue.kind == ImportIssueKind.notImported ? Icons.remove : Icons.close, text: En.issue(issue)),
         const SizedBox(height: 24),
         // Le bouton vient après la liste des rejets (E01-REQ-17.4).
-        FilledButton(onPressed: onImport, child: const Text(Fr.importButton)),
+        FilledButton(onPressed: onImport, child: const Text(En.importButton)),
         const SizedBox(height: 8),
-        TextButton(onPressed: viewModel.pickFile.execute, child: const Text(Fr.chooseAnotherFile)),
+        TextButton(onPressed: viewModel.pickFile.execute, child: const Text(En.chooseAnotherFile)),
       ],
     );
   }
@@ -214,9 +214,9 @@ class ReplaceDataSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(Fr.replaceTitle, style: theme.textTheme.titleLarge),
+            Text(En.replaceTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(Fr.replaceBody, style: theme.textTheme.bodyMedium),
+            Text(En.replaceBody, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 24),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -224,10 +224,10 @@ class ReplaceDataSheet extends StatelessWidget {
                 foregroundColor: theme.colorScheme.onError,
               ),
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text(Fr.replace),
+              child: const Text(En.replace),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Fr.cancel)),
+            OutlinedButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(En.cancel)),
           ],
         ),
       ),
@@ -248,18 +248,18 @@ class ImportResultView extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         if (program == null || program.templates.isEmpty)
-          Text(Fr.resultNoProgram, style: theme.textTheme.bodyLarge)
+          Text(En.resultNoProgram, style: theme.textTheme.bodyLarge)
         else ...[
           Text(program.name, style: theme.textTheme.titleLarge),
           if (program.otherProgramCount > 0)
-            Text(Fr.otherPrograms(program.otherProgramCount), style: theme.textTheme.bodySmall),
+            Text(En.otherPrograms(program.otherProgramCount), style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
-          Text(Fr.resultBody, style: theme.textTheme.bodyMedium),
+          Text(En.resultBody, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 16),
           for (final t in program.templates) TemplateCard(template: t),
         ],
         const SizedBox(height: 8),
-        FilledButton(onPressed: () => context.go('/'), child: const Text(Fr.done)),
+        FilledButton(onPressed: () => context.go('/'), child: const Text(En.done)),
       ],
     );
   }

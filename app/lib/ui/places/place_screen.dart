@@ -5,7 +5,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../utils/result.dart';
 import '../core/formatters.dart';
 import 'place_view_model.dart';
@@ -21,9 +21,9 @@ class PlaceScreen extends StatelessWidget {
       case Ok():
         context.pop(true);
       case Error(error: PlaceIncomplete(:final problem)):
-        _tell(context, Fr.placeProblem(problem));
+        _tell(context, En.placeProblem(problem));
       case Error():
-        _tell(context, Fr.placeWriteError);
+        _tell(context, En.placeWriteError);
       case null:
         break;
     }
@@ -46,7 +46,7 @@ class PlaceScreen extends StatelessWidget {
         if (vm.load.error) {
           body = Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(Fr.placeReadError, style: theme.textTheme.bodyLarge),
+            child: Text(En.placeReadError, style: theme.textTheme.bodyLarge),
           );
         } else if (!vm.loaded) {
           body = const Center(child: CircularProgressIndicator());
@@ -55,17 +55,17 @@ class PlaceScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               _Section(
-                title: Fr.placeEquipment,
-                caption: Fr.placeEquipmentCaption,
+                title: En.placeEquipment,
+                caption: En.placeEquipmentCaption,
                 child: _Chips(
-                  label: Fr.placeEquipment,
+                  label: En.placeEquipment,
                   children: [
                     for (final family in EquipmentFamily.values)
                       FilterChip(
-                        label: Text(Fr.familyName(family)),
+                        label: Text(En.familyName(family)),
                         selected: vm.hasFamily(family),
                         onSelected: (_) {
-                          if (vm.toggleFamily(family) case final problem?) _tell(context, Fr.placeProblem(problem));
+                          if (vm.toggleFamily(family) case final problem?) _tell(context, En.placeProblem(problem));
                         },
                       ),
                   ],
@@ -73,10 +73,10 @@ class PlaceScreen extends StatelessWidget {
               ),
               if (vm.hasFamily(EquipmentFamily.dumbbell))
                 _Section(
-                  title: Fr.placeDumbbells,
-                  caption: Fr.placeDumbbellsCaption,
+                  title: En.placeDumbbells,
+                  caption: En.placeDumbbellsCaption,
                   child: _LoadChips(
-                    label: Fr.placeDumbbells,
+                    label: En.placeDumbbells,
                     choices: vm.dumbbellChoices,
                     selected: vm.dumbbells,
                     onAll: vm.toggleAllDumbbells,
@@ -85,10 +85,10 @@ class PlaceScreen extends StatelessWidget {
                 ),
               if (vm.hasFamily(EquipmentFamily.kettlebell))
                 _Section(
-                  title: Fr.placeKettlebells,
-                  caption: Fr.placeKettlebellsCaption,
+                  title: En.placeKettlebells,
+                  caption: En.placeKettlebellsCaption,
                   child: _LoadChips(
-                    label: Fr.placeKettlebells,
+                    label: En.placeKettlebells,
                     choices: vm.kettlebellChoices,
                     selected: vm.kettlebells,
                     onAll: vm.toggleAllKettlebells,
@@ -101,14 +101,14 @@ class PlaceScreen extends StatelessWidget {
                   child: _BarbellMax(viewModel: vm),
                 ),
               _Section(
-                title: Fr.placeAround,
-                caption: Fr.placeAroundCaption,
+                title: En.placeAround,
+                caption: En.placeAroundCaption,
                 child: _Chips(
-                  label: Fr.placeAround,
+                  label: En.placeAround,
                   children: [
                     for (final extra in PlaceExtra.values)
                       FilterChip(
-                        label: Text(Fr.extraName(extra)),
+                        label: Text(En.extraName(extra)),
                         selected: vm.hasExtra(extra),
                         onSelected: (_) => vm.toggleExtra(extra),
                       ),
@@ -119,7 +119,7 @@ class PlaceScreen extends StatelessWidget {
           );
         }
         return Scaffold(
-          appBar: AppBar(title: Text(Fr.placeName(vm.kind))),
+          appBar: AppBar(title: Text(En.placeName(vm.kind))),
           body: SafeArea(bottom: false, child: body),
           bottomNavigationBar: SafeArea(
             child: Padding(
@@ -127,7 +127,7 @@ class PlaceScreen extends StatelessWidget {
               child: FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: vm.loaded && !vm.save.running ? () => _save(context) : null,
-                child: const Text(Fr.save),
+                child: const Text(En.save),
               ),
             ),
           ),
@@ -195,7 +195,7 @@ class _LoadChips extends StatelessWidget {
   Widget build(BuildContext context) => _Chips(
     label: label,
     children: [
-      FilterChip(label: const Text(Fr.allLoads), selected: selected == null, onSelected: (_) => onAll()),
+      FilterChip(label: const Text(En.allLoads), selected: selected == null, onSelected: (_) => onAll()),
       for (final kg in choices)
         FilterChip(
           label: Text(formatNumber(kg)),
@@ -216,12 +216,12 @@ class _BarbellMax extends StatelessWidget {
     final choices = viewModel.barbellChoices;
     final index = choices.indexOf(viewModel.barbellMax);
     final max = viewModel.barbellMax;
-    final value = max == null ? Fr.noLimit : '${formatNumber(max)} ${Fr.kg}';
+    final value = max == null ? En.noLimit : '${formatNumber(max)} ${En.kg}';
     return Row(
       children: [
-        Expanded(child: Text(Fr.barbellMax, style: theme.textTheme.titleMedium)),
+        Expanded(child: Text(En.barbellMax, style: theme.textTheme.titleMedium)),
         IconButton.outlined(
-          tooltip: Fr.lighter,
+          tooltip: En.lighter,
           icon: const Icon(Icons.remove),
           onPressed: index > 0 ? () => viewModel.setBarbellMax(choices[index - 1]) : null,
         ),
@@ -230,7 +230,7 @@ class _BarbellMax extends StatelessWidget {
           child: Text(value, textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
         ),
         IconButton.outlined(
-          tooltip: Fr.heavier,
+          tooltip: En.heavier,
           icon: const Icon(Icons.add),
           onPressed: index < choices.length - 1 ? () => viewModel.setBarbellMax(choices[index + 1]) : null,
         ),

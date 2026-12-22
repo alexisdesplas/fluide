@@ -4,7 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/program_overview.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'fluide_theme.dart';
 import 'formatters.dart';
 
@@ -35,7 +35,7 @@ class TemplateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final items = template.items;
-    final launchLabel = Text(Fr.launch, semanticsLabel: Fr.launchTemplate(template.name));
+    final launchLabel = Text(En.launch, semanticsLabel: En.launchTemplate(template.name));
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       clipBehavior: Clip.antiAlias,
@@ -82,7 +82,7 @@ class TemplateCard extends StatelessWidget {
             if (items.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(Fr.emptyTemplate, style: theme.textTheme.bodyMedium),
+                child: Text(En.emptyTemplate, style: theme.textTheme.bodyMedium),
               ),
             for (final (i, item) in items.indexed)
               _ItemRow(
@@ -121,7 +121,7 @@ class _ItemRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8, top: 4),
               child: Semantics(
-                label: Fr.superset,
+                label: En.superset,
                 child: Container(width: 4, height: 32, color: theme.colorScheme.primary),
               ),
             ),
@@ -143,7 +143,7 @@ class _ItemRow extends StatelessWidget {
     // Cible d'au moins 48 px de haut : la rangée fait deux lignes de texte.
     return Semantics(
       button: true,
-      hint: Fr.changeExerciseHint,
+      hint: En.changeExerciseHint,
       child: InkWell(onTap: onTap, child: row),
     );
   }

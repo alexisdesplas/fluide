@@ -182,7 +182,7 @@ void main() {
     expect(program.name, 'Haut / Bas');
     final template = program.templates.single;
     expect(template.weekdays, [0]);
-    expect(template.items.map((i) => i.name), ['Développé couché avec barre', 'Rowing assis à la poulie']);
+    expect(template.items.map((i) => i.name), ['Barbell bench press', 'Seated cable row']);
     expect(template.items.first.referenceWeightKg, 62.5);
     expect(template.items.last.equipment, Equipment.cable);
     expect(template.items.last.pulleyRatio, 0.5);

@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../data/models/focus.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../core/formatters.dart';
 import 'focus_view_model.dart';
 
@@ -29,7 +29,7 @@ class FocusScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(Fr.focusTitle)),
+      appBar: AppBar(title: const Text(En.focusTitle)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: viewModel,
@@ -39,14 +39,14 @@ class FocusScreen extends StatelessWidget {
             if (viewModel.failed) {
               return Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(Fr.focusLoadError, style: theme.textTheme.bodyLarge),
+                child: Text(En.focusLoadError, style: theme.textTheme.bodyLarge),
               );
             }
             final movements = viewModel.movements;
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text(Fr.focusHelp(viewModel.max), style: theme.textTheme.bodyMedium),
+                Text(En.focusHelp(viewModel.max), style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 16),
                 if (movements.isEmpty)
                   Padding(
@@ -55,7 +55,7 @@ class FocusScreen extends StatelessWidget {
                       children: [
                         Icon(Icons.trending_up, size: 40, color: theme.colorScheme.outline),
                         const SizedBox(height: 8),
-                        Text(Fr.focusEmpty, style: theme.textTheme.bodyLarge, textAlign: TextAlign.center),
+                        Text(En.focusEmpty, style: theme.textTheme.bodyLarge, textAlign: TextAlign.center),
                       ],
                     ),
                   ),
@@ -65,18 +65,18 @@ class FocusScreen extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => context.push(Routes.focusPick),
                     icon: const Icon(Icons.add),
-                    label: const Text(Fr.focusPick),
+                    label: const Text(En.focusPick),
                   )
                 else
                   OutlinedButton.icon(
                     onPressed: () => context.push(Routes.focusPick),
                     icon: const Icon(Icons.add),
-                    label: const Text(Fr.focusPick),
+                    label: const Text(En.focusPick),
                   ),
                 if (viewModel.leavingName case final name?)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(Fr.focusWillLeave(name), style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+                    child: Text(En.focusWillLeave(name), style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
                   ),
               ],
             );
@@ -96,10 +96,10 @@ class _FocusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final m = movement;
-    final where = m.templateName == null ? Fr.inNoTemplate : Fr.inTemplate(m.templateName!);
+    final where = m.templateName == null ? En.inNoTemplate : En.inTemplate(m.templateName!);
     final next = m.nextWeightKg == null || m.nextReps == null
         ? null
-        : Fr.focusNext(formatLoadWithPulley(m.nextWeightKg!, m.equipment, m.pulleyRatio), m.nextReps!);
+        : En.focusNext(formatLoadWithPulley(m.nextWeightKg!, m.equipment, m.pulleyRatio), m.nextReps!);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -113,7 +113,7 @@ class _FocusCard extends StatelessWidget {
                 children: [
                   Text(m.name, style: theme.textTheme.titleMedium),
                   Text(
-                    [Fr.muscleName(m.muscle), Fr.equipmentName(m.equipment), where].join(' · '),
+                    [En.muscleName(m.muscle), En.equipmentName(m.equipment), where].join(' · '),
                     style: theme.textTheme.bodySmall,
                   ),
                   if (next != null) ...[const SizedBox(height: 8), Text(next, style: theme.textTheme.bodyLarge)],
@@ -122,7 +122,7 @@ class _FocusCard extends StatelessWidget {
             ),
             TextButton(
               onPressed: onRemove,
-              child: Text(Fr.focusRemove, semanticsLabel: Fr.focusRemoveLabel(m.name)),
+              child: Text(En.focusRemove, semanticsLabel: En.focusRemoveLabel(m.name)),
             ),
           ],
         ),

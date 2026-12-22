@@ -4,7 +4,7 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/data/data_screen.dart';
 import 'package:fluide/ui/data/data_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,22 +32,22 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(Fr.exportData), findsOneWidget);
+    expect(find.text(En.exportData), findsOneWidget);
     return [for (final text in tester.widgetList<Text>(find.byType(Text))) text.data ?? ''].join('\n');
   }
 
   testWidgets('E01-REQ-25.4 on an iPhone: iCloud is named, and nothing claims the data never leaves', (tester) async {
     final text = await textOn(tester, TargetPlatform.iOS);
     expect(text, contains('iCloud'));
-    expect(text, contains('si elle est active'));
-    expect(text, isNot(contains('Rien ne quitte ton téléphone')));
+    expect(text, contains('if it is on'));
+    expect(text, isNot(contains('Nothing leaves your phone')));
     expect(text, isNot(contains('Sans export')));
   });
 
   for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
     testWidgets('E01-REQ-25.4 on ${platform.name}: without an export, the data stays on this phone', (tester) async {
       final text = await textOn(tester, platform);
-      expect(text, contains('Sans export, tes données restent seulement sur ce téléphone.'));
+      expect(text, contains('Unless you export it, your data stays only on this phone.'));
       expect(text, isNot(contains('iCloud')));
     });
   }

@@ -10,6 +10,7 @@ import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
+import '../../utils/search.dart';
 
 class ReplaceExerciseViewModel extends ChangeNotifier {
   ReplaceExerciseViewModel({
@@ -64,12 +65,12 @@ class ReplaceExerciseViewModel extends ChangeNotifier {
   List<CatalogueExercise> get candidates {
     final current = this.current;
     if (current == null) return const [];
-    final words = _fold(_query).split(' ').where((w) => w.isNotEmpty).toList();
+    final searching = _query.trim().isNotEmpty;
     final found = [
       for (final e in _catalogue.exercises)
         if (e.id != current.id &&
             !_discardedIds.contains(e.id) &&
-            (words.isEmpty ? e.muscle == current.muscle : words.every(_fold(e.name).contains)))
+            (searching ? matchesSearch(e.name, _query) : e.muscle == current.muscle))
           e,
     ];
     int sameMuscle(CatalogueExercise e) => e.muscle == current.muscle ? 0 : 1;
@@ -129,21 +130,4 @@ class ReplaceExerciseViewModel extends ChangeNotifier {
     if (!replace.running) replace.dispose();
     super.dispose();
   }
-}
-
-/// Minuscules sans accents, pour chercher « developpe » dans « Développé ».
-String _fold(String text) {
-  const from = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ';
-  const to = 'aaaaaaceeeeiiiinooooouuuuyy';
-  final out = StringBuffer();
-  for (final c in text.toLowerCase().trim().split('')) {
-    final i = from.indexOf(c);
-    out.write(switch (c) {
-      'œ' => 'oe',
-      'æ' => 'ae',
-      _ when i >= 0 => to[i],
-      _ => c,
-    });
-  }
-  return out.toString();
 }

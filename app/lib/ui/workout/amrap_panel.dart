@@ -5,7 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../core/formatters.dart';
 import 'workout_view_model.dart';
 import 'workout_widgets.dart';
@@ -33,19 +33,19 @@ class AmrapPanel extends StatelessWidget {
     final draft = vm.draft!;
     return [
       ValueStepper(
-        label: Fr.load,
+        label: En.load,
         value: formatLoadWithPulley(draft.weightKg, entry.equipment, entry.pulleyRatio),
-        decreaseLabel: Fr.lighter,
-        increaseLabel: Fr.heavier,
+        decreaseLabel: En.lighter,
+        increaseLabel: En.heavier,
         onDecrease: vm.lighter,
         onIncrease: vm.heavier,
       ),
       const SizedBox(height: 16),
       ValueStepper(
-        label: Fr.amrapReps,
+        label: En.amrapReps,
         value: '${draft.reps}',
-        decreaseLabel: Fr.fewerReps,
-        increaseLabel: Fr.moreReps,
+        decreaseLabel: En.fewerReps,
+        increaseLabel: En.moreReps,
         onDecrease: vm.fewerReps,
         onIncrease: vm.moreReps,
       ),
@@ -59,21 +59,21 @@ class AmrapPanel extends StatelessWidget {
     final entry = vm.entry!, other = vm.otherClockEntry;
     return [
       ExercisePhotos(assets: entry.photoAssets),
-      Text(Fr.formatName(entry.format), style: theme.textTheme.labelLarge),
+      Text(En.formatName(entry.format), style: theme.textTheme.labelLarge),
       const SizedBox(height: 4),
       Text(
-        Fr.amrapSettings(formatSeconds(amrap.seconds), amrap.members.length),
+        En.amrapSettings(formatSeconds(amrap.seconds), amrap.members.length),
         key: const ValueKey('amrap-settings'),
         style: theme.textTheme.headlineSmall,
       ),
-      if (amrap.targetRounds case final target?) Text(Fr.amrapTarget(target), style: theme.textTheme.titleMedium),
+      if (amrap.targetRounds case final target?) Text(En.amrapTarget(target), style: theme.textTheme.titleMedium),
       if (vm.explainsFormat) ...[
         const SizedBox(height: 8),
-        Text(Fr.amrapExplained, key: const ValueKey('format-explained'), style: theme.textTheme.bodyMedium),
+        Text(En.amrapExplained, key: const ValueKey('format-explained'), style: theme.textTheme.bodyMedium),
       ],
       const SizedBox(height: 16),
       if (amrap.members.length > 1) ...[
-        Text(Fr.amrapSetUp, style: theme.textTheme.bodySmall),
+        Text(En.amrapSetUp, style: theme.textTheme.bodySmall),
         const SizedBox(height: 8),
       ],
       for (final (i, tile) in vm.amrapTiles.indexed)
@@ -87,7 +87,7 @@ class AmrapPanel extends StatelessWidget {
           leading: Text('${i + 1}', style: theme.textTheme.titleMedium),
           title: Text(tile.entry.name),
           subtitle: Text(
-            Fr.setLine(
+            En.setLine(
               formatLoadWithPulley(tile.weightKg, tile.entry.equipment, tile.entry.pulleyRatio),
               tile.reps,
               null,
@@ -102,7 +102,7 @@ class AmrapPanel extends StatelessWidget {
       const SizedBox(height: 24),
       if (other != null) ...[
         Text(
-          Fr.clockRunningElsewhere(other.isAmrap ? Fr.formatName(other.format) : other.name),
+          En.clockRunningElsewhere(other.isAmrap ? En.formatName(other.format) : other.name),
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 8),
@@ -112,11 +112,11 @@ class AmrapPanel extends StatelessWidget {
         child: FilledButton(
           key: const ValueKey('start-clock'),
           onPressed: other != null || vm.startClock.running ? null : vm.startClock.execute,
-          child: const Text(Fr.startAmrap),
+          child: const Text(En.startAmrap),
         ),
       ),
       const SizedBox(height: 8),
-      TextButton(onPressed: vm.passTimed.execute, child: const Text(Fr.skipFormat)),
+      TextButton(onPressed: vm.passTimed.execute, child: const Text(En.skipFormat)),
       const SizedBox(height: 8),
     ];
   }
@@ -134,7 +134,7 @@ class AmrapPanel extends StatelessWidget {
         Expanded(
           child: _list([
             Text(
-              '${Fr.formatName(entry.format)} · ${Fr.amrapRoundOf(amrap.roundsDone + 1, amrap.targetRounds)}',
+              '${En.formatName(entry.format)} · ${En.amrapRoundOf(amrap.roundsDone + 1, amrap.targetRounds)}',
               key: const ValueKey('amrap-round'),
               style: theme.textTheme.titleMedium?.copyWith(color: color),
             ),
@@ -142,17 +142,17 @@ class AmrapPanel extends StatelessWidget {
             const SizedBox(height: 8),
             LinearProgressIndicator(value: vm.amrapProgress, minHeight: 8, color: color),
             const SizedBox(height: 16),
-            Text(Fr.nowMove, style: theme.textTheme.labelLarge),
+            Text(En.nowMove, style: theme.textTheme.labelLarge),
             Text(entry.name, key: const ValueKey('amrap-current'), style: theme.textTheme.headlineMedium),
             for (final move in entry.moves) Text(move, style: theme.textTheme.bodyLarge),
             const SizedBox(height: 16),
             ..._steppers(entry),
             const SizedBox(height: 24),
-            if (!alone) RoundBand(title: Fr.amrapCircuit, tiles: vm.amrapTiles, onCorrect: vm.startCorrection),
+            if (!alone) RoundBand(title: En.amrapCircuit, tiles: vm.amrapTiles, onCorrect: vm.startCorrection),
             OutlinedButton(
               key: const ValueKey('stop-clock'),
               onPressed: vm.stopClock.running ? null : () => _confirmStop(context),
-              child: const Text(Fr.stopAmrap),
+              child: const Text(En.stopAmrap),
             ),
             for (final e in amrap.members) DoneSets(entry: e, onTap: vm.startCorrection, showName: true),
             const SizedBox(height: 16),
@@ -166,7 +166,7 @@ class AmrapPanel extends StatelessWidget {
             children: [
               if (!alone) ...[
                 Text(
-                  (amrap.isLastOfRound ? Fr.amrapNextRound : Fr.amrapNext)(amrap.next.name),
+                  (amrap.isLastOfRound ? En.amrapNextRound : En.amrapNext)(amrap.next.name),
                   key: const ValueKey('amrap-next'),
                   style: theme.textTheme.bodyMedium,
                 ),
@@ -177,7 +177,7 @@ class AmrapPanel extends StatelessWidget {
                 child: FilledButton(
                   key: const ValueKey('note-set'),
                   onPressed: vm.noteSet.execute,
-                  child: Text(amrap.isLastOfRound ? Fr.amrapRoundDone : Fr.amrapExerciseDone),
+                  child: Text(amrap.isLastOfRound ? En.amrapRoundDone : En.amrapExerciseDone),
                 ),
               ),
             ],
@@ -190,10 +190,10 @@ class AmrapPanel extends StatelessWidget {
   Future<void> _confirmStop(BuildContext context) async {
     final ok = await showConfirmSheet(
       context,
-      title: Fr.stopAmrapTitle,
-      message: Fr.stopAmrapBody(vm.amrap?.roundsDone ?? 0),
-      confirmLabel: Fr.stopAmrap,
-      cancelLabel: Fr.continueClock,
+      title: En.stopAmrapTitle,
+      message: En.stopAmrapBody(vm.amrap?.roundsDone ?? 0),
+      confirmLabel: En.stopAmrap,
+      cancelLabel: En.continueClock,
     );
     if (ok) await vm.stopClock.execute();
   }
@@ -203,16 +203,16 @@ class AmrapPanel extends StatelessWidget {
   List<Widget> _after(BuildContext context, Amrap amrap) {
     final theme = Theme.of(context);
     return [
-      Text(Fr.formatName(amrap.lead.format), style: theme.textTheme.labelLarge),
+      Text(En.formatName(amrap.lead.format), style: theme.textTheme.labelLarge),
       const SizedBox(height: 4),
-      Text(Fr.amrapRounds(amrap.roundsDone), key: const ValueKey('amrap-done'), style: theme.textTheme.headlineSmall),
+      Text(En.amrapRounds(amrap.roundsDone), key: const ValueKey('amrap-done'), style: theme.textTheme.headlineSmall),
       const SizedBox(height: 24),
       SizedBox(
         height: 64,
         child: FilledButton(
           key: const ValueKey('interval-next'),
           onPressed: vm.passTimed.execute,
-          child: const Text(Fr.next),
+          child: const Text(En.next),
         ),
       ),
       for (final e in amrap.members) DoneSets(entry: e, onTap: vm.startCorrection, showName: true),

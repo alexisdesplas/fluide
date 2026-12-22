@@ -5,7 +5,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'focus_view_model.dart';
 
 class FocusPickScreen extends StatelessWidget {
@@ -35,7 +35,7 @@ class FocusPickScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(Fr.focusPick)),
+      appBar: AppBar(title: const Text(En.focusPick)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: viewModel,
@@ -49,11 +49,11 @@ class FocusPickScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   sliver: SliverList.list(
                     children: [
-                      Text(Fr.focusPickSubtitle, style: theme.textTheme.bodyMedium),
+                      Text(En.focusPickSubtitle, style: theme.textTheme.bodyMedium),
                       const SizedBox(height: 12),
                       TextField(
                         decoration: const InputDecoration(
-                          hintText: Fr.searchExercise,
+                          hintText: En.searchExercise,
                           prefixIcon: Icon(Icons.search),
                           border: OutlineInputBorder(),
                         ),
@@ -66,7 +66,7 @@ class FocusPickScreen extends StatelessWidget {
                       if (groups.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: Text(Fr.noExerciseFound, style: theme.textTheme.bodyLarge),
+                          child: Text(En.noExerciseFound, style: theme.textTheme.bodyLarge),
                         ),
                     ],
                   ),
@@ -75,7 +75,7 @@ class FocusPickScreen extends StatelessWidget {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                     sliver: SliverToBoxAdapter(
-                      child: Text(Fr.muscleName(group.muscle), style: theme.textTheme.titleSmall),
+                      child: Text(En.muscleName(group.muscle), style: theme.textTheme.titleSmall),
                     ),
                   ),
                   SliverList.builder(
@@ -83,9 +83,9 @@ class FocusPickScreen extends StatelessWidget {
                     itemBuilder: (context, i) {
                       final c = group.candidates[i];
                       final notes = [
-                        Fr.equipmentName(c.exercise.equipment),
-                        if (c.isChosen) Fr.alreadyChosen,
-                        if (c.isInProgram) Fr.inProgram,
+                        En.equipmentName(c.exercise.equipment),
+                        if (c.isChosen) En.alreadyChosen,
+                        if (c.isInProgram) En.inProgram,
                       ].join(' · ');
                       return ListTile(
                         title: Text(c.exercise.name),

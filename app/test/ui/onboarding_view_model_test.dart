@@ -8,7 +8,7 @@ import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/ui/onboarding/onboarding_view_model.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -164,48 +164,54 @@ void main() {
       expect(vm.muscles.values.map((m) => m.goal).toSet(), {TrainingGoal.hypertrophy});
     });
 
-    test('E01-REQ-14.1, 14.2, 14.5 3 → 4 sessions: a proposal, then another split; nothing written', () async {
-      final before = await snapshot(db);
-      final vm = await regenerating();
-      vm.addSession();
-      final first = vm.propose();
-      expect(first.sessions, hasLength(4));
-      expect(
-        first.split,
-        generateProgram(
-          ProgramInput(
-            sessionsPerWeek: 4,
-            minutesPerSession: 60,
-            muscles: vm.muscles,
-            exercises: catalogueOptions(catalogue),
-          ),
-        ).split,
-        reason: 'la première proposition est celle de la story 1',
-      );
-      vm.refuse();
-      final second = vm.proposal!;
-      expect(second.sessions, hasLength(4));
-      expect(second.split, isNot(first.split));
-      expect(vm.noOtherOption, isFalse);
-      vm.refuse();
-      expect(vm.noOtherOption, isTrue, reason: '4 séances : Haut / Jambes, puis le full body, rien d\'autre');
-      expect(vm.proposal, same(second), reason: 'la dernière proposition reste');
-      expect(await snapshot(db), before);
-    });
+    test(
+      'E01-REQ-08, 14.1, 14.2, 14.5 3 → 4 sessions: Fluide\'s pick first, another type chosen; nothing written',
+      () async {
+        final before = await snapshot(db);
+        final vm = await regenerating();
+        vm.addSession();
+        final first = vm.propose();
+        expect(first.sessions, hasLength(4));
+        expect(
+          first.split,
+          generateProgram(
+            ProgramInput(
+              sessionsPerWeek: 4,
+              minutesPerSession: 60,
+              muscles: vm.muscles,
+              exercises: catalogueOptions(catalogue),
+            ),
+          ).split,
+          reason: 'la proposition par défaut est celle de la story 1',
+        );
+        expect(vm.recommendedSplit, first.split);
+        expect(vm.splitChoices, [SplitKind.fullBody, SplitKind.upperLower, SplitKind.pushPullLegs]);
+        vm.chooseSplit(SplitKind.pushPullLegs);
+        final second = vm.proposal!;
+        expect(second.split, SplitKind.pushPullLegs);
+        expect(second.sessions, hasLength(4));
+        expect(vm.recommendedSplit, first.split, reason: 'la recommandation ne bouge pas');
+        expect(vm.propose(), same(second), reason: 'un nouvel affichage garde le choix');
+        expect(await snapshot(db), before);
+      },
+    );
 
-    test('E01-REQ-14.6 2 sessions: the first refusal says there is no other split', () async {
+    test('E01-REQ-08 the chosen type is kept when a setting changes, if the week allows it', () async {
       final vm = await regenerating();
-      vm.removeSession();
-      final only = vm.propose();
-      vm.refuse();
-      expect(vm.noOtherOption, isTrue);
-      expect(vm.proposal, same(only));
-      // Retour en arrière puis « Voir mon programme » sans rien changer : l'avertissement ne répond qu'à un refus.
-      expect(vm.propose(), same(only));
-      expect(vm.noOtherOption, isFalse);
-      vm.addSession();
-      expect(vm.noOtherOption, isFalse);
+      vm.propose();
+      vm.chooseSplit(SplitKind.upperLower);
+      vm.addTime();
       expect(vm.proposal, isNull, reason: 'un réglage changé repart de zéro');
+      expect(vm.propose().split, SplitKind.upperLower);
+      // 2 séances : Push / Pull / Legs n'y est pas proposé, la recommandation le remplace ; à 3, il revient.
+      vm.chooseSplit(SplitKind.pushPullLegs);
+      vm.removeSession();
+      expect(vm.splitChoices, isEmpty, reason: 'rien avant propose()');
+      final two = vm.propose();
+      expect(vm.splitChoices, [SplitKind.fullBody, SplitKind.upperLower]);
+      expect(two.split, vm.recommendedSplit);
+      vm.addSession();
+      expect(vm.propose().split, SplitKind.pushPullLegs);
     });
 
     test('E01-REQ-14.3 validating writes the new program; decision 2: unchanged targets are kept', () async {
@@ -222,12 +228,13 @@ void main() {
       expect(vm.muscles[Muscle.chest]!.targetSets, 22, reason: 'statut changé : la cible suit E01-REQ-07');
       vm.addSession();
       vm.propose();
-      vm.refuse();
+      vm.chooseSplit(SplitKind.fullBody);
       final chosen = vm.proposal!;
+      expect(chosen.split, isNot(vm.recommendedSplit), reason: 'un type choisi, pas la recommandation');
       await vm.adopt.execute();
       expect(vm.adopt.completed, isTrue);
       final active = (await db.select(db.programs).get()).singleWhere((p) => p.isActive);
-      expect(active.name, Fr.programName(chosen.split));
+      expect(active.name, En.programName(chosen.split));
       expect(await (db.select(db.sessionTemplates)..where((t) => t.programId.equals(active.id))).get(), hasLength(4));
       final muscles = {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m};
       expect((muscles[Muscle.back]!.targetSets, muscles[Muscle.chest]!.targetSets), (12, 22));
@@ -261,7 +268,8 @@ void main() {
         isNot(contains(missing.id)),
         reason: 'la première proposition le reçoit bien en plus',
       );
-      for (final proposal in [vm.propose(), (vm..refuse()).proposal!]) {
+      vm.propose();
+      for (final proposal in [for (final split in vm.splitChoices) (vm..chooseSplit(split)).proposal!]) {
         final ids = [
           for (final s in proposal.sessions)
             for (final it in s.items) it.exerciseId,
@@ -308,16 +316,13 @@ void main() {
         for (final it in s.items) it.exerciseId,
     };
 
-    /// Toutes les propositions, refus compris, jusqu'à la dernière.
+    /// La proposition de chaque type au choix.
     List<GeneratedProgram> everyProposal(OnboardingViewModel vm) {
-      final proposals = [vm.propose()];
-      while (!(vm..refuse()).noOtherOption) {
-        proposals.add(vm.proposal!);
-      }
-      return proposals;
+      vm.propose();
+      return [for (final split in vm.splitChoices) (vm..chooseSplit(split)).proposal!];
     }
 
-    test('E01-REQ-14.13 an exercise in pain and one absent from the gym: in no proposal, refusals included', () async {
+    test('E01-REQ-14.13 an exercise in pain and one absent from the gym: in no proposal, whatever the type', () async {
       final usual = idsOf((await regenerating()).propose()).toList();
       await setting(usual[0], preference: Preference.pain);
       await setting(usual[1], absent: true);
@@ -342,7 +347,7 @@ void main() {
 
     test('E01-REQ-14.16 a favourite isolation opens the session without the heavy sets', () async {
       final chest = catalogue.exercises.where((e) => e.muscle == Muscle.chest);
-      final fly = chest.firstWhere((e) => isIsolationName(e.name));
+      final fly = chest.firstWhere((e) => isIsolationName(e.pwaName));
       await setting(fly.id, preference: Preference.favorite);
       final first = (await regenerating()).propose().sessions.first.items.first;
       final usual = prescription(Muscle.chest, TrainingGoal.hypertrophy, heavy: false);
@@ -381,14 +386,14 @@ void main() {
 
     test('E01-REQ-14.17 the texts of the warning', () {
       const usual =
-          'Sous leur fourchette : Mollets et Abdos. Ta semaine est trop courte pour eux. '
-          'Tu peux valider quand même, ou allonger ta semaine.';
-      expect(Fr.belowRangeWarning([Muscle.calves, Muscle.abs]), usual);
+          'Below their range: Calves and Abs. Your week is too short for them. '
+          'You can accept anyway, or make your week longer.';
+      expect(En.belowRangeWarning([Muscle.calves, Muscle.abs]), usual);
       expect(
-        Fr.belowRangeWarning([Muscle.calves, Muscle.abs], withDiscarded: [Muscle.calves]),
-        'Sous leur fourchette : Mollets et Abdos. Ta semaine est trop courte pour eux. '
-        'Autre cause, des exercices en douleur ou absents de ta salle : Mollets. '
-        'Tu peux valider quand même, ou allonger ta semaine.',
+        En.belowRangeWarning([Muscle.calves, Muscle.abs], withDiscarded: [Muscle.calves]),
+        'Below their range: Calves and Abs. Your week is too short for them. '
+        'Another cause, exercises marked as painful or missing from your gym: Calves. '
+        'You can accept anyway, or make your week longer.',
       );
     });
 
@@ -456,9 +461,9 @@ void main() {
       final vm = await regenerating();
       expect(vm.retiredFormats, RetiredFormat.values);
       expect(
-        Fr.retiredFormatsWarning(vm.retiredFormats),
-        'Ton nouveau programme sera tout en séries. '
-        'Retirés de l\'actuel : superset, EMOM, Tabata, AMRAP et circuit.',
+        En.retiredFormatsWarning(vm.retiredFormats),
+        'Your new program will be all in sets. '
+        'Removed from the current one: superset, EMOM, Tabata, AMRAP and circuit.',
       );
     });
 
@@ -467,7 +472,7 @@ void main() {
       await (db.delete(db.templateItems)..where((i) => i.id.isIn(['added-1', 'added-2', 'added-3']))).go();
       final vm = await regenerating();
       expect(vm.retiredFormats, [RetiredFormat.tabata, RetiredFormat.circuit]);
-      expect(Fr.retiredFormatsWarning([RetiredFormat.emom]), endsWith('Retiré de l\'actuel : EMOM.'));
+      expect(En.retiredFormatsWarning([RetiredFormat.emom]), endsWith('Removed from the current one: EMOM.'));
     });
 
     test('E01-REQ-14.15 an AMRAP circuit of two linked exercises is not a superset', () async {

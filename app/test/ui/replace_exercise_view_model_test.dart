@@ -7,7 +7,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/replace_exercise/replace_exercise_view_model.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,16 +57,18 @@ void main() {
     expect(vm.candidates, isNot(contains(current)));
   });
 
-  test('E01-REQ-13.1 search by name in the whole catalogue, accents and case ignored', () async {
+  test('E01-REQ-13.1 search by name in the whole catalogue, accents, case and hyphens ignored', () async {
     final vm = await loaded(item.id);
     final current = vm.current!;
     vm.setQuery('SQUAT');
     expect(vm.candidates, isNotEmpty);
     expect(vm.candidates.map((e) => e.muscle).toSet(), isNot({current.muscle}), reason: 'tout le catalogue');
     expect(vm.candidates.every((e) => e.name.toLowerCase().contains('squat')), isTrue);
-    final accented = catalogue.exercises.firstWhere((e) => e.name.contains('é') && e.id != current.id);
-    vm.setQuery(accented.name.replaceAll('é', 'e').toUpperCase());
-    expect(vm.candidates, contains(accented));
+    final pullUp = catalogue.byId('traction')!;
+    for (final query in ['Pull-up', 'pullup', 'PULL UP', 'púll-up']) {
+      vm.setQuery(query);
+      expect(vm.candidates, contains(pullUp), reason: query);
+    }
     vm.setQuery(current.name);
     expect(vm.candidates, isNot(contains(current)), reason: 'jamais l\'exercice actuel');
     vm.setQuery('zzz introuvable');
@@ -108,11 +110,11 @@ void main() {
 
   test('E01-REQ-13.7 the confirmation tells the starting load, and none for a bodyweight exercise', () {
     expect(
-      Fr.replaceConfirmBody('A', 'B', 'Haut', '4 × 10', loaded: true),
-      '« B » remplace « A » dans Haut, en 4 × 10. '
-      'Il part de la charge de sa dernière séance en séries, ou d\'une charge de départ à ajuster.',
+      En.replaceConfirmBody('A', 'B', 'Haut', '4 × 10', loaded: true),
+      '“B” replaces “A” in Haut, at 4 × 10. '
+      'It starts from the weight of its last workout done in sets, or from a starting weight to adjust.',
     );
-    expect(Fr.replaceConfirmBody('A', 'B', 'Haut', '', loaded: false), '« B » remplace « A » dans Haut.');
+    expect(En.replaceConfirmBody('A', 'B', 'Haut', '', loaded: false), '“B” replaces “A” in Haut.');
   });
 
   test('E01-REQ-13.2, 13.3 nothing is written before the confirmation', () async {
