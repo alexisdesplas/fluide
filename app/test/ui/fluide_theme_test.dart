@@ -2,8 +2,10 @@
 
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
+import 'package:fluide/ui/workout/workout_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 double _contrast(Color a, Color b) {
@@ -13,6 +15,13 @@ double _contrast(Color a, Color b) {
 
 void main() {
   final scheme = fluideTheme.colorScheme;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final font = FontLoader('BarlowCondensed')
+      ..addFont(rootBundle.load('assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf'));
+    await font.load();
+  });
 
   test('text colours reach 4.5:1 on every background they are used on', () {
     final pairs = {
@@ -55,4 +64,34 @@ void main() {
     expect(path.contains(const Offset(194, 6)), isTrue);
     expect(path.contains(const Offset(186, 46)), isTrue);
   });
+
+  // Le chrono le plus large : EMOM à intervalles de 10 minutes.
+  for (final (width, textScale, shrinks) in [(390.0, 1.0, false), (320.0, 1.0, false), (320.0, 2.0, true)]) {
+    testWidgets('« 10:00 » stays on one line, inside $width px at text scale $textScale', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 800);
+      addTearDown(tester.view.reset);
+      const key = ValueKey('clock');
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: fluideTheme,
+          home: MediaQuery(
+            data: MediaQueryData(size: Size(width, 800), textScaler: TextScaler.linear(textScale)),
+            child: Scaffold(
+              body: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [BigClock('10:00', textKey: key, color: scheme.primary)],
+              ),
+            ),
+          ),
+        ),
+      );
+      final onScreen = tester.getRect(find.byKey(key));
+      expect(onScreen.left, greaterThanOrEqualTo(16));
+      expect(onScreen.right, lessThanOrEqualTo(width - 16));
+      expect(tester.getSize(find.byKey(key)).height, 112 * textScale);
+      expect(tester.getSize(find.byKey(key)).width > width - 32, shrinks);
+    });
+  }
 }

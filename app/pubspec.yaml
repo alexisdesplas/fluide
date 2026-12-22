@@ -73,6 +73,7 @@ flutter:
   assets:
     - assets/catalogue/
     - assets/photos/
+    - assets/fonts/OFL.txt
 
   # Barlow, licence OFL (assets/fonts/OFL.txt).
   fonts:

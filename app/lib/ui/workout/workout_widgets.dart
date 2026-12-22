@@ -266,6 +266,25 @@ class SupersetNextLine extends StatelessWidget {
   );
 }
 
+/// Chrono en grand, sur une ligne : il rétrécit si la place manque (petit écran, grande taille de texte).
+class BigClock extends StatelessWidget {
+  const BigClock(this.text, {super.key, required this.textKey, required this.color});
+  final String text;
+  final Key textKey;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      text,
+      key: textKey,
+      maxLines: 1,
+      style: Theme.of(context).textTheme.displayLarge?.copyWith(color: color),
+    ),
+  );
+}
+
 /// Repos écoulé : « À toi » en tête de la série à faire.
 class RestOverBanner extends StatelessWidget {
   const RestOverBanner({super.key});
