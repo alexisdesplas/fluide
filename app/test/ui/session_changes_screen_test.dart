@@ -191,15 +191,15 @@ void main() {
     expect(within(raise, display('−2 sets')), findsOneWidget);
     expect(within(raise, find.text('1 × 12–15 reps · 6 kg · 3 sets planned')), findsOneWidget);
     expect(
-      within(raise, find.text('Shoulders are the least behind: fewer sets, to stay within your 30 min.')),
+      within(raise, find.text('Your week no longer needs these 2 shoulder sets. Removed to fit your 30 min.')),
       findsOneWidget,
     );
     expect(find.text('1 exercise doesn\'t change.'), findsOneWidget, reason: 'sans la phrase sur le temps');
   });
 
   test('E04-REQ-12.2 the reason follows the muscle', () {
-    expect(En.fewerSets(Muscle.back, 45, least: true), startsWith('Back is the least behind: '));
-    expect(En.fewerSets(Muscle.biceps, 45, least: false), startsWith('Biceps are less behind: '));
+    expect(En.setsRemoved(Muscle.back, 1, 45), 'Your week no longer needs this back set. Removed to fit your 45 min.');
+    expect(En.setsRemoved(Muscle.biceps, 3, 45), startsWith('Your week no longer needs these 3 biceps sets. '));
     expect([En.setsDelta(1), En.setsDelta(-1)], ['+1 set', '−1 set']);
     expect(En.setsMissing(Muscle.chest, 1), 'Chest: 1 set missing this week.');
   });

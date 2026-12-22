@@ -48,13 +48,7 @@ class SessionPlan {
 
 /// Un exercice que la séance adaptée ajoute, allonge ou raccourcit.
 class SessionChange {
-  const SessionChange({
-    required this.item,
-    required this.plannedSets,
-    required this.gap,
-    required this.isLeastLate,
-    this.originTemplateName,
-  });
+  const SessionChange({required this.item, required this.plannedSets, required this.gap, this.originTemplateName});
 
   /// L'exercice avec ses séries du jour.
   final TemplateItemOverview item;
@@ -64,9 +58,6 @@ class SessionChange {
 
   /// Son muscle face à la cible de la semaine (E04-REQ-14.1).
   final MuscleGap gap;
-
-  /// Aucun muscle de la séance n'est moins en retard que le sien.
-  final bool isLeastLate;
 
   /// La séance type d'où vient un exercice ajouté ; null pour un exercice déjà prévu.
   final String? originTemplateName;

@@ -255,7 +255,7 @@ void main() {
       final a = adaptToWeek(session: session, known: const [pulldown], gaps: gaps, remaining: 1, minutes: 45)!;
       expect(minutesOf(a, session, const [pulldown]), lessThanOrEqualTo(45));
       expect(changes(a), ['row 4>6', 'pulldown 0>2', 'raise 4>1']);
-      expect((a.reduced.single.isLeastLate, a.reduced.single.gap.muscle), (true, Muscle.shoulders));
+      expect(a.reduced.single.gap.muscle, Muscle.shoulders);
     });
 
     test('12.2 nothing can leave: no adaptation', () {
@@ -286,7 +286,6 @@ void main() {
       )!;
       // Épaules 2 → 1, puis Pecs 4 → 3 : il lui en manque 3.
       expect(changes(a), ['row 2>4', 'raise 2>1', 'press 4>3']);
-      expect(a.reduced.map((c) => c.isLeastLate), [true, false], reason: 'les Épaules le sont encore moins');
     });
 
     test('the last exercise of the muscle gives its sets first', () {

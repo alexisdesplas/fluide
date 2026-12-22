@@ -515,10 +515,10 @@ abstract final class En {
   static String setsMissing(Muscle m, int n) => '${muscleName(m)}: ${_count(n, 'set', 'sets')} missing this week.';
   static String fromTemplate(String template) => 'From your $template workout.';
 
-  /// Pourquoi un exercice perd des séries. [least] : aucun muscle de la séance n'est moins en retard.
-  static String fewerSets(Muscle m, int minutes, {required bool least}) =>
-      '${muscleName(m)} ${_isPlural(m) ? 'are' : 'is'} ${least ? 'the least' : 'less'} behind: '
-      'fewer sets, to stay within your $minutes min.';
+  /// Pourquoi un exercice perd des séries (maquette 8.4).
+  static String setsRemoved(Muscle m, int n, int minutes) =>
+      'Your week no longer needs ${n == 1 ? 'this' : 'these $n'} ${_muscleOfSets(m)} ${n == 1 ? 'set' : 'sets'}. '
+      'Removed to fit your $minutes min.';
   static String unchangedExercises(int n) => n == 1 ? '1 exercise doesn\'t change.' : '$n exercises don\'t change.';
   static String withinTime(int minutes) => 'Within your $minutes min.';
 
@@ -704,9 +704,16 @@ abstract final class En {
     Muscle.mobility => 'Mobility',
   };
 
-  static bool _isPlural(Muscle m) => switch (m) {
-    Muscle.chest || Muscle.back || Muscle.warmup || Muscle.mobility => false,
-    _ => true,
+  /// Le muscle devant « sets » : « 2 shoulder sets ».
+  static String _muscleOfSets(Muscle m) => switch (m) {
+    Muscle.shoulders => 'shoulder',
+    Muscle.quads => 'quad',
+    Muscle.hamstrings => 'hamstring',
+    Muscle.glutes => 'glute',
+    Muscle.calves => 'calf',
+    Muscle.abs => 'ab',
+    Muscle.forearms => 'forearm',
+    _ => musclePhrase(m),
   };
 
   /// Le muscle dans une phrase : « chest », « back », « warm-up ».

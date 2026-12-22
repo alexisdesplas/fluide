@@ -79,9 +79,9 @@ ExerciseChange _weekChange(SessionChange change, SessionPlan plan, ColorScheme s
       if (!change.isAdded) En.setsPlanned(change.plannedSets),
     ].where((p) => p.isNotEmpty).join(' · '),
     reasons: [
-      // Des séries ne partent que pour tenir le temps par séance.
+      // Des séries ne partent que pour tenir le temps par séance, et seulement si la semaine n'en a plus besoin.
       if (delta < 0)
-        ChangeReason(En.fewerSets(muscle, plan.minutesPerSession!, least: change.isLeastLate), accents.textMuted)
+        ChangeReason(En.setsRemoved(muscle, -delta, plan.minutesPerSession!), accents.textMuted)
       else
         ChangeReason(En.setsMissing(muscle, change.gap.missing), accents.late),
       if (change.originTemplateName case final origin?) ChangeReason(En.fromTemplate(origin), accents.textMuted),

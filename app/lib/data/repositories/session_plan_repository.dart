@@ -87,7 +87,6 @@ class SessionPlanRepository {
             item: shown[c.id]!,
             plannedSets: c.plannedSets,
             gap: c.gap,
-            isLeastLate: c.isLeastLate,
             originTemplateName: c.isAdded ? known[c.id]!.template : null,
           ),
       ],

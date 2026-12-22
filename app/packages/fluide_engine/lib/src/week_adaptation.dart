@@ -44,7 +44,6 @@ class AdaptedItem {
     required this.plannedSets,
     required this.sets,
     required this.gap,
-    required this.isLeastLate,
     this.isAdded = false,
   });
 
@@ -57,9 +56,6 @@ class AdaptedItem {
 
   /// Le muscle face à sa cible de la semaine.
   final MuscleGap gap;
-
-  /// Aucun muscle de la séance n'est moins en retard que le sien.
-  final bool isLeastLate;
 
   /// Pris dans une autre séance type.
   final bool isAdded;
@@ -121,14 +117,8 @@ WeekAdaptation? adaptToWeek({
   }
   if (!slots.any((s) => s.sets > s.plannedSets)) return null;
 
-  AdaptedItem adapted(_Slot s, MuscleGap gap) => AdaptedItem(
-    id: s.item.id,
-    plannedSets: s.plannedSets,
-    sets: s.sets,
-    gap: gap,
-    isAdded: s.isAdded,
-    isLeastLate: !gaps.any((g) => (planned[g.muscle] ?? 0) > 0 && _isLessLate(g, gap)),
-  );
+  AdaptedItem adapted(_Slot s, MuscleGap gap) =>
+      AdaptedItem(id: s.item.id, plannedSets: s.plannedSets, sets: s.sets, gap: gap, isAdded: s.isAdded);
   List<AdaptedItem> where(Iterable<MuscleGap> order, bool Function(_Slot) test) => [
     for (final gap in order)
       for (final s in slots)

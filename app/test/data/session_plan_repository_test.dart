@@ -71,8 +71,8 @@ void main() {
     final plan = await load();
     expect(plan.adapted!.estimatedMinutes, lessThanOrEqualTo(30));
     expect(
-      [for (final c in plan.changes) (c.item.id, c.plannedSets, c.item.sets, c.isLeastLate)],
-      [(rowItem, 3, 5, false), (cableRowItem, 0, 2, false), (raiseItem, 3, 1, true)],
+      [for (final c in plan.changes) (c.item.id, c.plannedSets, c.item.sets)],
+      [(rowItem, 3, 5), (cableRowItem, 0, 2), (raiseItem, 3, 1)],
     );
     expect((plan.unchangedCount, plan.hasRemovedSets), (1, true));
   });
