@@ -18,8 +18,11 @@ class RestPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final next = vm.entry, superset = vm.superset;
-    // Entre deux tours, la carte montre le tour qui vient de finir ; sinon les séries de l'exercice fait.
-    final restedRound = superset == null || superset.round < 2 ? null : superset.round - 1;
+    // Entre deux tours, la carte montre le tour qui vient de finir ; sinon les séries de l'exercice fait, même quand la
+    // suite est un superset déjà commencé.
+    final isBetweenRounds =
+        superset != null && superset.round > 1 && superset.members.any((m) => m.entry.id == vm.restedEntry?.id);
+    final restedRound = isBetweenRounds ? superset.round - 1 : null;
     final rest = formatClock((restedRound == null ? vm.restedEntry : superset!.members.last.entry)?.rest ?? 0);
     final movement = next == null ? null : movementButton(context, next);
     final (startLabel, name) = switch (next) {
@@ -89,8 +92,8 @@ class RestPanel extends StatelessWidget {
     final rested = vm.restedEntry;
     return [
       if (restedRound != null)
-        for (final SupersetMember(:entry) in superset!.members)
-          if (entry.sets.elementAtOrNull(restedRound - 1) case final set?)
+        for (final member in superset!.members)
+          if ((member.entry, _setOf(member, restedRound)) case (final entry, final set?))
             notedSetRow(entry, set, name: entry.name, onTap: () => vm.startCorrection(set.id)),
       if (restedRound == null && rested != null)
         for (final set in rested.sets)
@@ -103,6 +106,13 @@ class RestPanel extends StatelessWidget {
       if (next != null)
         _upcoming(next, superset, showName: restedRound != null || (rested != null && rested.id != next.id)),
     ];
+  }
+
+  /// La série de [member] au tour [round]. Un remplaçant compte aussi les tours de l'exercice remplacé, dont les séries
+  /// ne sont pas les siennes.
+  NotedSet? _setOf(SupersetMember member, int round) {
+    final sets = member.entry.sets, index = round - 1 - (member.doneRounds - sets.length);
+    return index < 0 ? null : sets.elementAtOrNull(index);
   }
 
   /// La série à venir, avec les valeurs qui s'ouvriront : un tap les prépare. Un format chronométré se règle sur son

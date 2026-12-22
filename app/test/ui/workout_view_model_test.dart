@@ -241,6 +241,9 @@ void main() {
       clock.advance(const Duration(seconds: 90));
       expect(vm.mode, WorkoutMode.toDo);
       expect(vm.restOver, isTrue);
+      // La seconde qui change l'écran, puis son verrou.
+      await vm.tickNow();
+      clock.advance(const Duration(seconds: 1));
       await note(vm);
       expect(vm.mode, WorkoutMode.rest, reason: 'the next note starts a new rest');
       expect(vm.restOver, isFalse);
@@ -979,6 +982,7 @@ void main() {
       expect((alarm.pending, vm.workout!.restEndsAt), (null, null));
       await tick(vm, const Duration(seconds: 230));
       expect((vm.intervalStage, vm.entry!.sets.length), (IntervalStage.after, 8));
+      clock.advance(const Duration(seconds: 1));
       await vm.passTimed.execute();
       await pumpEventQueue();
       expect((vm.mode, vm.entry!.exerciseId, vm.entry!.format), (WorkoutMode.toDo, pullUp, ExerciseFormat.series));
@@ -995,6 +999,7 @@ void main() {
       await vm.startClock.execute();
       await pumpEventQueue();
       await tick(vm, const Duration(seconds: 230));
+      clock.advance(const Duration(seconds: 1));
       await vm.openEntry.execute(vm.workout!.entries[0].id);
       await pumpEventQueue();
       clock.advance(const Duration(seconds: 1));
@@ -1156,6 +1161,7 @@ void main() {
       await tick(vm, Duration.zero);
       expect(setCounts(vm), '5 5 5');
       expect((vm.intervalStage, vm.workout!.clockEndsAt), (IntervalStage.after, null));
+      clock.advance(const Duration(seconds: 1));
       await vm.passTimed.execute();
       await pumpEventQueue();
       expect(vm.entry!.exerciseId, pullUp);
@@ -1393,5 +1399,220 @@ void main() {
       await pumpEventQueue();
       expect(vm.entry!.exerciseId, row);
     });
+  });
+
+  group('E02-REQ-07 a screen that changes under the finger: 700 ms before its new actions answer', () {
+    Future<void> tick(WorkoutViewModel vm, [Duration by = const Duration(seconds: 1)]) async {
+      clock.advance(by);
+      await vm.tickNow();
+      await pumpEventQueue();
+    }
+
+    /// [action] ne fait rien tout de suite, puis passe une fois le verrou levé.
+    Future<void> expectLockedThenDone(Future<void> Function() action, bool Function() isDone) async {
+      await action();
+      await pumpEventQueue();
+      expect(isDone(), isFalse, reason: 'locked');
+      clock.advance(const Duration(milliseconds: 700));
+      await action();
+      await pumpEventQueue();
+      expect(isDone(), isTrue, reason: 'after the lock');
+    }
+
+    Future<WorkoutViewModel> openAllDone() async {
+      await seedSuperset(db, sets: {bench: 1, row: 1}, followed: false);
+      final vm = await open(template: supersetId);
+      await note(vm);
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.allDone);
+      return vm;
+    }
+
+    test('the last set noted by a double tap does not save the Séance', () async {
+      final vm = await openAllDone();
+      await expectLockedThenDone(() async => vm.saveAllDone(), () => vm.mode == WorkoutMode.summary);
+    });
+
+    test('« Save workout » in the Finish sheet is never locked', () async {
+      final vm = await openAllDone();
+      await vm.finish.execute();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.summary);
+    });
+
+    test('a double tap on « Keep for set 2 » does not start it', () async {
+      final vm = await open();
+      await note(vm);
+      vm
+        ..startPreparing()
+        ..heavier()
+        ..keepPrepared();
+      expect(vm.mode, WorkoutMode.rest);
+      await expectLockedThenDone(vm.startSet.execute, () => vm.mode == WorkoutMode.toDo);
+      expect(vm.draft!.weightKg, 62.5);
+    });
+
+    test('a double tap on « Save » does not start the next set, nor save the Séance', () async {
+      final vm = await open();
+      await note(vm);
+      vm.startCorrection(vm.workout!.entries.first.sets.single.id);
+      await vm.saveCorrection.execute();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.rest);
+      await expectLockedThenDone(vm.startSet.execute, () => vm.mode == WorkoutMode.toDo);
+    });
+
+    test('a double tap on « Save » from the end does not save the Séance', () async {
+      final vm = await openAllDone();
+      clock.advance(const Duration(seconds: 1));
+      vm.startCorrection(vm.workout!.entries.first.sets.single.id);
+      await vm.saveCorrection.execute();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.allDone);
+      await expectLockedThenDone(() async => vm.saveAllDone(), () => vm.mode == WorkoutMode.summary);
+    });
+
+    test('the rest ends by itself: a late « Start set 2 » logs nothing, a late +15 does not change exercise', () async {
+      final vm = await open();
+      await note(vm);
+      await tick(vm, const Duration(seconds: 89));
+      expect(vm.mode, WorkoutMode.toDo);
+      await vm.goToEntry.execute(1);
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, bench);
+      await expectLockedThenDone(vm.noteSet.execute, () => vm.workout!.entries.first.sets.length == 2);
+    });
+
+    test('the rest ends with −15: a second tap does not go to the previous exercise', () async {
+      final vm = await open();
+      await vm.goToEntry.execute(1);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await note(vm);
+      await tick(vm, const Duration(seconds: 49));
+      expect((vm.mode, vm.restRemaining), (WorkoutMode.rest, 10));
+      await vm.adjustRest.execute(-15);
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.toDo);
+      await expectLockedThenDone(() => vm.goToEntry.execute(-1), () => vm.entry!.exerciseId == bench);
+    });
+
+    test('the rest ended while the app was closed or away: the set to do answers at once', () async {
+      final vm = await open();
+      await note(vm);
+      // Au second plan : aucun redessin avant le retour.
+      await tick(vm, const Duration(minutes: 5));
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      expect(vm.workout!.entries.first.sets, hasLength(2));
+
+      clock.advance(const Duration(minutes: 5));
+      final again = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(again.dispose);
+      await pumpEventQueue();
+      expect(again.mode, WorkoutMode.toDo);
+      await again.noteSet.execute();
+      await pumpEventQueue();
+      expect(again.workout!.entries.first.sets, hasLength(3));
+    });
+
+    test('the AMRAP ends by itself: a late « Exercise done » does not skip its results', () async {
+      await seedAmrap(db);
+      final vm = await open(template: amrapId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      for (var i = 0; i < 3; i++) {
+        clock.advance(const Duration(seconds: 1));
+        await vm.noteSet.execute();
+        await pumpEventQueue();
+      }
+      clock.advance(const Duration(seconds: 1));
+      await vm.tickNow();
+      await tick(vm, Duration(seconds: vm.amrapRemaining));
+      expect((vm.mode, vm.intervalStage), (WorkoutMode.amrap, IntervalStage.after));
+      await expectLockedThenDone(vm.passTimed.execute, () => vm.entry!.exerciseId == pullUp);
+    });
+
+    test('› twice in a row: two exercises further', () async {
+      final vm = await open();
+      for (var i = 0; i < 2; i++) {
+        await vm.goToEntry.execute(1);
+        await pumpEventQueue();
+      }
+      expect(vm.entry!.exerciseId, pullUp);
+    });
+
+    test('the timer ends while its next rounds are prepared: back to the timer, nothing kept', () async {
+      await seedFormats(db);
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      await tick(vm, const Duration(minutes: 9, seconds: 30));
+      vm
+        ..startPreparing()
+        ..moreReps();
+      expect(vm.mode, WorkoutMode.prepare);
+      await tick(vm, const Duration(seconds: 30));
+      expect((vm.mode, vm.intervalStage), (WorkoutMode.interval, IntervalStage.after));
+      vm.keepPrepared();
+      expect(vm.draft!.reps, 5);
+      expect(vm.workout!.entries.first.sets.map((s) => s.reps), List.filled(10, 5));
+      await expectLockedThenDone(vm.passTimed.execute, () => vm.entry!.format == ExerciseFormat.tabata);
+    });
+
+    test('the AMRAP ends while its 2nd exercise is prepared: no exercise takes the values', () async {
+      await seedAmrap(db);
+      final vm = await open(template: amrapId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await note(vm);
+      expect(vm.entry!.exerciseId, kettlebellRow);
+      vm
+        ..startPreparing()
+        ..moreReps()
+        ..heavier();
+      clock.current = vm.workout!.clockEndsAt!;
+      await tick(vm, Duration.zero);
+      expect(vm.mode, WorkoutMode.amrap);
+      vm.keepPrepared();
+      expect(vm.amrapTiles.map((t) => (t.weightKg, t.reps)), everyElement((16, 10)));
+    });
+  });
+
+  test('a timer stopped, then started again and run to its end, is not « stopped »', () async {
+    await seedFormats(db);
+    final vm = await open(template: formatsId);
+    Future<void> start() async {
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+    }
+
+    await start();
+    await vm.stopClock.execute();
+    await pumpEventQueue();
+    clock.advance(const Duration(seconds: 1));
+    expect((vm.intervalStage, vm.clockWasStopped), (IntervalStage.before, true));
+    await start();
+    clock.advance(const Duration(minutes: 10));
+    await vm.tickNow();
+    await pumpEventQueue();
+    expect((vm.intervalStage, vm.clockWasStopped), (IntervalStage.after, false));
+  });
+
+  test('app reopened during the rest after the last set of an exercise: its sets are still there', () async {
+    final vm = await open();
+    for (var i = 0; i < 3; i++) {
+      await note(vm);
+      if (i < 2) await skip(vm);
+    }
+    final again = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+    addTearDown(again.dispose);
+    await pumpEventQueue();
+    expect((again.mode, again.entry!.exerciseId), (WorkoutMode.rest, cableCrunch));
+    expect(again.restedEntry!.exerciseId, bench);
+    expect(again.restedEntry!.sets, hasLength(3));
   });
 }

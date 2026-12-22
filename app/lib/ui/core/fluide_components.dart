@@ -438,7 +438,8 @@ class StepBadge extends StatelessWidget {
   }
 }
 
-/// Règle graduée d'un temps : ce qui est écoulé en couleur, un curseur blanc, puis ce qui reste (E02-REQ-43.1).
+/// Règle graduée d'un temps : ce qui reste en couleur depuis 0:00, un curseur blanc au temps restant, puis ce qui est
+/// écoulé (E02-REQ-43.1).
 class GraduatedRuler extends StatelessWidget {
   const GraduatedRuler({
     super.key,
@@ -455,9 +456,8 @@ class GraduatedRuler extends StatelessWidget {
   /// Écrit un temps en secondes sous la règle.
   final String Function(int seconds) formatLabel;
 
-  /// Part écoulée, de 0 à 1.
-  double get elapsed =>
-      totalSeconds <= 0 ? 1 : ((totalSeconds - remainingSeconds) / totalSeconds).clamp(0, 1).toDouble();
+  /// Part qui reste, de 1 à 0.
+  double get remaining => totalSeconds <= 0 ? 0 : (remainingSeconds / totalSeconds).clamp(0, 1).toDouble();
 
   @override
   Widget build(BuildContext context) {
@@ -469,9 +469,9 @@ class GraduatedRuler extends StatelessWidget {
           CustomPaint(
             size: const Size(double.infinity, 44),
             painter: _RulerPainter(
-              elapsed: elapsed,
+              remaining: remaining,
               color: color,
-              restColor: theme.colorScheme.outline,
+              elapsedColor: theme.colorScheme.outline,
               cursorColor: theme.colorScheme.onSurface,
             ),
           ),
@@ -509,11 +509,16 @@ class NoteText extends StatelessWidget {
 }
 
 class _RulerPainter extends CustomPainter {
-  const _RulerPainter({required this.elapsed, required this.color, required this.restColor, required this.cursorColor});
+  const _RulerPainter({
+    required this.remaining,
+    required this.color,
+    required this.elapsedColor,
+    required this.cursorColor,
+  });
 
   static const _ticks = 25;
-  final double elapsed;
-  final Color color, restColor, cursorColor;
+  final double remaining;
+  final Color color, elapsedColor, cursorColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -523,14 +528,17 @@ class _RulerPainter extends CustomPainter {
     );
     for (var i = 0; i < _ticks; i++) {
       final at = i / (_ticks - 1), isLong = i % 6 == 0;
-      bar(at * (size.width - 2), 2, isLong ? 12 : 24, isLong ? 28 : 16, at <= elapsed ? color : restColor);
+      bar(at * (size.width - 2), 2, isLong ? 12 : 24, isLong ? 28 : 16, at <= remaining ? color : elapsedColor);
     }
-    bar(elapsed * (size.width - 4), 4, 0, 44, cursorColor);
+    bar(remaining * (size.width - 4), 4, 0, 44, cursorColor);
   }
 
   @override
   bool shouldRepaint(_RulerPainter old) =>
-      old.elapsed != elapsed || old.color != color || old.restColor != restColor || old.cursorColor != cursorColor;
+      old.remaining != remaining ||
+      old.color != color ||
+      old.elapsedColor != elapsedColor ||
+      old.cursorColor != cursorColor;
 }
 
 /// Ouvre une feuille [FluideSheet], sur un voile de la couleur de la page.

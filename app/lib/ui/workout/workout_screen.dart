@@ -25,7 +25,7 @@ class WorkoutScreen extends StatefulWidget {
 class _WorkoutScreenState extends State<WorkoutScreen> {
   // Au retour au premier plan, un repos fini entre-temps laisse la place à la série tout de suite, sans attendre la
   // seconde suivante (E02-REQ-43.2).
-  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onResume: () => setState(() {}));
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onResume: vm.refresh);
   bool _isLeaving = false;
   bool _isFinishOpen = false;
 

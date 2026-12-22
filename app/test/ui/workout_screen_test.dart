@@ -1010,7 +1010,7 @@ void main() {
     Color chipColor(WidgetTester tester, String chip) =>
         tester.widget<Material>(find.descendant(of: key(chip), matching: find.byType(Material)).first).color!;
 
-    double rulerElapsed(WidgetTester tester) => tester.widget<GraduatedRuler>(find.byType(GraduatedRuler)).elapsed;
+    double rulerLeft(WidgetTester tester) => tester.widget<GraduatedRuler>(find.byType(GraduatedRuler)).remaining;
 
     List<StepStage> stages(WidgetTester tester) =>
         tester.widget<ProgressSegments>(find.byType(ProgressSegments)).stages;
@@ -1132,16 +1132,50 @@ void main() {
       expect((set.reps, set.rpe), (11, 6));
     });
 
-    testWidgets('E02-REQ-43.1 the ruler follows the rest, and gets longer with +15', (tester) async {
+    testWidgets('E02-REQ-43.1 the ruler shows the time left, and its scale gets longer with +15', (tester) async {
       await pumpApp(tester);
       await tapAndSettle(tester, key('note-set'));
-      clock.advance(const Duration(seconds: 44));
+      expect(rulerLeft(tester), closeTo(89 / 90, 0.02));
+      clock.advance(const Duration(seconds: 59));
       await tester.pump(const Duration(seconds: 1));
-      expect(rulerElapsed(tester), closeTo(45 / 90, 0.001));
+      expect(rulerLeft(tester), closeTo(30 / 90, 0.001));
       expect(find.descendant(of: find.byType(GraduatedRuler), matching: find.text('1:30')), findsOneWidget);
       await tapAndSettle(tester, find.byTooltip(En.extendRest));
-      expect(rulerElapsed(tester), closeTo(45 / 105, 0.001));
+      expect(rulerLeft(tester), closeTo(45 / 105, 0.02));
       expect(find.descendant(of: find.byType(GraduatedRuler), matching: find.text('1:45')), findsOneWidget);
+    });
+
+    testWidgets('the rest of a superset with a replaced exercise shows its set of the round', (tester) async {
+      await pumpApp(tester, template: supersetId);
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('start-set'));
+      await tester.runAsync(() async {
+        final repository = WorkoutRepository(db, catalogue, now: clock.now);
+        final entry = (await active(repository)).entries.first;
+        okValue(await repository.replaceExercise(entry.id, _dumbbellBench, SwapReason.machineTaken));
+      });
+      await settle(tester);
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('note-set'));
+      expect(find.text('Haut lié · superset · round 2 / 3 done'), findsOneWidget);
+      expect(find.textContaining(RegExp('× 12  $_dumbbellBenchName')), findsOneWidget);
+      expect(find.textContaining(RegExp('× 12  Seated cable row')), findsOneWidget);
+    });
+
+    testWidgets('a rest that leads back to a started superset shows the exercise just done', (tester) async {
+      await pumpApp(tester, template: supersetId);
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('start-set'));
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      await tapAndSettle(tester, key('note-set'));
+      expect(shown('Barbell bench press'), findsOneWidget, reason: 'what comes next');
+      expect(find.text('Haut lié · superset · ex. 1 and 2 / 3'), findsOneWidget);
+      expect(find.textContaining(En.restAfterSet('2:00')), findsOneWidget);
+      expect(find.text('12 reps  Pull-up'), findsOneWidget);
+      expect(find.textContaining('Seated cable row'), findsNothing);
     });
 
     testWidgets('E02-REQ-43.2 rest at 0:00: the next set shows by itself, « Your turn » in green', (tester) async {

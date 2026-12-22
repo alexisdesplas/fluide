@@ -143,6 +143,7 @@ class _EditFrame extends StatelessWidget {
     children: [
       WorkoutTitle(
         title,
+        subtitleGap: 4,
         subtitle: TextSpan(text: [entry.name, if (entry.isTimed) En.formatName(entry.format)].join(' · ')),
       ),
       const SizedBox(height: 20),
@@ -153,7 +154,7 @@ class _EditFrame extends StatelessWidget {
         pulleyRatio: pulleyRatio,
         label: ValueLabel(entry.equipment.isBodyweight ? repsLabel : En.load),
       ),
-      const SizedBox(height: 44),
+      SizedBox(height: entry.isTimed ? 20 : 52),
       SecondValueTile(vm: vm, entry: entry, draft: draft, repsLabel: repsLabel),
       if (hasEffort) ...[const SizedBox(height: 8), EffortTile(selected: draft.rpe, onToggle: vm.toggleRpe)],
       for (final (i, note) in notes.indexed) ...[SizedBox(height: i == 0 ? 20 : 8), NoteText(note)],

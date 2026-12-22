@@ -83,7 +83,7 @@ class IntervalPanel extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         SecondValueTile(vm: vm, entry: entry, draft: draft, repsLabel: En.roundReps),
-        const SizedBox(height: 8),
+        SizedBox(height: vm.explainsFormat ? 8 : 20),
         _settings(entry, plan),
         if (vm.explainsFormat) ...[
           const SizedBox(height: 20),
@@ -234,9 +234,12 @@ class IntervalPanel extends StatelessWidget {
         if (movement != null) ...[const SizedBox(height: 12), Align(alignment: Alignment.centerLeft, child: movement)],
         const SizedBox(height: 32),
         ValueLabel(En.roundsDone, color: FluideAccents.of(context).done),
+        const SizedBox(height: 8),
         ResultValue('$done / ${plan.rounds}', textKey: const ValueKey('rounds-done')),
-        if (vm.clockWasStopped || done >= plan.rounds)
+        if (vm.clockWasStopped || done >= plan.rounds) ...[
+          const SizedBox(height: 8),
           NoteText(vm.clockWasStopped ? En.clockStopped : En.clockOverTitle, align: TextAlign.center),
+        ],
         const SizedBox(height: 32),
         const NoteText(En.roundsFixLater),
         const SizedBox(height: 8),

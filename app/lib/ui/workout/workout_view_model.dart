@@ -155,6 +155,15 @@ class WorkoutViewModel extends ChangeNotifier {
   static const tapLock = Duration(milliseconds: 700);
   DateTime? _lockedUntil;
 
+  /// Le verrou vient d'une flèche ‹ › : une autre flèche passe quand même, elle n'a pas bougé sous le doigt.
+  bool _lockedByArrow = false;
+
+  /// L'écran montrait le repos au dernier redessin.
+  bool _wasResting = false;
+
+  /// Heure de fin du chrono que l'écran montrait au dernier redessin ; null sans chrono.
+  DateTime? _shownClockEnd;
+
   bool _loading = true;
   CurrentWorkout? _workout;
   FinishedWorkout? _summary;
@@ -166,6 +175,9 @@ class WorkoutViewModel extends ChangeNotifier {
   String? _correctingSetId;
   SetDraft? _correction;
   SetDraft? _preparing;
+
+  /// Ce que [_preparing] règle : son exercice, et le chrono qui tournait dessus.
+  ({String entryId, String? clockId})? _preparingFor;
 
   /// Valeurs gardées pour la série à venir [key] : elles passent avant la proposition (E02-REQ-44.2).
   ({String key, double weightKg, int reps})? _prepared;
@@ -420,6 +432,7 @@ class WorkoutViewModel extends ChangeNotifier {
       case Ok(value: final endsAt):
         _lock();
         _message = null;
+        if (clockWasStopped) _stoppedClockId = null;
         // Le repos en cours s'arrête avec le lancement du chrono : son bip aussi.
         await _quietly(_alarm.cancel);
         _beepsFor = null;
@@ -656,11 +669,13 @@ class WorkoutViewModel extends ChangeNotifier {
     final d = draft;
     if (_locked || d == null) return;
     _preparing = SetDraft(weightKg: d.weightKg, reps: d.reps);
+    _preparingFor = (entryId: entry!.id, clockId: clockRunsHere ? _workout!.clockEntryId : null);
     notifyListeners();
   }
 
   /// Garde les valeurs réglées : la série s'ouvrira avec elles, les prochains rounds se noteront avec elles.
   void keepPrepared() {
+    _closeEndedPreparation();
     final p = _preparing, d = draft, e = entry;
     _preparing = null;
     if (p != null && d != null && e != null) {
@@ -669,13 +684,26 @@ class WorkoutViewModel extends ChangeNotifier {
         ..reps = p.reps;
       if (!e.isTimed) _prepared = (key: _setKey(e), weightKg: p.weightKg, reps: p.reps);
       _keepClockDraft(d);
+      _lock();
     }
     notifyListeners();
   }
 
+  // Sans verrou : ‹ est en haut, rien de l'écran suivant ne tombe sous le doigt.
   void cancelPreparing() {
     _preparing = null;
     notifyListeners();
+  }
+
+  /// Le chrono fini (ou l'exercice changé) sous l'écran Préparer : il n'y a plus de prochains rounds, il se ferme.
+  void _closeEndedPreparation() {
+    final p = _preparingFor, w = _workout;
+    if (_preparing == null || p == null) return;
+    final clockEnded =
+        p.clockId != null && (w?.clockEntryId != p.clockId || !(w?.clockEndsAt?.isAfter(_now()) ?? false));
+    if (entry?.id == p.entryId && !clockEnded) return;
+    _preparing = null;
+    _lock();
   }
 
   // ——— Noter une série (E02-REQ-05, 06, 07, 09, 10)
@@ -685,7 +713,35 @@ class WorkoutViewModel extends ChangeNotifier {
     return until != null && _now().isBefore(until);
   }
 
-  void _lock() => _lockedUntil = _now().add(tapLock);
+  void _lock({bool byArrow = false}) {
+    _lockedUntil = _now().add(tapLock);
+    _lockedByArrow = byArrow;
+  }
+
+  /// Avant chaque redessin : ce que le temps a changé tout seul à l'écran pose aussi le verrou.
+  @override
+  void notifyListeners() {
+    _closeEndedPreparation();
+    _lockEndedRest();
+    _lockEndedClock();
+    super.notifyListeners();
+  }
+
+  /// Le repos s'est fini sous les yeux (0:00, ou −15) : « Lancer la série », −15 et +15 laissent la place à d'autres
+  /// boutons. Fini depuis longtemps (app rouverte ou revenue au premier plan), rien n'a changé sous le doigt.
+  void _lockEndedRest() {
+    final isResting = mode == WorkoutMode.rest, end = _workout?.restEndsAt;
+    if (_wasResting && !isResting && end != null && _now().difference(end) < const Duration(seconds: 2)) _lock();
+    _wasResting = isResting;
+  }
+
+  /// Pareil pour un chrono fini à l'écran : « Exercice suivant » prend la place du bouton d'avant.
+  void _lockEndedClock() {
+    final shown = _shownClockEnd, late = shown == null ? null : _now().difference(shown);
+    _shownClockEnd = clockRunsHere ? _workout!.clockEndsAt : null;
+    if (_shownClockEnd != null || late == null || late.isNegative) return;
+    if (late < const Duration(seconds: 2)) _lock();
+  }
 
   Future<Result<void>> _noteSet() async {
     final e = entry, d = draft;
@@ -736,11 +792,15 @@ class WorkoutViewModel extends ChangeNotifier {
     return total <= 0 ? 0 : (restRemaining / total).clamp(0, 1);
   }
 
-  /// L'exercice dont la dernière série vient d'être notée : ses séries restent corrigeables pendant le repos.
+  /// L'exercice dont la dernière série vient d'être notée : ses séries restent corrigeables pendant le repos. App
+  /// rouverte pendant ce repos : l'exercice à faire, ou s'il n'a pas de série, celui d'avant qui en a.
   WorkoutEntry? get restedEntry {
     final w = _workout;
     if (w == null) return null;
-    return w.entries.where((e) => e.id == _lastNotedEntryId).firstOrNull ?? entry;
+    final noted = w.entries.where((e) => e.id == _lastNotedEntryId).firstOrNull, next = entry;
+    if (noted != null || next == null || next.sets.isNotEmpty) return noted ?? next;
+    final before = w.entries.take(w.entries.indexOf(next));
+    return before.where((e) => !e.isTimed && e.sets.isNotEmpty).lastOrNull ?? next;
   }
 
   // « Lancer la série » et « Passer » tombent sous le doigt juste après « Série faite » : ignorés pendant le verrou.
@@ -795,20 +855,20 @@ class WorkoutViewModel extends ChangeNotifier {
 
   Future<Result<void>> _goToEntry(int delta) async {
     final w = _workout, span = _span;
-    if (w == null || span == null) return const Result.ok(null);
+    if (w == null || span == null || (_locked && !_lockedByArrow)) return const Result.ok(null);
     final target = (delta < 0 ? span.$1 : span.$2) + delta;
     if (target < 0 || target >= w.entries.length) return const Result.ok(null);
     // Un AMRAP s'ouvre sur le premier exercice de son circuit, d'où qu'on vienne.
-    return _moveTo((w.amrapOf(w.entries[target])?.lead ?? w.entries[target]).id);
+    return _moveTo((w.amrapOf(w.entries[target])?.lead ?? w.entries[target]).id, byArrow: true);
   }
 
   // Les cases du repos tombent sous le doigt juste après « Série faite » : ignorées pendant le verrou (E02-REQ-07).
   Future<Result<void>> _openTile(String entryId) async => _locked ? const Result.ok(null) : _moveTo(entryId);
 
-  Future<Result<void>> _moveTo(String entryId) async {
+  Future<Result<void>> _moveTo(String entryId, {bool byArrow = false}) async {
     final result = await _repository.moveCursor(entryId);
     if (result is Ok) {
-      _lock();
+      _lock(byArrow: byArrow);
     } else {
       _message = En.saveError;
     }
@@ -955,6 +1015,7 @@ class WorkoutViewModel extends ChangeNotifier {
       _correctingSetId = null;
       _correction = null;
       _message = null;
+      _lock();
     } else {
       _message = En.saveError;
     }
@@ -973,6 +1034,12 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Toutes les séries écrites, que « Abandonner » supprime.
   int get loggedSetCount => (_workout?.entries ?? const <WorkoutEntry>[]).fold(0, (sum, e) => sum + e.sets.length);
+
+  /// « Enregistrer » de « Toutes les séries faites » : il arrive sous le doigt juste après la dernière série, ignoré
+  /// pendant le verrou. Celui de la feuille « Finish » appelle [finish].
+  void saveAllDone() {
+    if (!_locked) unawaited(finish.execute());
+  }
 
   Future<Result<void>> _finish() async {
     // Terminer pendant un chrono : les rounds finis jusqu'ici comptent, sans attendre la seconde suivante.
@@ -1021,6 +1088,9 @@ class WorkoutViewModel extends ChangeNotifier {
       unawaited(_quietly(() => _alarm.schedule(endsAt)));
     }
   }
+
+  /// Redessine tout de suite, au retour au premier plan : le verrou d'un repos juste fini part de ce redessin.
+  void refresh() => notifyListeners();
 
   /// Une seconde du ticker : l'écran se redessine et les rounds finis sont notés. Les tests l'appellent à la main.
   @visibleForTesting

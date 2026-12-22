@@ -28,11 +28,12 @@ class AllDonePanel extends StatelessWidget {
       child: PrimaryButton(
         key: const ValueKey('save-workout'),
         label: En.saveWorkout,
-        onPressed: vm.finish.running ? null : vm.finish.execute,
+        onPressed: vm.finish.running ? null : vm.saveAllDone,
       ),
     ),
     children: [
       const ResultValue(En.allSetsDone, textKey: ValueKey('all-done')),
+      const SizedBox(height: 4),
       NoteText(En.allSetsDoneBody(vm.savedSetCount, vm.elapsedMinutes), align: TextAlign.center),
       const SizedBox(height: 20),
       for (final e in vm.workout!.entries)
@@ -73,7 +74,10 @@ class SummaryPanel extends StatelessWidget {
       vm: vm,
       scrollId: 'summary',
       gap: 4,
-      header: Text(En.summaryOverline(summary.startedAt), style: theme.textTheme.bodySmall),
+      header: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Text(En.summaryOverline(summary.startedAt), style: theme.textTheme.bodySmall),
+      ),
       actions: SizedBox(
         width: double.infinity,
         child: PrimaryButton(key: const ValueKey('back-home'), label: En.backHome, onPressed: onHome),

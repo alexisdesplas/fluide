@@ -30,7 +30,7 @@ class AmrapPanel extends StatelessWidget {
       vm: vm,
       scrollId: '${amrap.lead.id}:${stage.name}',
       header: WorkoutHeader(vm: vm, onFinish: onFinish),
-      gap: 16,
+      gap: stage == IntervalStage.after ? 20 : 16,
       actions: actions,
       children: children,
     );
@@ -240,7 +240,9 @@ class AmrapPanel extends StatelessWidget {
       _title(context, amrap),
       const SizedBox(height: 32),
       ValueLabel(vm.clockWasStopped ? En.clockStopped : En.timeUp, color: FluideAccents.of(context).done),
+      const SizedBox(height: 8),
       ResultValue(En.rounds(amrap.roundsDone), textKey: const ValueKey('amrap-done')),
+      const SizedBox(height: 8),
       const NoteText(En.amrapOverBody, align: TextAlign.center),
       const SizedBox(height: 32),
       const NoteText(En.amrapFixLater),

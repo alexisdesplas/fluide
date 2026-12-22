@@ -110,10 +110,19 @@ class WorkoutHeader extends StatelessWidget {
 
 /// Nom de l'exercice en 40, ou en 32 quand il dépasse deux lignes ([compact] : une ligne), avec une action à droite.
 class WorkoutTitle extends StatelessWidget {
-  const WorkoutTitle(this.name, {super.key, this.overline, this.subtitle, this.trailing, this.compact = false});
+  const WorkoutTitle(
+    this.name, {
+    super.key,
+    this.overline,
+    this.subtitle,
+    this.subtitleGap = 8,
+    this.trailing,
+    this.compact = false,
+  });
   final String name;
   final String? overline;
   final InlineSpan? subtitle;
+  final double subtitleGap;
   final Widget? trailing;
   final bool compact;
 
@@ -144,7 +153,7 @@ class WorkoutTitle extends StatelessWidget {
           ],
         ),
         if (subtitle case final subtitle?) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: subtitleGap),
           Text.rich(subtitle, style: theme.textTheme.bodySmall),
         ],
       ],
@@ -513,18 +522,22 @@ class EffortTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: '${En.rpeLabel}  '),
-                TextSpan(
-                  text: selected == null ? En.optional : En.effortLeft(selected!),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
+          // Aligné sur « Reps », à 16 du bord ; les puces restent à 12.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '${En.rpeLabel}  '),
+                  TextSpan(
+                    text: selected == null ? En.optional : En.effortLeft(selected!),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+              key: const ValueKey('effort-hint'),
+              style: theme.textTheme.titleMedium,
             ),
-            key: const ValueKey('effort-hint'),
-            style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
           Row(
@@ -684,7 +697,7 @@ class BigClock extends StatelessWidget {
   Widget build(BuildContext context) => _LargeValue(text, textKey: textKey, size: 168, lineHeight: 140, color: color);
 }
 
-/// Le chrono et sa règle graduée : étiquette, temps restant, part écoulée.
+/// Le chrono et sa règle graduée : étiquette, temps restant, part qui reste.
 class ClockBlock extends StatelessWidget {
   const ClockBlock({
     super.key,
