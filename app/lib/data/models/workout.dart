@@ -201,9 +201,11 @@ class CurrentWorkout {
     null => null,
   };
 
-  /// Toutes les séries prévues sont notées, et l'écran n'est pas sur un format chronométré.
+  /// Toutes les séries prévues sont notées, l'écran n'est pas sur un format chronométré et aucun chrono ne tourne.
   bool get allSetsDone =>
-      entries.where((e) => !e.isTimed).every((e) => e.isComplete) && !(currentEntry?.isTimed ?? false);
+      entries.where((e) => !e.isTimed).every((e) => e.isComplete) &&
+      !(currentEntry?.isTimed ?? false) &&
+      !(currentEntryId == null && clockEntry != null);
 
   bool get hasSets => entries.any((e) => e.sets.isNotEmpty);
 

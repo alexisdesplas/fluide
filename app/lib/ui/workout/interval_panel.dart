@@ -69,7 +69,7 @@ class IntervalPanel extends StatelessWidget {
     final other = vm.otherClockEntry;
     final work = formatSeconds(plan.workSeconds), off = formatSeconds(plan.offSeconds);
     final explained = plan.isEmom
-        ? Fr.emomExplained(entry.roundReps, formatSeconds(plan.everySeconds))
+        ? Fr.emomExplained(vm.draft!.reps, formatSeconds(plan.everySeconds))
         : entry.moves.isNotEmpty
         ? Fr.tabataMovesExplained(entry.moves.length, work, off)
         : Fr.tabataExplained(work, off);

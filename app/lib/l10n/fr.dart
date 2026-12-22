@@ -554,7 +554,8 @@ abstract final class Fr {
   static String clockOverBody(String name, int rounds) => '$name : ${_count(rounds, 'round', 'rounds')}.';
 
   /// Reps par round de la prochaine fois sous un EMOM ou un Tabata du bilan (E07-REQ-19).
-  static String nextRoundReps(int reps) => 'Prochaine fois : $reps reps par round, même charge';
+  static String nextRoundReps(int reps, String? load) =>
+      'Prochaine fois : $reps reps par round${load == null ? '' : ', à $load'}';
 
   // ——— Séance : superset (E07-REQ-15, 16)
   static const triset = 'Triset';

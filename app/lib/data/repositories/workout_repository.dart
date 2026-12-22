@@ -452,7 +452,16 @@ class WorkoutRepository {
       }
       if (running && active.clockEntryId != null) throw const WorkoutException(WorkoutFailure.clockRunning);
       if (entry.sets.isNotEmpty) throw const WorkoutException(WorkoutFailure.roundsAlreadyNoted);
-      final endsAt = now.add(Duration(seconds: plan.totalSeconds));
+      // Un chrono fini dont les derniers rounds ne sont pas encore écrits : ils le sont avant d'être remplacé (INV-3).
+      final ended = entries.where((e) => e.id == active.clockEntryId).firstOrNull;
+      final endedWeightKg = active.clockWeightKg, endedReps = active.clockReps;
+      if (ended != null && endedWeightKg != null && endedReps != null) {
+        await _writeRounds(ended, ended.intervalPlan?.rounds ?? 0, weightKg: endedWeightKg, reps: endedReps);
+      }
+      // En millisecondes, comme en base : l'heure rendue est celle qui sera relue.
+      final endsAt = DateTime.fromMillisecondsSinceEpoch(
+        now.add(Duration(seconds: plan.totalSeconds)).millisecondsSinceEpoch,
+      );
       await _updateActive(
         ActiveWorkoutsCompanion(
           currentEntryId: Value(entryId),
@@ -497,28 +506,34 @@ class WorkoutRepository {
           if (plan == null) throw const WorkoutException(WorkoutFailure.notInterval);
           if (active.clockEntryId != entryId) return entry.sets.length;
           final target = upTo < plan.rounds ? upTo : plan.rounds;
-          var noted = entry.sets.length;
-          var position = entry.sets.isEmpty ? 0 : entry.sets.last.position + 1;
-          while (noted < target) {
-            await _db
-                .into(_db.workoutSets)
-                .insert(
-                  WorkoutSetsCompanion.insert(
-                    id: _uuid.v4(),
-                    entryId: entryId,
-                    position: position++,
-                    weightKg: weightKg,
-                    pulleyRatio: Value(entry.pulleyRatio),
-                    reps: reps,
-                  ),
-                );
-            noted++;
-          }
+          final noted = await _writeRounds(entry, target, weightKg: weightKg, reps: reps);
           if (noted >= plan.rounds) await _updateActive(_noClock);
           await _commitPoint('noteRounds');
           return noted;
         }),
       );
+
+  /// Écrit les rounds qui manquent à [entry] pour en avoir [target] ; renvoie les rounds notés.
+  Future<int> _writeRounds(WorkoutEntry entry, int target, {required double weightKg, required int reps}) async {
+    var noted = entry.sets.length;
+    var position = entry.sets.isEmpty ? 0 : entry.sets.last.position + 1;
+    while (noted < target) {
+      await _db
+          .into(_db.workoutSets)
+          .insert(
+            WorkoutSetsCompanion.insert(
+              id: _uuid.v4(),
+              entryId: entry.id,
+              position: position++,
+              weightKg: weightKg,
+              pulleyRatio: Value(entry.pulleyRatio),
+              reps: reps,
+            ),
+          );
+      noted++;
+    }
+    return noted;
+  }
 
   /// Arrête le chrono en cours ; les rounds notés restent (E07-REQ-10).
   Future<Result<void>> stopClock() => _guard(() async {

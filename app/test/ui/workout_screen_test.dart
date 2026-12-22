@@ -572,7 +572,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(Fr.summaryTitle), findsOneWidget);
       expect(find.text(Fr.roundsNoted(10)), findsOneWidget);
-      expect(find.text(Fr.nextRoundReps(6)), findsOneWidget);
+      expect(find.text(Fr.nextRoundReps(6, '20 kg')), findsOneWidget);
     });
   });
 

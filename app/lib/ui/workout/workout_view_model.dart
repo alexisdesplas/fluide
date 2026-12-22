@@ -227,11 +227,12 @@ class WorkoutViewModel extends ChangeNotifier {
     return (e?.isTimed ?? false) ? WorkoutMode.timed : WorkoutMode.toDo;
   }
 
-  /// L'exercice à l'écran : celui à faire, sinon le premier resté incomplet.
+  /// L'exercice à l'écran : celui à faire, sinon le premier resté incomplet, sinon celui dont le chrono tourne encore
+  /// (on doit pouvoir le suivre et l'arrêter).
   WorkoutEntry? get entry {
     final w = _workout;
     if (w == null) return null;
-    return w.currentEntry ?? w.entries.where((e) => !e.isTimed && !e.isComplete).firstOrNull;
+    return w.currentEntry ?? w.entries.where((e) => !e.isTimed && !e.isComplete).firstOrNull ?? w.clockEntry;
   }
 
   int? get entryIndex {
@@ -341,8 +342,9 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<Result<void>> _stopClock() async {
     final w = _workout;
     if (w == null || w.clockEntryId == null) return const Result.ok(null);
-    // Les rounds finis jusqu'ici restent notés ; le round en cours ne l'est pas (E07-REQ-10).
-    await _catchUp(force: true);
+    // Les rounds finis jusqu'ici restent notés ; le round en cours ne l'est pas (E07-REQ-10). S'ils ne s'écrivent pas,
+    // le chrono continue : l'arrêter les perdrait (INV-3).
+    if (await _catchUp(force: true) case Error(:final error)) return Result.error(error);
     final result = await _repository.stopClock();
     if (result is Ok) {
       _lock();
@@ -368,12 +370,12 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Note les rounds finis du chrono en cours (idempotent). Une écriture ratée laisse un message ; la seconde suivante
   /// réessaie (E07-REQ-08.1).
-  Future<void> _catchUp({bool force = false}) async {
-    if (_catchingUp && !force) return;
+  Future<Result<void>> _catchUp({bool force = false}) async {
+    if (_catchingUp && !force) return const Result.ok(null);
     final w = _workout, e = w?.clockEntry, end = w?.clockEndsAt, plan = e?.intervalPlan;
-    if (e == null || end == null || plan == null) return;
+    if (e == null || end == null || plan == null) return const Result.ok(null);
     final st = intervalStateAt(plan, end, _now());
-    if (st.roundsDone <= e.sets.length && !st.isFinished) return;
+    if (st.roundsDone <= e.sets.length && !st.isFinished) return const Result.ok(null);
     _catchingUp = true;
     try {
       final d = _intervalDraftOf(e);
@@ -384,6 +386,7 @@ class WorkoutViewModel extends ChangeNotifier {
       } else if (_message == Fr.roundsError) {
         _message = null;
       }
+      return result;
     } finally {
       _catchingUp = false;
     }
@@ -792,7 +795,8 @@ class WorkoutViewModel extends ChangeNotifier {
 
   Future<Result<void>> _finish() async {
     // Terminer pendant un chrono : les rounds finis jusqu'ici comptent, sans attendre la seconde suivante.
-    await _catchUp(force: true);
+    // S'ils ne s'écrivent pas, la séance reste ouverte (INV-3).
+    if (await _catchUp(force: true) case Error(:final error)) return Result.error(error);
     final result = await _repository.finish();
     switch (result) {
       case Ok(:final value):

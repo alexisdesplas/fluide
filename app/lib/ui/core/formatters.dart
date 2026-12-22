@@ -35,6 +35,9 @@ String formatPrescription(TemplateItemOverview item) {
     return Fr.reps('$lo–$hi');
   }
 
+  // EMOM et Tabata : les reps visées par round la prochaine fois, si elles ont monté.
+  String roundReps() => item.referenceReps == null ? reps() : Fr.reps('${item.referenceReps}');
+
   final parts = switch (item.format) {
     ExerciseFormat.series => [if (item.sets != null) '${item.sets} × ${reps()}' else reps()],
     ExerciseFormat.tabata => [
@@ -42,13 +45,13 @@ String formatPrescription(TemplateItemOverview item) {
       if (item.rounds != null) Fr.rounds(item.rounds!),
       if (item.workSeconds != null && item.offSeconds != null)
         '${formatSeconds(item.workSeconds!)} / ${formatSeconds(item.offSeconds!)}',
-      reps(),
+      roundReps(),
     ],
     ExerciseFormat.emom => [
       Fr.formatName(item.format),
       if (item.rounds != null) Fr.rounds(item.rounds!),
       if (item.everySeconds != null) Fr.every(formatSeconds(item.everySeconds!)),
-      reps(),
+      roundReps(),
     ],
     ExerciseFormat.amrap => [
       Fr.formatName(item.format),

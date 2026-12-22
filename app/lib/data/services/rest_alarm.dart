@@ -58,6 +58,12 @@ class LocalNotificationRestAlarm implements RestAlarm {
   final FlutterLocalNotificationsPlugin _plugin;
   Future<bool>? _initialized;
 
+  /// Programmer et annuler passent l'un après l'autre : une annulation demandée pendant que les bips se programment
+  /// (jusqu'à 60 appels) attend la fin, sinon les derniers survivraient à l'arrêt du chrono.
+  Future<void> _queue = Future.value();
+
+  Future<void> _enqueue(Future<void> Function() action) => _queue = _queue.then((_) => action());
+
   static const _notificationId = 1;
 
   /// Bips d'un chrono : ids 100 à 100 + [maxBeeps] − 1.
@@ -116,7 +122,7 @@ class LocalNotificationRestAlarm implements RestAlarm {
   }
 
   @override
-  Future<void> schedule(DateTime at) async {
+  Future<void> schedule(DateTime at) => _enqueue(() async {
     if (!await _initialize()) return;
     try {
       await _plugin.cancel(id: _notificationId);
@@ -133,7 +139,7 @@ class LocalNotificationRestAlarm implements RestAlarm {
     } on Object catch (e) {
       debugPrint('RestAlarm: bip non programmé ($e)');
     }
-  }
+  });
 
   Future<AndroidScheduleMode> _scheduleMode() async {
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -142,7 +148,7 @@ class LocalNotificationRestAlarm implements RestAlarm {
   }
 
   @override
-  Future<void> scheduleBeeps(List<Beep> beeps) async {
+  Future<void> scheduleBeeps(List<Beep> beeps) => _enqueue(() async {
     if (!await _initialize()) return;
     try {
       for (var i = 0; i < maxBeeps; i++) {
@@ -162,15 +168,15 @@ class LocalNotificationRestAlarm implements RestAlarm {
     } on Object catch (e) {
       debugPrint('RestAlarm: bips non programmés ($e)');
     }
-  }
+  });
 
   @override
-  Future<void> cancel() async {
+  Future<void> cancel() => _enqueue(() async {
     if (!await _initialize()) return;
     try {
       await _plugin.cancelAll();
     } on Object catch (e) {
       debugPrint('RestAlarm: bip non annulé ($e)');
     }
-  }
+  });
 }

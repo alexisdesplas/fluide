@@ -679,6 +679,60 @@ void main() {
       expect(vm.message, isNull);
     });
 
+    test('INV-3 the finished rounds cannot be written: neither stop nor finish drops them', () async {
+      final failing = _FailingRoundsRepository(db, catalogue, now: clock.now);
+      final vm = await open(template: formatsId, repo: failing);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 130));
+      failing.failing = true;
+      await vm.stopClock.execute();
+      expect((vm.stopClock.error, vm.message), (true, Fr.roundsError));
+      await vm.finish.execute();
+      await pumpEventQueue();
+      expect((vm.finish.error, vm.message, vm.summary), (true, Fr.roundsError, null));
+      expect((vm.intervalStage, vm.workout!.clockEntryId), (IntervalStage.running, vm.entry!.id));
+      failing.failing = false;
+      await vm.stopClock.execute();
+      await pumpEventQueue();
+      expect((vm.entry!.sets.length, vm.intervalStage), (2, IntervalStage.after));
+    });
+
+    test('last set noted while a Tabata still runs: the screen goes to the clock, then to the end', () async {
+      // Superset (1 tour) puis Tabata, sans rien après.
+      await seedSuperset(db, sets: {bench: 1, row: 1});
+      await (db.update(db.templateItems)..where((i) => i.id.equals('s2'))).write(
+        const TemplateItemsCompanion(format: Value(ExerciseFormat.tabata), rounds: Value(8)),
+      );
+      final vm = await open(template: supersetId);
+      await vm.openEntry.execute(vm.workout!.entries[2].id);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      await tick(vm, const Duration(seconds: 25));
+      await vm.openEntry.execute(vm.workout!.entries[0].id);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await note(vm);
+      await note(vm);
+      expect((vm.mode, vm.intervalStage), (WorkoutMode.interval, IntervalStage.running));
+      await tick(vm, const Duration(seconds: 230));
+      expect(vm.workout!.entries[2].sets, hasLength(8));
+      expect(vm.mode, WorkoutMode.allDone);
+    });
+
+    test('a real clock with microseconds: the beeps are scheduled once', () async {
+      clock.current = DateTime(2026, 12, 21, 18, 30, 0, 123, 456);
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      await tick(vm, const Duration(seconds: 61));
+      vm.moreReps();
+      await pumpEventQueue();
+      expect(alarm.scheduledBeeps, hasLength(1));
+    });
+
     test('E07-REQ-10.1 stop during round 6: 5 rounds kept, clock cleared, beeps cancelled; relaunch refused', () async {
       final vm = await open(template: formatsId);
       await vm.startClock.execute();

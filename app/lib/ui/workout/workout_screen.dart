@@ -500,7 +500,11 @@ class SummaryEntry extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                Fr.nextRoundReps(reps),
+                // La charge de la séance type, qui ne bouge pas (E07-REQ-18), même si les rounds ont été faits plus lourd.
+                Fr.nextRoundReps(reps, switch (entry.plannedWeightKg) {
+                  final kg? => formatLoad(kg, entry.equipment),
+                  null => null,
+                }),
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
               ),
             ),

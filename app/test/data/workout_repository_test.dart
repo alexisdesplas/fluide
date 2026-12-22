@@ -10,6 +10,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
+import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -1150,8 +1151,19 @@ void main() {
       expect((await active(repository)).clockEndsAt, endsAt);
       expect(await repository.startClock(w.entries[1].id, weightKg: 20, reps: 5), failure(WorkoutFailure.clockRunning));
       clock.advance(const Duration(minutes: 11));
-      // Le premier est fini : le second se lance.
-      expect(await repository.startClock(w.entries[1].id, weightKg: 20, reps: 5), isA<Ok<DateTime>>());
+      // Le premier est fini : le second se lance, et les rounds du premier pas encore écrits le sont (INV-3).
+      expect(await repository.startClock(w.entries[1].id, weightKg: 5, reps: 12), isA<Ok<DateTime>>());
+      final after = await active(repository);
+      expect(after.clockEntryId, w.entries[1].id);
+      expect(after.entries[0].sets.map((s) => (s.weightKg, s.reps)), List.filled(10, (20.0, 5)));
+      expect(after.entries[1].sets, isEmpty);
+    });
+
+    test('the end time returned is the one read back, whatever the microseconds of the phone', () async {
+      clock.current = DateTime(2026, 12, 21, 18, 30, 0, 123, 456);
+      final w = await launchFormats();
+      final endsAt = okValue(await repository.startClock(w.entries.first.id, weightKg: 20, reps: 5));
+      expect((await active(repository)).clockEndsAt, endsAt);
     });
 
     test('no clock for sets or an AMRAP; no relaunch once a round is noted', () async {
@@ -1225,6 +1237,20 @@ void main() {
       expect((w.clockWeightKg, w.clockReps), (20, 5));
       expect(w.entries.first.sets, hasLength(3));
     });
+
+    test(
+      'changing the exercise of an EMOM (E01-REQ-13.4) keeps its format: the clock runs with the replacement',
+      () async {
+        okValue(await ProgramRepository(db, catalogue).replaceTemplateExercise('x1', pullUp));
+        final emom = (await launchFormats()).entries.first;
+        expect(
+          (emom.exerciseId, emom.format, emom.rounds, emom.everySeconds, emom.roundReps),
+          (pullUp, ExerciseFormat.emom, 10, 60, 5),
+        );
+        final endsAt = okValue(await repository.startClock(emom.id, weightKg: 0, reps: 5));
+        expect(endsAt, clock.current.add(const Duration(seconds: 600)));
+      },
+    );
 
     test('Suivant skips an EMOM that already has its rounds, and still offers one not started', () async {
       final w = await launchFormats();
