@@ -107,6 +107,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _change() => context.push(Routes.change);
 
+  /// Le bilan de bloc s'ouvre de lui-même, une fois (E06-REQ-18.1).
+  Future<void> _openReview() async {
+    if (await viewModel.takeReview(() => mounted && _isVisible(context)) && mounted) context.push(Routes.blockReview);
+  }
+
   /// Aujourd'hui se voit : sa route est en tête et son onglet est devant (un onglet caché ou un écran posé dessus
   /// coupent ses tickers). La phrase d'explication n'est marquée vue qu'à ce moment (E04-REQ-20.1).
   bool _isVisible(BuildContext context) =>
@@ -116,6 +121,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: viewModel,
     builder: (context, _) {
+      if (viewModel.isReviewDue && _isVisible(context)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openReview());
+      }
       final ({List<Widget> children, Widget? action}) page;
       final program = viewModel.program;
       if (viewModel.loading) {

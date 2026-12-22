@@ -40,11 +40,16 @@ void withoutOriginalTargets(Map<String, dynamic> root) =>
 
 /// Une sauvegarde d'un schéma antérieur au 10 : ni bloc, ni séance de deload (E06). Le bloc y revient à la restauration.
 void withoutBlocks(Map<String, dynamic> root) {
-  final tables = root['tables'] as Map<String, dynamic>..remove('blocks');
+  final tables = withoutBlockReviews(root)..remove('blocks');
   for (final row in tables['sessions'] as List) {
     (row as Map).remove('is_deload');
   }
 }
+
+/// Une sauvegarde d'un schéma antérieur au 12 : ni bilan de bloc, ni ajustement décidé (E06, story 3).
+Map<String, dynamic> withoutBlockReviews(Map<String, dynamic> root) => root['tables'] as Map<String, dynamic>
+  ..remove('block_reviews')
+  ..remove('block_adjustments');
 
 void main() {
   late Catalogue catalogue;
@@ -154,6 +159,23 @@ void main() {
     );
     expect(await settings.recordPlannedWeeks(at), isA<Ok<void>>());
     expect(await ExplanationRepository(db).markSeen(Explanation.sessionProposal), isA<Ok<void>>());
+    // Un bilan de bloc ouvert et un ajustement décidé, qui attend son lundi (E06, story 3).
+    await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-11-23', openedAt: 1));
+    final item = (await db.select(db.templateItems).get()).firstWhere((i) => i.exerciseId != null);
+    await db
+        .into(db.blockAdjustments)
+        .insert(
+          BlockAdjustmentsCompanion.insert(
+            startWeek: '2026-11-23',
+            templateItemId: item.id,
+            exerciseId: item.exerciseId!,
+            muscle: Muscle.shoulders,
+            setsFrom: 3,
+            setsTo: 5,
+            isAccepted: true,
+            appliesOn: '2026-12-28',
+          ),
+        );
     final before = await dump(db);
     expect(
       before['active_workouts'],
@@ -388,7 +410,7 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 10);
+    expect(db.schemaVersion, 12);
     await importPwa(fullExport());
     await launchWorkout();
     // Au schéma 5, l'import ne mesurait pas encore les semaines de la PWA.
@@ -429,7 +451,7 @@ void main() {
   });
 
   test('a schema 6 backup (story 3.3, before E07) restores its running Séance, without a clock', () async {
-    expect(db.schemaVersion, 10);
+    expect(db.schemaVersion, 12);
     await importPwa(fullExport());
     await launchWorkout();
     final workouts = WorkoutRepository(db, catalogue);

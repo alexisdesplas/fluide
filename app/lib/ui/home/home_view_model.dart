@@ -12,6 +12,7 @@ import '../../data/models/program_overview.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
 import '../../data/repositories/block_repository.dart';
+import '../../data/repositories/block_review_repository.dart';
 import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/session_plan_repository.dart';
@@ -32,6 +33,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     required WorkoutRepository workoutRepository,
     required this._weekRepository,
     required this._blockRepository,
+    required this._blockReviewRepository,
     required this._explanationRepository,
     required SessionPlanRepository sessionPlanRepository,
     required RestAlarm restAlarm,
@@ -45,6 +47,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     _starter.addListener(notifyListeners);
     advanceDeload = Command0(_blockRepository.advanceDeload);
     _recorded = _recordWeeks();
+    _recorded.then(_checkReview);
     _subscription = programRepository.watchActiveProgram().listen((result) {
       _loading = false;
       switch (result) {
@@ -61,13 +64,17 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
       if (result case Ok(:final value)) _activeWorkout = value;
       notifyListeners();
     });
-    _weekSubscription = _weekRepository.watch().listen(_showWeek);
+    _weekSubscription = _weekRepository.watch().listen((result) {
+      _showWeek(result);
+      if (_weeksAreRecorded) _readReviewDue();
+    });
     _readExplanation();
   }
 
   final SettingsRepository _settingsRepository;
   final WeekRepository _weekRepository;
   final BlockRepository _blockRepository;
+  final BlockReviewRepository _blockReviewRepository;
   final ExplanationRepository _explanationRepository;
   final Now _now;
   final SessionStarter _starter;
@@ -93,12 +100,53 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   /// L'app revient au premier plan, peut-être un autre jour : la semaine et la séance proposée sont relues à la date
   /// du moment, sans attendre un changement de la base.
   Future<void> refresh() async {
-    await _recordWeeks();
+    final recorded = await _recordWeeks();
     final week = await _weekRepository.load();
     if (_disposed) return;
     if (_explainedAt case final at? when !isSameDay(at, _now())) _explanationSeen = true;
     _showWeek(week);
+    _checkReview(recorded);
   }
+
+  /// Le bilan attend la mesure des semaines passées : sans elle, son objectif serait faux.
+  void _checkReview(Result<void> recorded) {
+    if (_disposed || recorded is! Ok<void>) return;
+    _weeksAreRecorded = true;
+    _readReviewDue();
+  }
+
+  Future<void> _readReviewDue() async {
+    final due = await _blockReviewRepository.isDue();
+    if (_disposed) return;
+    _reviewDue = due is Ok<bool> && due.value;
+    notifyListeners();
+  }
+
+  /// Le bilan de bloc doit s'ouvrir dès qu'Aujourd'hui se voit (E06-REQ-18.1). Une séance en cours, ou qui se lance,
+  /// passe devant. Une seule fois par jour : un bilan illisible ne se rouvre pas en boucle.
+  bool get isReviewDue {
+    final openedAt = _reviewOpenedAt;
+    return _reviewDue &&
+        !loading &&
+        !starting &&
+        _activeWorkout == null &&
+        (openedAt == null || !isSameDay(openedAt, _now()));
+  }
+
+  /// Juste avant de l'ouvrir : le bilan est-il toujours à ouvrir ? Il a pu l'être depuis Progress. [isVisible] :
+  /// Aujourd'hui se voit encore. true une seule fois, à qui l'ouvre.
+  Future<bool> takeReview(bool Function() isVisible) async {
+    if (_takingReview) return false;
+    _takingReview = true;
+    await _readReviewDue();
+    _takingReview = false;
+    if (_disposed || !isReviewDue || !isVisible()) return false;
+    reviewOpened();
+    return true;
+  }
+
+  @override
+  void reviewOpened() => _reviewOpenedAt = _now();
 
   /// Semaine illisible : l'accueil garde ses séances types, sans proposition.
   void _showWeek(Result<WeekOverview> result) {
@@ -128,6 +176,10 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   bool _weekRead = false;
   bool _workoutRead = false;
   bool? _explanationSeen;
+  bool _weeksAreRecorded = false;
+  bool _reviewDue = false;
+  bool _takingReview = false;
+  DateTime? _reviewOpenedAt;
   DateTime? _explainedAt;
   ProgramOverview? _program;
   CurrentWorkout? _activeWorkout;

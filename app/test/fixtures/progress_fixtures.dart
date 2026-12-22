@@ -16,6 +16,8 @@ class DoneLift {
     this.isTempo = false,
     this.equipment,
     this.pulleyRatio,
+    this.plannedKg,
+    this.rpe,
   });
 
   final String exerciseId;
@@ -26,6 +28,12 @@ class DoneLift {
   /// Fait avec un autre matériel que le sien.
   final Equipment? equipment;
   final double? pulleyRatio;
+
+  /// Charge proposée au lancement.
+  final double? plannedKg;
+
+  /// RPE noté sur chaque série.
+  final double? rpe;
 }
 
 /// Une séance finie commencée à [at] ; [isRunning] : elle est encore en cours.
@@ -69,6 +77,7 @@ Future<void> insertLifts(
             format: lift.format,
             isTempo: Value(lift.isTempo),
             equipmentOverride: Value(lift.equipment),
+            plannedWeightKg: Value(lift.plannedKg),
           ),
         );
     for (final (s, (kg, reps)) in lift.sets.indexed) {
@@ -82,6 +91,7 @@ Future<void> insertLifts(
               weightKg: kg,
               reps: reps,
               pulleyRatio: Value(lift.pulleyRatio),
+              rpe: Value(lift.rpe),
             ),
           );
     }

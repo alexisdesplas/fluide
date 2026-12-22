@@ -69,7 +69,7 @@ class WeekRepository {
 
   /// La semaine de [day], à lire dans une transaction.
   Future<WeekOverview> read(DateTime day) async {
-    final progress = await _readProgress(_db, _catalogue, day);
+    final progress = await readWeekProgress(_db, _catalogue, day);
     final settings = await _db.select(_db.weekSettings).getSingleOrNull();
     final planned = await _plannedSessions(_db, day) ?? settings?.sessionsPerWeek;
     // Dimanche, séance faite : la prochaine est pour lundi, où tout repart de zéro. Le retard de cette semaine ne la
@@ -199,7 +199,7 @@ Future<void> _assumePlannedWeeks(AppDatabase db, DateTime now) async {
 Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day) async {
   final planned = await _plannedSessions(db, day);
   if (planned == null) return;
-  final progress = await _readProgress(db, catalogue, day);
+  final progress = await readWeekProgress(db, catalogue, day);
   await (db.update(db.plannedWeeks)..where((w) => w.weekStart.equals(plannedWeekKey(day)))).write(
     PlannedWeeksCompanion(
       fluideGoal: Value(fluideGoal(progress.gaps)),
@@ -213,7 +213,7 @@ Future<double?> readWeekGoal(AppDatabase db, Catalogue catalogue, DateTime day) 
   final measured = await (db.select(
     db.plannedWeeks,
   )..where((w) => w.weekStart.equals(plannedWeekKey(day)))).getSingleOrNull();
-  return measured?.fluideGoal ?? fluideGoal((await _readProgress(db, catalogue, day)).gaps);
+  return measured?.fluideGoal ?? fluideGoal((await readWeekProgress(db, catalogue, day)).gaps);
 }
 
 /// Séances prévues enregistrées pour la semaine de [day] ; null si elles ne le sont pas.
@@ -222,12 +222,13 @@ Future<int?> _plannedSessions(AppDatabase db, DateTime day) async => (await (db.
 )..where((w) => w.weekStart.equals(plannedWeekKey(day)))).getSingleOrNull())?.plannedSessions;
 
 /// Les muscles face à leur cible et l'heure des séances faites, dans la semaine de [day]. Une semaine de deload a la
-/// moitié des cibles (E06-REQ-08).
-Future<({List<MuscleGap> gaps, List<DateTime> sessions})> _readProgress(
+/// moitié des cibles (E06-REQ-08). [targets] : d'autres cibles que celles en place (E06-REQ-24).
+Future<({List<MuscleGap> gaps, List<DateTime> sessions})> readWeekProgress(
   AppDatabase db,
   Catalogue catalogue,
-  DateTime day,
-) async {
+  DateTime day, {
+  Map<Muscle, int>? targets,
+}) async {
   final sessions = {
     for (final s in await _doneSessions(db, week: day)) s.id: DateTime.fromMillisecondsSinceEpoch(s.startedAt),
   };
@@ -255,11 +256,9 @@ Future<({List<MuscleGap> gaps, List<DateTime> sessions})> _readProgress(
         ),
   ];
   final isDeload = (await readBlock(db, day))?.isDeload ?? false;
-  final targets = {
-    for (final m in await db.select(db.muscleSettings).get())
-      m.muscle: isDeload ? deloadTarget(m.targetSets) : m.targetSets,
-  };
-  return (gaps: muscleGaps(targets: targets, done: weeklyVolume(items, day)), sessions: sessions.values.toList());
+  final whole = targets ?? {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m.targetSets};
+  final weekTargets = isDeload ? whole.map((m, sets) => MapEntry(m, deloadTarget(sets))) : whole;
+  return (gaps: muscleGaps(targets: weekTargets, done: weeklyVolume(items, day)), sessions: sessions.values.toList());
 }
 
 /// Séances faites : pas celle en cours, et au moins une série notée. [week] : celles de la semaine de ce jour.

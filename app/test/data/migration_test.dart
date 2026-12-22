@@ -292,8 +292,10 @@ void main() {
   test('E01-REQ-27.1 every schema, from 1 to the current one, has its seed base', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
+    // 11 est réservé par une autre story : aucune base n'a ce numéro.
     expect(schemaSeeds.keys.toList()..sort(), [
-      for (var schema = 1; schema <= db.schemaVersion; schema++) schema,
+      for (var schema = 1; schema <= db.schemaVersion; schema++)
+        if (schema != 11) schema,
     ], reason: 'le schéma a changé : ajoute sa base d\'essai dans test/fixtures/schema_seeds.dart');
   });
 
@@ -460,6 +462,19 @@ void main() {
     expect([block.startWeek, block.deloadWeek], ['2026-12-07', '2026-12-21']);
     expect({for (final s in await db.select(db.sessions).get()) s.id: s.isDeload}, {'s1': false, 's2': true});
     expect((await readBlock(db, DateTime(2026, 12, 23)))!.isDeload, isTrue);
+  });
+
+  test('v10 → current: no review opened, nothing decided; v12 keeps both', () async {
+    final before = AppDatabase(NativeDatabase.memory(setup: seedV10));
+    addTearDown(before.close);
+    expect(await before.select(before.blockReviews).get(), isEmpty);
+    expect(await before.select(before.blockAdjustments).get(), isEmpty);
+
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV12));
+    addTearDown(db.close);
+    expect((await db.select(db.blockReviews).getSingle()).startWeek, '2026-12-07');
+    final waiting = await db.select(db.blockAdjustments).getSingle();
+    expect([waiting.templateItemId, waiting.setsTo, waiting.isAccepted, waiting.appliedAt], ['i1', 5, true, null]);
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

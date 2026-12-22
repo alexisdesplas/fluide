@@ -4,59 +4,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:test/test.dart';
 
 import 'support/catalogue.dart';
-
-class _Item implements AdaptableItem {
-  const _Item(
-    this.id,
-    this.muscle,
-    this.sets, {
-    this.format = ExerciseFormat.series,
-    this.restSeconds = 90,
-    this.groupKey,
-    this.isCircuit = false,
-    this.isFocus = false,
-    this.isDiscarded = false,
-    this.rounds,
-    this.everySeconds,
-    this.workSeconds,
-    this.offSeconds,
-    this._exerciseId,
-  });
-
-  @override
-  final String id;
-  final String? _exerciseId;
-  @override
-  String? get exerciseId => isCircuit ? null : _exerciseId ?? id;
-  @override
-  final Muscle? muscle;
-  @override
-  final int sets;
-  @override
-  final ExerciseFormat format;
-  @override
-  final int restSeconds;
-  @override
-  final String? groupKey;
-  @override
-  final bool isCircuit;
-  @override
-  final bool isFocus;
-  @override
-  final bool isDiscarded;
-  @override
-  final int? rounds;
-  @override
-  final int? everySeconds;
-  @override
-  final int? workSeconds;
-  @override
-  final int? offSeconds;
-  @override
-  int? get timeSeconds => null;
-  @override
-  int get volumeSets => rounds ?? sets;
-}
+import 'support/test_item.dart';
 
 void main() {
   /// (séries faites, cible) de chaque muscle.
@@ -70,23 +18,24 @@ void main() {
       a == null ? null : [for (final c in a.changes) '${c.id} ${c.plannedSets}>${c.sets}'];
 
   /// La durée de [session] une fois [a] appliquée.
-  int minutesOf(WeekAdaptation? a, List<_Item> session, [List<_Item> known = const []]) {
+  int minutesOf(WeekAdaptation? a, List<TestItem> session, [List<TestItem> known = const []]) {
     final sets = {for (final c in a?.changes ?? const <AdaptedItem>[]) c.id: c};
-    _Item at(_Item i, int count) => _Item(i.id, i.muscle, count, restSeconds: i.restSeconds, groupKey: i.groupKey);
+    TestItem at(TestItem i, int count) =>
+        TestItem(i.id, i.muscle, count, restSeconds: i.restSeconds, groupKey: i.groupKey);
     return estimateMinutes([
       for (final i in session) at(i, sets[i.id]?.sets ?? i.sets),
       for (final c in a?.added ?? const <AdaptedItem>[]) at(known.firstWhere((k) => k.id == c.id), c.sets),
     ]);
   }
 
-  const press = _Item('press', Muscle.chest, 3);
-  const row = _Item('row', Muscle.back, 3);
-  const raise = _Item('raise', Muscle.shoulders, 3);
+  const press = TestItem('press', Muscle.chest, 3);
+  const row = TestItem('row', Muscle.back, 3);
+  const raise = TestItem('raise', Muscle.shoulders, 3);
   const upper = [press, row, raise];
-  const pulldown = _Item('pulldown', Muscle.back, 3);
-  const cableRow = _Item('cable-row', Muscle.back, 4);
-  const pullover = _Item('pullover', Muscle.back, 3);
-  const squat = _Item('squat', Muscle.quads, 4);
+  const pulldown = TestItem('pulldown', Muscle.back, 3);
+  const cableRow = TestItem('cable-row', Muscle.back, 4);
+  const pullover = TestItem('pullover', Muscle.back, 3);
+  const squat = TestItem('squat', Muscle.quads, 4);
 
   group('E04-REQ-08.1, 08.2, 10.1 the share of the day goes beyond the template', () {
     test('Back 4 sets short: 2 more rows, then 2 sets of a pull from another template', () {
@@ -124,7 +73,7 @@ void main() {
 
     test('each planned exercise takes 2 more sets, in order, before a new one; a new one takes 4 at most', () {
       final a = adaptToWeek(
-        session: const [_Item('row', Muscle.back, 1), _Item('pull-up', Muscle.back, 1)],
+        session: const [TestItem('row', Muscle.back, 1), TestItem('pull-up', Muscle.back, 1)],
         known: const [pulldown, cableRow],
         gaps: gapsOf({Muscle.back: (0, 20)}),
         remaining: 2,
@@ -134,12 +83,12 @@ void main() {
 
     test('an added exercise is in sets, not already there, not discarded, not a circuit', () {
       final a = adaptToWeek(
-        session: const [_Item('row', Muscle.back, 3)],
+        session: const [TestItem('row', Muscle.back, 3)],
         known: const [
-          _Item('row-again', Muscle.back, 3, exerciseId: 'row'),
-          _Item('painful', Muscle.back, 3, isDiscarded: true),
-          _Item('emom', Muscle.back, 3, format: ExerciseFormat.emom, rounds: 9, everySeconds: 60),
-          _Item('circuit', Muscle.back, 3, isCircuit: true),
+          TestItem('row-again', Muscle.back, 3, exerciseId: 'row'),
+          TestItem('painful', Muscle.back, 3, isDiscarded: true),
+          TestItem('emom', Muscle.back, 3, format: ExerciseFormat.emom, rounds: 9, everySeconds: 60),
+          TestItem('circuit', Muscle.back, 3, isCircuit: true),
           squat,
           pullover,
         ],
@@ -152,9 +101,9 @@ void main() {
     test('a painful planned exercise and a timed one take no more sets', () {
       final a = adaptToWeek(
         session: const [
-          _Item('painful', Muscle.back, 2, isDiscarded: true),
-          _Item('tabata', Muscle.back, 2, format: ExerciseFormat.tabata, rounds: 8, workSeconds: 20, offSeconds: 10),
-          _Item('row', Muscle.back, 2),
+          TestItem('painful', Muscle.back, 2, isDiscarded: true),
+          TestItem('tabata', Muscle.back, 2, format: ExerciseFormat.tabata, rounds: 8, workSeconds: 20, offSeconds: 10),
+          TestItem('row', Muscle.back, 2),
         ],
         known: const [],
         // Le Tabata compte 2 séries (AD-4) : 6 prévues, 8 à faire.
@@ -214,9 +163,9 @@ void main() {
 
     test('11.2 16 sets of Shoulders planned, late: 16 kept, none added nor removed', () {
       const session = [
-        _Item('raise', Muscle.shoulders, 8),
-        _Item('overhead', Muscle.shoulders, 8),
-        _Item('row', Muscle.back, 3),
+        TestItem('raise', Muscle.shoulders, 8),
+        TestItem('overhead', Muscle.shoulders, 8),
+        TestItem('row', Muscle.back, 3),
       ];
       final late = gapsOf({Muscle.shoulders: (0, 20), Muscle.back: (3, 3)});
       expect(adaptToWeek(session: session, known: const [raise], gaps: late, remaining: 1), isNull);
@@ -236,10 +185,10 @@ void main() {
 
   group('E04-REQ-12 the time per workout holds', () {
     const session = [
-      _Item('press', Muscle.chest, 4),
-      _Item('row', Muscle.back, 4),
-      _Item('raise', Muscle.shoulders, 4),
-      _Item('curl', Muscle.biceps, 4),
+      TestItem('press', Muscle.chest, 4),
+      TestItem('row', Muscle.back, 4),
+      TestItem('raise', Muscle.shoulders, 4),
+      TestItem('curl', Muscle.biceps, 4),
     ];
     // 300 s + 16 × 135 s : 41 min. Dos à 8 séries avec un tirage : 50 min ; 45 min en tiennent 17.
     final gaps = gapsOf({
@@ -275,14 +224,14 @@ void main() {
     test('only the sets the week no longer needs leave, and one always stays', () {
       final a = adaptToWeek(
         session: const [
-          _Item('row', Muscle.back, 2),
-          _Item('raise', Muscle.shoulders, 2),
-          _Item('press', Muscle.chest, 4),
+          TestItem('row', Muscle.back, 2),
+          TestItem('raise', Muscle.shoulders, 2),
+          TestItem('press', Muscle.chest, 4),
         ],
         known: const [],
         gaps: gapsOf({Muscle.back: (0, 4), Muscle.chest: (7, 10), Muscle.shoulders: (8, 8)}),
         remaining: 1,
-        minutes: estimateMinutes(const [_Item('all', Muscle.back, 8)]),
+        minutes: estimateMinutes(const [TestItem('all', Muscle.back, 8)]),
       )!;
       // Épaules 2 → 1, puis Pecs 4 → 3 : il lui en manque 3.
       expect(changes(a), ['row 2>4', 'raise 2>1', 'press 4>3']);
@@ -290,25 +239,25 @@ void main() {
 
     test('the last exercise of the muscle gives its sets first', () {
       final a = adaptToWeek(
-        session: const [row, _Item('raise', Muscle.shoulders, 3), _Item('fly', Muscle.shoulders, 3)],
+        session: const [row, TestItem('raise', Muscle.shoulders, 3), TestItem('fly', Muscle.shoulders, 3)],
         known: const [],
         gaps: gapsOf({Muscle.back: (0, 5), Muscle.shoulders: (10, 10)}),
         remaining: 1,
-        minutes: estimateMinutes(const [_Item('all', Muscle.back, 9)]),
+        minutes: estimateMinutes(const [TestItem('all', Muscle.back, 9)]),
       );
       expect(changes(a), ['row 3>5', 'fly 3>1']);
     });
 
     for (final (label, item, targets) in [
-      ('a focus lift', const _Item('x', Muscle.shoulders, 4, isFocus: true), {Muscle.shoulders: (8, 8)}),
+      ('a focus lift', const TestItem('x', Muscle.shoulders, 4, isFocus: true), {Muscle.shoulders: (8, 8)}),
       (
         'a timed format',
-        const _Item('x', Muscle.shoulders, 4, format: ExerciseFormat.emom, rounds: 12, everySeconds: 60),
+        const TestItem('x', Muscle.shoulders, 4, format: ExerciseFormat.emom, rounds: 12, everySeconds: 60),
         {Muscle.shoulders: (8, 8)},
       ),
-      ('a circuit', const _Item('x', Muscle.shoulders, 4, isCircuit: true), {Muscle.shoulders: (8, 8)}),
-      ('a muscle without a target', const _Item('x', Muscle.shoulders, 4), <Muscle, (int, int)>{}),
-      ('a muscle just as late', const _Item('x', Muscle.shoulders, 4), {Muscle.shoulders: (0, 1)}),
+      ('a circuit', const TestItem('x', Muscle.shoulders, 4, isCircuit: true), {Muscle.shoulders: (8, 8)}),
+      ('a muscle without a target', const TestItem('x', Muscle.shoulders, 4), <Muscle, (int, int)>{}),
+      ('a muscle just as late', const TestItem('x', Muscle.shoulders, 4), {Muscle.shoulders: (0, 1)}),
     ]) {
       test('$label never loses a set', () {
         final session = [row, item];
@@ -327,10 +276,10 @@ void main() {
 
     test('an attempt that does not fit is undone as a whole; the next muscle is still served', () {
       // Le tirage demande 5 min de repos : même les Épaules réduites, il ne tient pas. Les Pecs, eux, tiennent.
-      const session = [press, _Item('raise', Muscle.shoulders, 2)];
+      const session = [press, TestItem('raise', Muscle.shoulders, 2)];
       final a = adaptToWeek(
         session: session,
-        known: const [_Item('deadlift', Muscle.back, 3, restSeconds: 600)],
+        known: const [TestItem('deadlift', Muscle.back, 3, restSeconds: 600)],
         gaps: gapsOf({Muscle.back: (0, 6), Muscle.chest: (2, 6), Muscle.shoulders: (6, 6)}),
         remaining: 1,
         minutes: estimateMinutes(session),
@@ -339,7 +288,7 @@ void main() {
     });
 
     test('a workout already too long is brought back within the time, or stays as planned', () {
-      const session = [row, _Item('raise', Muscle.shoulders, 6)];
+      const session = [row, TestItem('raise', Muscle.shoulders, 6)];
       final a = adaptToWeek(
         session: session,
         known: const [],
@@ -371,7 +320,7 @@ void main() {
           for (final (i, s) in program.sessions.indexed)
             [
               for (final (j, it) in s.items.indexed)
-                _Item(
+                TestItem(
                   '$i-$j',
                   it.muscle,
                   it.sets,

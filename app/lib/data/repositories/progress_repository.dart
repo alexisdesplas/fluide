@@ -23,7 +23,7 @@ class ProgressRepository {
 
   Future<Result<ProgressOverview>> load() async {
     try {
-      return Result.ok(await _db.transaction(() => _read(_now())));
+      return Result.ok(await _db.transaction(() => read(_now())));
     } on Object catch (e) {
       return Result.error(e);
     }
@@ -51,7 +51,13 @@ class ProgressRepository {
     return results.stream;
   }
 
-  Future<ProgressOverview> _read(DateTime day) async {
+  /// Les mouvements à faire progresser, vus à la fin de [block] : le point de départ d'OKR-4 (E06-REQ-24), avec les mêmes
+  /// règles que le bloc en cours. À lire dans une transaction.
+  Future<List<LiftOverview>> focusLiftsIn(BlockPosition block) async => (await _lifts(block.monday, block)).focus;
+
+  /// Progress à la date [day], à lire dans une transaction. Le bilan de bloc y prend l'objectif de ses semaines et ses
+  /// mouvements : les deux écrans disent la même chose (E06-REQ-21).
+  Future<ProgressOverview> read(DateTime day) async {
     final week = await _weeks.read(day);
     final lifts = await _lifts(day, week.block);
     return ProgressOverview(

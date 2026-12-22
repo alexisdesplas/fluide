@@ -13,6 +13,9 @@ import 'package:fluide_engine/fluide_engine.dart' as engine show weightAcceptanc
 import '../../utils/result.dart';
 import '../database/app_database.dart';
 
+/// Du début de [from] à [to], exclu : les séances commencées entre les deux.
+typedef MeasureWindow = ({DateTime from, DateTime to});
+
 class LoadMeasuresRepository {
   LoadMeasuresRepository(this._db);
   final AppDatabase _db;
@@ -26,13 +29,22 @@ class LoadMeasuresRepository {
   }
 
   /// Séries des séances terminées, avec leur entrée et leur séance, dans l'ordre des séances.
-  Future<List<({WorkoutSet set, SessionEntry entry, Session session})>> _finishedSets({String? exerciseId}) async {
+  Future<List<({WorkoutSet set, SessionEntry entry, Session session})>> _finishedSets({
+    String? exerciseId,
+    MeasureWindow? window,
+  }) async {
     final query = _db.select(_db.workoutSets).join([
       innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
       innerJoin(_db.sessions, _db.sessions.id.equalsExp(_db.sessionEntries.sessionId)),
     ]);
     var where = _db.sessions.endedAt.isNotNull();
     if (exerciseId != null) where = where & _db.sessionEntries.exerciseId.equals(exerciseId);
+    if (window != null) {
+      where =
+          where &
+          _db.sessions.startedAt.isBiggerOrEqualValue(window.from.millisecondsSinceEpoch) &
+          _db.sessions.startedAt.isSmallerThanValue(window.to.millisecondsSinceEpoch);
+    }
     query
       ..where(where)
       ..orderBy([
@@ -58,9 +70,10 @@ class LoadMeasuresRepository {
     set: DoneSet(weightKg: row.set.weightKg, reps: row.set.reps, pulleyRatio: row.set.pulleyRatio, rpe: row.set.rpe),
   );
 
-  /// Charges proposées acceptées telles quelles, sur toutes les séances terminées (E03-REQ-20, OKR-5).
-  Future<Result<WeightAcceptance>> weightAcceptance() => _guard(() async {
-    final rows = await _finishedSets();
+  /// Charges proposées acceptées telles quelles, sur toutes les séances terminées (E03-REQ-20, OKR-5), ou celles de
+  /// [window].
+  Future<Result<WeightAcceptance>> weightAcceptance({MeasureWindow? window}) => _guard(() async {
+    final rows = await _finishedSets(window: window);
     return engine.weightAcceptance([
       for (final r in rows)
         if (_isSeries(r.entry)) (proposedKg: r.entry.plannedWeightKg, doneKg: r.set.weightKg),
@@ -77,9 +90,10 @@ class LoadMeasuresRepository {
     ]);
   });
 
-  /// Séries notées RPE 10 de chaque semaine où une série a été notée (E03-REQ-22, garde-fou Pas de forçage).
-  Future<Result<Map<DateTime, int>>> rpe10ByWeek() => _guard(() async {
-    final rows = await _finishedSets();
+  /// Séries notées RPE 10 de chaque semaine où une série a été notée (E03-REQ-22, garde-fou Pas de forçage), ou des
+  /// seules semaines de [window].
+  Future<Result<Map<DateTime, int>>> rpe10ByWeek({MeasureWindow? window}) => _guard(() async {
+    final rows = await _finishedSets(window: window);
     return rpe10SetsByWeek([for (final r in rows) _dated(r)]);
   });
 }

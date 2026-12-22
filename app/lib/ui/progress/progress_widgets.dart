@@ -61,15 +61,17 @@ class _ProgressReaderState extends State<ProgressReader> {
             ? widget.builder(context, overview)
             : [
                 if (widget.title case final title?) ...[title, const SizedBox(height: 16)],
-                _ReadError(onRetry: widget.viewModel.refresh),
+                ReadErrorTile(name: 'progress', message: En.progressReadError, onRetry: widget.viewModel.refresh),
               ],
       );
     },
   );
 }
 
-class _ReadError extends StatelessWidget {
-  const _ReadError({required this.onRetry});
+/// Une lecture impossible et « Try again », partagés avec le bilan de bloc. [name] : début des clés.
+class ReadErrorTile extends StatelessWidget {
+  const ReadErrorTile({super.key, required this.name, required this.message, required this.onRetry});
+  final String name, message;
   final VoidCallback onRetry;
 
   @override
@@ -78,7 +80,7 @@ class _ReadError extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: FluideTile(
-        key: const ValueKey('progress-error'),
+        key: ValueKey('$name-error'),
         color: accents.dangerSoft,
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -89,12 +91,12 @@ class _ReadError extends StatelessWidget {
               children: [
                 FluideIcon(FluideIcons.warning, color: accents.danger),
                 const SizedBox(width: 8),
-                const Expanded(child: NoteText(En.progressReadError)),
+                Expanded(child: NoteText(message)),
               ],
             ),
             const SizedBox(height: 12),
             FlatActionButton(
-              key: const ValueKey('progress-retry'),
+              key: ValueKey('$name-retry'),
               label: En.tryAgain,
               height: roundButtonSmall,
               onPressed: onRetry,

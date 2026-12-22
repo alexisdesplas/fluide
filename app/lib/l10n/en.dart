@@ -168,6 +168,71 @@ abstract final class En {
   static String supersetLine(int n) => n > 2 ? 'Triset · all three in a row' : 'Superset · both in a row';
   static const chained = 'chained';
 
+  // ——— Bilan de bloc (E06, story 3)
+  static const blockReview = 'Block review';
+  static const seeBlockReview = 'See the block review';
+  static String reviewDay(DateTime monday) => '${todayDate(monday)} · deload week';
+  static String reviewExplained(int weeks) =>
+      'After ${_smallNumbers[weeks - 1]} ${weeks == 1 ? 'week' : 'weeks'}, Fluide looks at your block and suggests '
+      'what to change in the next one.';
+  static const _smallNumbers = ['one', 'two', 'three', 'four'];
+  static const reviewReadError = 'Your block review couldn\'t be read. Your workouts are still on this phone.';
+
+  /// « 4 / 4 », lu « 4 of 4 » ; « – » quand il n'y a rien à mesurer.
+  static String outOf(int n, int total) => '$n / $total';
+  static String outOfSpoken(int n, int total) => '$n of $total';
+  static const noMeasure = '–';
+  static const noMeasureSpoken = 'Nothing to measure:';
+  static String weeksFullyLogged(int weeks) => weeks == 1 ? 'week fully logged' : 'weeks fully logged';
+
+  /// [startPercent] : le même objectif avant Fluide.
+  static String averageGoal(int? startPercent) =>
+      'of your weekly goal on average${startPercent == null ? '. No starting point yet' : ' ($startPercent% at the start)'}';
+  static const focusLiftsWentUp = 'focus lifts went up';
+  static const suggestedWeightsAsIs = 'suggested weights done as is';
+  static const setsAtRpe10 = 'Sets at RPE 10';
+  static String rpe10Week(int week, int sets) => '${weekNumber(week)}: ${_count(sets, 'set', 'sets')}';
+  static const nothingToAdjust = 'Nothing to adjust: your next block keeps the same program.';
+  static String underTargetMissed(List<Muscle> muscles) =>
+      '${_muscles(muscles)} stayed under target, but workouts were missed. Fluide doesn\'t add sets for that.';
+  static String underTargetFull(List<Muscle> muscles) =>
+      '${_muscles(muscles)} stayed under target, but your workouts are already full.';
+
+  /// « Shoulders and calves », en début de phrase.
+  static String _muscles(List<Muscle> muscles) =>
+      _join([muscleName(muscles.first), for (final m in muscles.skip(1)) musclePhrase(m)]);
+  static String seeAdjustments(int n) => 'See ${_count(n, 'adjustment', 'adjustments')}';
+
+  // Les ajustements proposés
+  static const forNextBlock = 'For the next block';
+  static String acceptedSetsJoin(DateTime monday) =>
+      'Accepted sets join your program on ${todayDate(monday)}. Nothing changes without your OK.';
+  static String adjustmentTitle(Muscle m, int sets) => '${muscleName(m)}: ${setsDelta(sets)}';
+  static String underTargetIn(List<int> weeks) =>
+      'Under target in weeks ${_join([for (final w in weeks) '$w'])}, with every workout done.';
+
+  /// [minutes] : durée de la séance type avant et après ; null si elle ne change pas.
+  static String adjustmentLine({
+    required String template,
+    required String exercise,
+    required int from,
+    required int to,
+    (int, int)? minutes,
+  }) =>
+      '$template · $exercise, $from to $to sets'
+      '${minutes == null ? '' : ' · about ${minutes.$2} min instead of ${minutes.$1}'}';
+  static const accept = 'Accept';
+  static const decline = 'Decline';
+  static const accepted = 'Accepted';
+  static const declined = 'Declined';
+  static String leftToDecide(int n) => '$n left to decide';
+  static const saveChoicesError = 'Your choices couldn\'t be saved. Your program hasn\'t changed, try again.';
+
+  /// Lecteur d'écran : le même bouton sur chaque ajustement.
+  static String acceptAdjustment(String adjustment) => 'Accept $adjustment';
+  static String declineAdjustment(String adjustment) => 'Decline $adjustment';
+  static String changeChoice(String adjustment) => 'Change your choice for $adjustment';
+
   // ——— Changer de séance (E02-REQ-51)
   static const changeTitle = 'Change workout';
   static String stillProposed(String name) => '$name stays suggested on Today.';

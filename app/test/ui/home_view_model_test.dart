@@ -18,6 +18,7 @@ import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fixtures/block_review_fixtures.dart';
 import '../fixtures/fakes.dart';
 import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
@@ -46,6 +47,7 @@ void main() {
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
       blockRepository: BlockRepository(db, catalogue, now: clock.now),
+      blockReviewRepository: reviewRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
       sessionPlanRepository: SessionPlanRepository(
         ProgramRepository(db, catalogue),
@@ -166,6 +168,7 @@ void main() {
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
       blockRepository: BlockRepository(db, catalogue, now: clock.now),
+      blockReviewRepository: reviewRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
       sessionPlanRepository: SessionPlanRepository(
         ProgramRepository(db, catalogue),

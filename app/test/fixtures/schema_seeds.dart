@@ -4,6 +4,7 @@
 
 import 'schema_v1.dart';
 import 'schema_v10.dart';
+import 'schema_v12.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
 import 'schema_v4.dart';
@@ -28,6 +29,7 @@ const schemaSeeds = <int, SchemaSeed>{
   8: seedV8,
   9: _seedV9,
   10: seedV10,
+  12: seedV12,
 };
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
@@ -310,11 +312,28 @@ void seedV10(dynamic raw) {
   for (final statement in schemaV10) {
     raw.execute(statement);
   }
+  _fillV10(raw);
+  raw.execute('PRAGMA user_version = 10');
+}
+
+void _fillV10(dynamic raw) {
   _fillV9(raw);
   raw.execute("INSERT INTO blocks VALUES ('2026-12-07', '2026-12-21')");
   raw.execute(
     "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at, is_deload) "
     "VALUES ('s2', 't1', 'Haut A', 'p1', 3000, 4000, 1)",
   );
-  raw.execute('PRAGMA user_version = 10');
+}
+
+/// Une base v12 : les données de la v10, le bilan de son bloc ouvert, et un ajustement accepté qui attend lundi.
+void seedV12(dynamic raw) {
+  for (final statement in schemaV12) {
+    raw.execute(statement);
+  }
+  _fillV10(raw);
+  raw.execute("INSERT INTO block_reviews VALUES ('2026-12-07', 6000)");
+  raw.execute(
+    "INSERT INTO block_adjustments VALUES ('2026-12-07', 'i1', 'traction', 'back', 3, 5, 1, '2026-12-28', NULL)",
+  );
+  raw.execute('PRAGMA user_version = 12');
 }

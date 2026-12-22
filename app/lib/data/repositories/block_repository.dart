@@ -9,6 +9,7 @@ import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/program_overview.dart' show plannedExercise;
+import 'block_review_repository.dart';
 import 'settings_repository.dart';
 import 'week_repository.dart';
 
@@ -18,10 +19,15 @@ class BlockRepository {
   final Catalogue _catalogue;
   final Now _now;
 
-  /// À chaque ouverture, avant les mesures de la semaine : une base d'avant les blocs reçoit le sien.
+  /// À chaque ouverture, avant les mesures de la semaine : une base d'avant les blocs reçoit le sien, et les ajustements
+  /// acceptés au dernier bilan entrent dans les séances types s'ils sont dus (E06-REQ-28).
   Future<Result<void>> ensureStarted() async {
     try {
-      await _db.transaction(() => ensureBlockStarted(_db, _now()));
+      await _db.transaction(() async {
+        final now = _now();
+        await ensureBlockStarted(_db, now);
+        await applyDueAdjustments(_db, now);
+      });
       return const Result.ok(null);
     } on Object catch (e) {
       return Result.error(e);

@@ -4,7 +4,8 @@
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
-import 'package:fluide_engine/fluide_engine.dart';
+// La table s'appelle comme la règle du moteur.
+import 'package:fluide_engine/fluide_engine.dart' hide blockAdjustments;
 
 import 'converters.dart';
 import 'tables.dart';
@@ -33,13 +34,15 @@ part 'app_database.g.dart';
     SeenExplanations,
     OriginalMuscleTargets,
     Blocks,
+    BlockReviews,
+    BlockAdjustments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -119,6 +122,12 @@ class AppDatabase extends _$AppDatabase {
         final added = await customSelect("SELECT 1 FROM pragma_table_info('sessions') WHERE name = 'is_deload'").get();
         if (added.isEmpty) await m.addColumn(sessions, sessions.isDeload);
       }
+      // Pas d'étape v11 : ce numéro est réservé à une autre story.
+      if (from < 12) {
+        // v12 (E06, story 3) : le bilan de bloc et les ajustements décidés.
+        await m.createTable(blockReviews);
+        await m.createTable(blockAdjustments);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -132,6 +141,7 @@ class AppDatabase extends _$AppDatabase {
     sessionEntries,
     sessions,
     programWeekDays,
+    blockAdjustments,
     templateItems,
     sessionTemplates,
     programs,
@@ -144,6 +154,7 @@ class AppDatabase extends _$AppDatabase {
     profiles,
     plannedWeeks,
     blocks,
+    blockReviews,
     seenExplanations,
   ];
 

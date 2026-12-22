@@ -9,7 +9,10 @@ import '../database/app_database.dart';
 /// Une explication à ne montrer qu'une fois, et sa clé en base.
 enum Explanation {
   /// Comment la séance du jour est choisie.
-  sessionProposal('session_proposal');
+  sessionProposal('session_proposal'),
+
+  /// À quoi sert le bilan de bloc (E06-REQ-29).
+  blockReview('block_review');
 
   const Explanation(this.key);
   final String key;
