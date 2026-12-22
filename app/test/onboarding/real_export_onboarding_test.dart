@@ -75,6 +75,7 @@ void main() {
             equipment: e.equipment,
             rank: e.rank,
             preference: preferences[e.id] ?? Preference.neutral,
+            isIsolation: e.isIsolation,
           ),
       ],
     );

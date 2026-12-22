@@ -236,6 +236,36 @@ void main() {
     });
   }
 
+  testWidgets('E01-REQ-14.17 calves below their range with exercises in pain: the preview names that cause too', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    Future<void> openPreview() async {
+      await tapText(tester, Fr.editProgram);
+      for (var i = 0; i < 4; i++) {
+        await tapText(tester, Fr.continueButton);
+      }
+      await tapText(tester, Fr.seeProgram);
+    }
+
+    await openPreview();
+    expect(find.textContaining('Autre cause'), findsNothing);
+    await tapText(tester, Fr.cancel);
+
+    await tester.runAsync(() async {
+      for (final e in catalogue.exercises.where((e) => e.muscle == Muscle.calves)) {
+        await db
+            .into(db.exerciseSettings)
+            .insert(ExerciseSettingsCompanion.insert(exerciseId: e.id, preference: const Value(Preference.pain)));
+      }
+    });
+    await openPreview();
+    expect(
+      find.textContaining('Autre cause, des exercices en douleur ou absents de ta salle : Mollets.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('E01-REQ-14.3, 14.4 validate: 4 session templates, a common exercise keeps its load, the old program '
       'kept inactive', (tester) async {
     await pumpApp(tester);

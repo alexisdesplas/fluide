@@ -231,9 +231,13 @@ abstract final class Fr {
   static String loweredWarning(List<Muscle> muscles) =>
       'Temps court : ${_list(muscles)} ${muscles.length > 1 ? 'descendent' : 'descend'} vers le bas de '
       '${muscles.length > 1 ? 'leur' : 'sa'} fourchette.';
-  static String belowRangeWarning(List<Muscle> muscles) =>
+
+  /// [withDiscarded] : ceux de ces muscles qui ont aussi des exercices écartés (E01-REQ-14.17).
+  static String belowRangeWarning(List<Muscle> muscles, {List<Muscle> withDiscarded = const []}) =>
       'Sous ${muscles.length > 1 ? 'leur' : 'sa'} fourchette : ${_list(muscles)}. Ta semaine est trop courte '
-      'pour ${muscles.length > 1 ? 'eux' : 'lui'}. Tu peux valider quand même, ou allonger ta semaine.';
+      'pour ${muscles.length > 1 ? 'eux' : 'lui'}. '
+      '${withDiscarded.isEmpty ? '' : 'Autre cause, des exercices en douleur ou absents de ta salle : ${_list(withDiscarded)}. '}'
+      'Tu peux valider quand même, ou allonger ta semaine.';
 
   /// Ce que la regénération retire du programme en cours (E01-REQ-14.15).
   static String retiredFormatsWarning(List<RetiredFormat> formats) =>

@@ -116,6 +116,7 @@ class ExerciseOption {
     required this.equipment,
     required this.rank,
     this.preference = Preference.neutral,
+    this.isIsolation = false,
   });
 
   final String id;
@@ -125,6 +126,9 @@ class ExerciseOption {
   /// Popularité dans son muscle : 0 est le plus courant.
   final int rank;
   final Preference preference;
+
+  /// Petit mouvement ([isIsolationName]) : favori, il peut ouvrir une séance, mais jamais en lourd (E01-REQ-14.16).
+  final bool isIsolation;
 }
 
 class ProgramInput {
@@ -350,7 +354,9 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
         final big = bigMuscles.contains(m);
         final ex = pick(m, j == 0 && big ? free : (_) => true);
         if (ex == null) continue;
-        final p = prescription(m, input.muscles[m]!.goal, heavy: items.isEmpty && big);
+        // Un favori d'isolation peut ouvrir la séance, mais avec la fourchette et le repos habituels (E01-REQ-14.16).
+        final light = ex.isIsolation && ex.preference == Preference.favorite;
+        final p = prescription(m, input.muscles[m]!.goal, heavy: items.isEmpty && big && !light);
         items.add(_Item(ex.id, m, n, p.repsMin, p.repsMax, p.restSeconds));
       }
     }

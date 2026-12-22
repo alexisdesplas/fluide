@@ -78,7 +78,11 @@ class ProposedProgramScreen extends StatelessWidget {
               const SizedBox(height: 16),
               if (viewModel.retiredFormats case final retired when retired.isNotEmpty)
                 _Warning(text: Fr.retiredFormatsWarning(retired)),
-              if (below.isNotEmpty) _Warning(text: Fr.belowRangeWarning(below), strong: true),
+              if (below.isNotEmpty)
+                _Warning(
+                  text: Fr.belowRangeWarning(below, withDiscarded: viewModel.belowRangeWithDiscarded),
+                  strong: true,
+                ),
               if (lowered.isNotEmpty) _Warning(text: Fr.loweredWarning(lowered)),
               for (final (i, t) in viewModel.proposedTemplates.indexed) ...[
                 TemplateCard(template: t),

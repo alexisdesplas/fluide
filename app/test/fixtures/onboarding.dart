@@ -8,7 +8,14 @@ import 'package:fluide_engine/fluide_engine.dart';
 
 List<ExerciseOption> catalogueOptions(Catalogue catalogue) => [
   for (final e in catalogue.exercises)
-    if (e.muscle.isTracked) ExerciseOption(id: e.id, muscle: e.muscle, equipment: e.equipment, rank: e.rank),
+    if (e.muscle.isTracked)
+      ExerciseOption(
+        id: e.id,
+        muscle: e.muscle,
+        equipment: e.equipment,
+        rank: e.rank,
+        isIsolation: isIsolationName(e.name),
+      ),
 ];
 
 Map<Muscle, MuscleTarget> musclesFor(GlobalGoal goal, {Set<Muscle> strong = const {}, Set<Muscle> weak = const {}}) => {

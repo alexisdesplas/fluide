@@ -77,6 +77,20 @@ class OnboardingViewModel extends ChangeNotifier {
   List<RetiredFormat> get retiredFormats => _retiredFormats;
   List<RetiredFormat> _retiredFormats = const [];
 
+  /// Muscles proposés sous leur fourchette qui ont aussi des exercices écartés : la semaine n'est pas la seule cause
+  /// (E01-REQ-14.17).
+  List<Muscle> get belowRangeWithDiscarded {
+    // Un mouvement à faire progresser reste dans la proposition, même en douleur ou absent : il n'est pas écarté.
+    final discarded = {
+      for (final id in _discardedIds)
+        if (!_focusIds.contains(id)) ?_catalogue.byId(id)?.muscle,
+    };
+    return [
+      for (final m in _proposal?.belowRange ?? const <Muscle>[])
+        if (discarded.contains(m)) m,
+    ];
+  }
+
   Future<Result<void>> _load() async {
     final settings = await _settingsRepository.currentSettings();
     if (settings case Error(:final error)) return Result.error(error);
@@ -247,6 +261,7 @@ class OnboardingViewModel extends ChangeNotifier {
             equipment: e.equipment,
             rank: e.rank,
             preference: _preferences[e.id] ?? Preference.neutral,
+            isIsolation: isIsolationName(e.name),
           ),
     ],
     // Regénération : les mouvements à faire progresser entrent dans chaque proposition, dans le temps de la séance, même

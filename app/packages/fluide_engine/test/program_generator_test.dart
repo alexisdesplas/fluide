@@ -208,6 +208,7 @@ void main() {
           equipment: e.equipment,
           rank: e.rank,
           preference: preferences[e.id] ?? Preference.neutral,
+          isIsolation: e.isIsolation,
         ),
     ];
     List<ExerciseOption> chestOn(bool Function(Equipment) ok) =>
@@ -225,6 +226,28 @@ void main() {
         input(6, 90, GlobalGoal.muscleGain, exercises: withTastes({favourite.id: Preference.favorite})),
       );
       expect(chestIn(p).first, favourite.id);
+    });
+
+    /// Le premier exercice de la première séance, avec [id] en favori.
+    GeneratedItem openedBy(String id) {
+      final tastes = withTastes({id: Preference.favorite});
+      final first = generateProgram(input(6, 90, GlobalGoal.muscleGain, exercises: tastes)).sessions.first.items.first;
+      expect(first.exerciseId, id);
+      return first;
+    }
+
+    test('14.16 a favourite isolation opens the session with the usual range and rest of its muscle', () {
+      final fly = chestOn((_) => true).firstWhere((e) => e.isIsolation);
+      final usual = prescription(Muscle.chest, TrainingGoal.hypertrophy, heavy: false);
+      final it = openedBy(fly.id);
+      expect((it.repsMin, it.repsMax, it.restSeconds), (usual.repsMin, usual.repsMax, usual.restSeconds));
+    });
+
+    test('14.16 a favourite compound movement keeps the heavy sets', () {
+      final press = chestOn((e) => !isFree(e)).firstWhere((e) => !e.isIsolation);
+      final heavy = prescription(Muscle.chest, TrainingGoal.hypertrophy, heavy: true);
+      final it = openedBy(press.id);
+      expect((it.repsMin, it.repsMax, it.restSeconds), (heavy.repsMin, heavy.repsMax, heavy.restSeconds));
     });
 
     test('14.14 a disliked barbell on a big muscle waits until every other exercise is taken', () {

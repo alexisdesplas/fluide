@@ -340,6 +340,58 @@ void main() {
       expect(proposal.belowRange, contains(Muscle.calves));
     });
 
+    test('E01-REQ-14.16 a favourite isolation opens the session without the heavy sets', () async {
+      final chest = catalogue.exercises.where((e) => e.muscle == Muscle.chest);
+      final fly = chest.firstWhere((e) => isIsolationName(e.name));
+      await setting(fly.id, preference: Preference.favorite);
+      final first = (await regenerating()).propose().sessions.first.items.first;
+      final usual = prescription(Muscle.chest, TrainingGoal.hypertrophy, heavy: false);
+      expect((first.exerciseId, first.repsMin, first.repsMax), (fly.id, usual.repsMin, usual.repsMax));
+    });
+
+    test('E01-REQ-14.17 a muscle below its range with a discarded exercise, in pain or absent: the cause is named; '
+        'without one, the text does not change', () async {
+      final before = await regenerating();
+      final below = before.propose().belowRange;
+      expect(below.length, greaterThan(2), reason: 'semaine trop courte pour plusieurs muscles');
+      expect(before.belowRangeWithDiscarded, isEmpty);
+
+      String idOf(Muscle m) => catalogue.exercises.lastWhere((e) => e.muscle == m).id;
+      await setting(idOf(below[0]), preference: Preference.pain);
+      await setting(idOf(below[1]), absent: true);
+      final vm = await regenerating();
+      expect(vm.propose().belowRange, containsAll([below[0], below[1]]));
+      expect(vm.belowRangeWithDiscarded, [below[0], below[1]]);
+    });
+
+    test(
+      'E01-REQ-14.17 a discarded exercise kept as a focus movement, or of a muscle in its range, is not a cause',
+      () async {
+        final below = (await regenerating()).propose().belowRange;
+        final kept = catalogue.exercises.lastWhere((e) => e.muscle == below.first).id;
+        final inRange = Muscle.tracked.firstWhere((m) => !below.contains(m));
+        await setting(kept, preference: Preference.pain);
+        await db.update(db.exerciseSettings).write(const ExerciseSettingsCompanion(focusedAt: Value(100)));
+        await setting(catalogue.exercises.lastWhere((e) => e.muscle == inRange).id, preference: Preference.pain);
+        final vm = await regenerating();
+        expect(vm.propose().belowRange, isNot(contains(inRange)));
+        expect(vm.belowRangeWithDiscarded, isEmpty);
+      },
+    );
+
+    test('E01-REQ-14.17 the texts of the warning', () {
+      const usual =
+          'Sous leur fourchette : Mollets et Abdos. Ta semaine est trop courte pour eux. '
+          'Tu peux valider quand même, ou allonger ta semaine.';
+      expect(Fr.belowRangeWarning([Muscle.calves, Muscle.abs]), usual);
+      expect(
+        Fr.belowRangeWarning([Muscle.calves, Muscle.abs], withDiscarded: [Muscle.calves]),
+        'Sous leur fourchette : Mollets et Abdos. Ta semaine est trop courte pour eux. '
+        'Autre cause, des exercices en douleur ou absents de ta salle : Mollets. '
+        'Tu peux valider quand même, ou allonger ta semaine.',
+      );
+    });
+
     test('E01-REQ-14.13 a focus movement in pain, or absent, stays in the proposal', () async {
       final chest = catalogue.exercises.where((e) => e.muscle == Muscle.chest).take(2).toList();
       await setting(chest[0].id, preference: Preference.pain);
