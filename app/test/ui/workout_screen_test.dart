@@ -20,6 +20,7 @@ import 'package:fluide/ui/workout/finish_panels.dart';
 import 'package:fluide/ui/workout/replace_sheet.dart';
 import 'package:fluide/ui/workout/workout_view_model.dart';
 import 'package:fluide/ui/workout/workout_screen.dart';
+import 'package:fluide/ui/workout/workout_widgets.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/services.dart';
@@ -63,6 +64,8 @@ void main() {
   late AppDatabase db;
   late TestClock clock;
   late FakeRestAlarm alarm;
+  late FakeHaptics haptics;
+  late FakeScreenWake wake;
   late _PhotoBundle bundle;
 
   /// Réglages du superset lancé par [pumpApp] ; null : couché et rowing, 3 séries.
@@ -80,6 +83,8 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     clock = TestClock();
     alarm = FakeRestAlarm();
+    haptics = FakeHaptics();
+    wake = FakeScreenWake();
     bundle = _PhotoBundle();
   });
   tearDown(() => db.close());
@@ -122,6 +127,8 @@ void main() {
           database: db,
           catalogue: catalogue,
           restAlarm: alarm,
+          haptics: haptics,
+          screenWake: wake,
           now: clock.now,
           initialLocation: running ? Routes.workout : Routes.home,
         ),
@@ -168,6 +175,20 @@ void main() {
   Finder tile(RoundTileState state) => find.byWidgetPredicate(
     (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('round:${state.name}:'),
   );
+
+  /// Un texte de la carte « Up next » du repos (E02-REQ-62) ; le rang et la charge sont écrits en capitales.
+  Finder upNext(String text) => find.descendant(of: key('next-set'), matching: find.text(text));
+
+  /// Ce que la carte annonce : rang, exercice, charge × reps ; null : sans charge.
+  void expectUpNext(String rank, String name, String? value) {
+    expect(upNext(En.upNextOverline(rank).toUpperCase()), findsOneWidget);
+    expect(upNext(name), findsOneWidget);
+    if (value == null) {
+      expect(find.descendant(of: key('next-set'), matching: key('up-next-value')), findsNothing);
+    } else {
+      expect(upNext(value.toUpperCase()), findsOneWidget);
+    }
+  }
 
   Finder firstSet() => find
       .byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('set:'))
@@ -253,6 +274,34 @@ void main() {
     expect(await setCount(tester), 1);
   });
 
+  testWidgets(
+    'E02-REQ-60, 61 relaunched on /workout: the screen stays on, ± and « Set done » vibrate; left, it sleeps',
+    (tester) async {
+      await pumpApp(tester);
+      expectOnWorkoutRoute();
+      expect(wake.isOn, isTrue);
+      await tester.tap(find.byTooltip(En.heavier));
+      await tester.pump();
+      await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+      expect(shown(En.rest), findsOneWidget);
+      expect(haptics.calls, ['light', 'medium']);
+      // Retour au premier plan : le garde-écran est réappliqué.
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect((wake.isOn, wake.keepOns), (true, 2));
+      await tester.pumpWidget(const SizedBox());
+      expect(wake.isOn, isFalse, reason: 'the route is gone');
+    },
+  );
+
   testWidgets('E02-REQ-09.1, 10 the rest counts down, then the next exercise comes after its last set', (tester) async {
     await pumpApp(tester);
     for (var i = 0; i < 3; i++) {
@@ -287,6 +336,8 @@ void main() {
     await tester.tap(find.byTooltip(En.heavier));
     await tester.tap(key('rpe:8'));
     await tester.pump();
+    // E02-REQ-84.1 : « Save » de la correction, bouton principal, fait 64 pt de haut.
+    expect(tester.getSize(key('save-set')).height, 64);
     await tapAndSettle(tester, key('save-set'));
     expect(find.text('62.5 kg × 10'), findsOneWidget);
     expectOnWorkoutRoute();
@@ -317,6 +368,8 @@ void main() {
     // E03-REQ-15.1 : 1 série sur 3 prévues, dans la fourchette 6-10 : même charge, reps au haut de la fourchette.
     expect(find.text(En.nextTime('60 kg', 10)), findsOneWidget);
     expectOnWorkoutRoute();
+    // E02-REQ-84.1 : « Back to Today », bouton principal, fait 64 pt de haut.
+    expect(tester.getSize(key('back-home')).height, 64);
     await tester.tap(key('back-home'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -959,10 +1012,10 @@ void main() {
     expect(find.byKey(const ValueKey('rest-clock')), findsOneWidget);
     expect(shown('Start round 2'), findsOneWidget);
     expect(find.text('Haut lié · superset · round 1 / 3 done'), findsOneWidget);
-    // Les deux séries du tour fait, à corriger, puis celle à venir.
+    // Le premier exercice du tour 2 dans la carte, puis les deux séries du tour fait, à corriger.
+    expectUpNext('Round 2 / 3', 'Barbell bench press', '60 kg × 12');
     expect(find.text('60 kg × 12  Barbell bench press'), findsOneWidget);
     expect(find.text('90 lbs × 12  $rowName'), findsOneWidget);
-    expect(find.text('60 kg · aim for 12  Barbell bench press'), findsOneWidget);
 
     await tapAndSettle(tester, find.byKey(const ValueKey('start-set')));
     expect(shown('Round 2 / 3 · 8–12 reps'), findsOneWidget);
@@ -1221,7 +1274,7 @@ void main() {
       await tapAndSettle(tester, key('start-set'));
       await tapAndSettle(tester, key('note-set'));
       expect(find.text('60 kg × 10'), findsNWidgets(2));
-      expect(find.text('60 kg · aim for 10 reps  up next'), findsOneWidget);
+      expectUpNext('Set 3 / 3', 'Barbell bench press', '60 kg × 10');
 
       // Revenir sans garder ne change rien.
       await tapAndSettle(tester, key('next-set'));
@@ -1229,12 +1282,12 @@ void main() {
       expect(find.text('Set 3 will open with these values. Rest keeps going.'), findsOneWidget);
       await tester.tap(find.byTooltip(En.heavier));
       await tapAndSettle(tester, key('edit-back'));
-      expect(find.text('60 kg · aim for 10 reps  up next'), findsOneWidget);
+      expectUpNext('Set 3 / 3', 'Barbell bench press', '60 kg × 10');
 
       await tapAndSettle(tester, key('next-set'));
       await tester.tap(find.byTooltip(En.heavier));
       await tapAndSettle(tester, key('keep-prepared'));
-      expect(find.text('62.5 kg · aim for 10 reps  up next'), findsOneWidget);
+      expectUpNext('Set 3 / 3', 'Barbell bench press', '62.5 kg × 10');
 
       // Corriger la série 2 ensuite garde la série préparée.
       await tapAndSettle(tester, find.text('60 kg × 10').last);
@@ -1259,6 +1312,122 @@ void main() {
       await tapAndSettle(tester, key('keep-prepared'));
       expect(key('note-set'), findsOneWidget);
       expect(mainValue(tester), '62.5');
+    });
+
+    testWidgets('E02-REQ-62.1 under the clock, « Up next »: the exercise, set 2 / 3, 62.5 kg × 10 in blue', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(find.byTooltip(En.heavier));
+      await tapAndSettle(tester, key('note-set'));
+      expectUpNext('Set 2 / 3', 'Barbell bench press', '62.5 kg × 10');
+      final value = tester.widget<Text>(upNext('62.5 KG × 10'));
+      expect(value.style!.color, Theme.of(tester.element(key('next-set'))).colorScheme.primary);
+      expect(tester.getTopLeft(key('next-set')).dy, greaterThan(tester.getBottomLeft(key('rest-clock')).dy));
+      // Une seule série à venir : la liste ne garde que la série faite, à corriger.
+      expect(find.text('62.5 kg × 10'), findsOneWidget);
+      expect(find.byType(SetRow), findsOneWidget);
+      // Le lecteur d'écran lit la carte d'un bloc, dans l'ordre de l'écran, comme un bouton.
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(key('next-set')),
+        matchesSemantics(
+          label: 'Up next · Set 2 / 3: Barbell bench press, 62.5 kg × 10',
+          isButton: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('E02-REQ-62.2 after the last set of an exercise: the next exercise, set 1', (tester) async {
+      await pumpApp(tester);
+      for (var i = 0; i < 3; i++) {
+        if (i > 0) await tapAndSettle(tester, key('start-set'));
+        await tapAndSettle(tester, key('note-set'));
+      }
+      expect(key('rest-clock'), findsOneWidget);
+      expectUpNext('Set 1 / 2', 'Kneeling cable crunch', '75 lbs · ½ pulley × 15');
+      expect(find.text('60 kg × 10  Barbell bench press'), findsNWidgets(3));
+    });
+
+    testWidgets('E02-REQ-62.3 a set prepared at another weight during the rest: the card shows it', (tester) async {
+      await pumpApp(tester);
+      await tapAndSettle(tester, key('note-set'));
+      expectUpNext('Set 2 / 3', 'Barbell bench press', '60 kg × 10');
+      // Revenir sans garder : la carte ne change pas.
+      await tapAndSettle(tester, key('next-set'));
+      await tester.tap(find.byTooltip(En.heavier));
+      await tapAndSettle(tester, key('edit-back'));
+      expectUpNext('Set 2 / 3', 'Barbell bench press', '60 kg × 10');
+      await tapAndSettle(tester, key('next-set'));
+      await tester.tap(find.byTooltip(En.heavier));
+      await tester.tap(find.byTooltip(En.heavier));
+      await tapAndSettle(tester, key('keep-prepared'));
+      expectUpNext('Set 2 / 3', 'Barbell bench press', '65 kg × 10');
+      expect(key('rest-clock'), findsOneWidget);
+    });
+
+    testWidgets('a rest before a timed format: the card names it, without weight nor tap', (tester) async {
+      await pumpApp(tester, template: fullBodyId);
+      for (var i = 0; i < 3; i++) {
+        if (i > 0) await tapAndSettle(tester, key('start-set'));
+        await tapAndSettle(tester, key('note-set'));
+      }
+      expect(key('rest-clock'), findsOneWidget);
+      expectUpNext(En.formatName(ExerciseFormat.tabata), 'Pull-up', null);
+      expect(find.descendant(of: key('next-set'), matching: find.byType(FluideIcon)), findsNothing);
+      await tapAndSettle(tester, key('next-set'));
+      expect(key('rest-clock'), findsOneWidget, reason: 'nothing to prepare here');
+      expect(key('edit-back'), findsNothing);
+    });
+
+    testWidgets('a rest before an AMRAP: the card names the format, without weight nor tap', (tester) async {
+      // Développé couché, une série, puis tractions en AMRAP de 10 min.
+      const template = 't-amrap-next';
+      await pumpApp(
+        tester,
+        template: template,
+        before: (_) async {
+          await db
+              .into(db.sessionTemplates)
+              .insert(SessionTemplatesCompanion.insert(id: template, programId: 'prog', name: 'AMRAP', position: 5));
+          for (final (i, (exercise, format)) in [
+            (bench, ExerciseFormat.series),
+            (pullUp, ExerciseFormat.amrap),
+          ].indexed) {
+            await db
+                .into(db.templateItems)
+                .insert(
+                  TemplateItemsCompanion.insert(
+                    id: 'an$i',
+                    templateId: template,
+                    position: i,
+                    exerciseId: Value(exercise),
+                    format: format,
+                    sets: const Value(1),
+                    repsMin: const Value(8),
+                    repsMax: const Value(10),
+                    restSeconds: const Value(90),
+                    referenceWeightKg: const Value(0),
+                    timeSeconds: Value(format == ExerciseFormat.amrap ? 600 : null),
+                  ),
+                );
+          }
+        },
+      );
+      await tapAndSettle(tester, key('note-set'));
+      expect(key('rest-clock'), findsOneWidget);
+      expect(upNext(En.upNextOverline(null).toUpperCase()), findsOneWidget);
+      expect(upNext(En.formatName(ExerciseFormat.amrap)), findsOneWidget);
+      expect(upNext('Pull-up'), findsNothing);
+      expect(find.descendant(of: key('next-set'), matching: key('up-next-value')), findsNothing);
+      expect(find.descendant(of: key('next-set'), matching: find.byType(FluideIcon)), findsNothing);
+      await tapAndSettle(tester, key('next-set'));
+      expect(key('rest-clock'), findsOneWidget, reason: 'nothing to prepare here');
+      expect(key('edit-back'), findsNothing);
     });
 
     testWidgets('the values of the next rounds are set during a clock, which keeps going', (tester) async {

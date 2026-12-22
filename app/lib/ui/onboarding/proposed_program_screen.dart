@@ -1,5 +1,6 @@
-// Programme proposé (E01-REQ-09 à 12) : chaque séance type avec ses exercices, séries et reps ; les muscles descendus
-// ou passés sous leur fourchette sont nommés, ainsi que les formats retirés du programme en cours (E01-REQ-14.15) ;
+// Programme proposé (E01-REQ-09 à 12) : chaque séance type avec ses exercices, séries et reps ; puis, repliées, les
+// alertes : muscles descendus ou passés sous leur fourchette, formats retirés du programme en cours (E01-REQ-14.15,
+// E02-REQ-82), rappelées par une ligne fixe au-dessus de « Accept » pour être vues avant de valider (E01-REQ-12.1) ;
 // en haut, le type de programme puis les formats au choix, ceux de Fluide présélectionnés : toucher un autre choix
 // change l'aperçu (E01-REQ-08, E08-REQ-05.10 à 05.13). « Valider » enregistre tout d'un bloc, « Refuser » revient à Ta semaine sans rien écrire. En
 // regénération (E01-REQ-14) : « Annuler » ramène à l'accueil sans rien écrire ; l'accueil garde l'ancien programme
@@ -14,9 +15,37 @@ import '../core/template_list.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
 
-class ProposedProgramScreen extends StatelessWidget {
+class ProposedProgramScreen extends StatefulWidget {
   const ProposedProgramScreen({super.key, required this.viewModel});
   final OnboardingViewModel viewModel;
+
+  @override
+  State<ProposedProgramScreen> createState() => _ProposedProgramScreenState();
+}
+
+class _ProposedProgramScreenState extends State<ProposedProgramScreen> {
+  final _alertsKey = GlobalKey();
+  final _alertsTile = ExpansibleController();
+
+  OnboardingViewModel get viewModel => widget.viewModel;
+
+  @override
+  void dispose() {
+    _alertsTile.dispose();
+    super.dispose();
+  }
+
+  /// Depuis la ligne fixe : ouvre les alertes et fait défiler jusqu'à elles.
+  void _showAlerts() {
+    final alerts = _alertsKey.currentContext;
+    if (alerts == null) return;
+    _alertsTile.expand();
+    Scrollable.ensureVisible(
+      alerts,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+    );
+  }
 
   Future<void> _validate(BuildContext context) async {
     await viewModel.adopt.execute();
@@ -48,6 +77,13 @@ class ProposedProgramScreen extends StatelessWidget {
           for (final m in program.lowered)
             if (!below.contains(m)) m,
         ];
+        final warnings = <_Warning>[
+          if (viewModel.retiredFormats case final retired when retired.isNotEmpty)
+            (text: En.retiredFormatsWarning(retired), strong: false),
+          if (below.isNotEmpty)
+            (text: En.belowRangeWarning(below, withDiscarded: viewModel.belowRangeWithDiscarded), strong: true),
+          if (lowered.isNotEmpty) (text: En.loweredWarning(lowered), strong: false),
+        ];
         final regenerating = viewModel.regenerating;
         final recommended = viewModel.recommendedSplit;
         return OnboardingScaffold(
@@ -58,14 +94,15 @@ class ProposedProgramScreen extends StatelessWidget {
               onPressed: adopt.running ? null : () => _validate(context),
               child: const Text(En.validateProgram),
             ),
-            if (regenerating)
-              OutlinedButton(onPressed: adopt.running ? null : () => _cancel(context), child: const Text(En.cancel))
-            else
-              OutlinedButton(
-                onPressed: adopt.running ? null : () => _refuse(context),
-                child: const Text(En.refuseProgram),
-              ),
           ],
+          notice: warnings.isEmpty ? null : _AlertsNotice(warnings: warnings, onPressed: _showAlerts),
+          // Refuser ou annuler : un lien, écarté de « Accept » (E02-REQ-83.1).
+          link: regenerating
+              ? TextButton(onPressed: adopt.running ? null : () => _cancel(context), child: const Text(En.cancel))
+              : TextButton(
+                  onPressed: adopt.running ? null : () => _refuse(context),
+                  child: const Text(En.refuseProgram),
+                ),
           children: [
             if (adopt.error) const OnboardingError(message: En.adoptError),
             Text(En.programTypeTitle, style: theme.textTheme.titleMedium),
@@ -125,14 +162,6 @@ class ProposedProgramScreen extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
-            if (viewModel.retiredFormats case final retired when retired.isNotEmpty)
-              _Warning(text: En.retiredFormatsWarning(retired)),
-            if (below.isNotEmpty)
-              _Warning(
-                text: En.belowRangeWarning(below, withDiscarded: viewModel.belowRangeWithDiscarded),
-                strong: true,
-              ),
-            if (lowered.isNotEmpty) _Warning(text: En.loweredWarning(lowered)),
             for (final (i, t) in viewModel.proposedTemplates.indexed) ...[
               TemplateCard(template: t),
               Padding(
@@ -143,6 +172,12 @@ class ProposedProgramScreen extends StatelessWidget {
                 ),
               ),
             ],
+            // Le programme se lit d'abord ; ses alertes suivent, repliées (E02-REQ-82.1, 82.2).
+            if (warnings.isNotEmpty)
+              KeyedSubtree(
+                key: _alertsKey,
+                child: _Alerts(key: const ValueKey('program-alerts'), warnings: warnings, controller: _alertsTile),
+              ),
             Text(En.plannedVolumeTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             for (final MapEntry(key: m, value: target) in program.targets.entries)
@@ -162,20 +197,73 @@ class ProposedProgramScreen extends StatelessWidget {
   }
 }
 
-class _Warning extends StatelessWidget {
-  const _Warning({required this.text, this.strong = false});
-  final String text;
-  final bool strong;
+/// Une alerte du programme proposé ; [strong] : rouge (muscles sous leur fourchette).
+typedef _Warning = ({String text, bool strong});
+
+/// Couleurs des alertes : rouge si l'une d'elles est forte.
+({Color background, Color foreground}) _alertColors(ColorScheme scheme, List<_Warning> warnings) =>
+    warnings.any((w) => w.strong)
+    ? (background: scheme.errorContainer, foreground: scheme.onErrorContainer)
+    : (background: scheme.secondaryContainer, foreground: scheme.onSecondaryContainer);
+
+/// Ligne fixe au-dessus de « Accept » : on sait qu'il y a des alertes sans faire défiler, un toucher les ouvre.
+class _AlertsNotice extends StatelessWidget {
+  const _AlertsNotice({required this.warnings, required this.onPressed});
+  final List<_Warning> warnings;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final colors = _alertColors(Theme.of(context).colorScheme, warnings);
+    return Semantics(
+      liveRegion: true,
+      child: TextButton.icon(
+        key: const ValueKey('program-alerts-notice'),
+        style: TextButton.styleFrom(
+          backgroundColor: colors.background,
+          foregroundColor: colors.foreground,
+          iconColor: colors.foreground,
+          minimumSize: const Size.fromHeight(48),
+          // Même arrondi que les cartes.
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        onPressed: onPressed,
+        icon: const Icon(Icons.warning_amber_rounded),
+        label: Text(En.programAlerts(warnings.length)),
+      ),
+    );
+  }
+}
+
+/// Alertes du programme proposé, repliées sous un titre qui les compte ; le bloc est rouge si l'une l'est.
+class _Alerts extends StatelessWidget {
+  const _Alerts({super.key, required this.warnings, required this.controller});
+  final List<_Warning> warnings;
+  final ExpansibleController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:background, foreground: color) = _alertColors(Theme.of(context).colorScheme, warnings);
     return Card(
-      color: strong ? scheme.errorContainer : scheme.secondaryContainer,
+      color: background,
       margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(text, style: TextStyle(color: strong ? scheme.onErrorContainer : scheme.onSecondaryContainer)),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        controller: controller,
+        leading: Icon(Icons.warning_amber_rounded, color: color),
+        title: Text(En.programAlerts(warnings.length), style: TextStyle(color: color)),
+        iconColor: color,
+        collapsedIconColor: color,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          for (final (i, w) in warnings.indexed) ...[
+            if (i > 0) const SizedBox(height: 16),
+            Text(w.text, style: TextStyle(color: color)),
+          ],
+        ],
       ),
     );
   }
