@@ -53,6 +53,7 @@ class WorkoutEntry {
     this.photoAssets = const [],
     this.muscle,
     this.templateItemId,
+    this.originExerciseId,
     this.swappedFromExerciseId,
     this.swapReason,
     this.isKeptInTemplate = false,
@@ -103,7 +104,11 @@ class WorkoutEntry {
   /// L'élément de séance type copié au lancement ; null pour une séance importée.
   final String? templateItemId;
 
-  /// L'exercice de la séance type que celui-ci remplace ; null sans remplacement.
+  /// L'exercice de la séance type, qu'il soit remplacé ou non ; null pour un circuit.
+  final String? originExerciseId;
+
+  /// L'exercice que celui-ci remplace : celui de la séance type, ou un remplaçant préféré qui n'a pas de série et qui
+  /// attend la fin de la séance (E08-REQ-03.2) ; null sans remplacement.
   final String? swappedFromExerciseId;
   final SwapReason? swapReason;
 
@@ -152,8 +157,12 @@ class WorkoutEntry {
   /// Mouvement du round [round] (à partir de 1) d'un Tabata d'exercices variés ; null sans mouvement.
   String? moveOf(int round) => moves.isEmpty || round < 1 ? null : moves[(round - 1) % moves.length];
 
-  /// Exercice pris à la place d'un autre pendant la séance.
-  bool get isReplacement => swappedFromExerciseId != null;
+  /// Exercice pris à la place de celui de la séance type pendant la séance.
+  bool get isReplacement => swappedFromExerciseId != null && exerciseId != originExerciseId;
+
+  /// Le remplaçant préféré qui attend derrière celui-ci : il prendra la place de l'exercice dans la séance type à la fin
+  /// de la séance, même s'il n'a plus d'entrée (E08-REQ-03.2). null sans préférence en attente.
+  String? get pendingExerciseId => swappedFromExerciseId == originExerciseId ? null : swappedFromExerciseId;
 
   /// Circuit ou format chronométré : copié dans la séance, mené avec les formats (E07).
   bool get isTimed => isCircuit || format != ExerciseFormat.series;
@@ -252,6 +261,20 @@ class CurrentWorkout {
     );
   }
 }
+
+/// Le remplaçant que la séance type prendra à la fin pour l'élément de [entry] : celui de la dernière entrée de
+/// l'élément qui en garde un ou qui en a un en attente (INV-9, E08-REQ-03.2) ; null : l'élément garde son exercice.
+String? preferredReplacementOf(Iterable<WorkoutEntry> entries, WorkoutEntry entry) {
+  String? preferred;
+  for (final e in entries.where((e) => isSameElement(e, entry))) {
+    preferred = (e.isKeptInTemplate ? e.exerciseId : e.pendingExerciseId) ?? preferred;
+  }
+  return preferred;
+}
+
+/// [a] et [b] viennent du même élément de séance type : un exercice et ceux qui l'ont remplacé.
+bool isSameElement(WorkoutEntry a, WorkoutEntry b) =>
+    a.id == b.id || (a.templateItemId != null && a.templateItemId == b.templateItemId);
 
 /// Le circuit AMRAP de [entry] parmi [entries] : les exercices en AMRAP qui se suivent dans son groupe, ou lui seul ;
 /// null dans un autre format.
@@ -474,6 +497,7 @@ class ReplacementChoices {
     required this.sameMovement,
     required this.sameMuscle,
     this.muscle,
+    this.preferredExerciseId,
   });
 
   final String entryId;
@@ -484,6 +508,10 @@ class ReplacementChoices {
   /// L'exercice de la séance type : celui qu'un « je préfère celui-ci » remplace.
   final String originExerciseId;
   final String originName;
+
+  /// Le remplaçant déjà gardé pour cet élément (« je préfère », favori), même s'il n'est plus à l'écran : le reprendre
+  /// n'est pas « pour cette séance seulement » (E08-REQ-03.2). null sans préférence.
+  final String? preferredExerciseId;
 
   /// Nom de la séance type.
   final String templateName;

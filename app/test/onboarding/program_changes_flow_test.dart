@@ -88,6 +88,10 @@ void main() {
     final before = await dbSnapshot(tester);
     await tapText(tester, replacement.name);
     expect(find.text(Fr.replaceConfirmTitle), findsOneWidget);
+    // E01-REQ-13.7 : la charge de départ est annoncée pour un exercice qui se charge.
+    final startingLoad = find.textContaining('une charge de départ à ajuster');
+    expect(replacement.equipment, isNot(Equipment.bodyweight));
+    expect(startingLoad, findsOneWidget);
     await tapText(tester, Fr.cancel);
     expect(find.text(Fr.replaceConfirmTitle), findsNothing);
     expect(find.text(Fr.changeExerciseTitle), findsOneWidget);
@@ -98,10 +102,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(replacement.name), findsNothing);
     expect(find.textContaining('quat'), findsWidgets);
+
+    // Au poids du corps, la feuille n'annonce pas de charge (E01-REQ-13.7).
+    final bodyweight = catalogue.exercises.firstWhere((e) => e.equipment == Equipment.bodyweight && e.id != current.id);
+    await tester.enterText(find.byType(TextField), bodyweight.name.substring(0, bodyweight.name.length - 1));
+    await tester.pumpAndSettle();
+    await tapText(tester, bodyweight.name);
+    expect(find.text(Fr.replaceConfirmTitle), findsOneWidget);
+    expect(startingLoad, findsNothing);
+    await tapText(tester, Fr.cancel);
+    expect(await dbSnapshot(tester), before);
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
 
-    // E01-REQ-13.4 : Confirmer remplace, séries et reps gardées, sans charge ; retour à l'accueil.
+    // E01-REQ-13.4, 13.7 : Confirmer remplace, séries et reps gardées, charge de départ ; retour à l'accueil.
     await tapText(tester, replacement.name);
     await tapText(tester, Fr.confirm);
     expect(find.text(Fr.homeTitle), findsOneWidget);
@@ -110,7 +124,15 @@ void main() {
     final row = await firstItem(tester);
     expect(
       (row.id, row.exerciseId, row.sets, row.repsMin, row.repsMax, row.restSeconds, row.referenceWeightKg),
-      (item.id, replacement.id, item.sets, item.repsMin, item.repsMax, item.restSeconds, null),
+      (
+        item.id,
+        replacement.id,
+        item.sets,
+        item.repsMin,
+        item.repsMax,
+        item.restSeconds,
+        typicalLoad(replacement.equipment, replacement.muscle, replacement.name),
+      ),
     );
   });
 
@@ -172,6 +194,48 @@ void main() {
     expect(find.text(Fr.sessionsValue(3)), findsOneWidget);
   });
 
+  for (final (name, withFormats) in [
+    ('a program with a superset and an EMOM: both named above the session templates, before « Valider »', true),
+    ('a program all in sets: no message', false),
+  ]) {
+    testWidgets('E01-REQ-14.15 $name', (tester) async {
+      await pumpApp(tester);
+      if (withFormats) {
+        await tester.runAsync(() async {
+          final first = await (db.select(db.sessionTemplates)..where((t) => t.position.equals(0))).getSingle();
+          await (db.update(db.templateItems)..where((i) => i.templateId.equals(first.id) & i.position.isIn([0, 1])))
+              .write(const TemplateItemsCompanion(groupKey: Value('g')));
+          await (db.update(db.templateItems)..where((i) => i.templateId.equals(first.id) & i.position.equals(2))).write(
+            const TemplateItemsCompanion(format: Value(ExerciseFormat.emom)),
+          );
+        });
+        await tester.pumpAndSettle();
+      }
+      final before = await dbSnapshot(tester);
+      await tapText(tester, Fr.editProgram);
+      for (var i = 0; i < 4; i++) {
+        await tapText(tester, Fr.continueButton);
+      }
+      await tapText(tester, Fr.seeProgram);
+
+      expect(find.text(Fr.validateProgram), findsOneWidget);
+      final warning = find.textContaining('tout en séries');
+      if (withFormats) {
+        expect(
+          find.text('Ton nouveau programme sera tout en séries. Retirés de l\'actuel : superset et EMOM.'),
+          findsOneWidget,
+        );
+        expect(tester.getTopLeft(warning).dy, lessThan(tester.getTopLeft(find.text('Full body A')).dy));
+        // Une autre proposition retire les mêmes formats.
+        await tapText(tester, Fr.otherProposal);
+        expect(warning, findsOneWidget);
+      } else {
+        expect(warning, findsNothing);
+      }
+      expect(await dbSnapshot(tester), before, reason: 'INV-1');
+    });
+  }
+
   testWidgets('E01-REQ-14.3, 14.4 validate: 4 session templates, a common exercise keeps its load, the old program '
       'kept inactive', (tester) async {
     await pumpApp(tester);
@@ -208,9 +272,14 @@ void main() {
     final common = items.where((i) => oldExercises.contains(i.exerciseId)).toList();
     expect(common, isNotEmpty, reason: 'des exercices reviennent d\'un programme à l\'autre');
     expect(common.map((i) => i.referenceWeightKg).toSet(), {60});
-    expect(
-      items.where((i) => !oldExercises.contains(i.exerciseId)).map((i) => i.referenceWeightKg).toSet(),
-      everyElement(isNull),
-    );
+    // E08-REQ-02.2 : un exercice nouveau part de la charge courante de son matériel, sans charge au poids du corps.
+    for (final i in items.where((i) => !oldExercises.contains(i.exerciseId))) {
+      final e = catalogue.byId(i.exerciseId!)!;
+      expect(
+        i.referenceWeightKg,
+        e.equipment == Equipment.bodyweight ? isNull : typicalLoad(e.equipment, e.muscle, e.name),
+        reason: e.id,
+      );
+    }
   });
 }

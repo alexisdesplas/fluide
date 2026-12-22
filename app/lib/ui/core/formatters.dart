@@ -69,9 +69,11 @@ String formatPrescription(TemplateItemOverview item) {
   return parts.where((p) => p.isNotEmpty).join(' · ');
 }
 
+/// Charge de référence d'une ligne de séance type. Dans l'aperçu d'un programme proposé (ligne pas encore en base), rien
+/// sur un exercice chargé : « Valider » lui donne sa charge (E01-REQ-14.10, E08-REQ-02).
 String formatItemLoad(TemplateItemOverview item) {
   final kg = item.referenceWeightKg;
-  if (kg == null) return Fr.noLoad;
+  if (kg == null) return item.id == null && item.equipment != Equipment.bodyweight ? '' : Fr.noLoad;
   return formatLoadWithPulley(kg, item.equipment, item.pulleyRatio);
 }
 

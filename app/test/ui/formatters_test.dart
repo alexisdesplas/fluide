@@ -76,4 +76,12 @@ void main() {
     );
     expect(formatPrescription(next), 'EMOM · 10 rounds · toutes les 1 min · 6 reps');
   });
+
+  test('E08-REQ-02 a proposed program does not call a loaded exercise « sans charge »: it gets a starting load', () {
+    TemplateItemOverview item(Equipment equipment, {String? id}) =>
+        TemplateItemOverview(id: id, name: 'x', equipment: equipment, format: ExerciseFormat.series, isCircuit: false);
+    expect(formatItemLoad(item(Equipment.barbell)), isEmpty);
+    expect(formatItemLoad(item(Equipment.bodyweight)), 'sans charge');
+    expect(formatItemLoad(item(Equipment.barbell, id: 'u1')), 'sans charge', reason: 'saved without a load');
+  });
 }

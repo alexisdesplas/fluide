@@ -198,6 +198,108 @@ void main() {
     expect(p.sessions.first.items.first.exerciseId, favourite.id);
   });
 
+  group('E01-REQ-14.13, 14.14 tastes and discarded exercises', () {
+    /// Le catalogue avec la préférence donnée à chaque exercice de [preferences].
+    List<ExerciseOption> withTastes(Map<String, Preference> preferences) => [
+      for (final e in catalogue)
+        ExerciseOption(
+          id: e.id,
+          muscle: e.muscle,
+          equipment: e.equipment,
+          rank: e.rank,
+          preference: preferences[e.id] ?? Preference.neutral,
+        ),
+    ];
+    List<ExerciseOption> chestOn(bool Function(Equipment) ok) =>
+        catalogue.where((e) => e.muscle == Muscle.chest && ok(e.equipment)).toList();
+    bool isFree(Equipment e) => e == Equipment.barbell || e == Equipment.smith;
+    List<String> chestIn(GeneratedProgram p) => [
+      for (final s in p.sessions)
+        for (final it in s.items)
+          if (it.muscle == Muscle.chest) it.exerciseId,
+    ];
+
+    test('14.14 a favourite off the barbell comes before a neutral barbell', () {
+      final favourite = chestOn((e) => !isFree(e)).last;
+      final p = generateProgram(
+        input(6, 90, GlobalGoal.muscleGain, exercises: withTastes({favourite.id: Preference.favorite})),
+      );
+      expect(chestIn(p).first, favourite.id);
+    });
+
+    test('14.14 a disliked barbell on a big muscle waits until every other exercise is taken', () {
+      final barbell = chestOn(isFree).first;
+      final others = chestOn((e) => !isFree(e)).take(2).toList();
+      final kept = {barbell.id, others[0].id, others[1].id};
+      final exercises = [
+        for (final e in withTastes({barbell.id: Preference.dislike}))
+          if (e.muscle != Muscle.chest || kept.contains(e.id)) e,
+      ];
+      final chest = chestIn(generateProgram(input(6, 90, GlobalGoal.muscleGain, exercises: exercises)));
+      expect(chest.length, greaterThanOrEqualTo(3));
+      expect(chest.take(2).toSet(), {others[0].id, others[1].id});
+      expect(chest[2], barbell.id, reason: 'il ne reste que lui');
+    });
+
+    test('14.14 within a taste, the barbell still opens a big muscle', () {
+      final dumbbell = chestOn((e) => e == Equipment.dumbbell).first, barbell = chestOn(isFree).last;
+      final tastes = {dumbbell.id: Preference.favorite, barbell.id: Preference.favorite};
+      final p = generateProgram(input(6, 90, GlobalGoal.muscleGain, exercises: withTastes(tastes)));
+      expect(chestIn(p).take(2), [barbell.id, dumbbell.id]);
+    });
+
+    test('14.13 every shoulder exercise in pain: no crash, shoulders below their range, no empty session offered', () {
+      final exercises = withTastes({
+        for (final e in catalogue)
+          if (e.muscle == Muscle.shoulders) e.id: Preference.pain,
+      });
+      final i = input(5, 60, GlobalGoal.muscleGain, exercises: exercises);
+      final options = programOptions(i);
+      for (final p in options) {
+        expect(p.belowRange, contains(Muscle.shoulders), reason: '${p.split}');
+        expect(p.sessions.expand((s) => s.items).map((it) => it.muscle), isNot(contains(Muscle.shoulders)));
+        expect(p.sessions.map((s) => s.items), everyElement(isNotEmpty), reason: '${p.split}');
+      }
+      // Un muscle par séance aurait une séance d'épaules vide.
+      expect([for (final p in options) p.split], [SplitKind.upperLowerPushPullLegs, SplitKind.fullBody]);
+      expect(generateProgram(i).split, options.first.split);
+    });
+
+    test('14.13 6 sessions, back and biceps discarded: every candidate has an empty session, the full body leads', () {
+      final exercises = [
+        for (final e in catalogue)
+          if (e.muscle != Muscle.back && e.muscle != Muscle.biceps) e,
+      ];
+      final options = programOptions(input(6, 60, GlobalGoal.muscleGain, exercises: exercises));
+      expect(options.first.split, SplitKind.fullBody);
+      for (final p in options) {
+        expect(p.sessions.map((s) => s.items), everyElement(isNotEmpty), reason: '${p.split}');
+      }
+    });
+
+    test('14.13 every exercise in pain: a proposal still comes, every muscle below its range', () {
+      final exercises = withTastes({for (final e in catalogue) e.id: Preference.pain});
+      final options = programOptions(input(3, 60, GlobalGoal.muscleGain, exercises: exercises));
+      expect(options, hasLength(1));
+      expect(options.single.belowRange, Muscle.tracked);
+    });
+
+    test('14.13 a focus movement in pain stays in every proposal: the latest choice wins', () {
+      final focus = chestOn(isFree).first;
+      for (final p in programOptions(
+        ProgramInput(
+          sessionsPerWeek: 3,
+          minutesPerSession: 60,
+          muscles: musclesFor(GlobalGoal.muscleGain),
+          exercises: withTastes({focus.id: Preference.pain}),
+          focus: [(focus.id, Muscle.chest)],
+        ),
+      )) {
+        expect(chestIn(p).where((id) => id == focus.id), hasLength(1), reason: '${p.split}');
+      }
+    });
+  });
+
   test('candidate splits have as many sessions as Ta semaine', () {
     for (var n = minSessionsPerWeek; n <= maxSessionsPerWeek; n++) {
       for (final split in candidateSplits(n)) {

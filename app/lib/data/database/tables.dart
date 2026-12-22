@@ -217,6 +217,8 @@ class SessionEntries extends Table {
   TextColumn get circuitId => text().nullable().references(Circuits, #id)();
   TextColumn get format => text().map(const EnumKeyConverter(ExerciseFormat.values))();
   TextColumn get equipmentOverride => text().nullable().map(const EnumKeyConverter(Equipment.values))();
+  // L'exercice que l'entrée remplace : celui de la séance type (lu par `templateItemId`), ou un remplaçant préféré sans
+  // série, qui attend alors la fin de la séance pour prendre sa place (E08-REQ-03.2). `null` sans remplacement.
   TextColumn get swappedFromExerciseId => text().nullable()();
   BoolColumn get isExtra => boolean().withDefault(const Constant(false))();
   BoolColumn get isTempo => boolean().withDefault(const Constant(false))();

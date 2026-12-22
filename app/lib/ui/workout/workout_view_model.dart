@@ -676,8 +676,9 @@ class WorkoutViewModel extends ChangeNotifier {
     return end == null ? 0 : remainingSeconds(end, _now());
   }
 
-  /// Le repos noté est écoulé : l'écran de la série à faire l'annonce (« À toi ») jusqu'à la série suivante.
-  bool get restOver => _workout?.restEndsAt != null && restRemaining == 0;
+  /// Le repos noté est écoulé : l'écran de la série à faire l'annonce (« À toi ») jusqu'à la série suivante, jamais
+  /// quand toutes les séries sont faites (E08-REQ-04.2).
+  bool get restOver => _workout?.restEndsAt != null && restRemaining == 0 && !_workout!.allSetsDone;
 
   /// Part du repos qui reste, de 1 à 0.
   double get restProgress {
@@ -807,8 +808,10 @@ class WorkoutViewModel extends ChangeNotifier {
       case Ok():
         _lock();
         _message = null;
-        final backToOrigin = choice.exerciseId == e.swappedFromExerciseId;
-        _confirmation = backToOrigin
+        // Retour à l'exercice de la séance type, ou au remplaçant déjà préféré (E08-REQ-03.2).
+        final isBack =
+            choice.exerciseId == e.originExerciseId || choice.exerciseId == preferredReplacementOf(w.entries, e);
+        _confirmation = isBack
             ? Fr.replacedBack(choice.name)
             : switch (choice.reason) {
                 SwapReason.machineTaken => Fr.replacedForSession(choice.name),
@@ -825,13 +828,16 @@ class WorkoutViewModel extends ChangeNotifier {
     final e = entry, w = _workout;
     if (_locked || e == null || w == null || e.exerciseId == null) return const Result.ok(null);
     final favorite = !e.isFavorite;
+    // Sans ce favori, un autre remplaçant préféré prendrait la place : la séance type ne garde pas son exercice.
+    final otherPreferred =
+        e.pendingExerciseId ?? preferredReplacementOf(w.entries.where((other) => other.id != e.id), e);
     final result = await _repository.setFavorite(e.id, favorite);
     switch (result) {
       case Ok():
         _message = null;
         _confirmation = favorite
             ? (e.isReplacement ? Fr.favoriteKept(e.name, w.name) : Fr.favoriteOn(e.name))
-            : (e.isReplacement && e.swapReason != SwapReason.preferred
+            : (e.isReplacement && e.swapReason != SwapReason.preferred && otherPreferred == null
                   ? Fr.favoriteOffNotKept(e.name, w.name)
                   : Fr.favoriteOff(e.name));
         return const Result.ok(null);

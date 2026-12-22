@@ -2,7 +2,7 @@
 // ajout en tête de la séance type qui travaille le plus le muscle (E03-REQ-19), rien d'autre ne touche aux séances
 // types (INV-1), écriture coupée, cartes de l'écran.
 
-import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
+import 'package:drift/drift.dart' show BooleanExpressionOperators, OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -161,6 +161,46 @@ void main() {
       await item('b2', 'hb', 1, _facePull, 3, 15, 20, 45);
     }
 
+    /// Une séance où [exerciseId] a été fait en séries à [weights] ; en cours sans [endedAt].
+    Future<void> session(
+      String id,
+      int startedAt,
+      int? endedAt,
+      List<double> weights, {
+      String exerciseId = _press,
+      Equipment? on,
+      bool isTempo = false,
+    }) async {
+      await db
+          .into(db.places)
+          .insertOnConflictUpdate(
+            PlacesCompanion.insert(id: 'p', kind: PlaceKind.gym, equipmentFamilies: const [], extras: const []),
+          );
+      await db
+          .into(db.sessions)
+          .insert(
+            SessionsCompanion.insert(id: id, name: 'Haut', placeId: 'p', startedAt: startedAt, endedAt: Value(endedAt)),
+          );
+      await db
+          .into(db.sessionEntries)
+          .insert(
+            SessionEntriesCompanion.insert(
+              id: '$id-e',
+              sessionId: id,
+              position: 0,
+              exerciseId: Value(exerciseId),
+              format: ExerciseFormat.series,
+              equipmentOverride: Value(on),
+              isTempo: Value(isTempo),
+            ),
+          );
+      for (final (i, w) in weights.indexed) {
+        await db
+            .into(db.workoutSets)
+            .insert(WorkoutSetsCompanion.insert(id: '$id-$i', entryId: '$id-e', position: i, weightKg: w, reps: 8));
+      }
+    }
+
     test('19.1, 19.2 added first in Haut A (2 shoulder items against 1), without a question', () async {
       await seedShoulders();
       final otherProgram = await (db.select(
@@ -193,43 +233,6 @@ void main() {
 
     test('already done: the heaviest load of the last finished Séance, on the equipment scale', () async {
       await seedShoulders();
-      const place = 'p';
-      await db
-          .into(db.places)
-          .insert(
-            PlacesCompanion.insert(id: place, kind: PlaceKind.gym, equipmentFamilies: const [], extras: const []),
-          );
-      Future<void> session(String id, int startedAt, int? endedAt, List<double> weights, {Equipment? on}) async {
-        await db
-            .into(db.sessions)
-            .insert(
-              SessionsCompanion.insert(
-                id: id,
-                name: 'Haut',
-                placeId: place,
-                startedAt: startedAt,
-                endedAt: Value(endedAt),
-              ),
-            );
-        await db
-            .into(db.sessionEntries)
-            .insert(
-              SessionEntriesCompanion.insert(
-                id: '$id-e',
-                sessionId: id,
-                position: 0,
-                exerciseId: const Value(_press),
-                format: ExerciseFormat.series,
-                equipmentOverride: Value(on),
-              ),
-            );
-        for (final (i, w) in weights.indexed) {
-          await db
-              .into(db.workoutSets)
-              .insert(WorkoutSetsCompanion.insert(id: '$id-$i', entryId: '$id-e', position: i, weightKg: w, reps: 8));
-        }
-      }
-
       await session('old', 1000, 2000, [50, 50]);
       await session('last', 3000, 4000, [35, 37.6, 36]);
       await session('running', 5000, null, [60]);
@@ -237,6 +240,36 @@ void main() {
       okValue(await repository.choose(_press));
       final added = await (db.select(db.templateItems)..where((i) => i.exerciseId.equals(_press))).getSingle();
       expect(added.referenceWeightKg, 37.5, reason: 'the later Séance on dumbbells does not count');
+    });
+
+    test('E08-REQ-02 slow-tempo sets do not count: the last real load', () async {
+      await session('sets', 1000, 2000, [50]);
+      await session('tempo', 3000, 4000, [20], isTempo: true);
+      expect(await startingWeight(db, catalogue.byId(_press)!), 50);
+    });
+
+    test('E08-REQ-02 70 kg, then a later Séance at 0 kg: 70 kg', () async {
+      await session('sets', 1000, 2000, [70]);
+      await session('zero', 3000, 4000, [0, 0]);
+      expect(await startingWeight(db, catalogue.byId(_press)!), 70);
+    });
+
+    test('E08-REQ-02 a load too small for the equipment scale: the usual load, not none', () async {
+      await session('tiny', 1000, 2000, [0.1], exerciseId: _lateralRaise);
+      final e = catalogue.byId(_lateralRaise)!;
+      expect(await startingWeight(db, e), typicalLoad(e.equipment, e.muscle, e.name));
+    });
+
+    test('E03-REQ-19 a bodyweight movement never done: added at 0 kg, its card tells its next reps', () async {
+      await seedShoulders();
+      okValue(await repository.choose(pullUp));
+      final added = await (db.select(
+        db.templateItems,
+      )..where((i) => i.exerciseId.equals(pullUp) & i.templateId.isIn(['ha', 'hb']))).getSingle();
+      expect(added.referenceWeightKg, 0);
+      final m = (await overview()).movements.single;
+      expect(m.nextWeightKg, 0);
+      expect(m.nextReps, isNotNull);
     });
 
     test('a model item without sets, low reps nor rest: the defaults fill only what it does not say', () async {

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
@@ -290,6 +291,155 @@ void main() {
         {missing.id: 100, kept: 200},
         reason: 'choix inchangés',
       );
+    });
+
+    Future<void> setting(String exerciseId, {Preference preference = Preference.neutral, bool absent = false}) => db
+        .into(db.exerciseSettings)
+        .insert(
+          ExerciseSettingsCompanion.insert(
+            exerciseId: exerciseId,
+            preference: Value(preference),
+            isAbsentAtGym: Value(absent),
+          ),
+        );
+
+    Set<String> idsOf(GeneratedProgram p) => {
+      for (final s in p.sessions)
+        for (final it in s.items) it.exerciseId,
+    };
+
+    /// Toutes les propositions, refus compris, jusqu'à la dernière.
+    List<GeneratedProgram> everyProposal(OnboardingViewModel vm) {
+      final proposals = [vm.propose()];
+      while (!(vm..refuse()).noOtherOption) {
+        proposals.add(vm.proposal!);
+      }
+      return proposals;
+    }
+
+    test('E01-REQ-14.13 an exercise in pain and one absent from the gym: in no proposal, refusals included', () async {
+      final usual = idsOf((await regenerating()).propose()).toList();
+      await setting(usual[0], preference: Preference.pain);
+      await setting(usual[1], absent: true);
+      final vm = await regenerating();
+      final proposals = everyProposal(vm);
+      expect(proposals.length, greaterThan(1));
+      for (final p in proposals) {
+        expect(idsOf(p).intersection({usual[0], usual[1]}), isEmpty, reason: '${p.split}');
+      }
+    });
+
+    test('E01-REQ-14.13 every exercise of a muscle discarded: a proposal, the muscle below its range', () async {
+      final calves = catalogue.exercises.where((e) => e.muscle == Muscle.calves).toList();
+      for (final (i, e) in calves.indexed) {
+        await setting(e.id, preference: i.isEven ? Preference.pain : Preference.neutral, absent: i.isOdd);
+      }
+      final vm = await regenerating();
+      final proposal = vm.propose();
+      expect(proposal.planned[Muscle.calves], 0);
+      expect(proposal.belowRange, contains(Muscle.calves));
+    });
+
+    test('E01-REQ-14.13 a focus movement in pain, or absent, stays in the proposal', () async {
+      final chest = catalogue.exercises.where((e) => e.muscle == Muscle.chest).take(2).toList();
+      await setting(chest[0].id, preference: Preference.pain);
+      await setting(chest[1].id, absent: true);
+      await db.update(db.exerciseSettings).write(const ExerciseSettingsCompanion(focusedAt: Value(100)));
+      for (final p in everyProposal(await regenerating())) {
+        expect(idsOf(p), containsAll([chest[0].id, chest[1].id]), reason: '${p.split}');
+      }
+    });
+
+    test('E01-REQ-14.14 a favourite comes before the usual exercise, a disliked one leaves', () async {
+      final first = (await regenerating()).propose().sessions.first.items.first;
+      final favourite = catalogue.exercises.lastWhere((e) => e.muscle == first.muscle);
+      await setting(favourite.id, preference: Preference.favorite);
+      await setting(first.exerciseId, preference: Preference.dislike);
+      final proposal = (await regenerating()).propose();
+      expect(proposal.sessions.first.items.first.exerciseId, favourite.id);
+      expect(idsOf(proposal), isNot(contains(first.exerciseId)));
+    });
+
+    /// Ajoute à la première séance type de l'ancien programme deux exercices liés, un EMOM, un AMRAP et un Tabata
+    /// d'exercices variés.
+    Future<void> addFormats() async {
+      final template = (await (db.select(db.sessionTemplates)..where((t) => t.position.equals(0))).getSingle()).id;
+      final ids = [for (final e in catalogue.exercises.take(4)) e.id];
+      await db
+          .into(db.circuits)
+          .insert(
+            CircuitsCompanion.insert(
+              id: 'c',
+              name: 'Tabata épaules',
+              muscle: Muscle.shoulders,
+              equipment: Equipment.dumbbell,
+              moves: const ['Oiseau'],
+            ),
+          );
+      for (final (i, (exerciseId, format, group)) in [
+        (ids[0], ExerciseFormat.series, 'g'),
+        (ids[1], ExerciseFormat.series, 'g'),
+        (ids[2], ExerciseFormat.emom, null),
+        (ids[3], ExerciseFormat.amrap, null),
+        (null, ExerciseFormat.tabata, null),
+      ].indexed) {
+        await db
+            .into(db.templateItems)
+            .insert(
+              TemplateItemsCompanion.insert(
+                id: 'added-$i',
+                templateId: template,
+                position: 90 + i,
+                exerciseId: Value(exerciseId),
+                circuitId: Value(exerciseId == null ? 'c' : null),
+                format: format,
+                groupKey: Value(group),
+              ),
+            );
+      }
+    }
+
+    test('E01-REQ-14.15 superset, EMOM, Tabata, AMRAP and circuit of the current program: the five named', () async {
+      await addFormats();
+      final vm = await regenerating();
+      expect(vm.retiredFormats, RetiredFormat.values);
+      expect(
+        Fr.retiredFormatsWarning(vm.retiredFormats),
+        'Ton nouveau programme sera tout en séries. '
+        'Retirés de l\'actuel : superset, EMOM, Tabata, AMRAP et circuit.',
+      );
+    });
+
+    test('E01-REQ-14.15 only what the program holds is named; a group of one is not a superset', () async {
+      await addFormats();
+      await (db.delete(db.templateItems)..where((i) => i.id.isIn(['added-1', 'added-2', 'added-3']))).go();
+      final vm = await regenerating();
+      expect(vm.retiredFormats, [RetiredFormat.tabata, RetiredFormat.circuit]);
+      expect(Fr.retiredFormatsWarning([RetiredFormat.emom]), endsWith('Retiré de l\'actuel : EMOM.'));
+    });
+
+    test('E01-REQ-14.15 an AMRAP circuit of two linked exercises is not a superset', () async {
+      await addFormats();
+      await (db.delete(db.templateItems)..where((i) => i.id.isIn(['added-2', 'added-3', 'added-4']))).go();
+      await (db.update(db.templateItems)..where((i) => i.id.isIn(['added-0', 'added-1']))).write(
+        const TemplateItemsCompanion(format: Value(ExerciseFormat.amrap)),
+      );
+      expect((await regenerating()).retiredFormats, [RetiredFormat.amrap]);
+    });
+
+    test('E01-REQ-14.15 everything in sets: nothing to name', () async {
+      expect((await regenerating()).retiredFormats, isEmpty);
+    });
+
+    test('E01-REQ-14.15 the current program cannot be read: the error, no proposal without its warning', () async {
+      await db.customStatement('DROP TABLE program_week_days');
+      final vm = viewModel(OnboardingMode.regenerate);
+      addTearDown(vm.dispose);
+      while (vm.load.running) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(vm.load.error, isTrue);
+      expect(vm.loading, isTrue);
     });
 
     test('a changed global goal recomputes every target (E01-REQ-07)', () async {

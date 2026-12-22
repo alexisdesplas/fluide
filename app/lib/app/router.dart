@@ -184,6 +184,7 @@ GoRouter createRouter({required SettingsRepository settingsRepository, String in
               itemId: state.pathParameters['itemId']!,
               catalogue: context.read<Catalogue>(),
               programRepository: context.read<ProgramRepository>(),
+              settingsRepository: context.read<SettingsRepository>(),
             ),
             child: Consumer<ReplaceExerciseViewModel>(
               builder: (context, vm, _) => ReplaceExerciseScreen(viewModel: vm),

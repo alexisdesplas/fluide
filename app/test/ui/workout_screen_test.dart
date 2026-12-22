@@ -48,6 +48,7 @@ class _PhotoBundle extends CachingAssetBundle {
 }
 
 const _dumbbellBench = 'developpe-couche-avec-halteres';
+const _smithBench = 'developpe-couche-a-la-smith-machine';
 const _dumbbellBenchName = 'Développé couché avec haltères';
 
 void main() {
@@ -380,6 +381,27 @@ void main() {
       expect(find.text(Fr.replacedForSession(_dumbbellBenchName)), findsOneWidget);
       expect(find.text(Fr.setOf(1, 3)), findsOneWidget);
       expectOnWorkoutRoute();
+    });
+
+    testWidgets('E08-REQ-03.2 back to the exercise already preferred: no « Pour cette séance seulement »', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      for (final (id, reason) in [(_dumbbellBench, 'preferred'), (_smithBench, 'machine_taken')]) {
+        await openSheet(tester);
+        await tester.tap(find.byKey(ValueKey('replacement:$id')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey('reason:$reason')));
+        await settle(tester);
+        await tester.pumpAndSettle();
+        clock.advance(const Duration(seconds: 1)); // passé le verrou de 700 ms
+      }
+      expect(await entryExercise(tester), _smithBench);
+      await openSheet(tester);
+      await tester.tap(find.byKey(const ValueKey('replacement:$_dumbbellBench')));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.reasonMachineTakenBody), findsNothing);
+      expect(find.text(Fr.reasonPreferredBody('Développé couché avec barre', 'Haut')), findsNWidgets(2));
     });
 
     testWidgets('closed with « Attendre la machine »: nothing replaced', (tester) async {

@@ -56,7 +56,15 @@ void main() {
         [for (final it in t.items) (it.sets, it.repsMin, it.repsMax, it.format)],
         [for (final it in generated) (it.sets, it.repsMin, it.repsMax, ExerciseFormat.series)],
       );
-      expect(t.items.map((it) => it.referenceWeightKg), everyElement(isNull), reason: 'charges de départ : E03');
+      // E08-REQ-02.2 : un nouvel utilisateur part de la charge courante du matériel, sans charge au poids du corps.
+      expect(
+        [for (final it in t.items) it.referenceWeightKg],
+        [
+          for (final it in generated)
+            if (catalogue.byId(it.exerciseId) case final e?)
+              e.equipment == Equipment.bodyweight ? null : typicalLoad(e.equipment, e.muscle, e.name),
+        ],
+      );
     }
 
     final items = await db.select(db.templateItems).get();

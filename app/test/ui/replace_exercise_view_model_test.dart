@@ -6,6 +6,8 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart';
+import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/ui/replace_exercise/replace_exercise_view_model.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +37,7 @@ void main() {
       itemId: itemId,
       catalogue: catalogue,
       programRepository: ProgramRepository(db, catalogue),
+      settingsRepository: SettingsRepository(db),
     );
     addTearDown(vm.dispose);
     while (vm.load.running) {
@@ -68,6 +71,48 @@ void main() {
     expect(vm.candidates, isNot(contains(current)), reason: 'jamais l\'exercice actuel');
     vm.setQuery('zzz introuvable');
     expect(vm.candidates, isEmpty);
+  });
+
+  test('E01-REQ-13.6 in pain or absent from the gym: neither in the list nor in the search', () async {
+    final usual = (await loaded(item.id)).candidates;
+    final pain = usual[0], absent = usual[1];
+    for (final (id, preference, isAbsent) in [
+      (pain.id, Preference.pain, false),
+      (absent.id, Preference.neutral, true),
+      (usual[2].id, Preference.dislike, false),
+    ]) {
+      await db
+          .into(db.exerciseSettings)
+          .insert(
+            ExerciseSettingsCompanion.insert(
+              exerciseId: id,
+              preference: Value(preference),
+              isAbsentAtGym: Value(isAbsent),
+            ),
+          );
+    }
+    final vm = await loaded(item.id);
+    expect(vm.candidates, usual.skip(2));
+    for (final e in [pain, absent]) {
+      vm.setQuery(e.name);
+      expect(vm.candidates, isNot(contains(e)), reason: e.name);
+    }
+  });
+
+  test('E01-REQ-13.6 the settings cannot be read: the load fails, nothing to choose', () async {
+    await db.customStatement('DROP TABLE week_settings');
+    final vm = await loaded(item.id);
+    expect(vm.load.error, isTrue);
+    expect(vm.candidates, isEmpty);
+  });
+
+  test('E01-REQ-13.7 the confirmation tells the starting load, and none for a bodyweight exercise', () {
+    expect(
+      Fr.replaceConfirmBody('A', 'B', 'Haut', '4 × 10', loaded: true),
+      '« B » remplace « A » dans Haut, en 4 × 10. '
+      'Il part de la charge de sa dernière séance en séries, ou d\'une charge de départ à ajuster.',
+    );
+    expect(Fr.replaceConfirmBody('A', 'B', 'Haut', '', loaded: false), '« B » remplace « A » dans Haut.');
   });
 
   test('E01-REQ-13.2, 13.3 nothing is written before the confirmation', () async {

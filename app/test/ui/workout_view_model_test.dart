@@ -424,6 +424,36 @@ void main() {
     expect(reopened.setNumber, 3);
   });
 
+  test('E08-REQ-04.2 rest over, last set noted: « Toutes les séries faites », without « À toi »', () async {
+    await (db.delete(db.templateItems)..where((i) => i.id.isIn(['u2', 'u3']))).go();
+    final vm = await open();
+    await note(vm);
+    clock.advance(const Duration(seconds: 120));
+    await note(vm);
+    clock.advance(const Duration(seconds: 120));
+    expect(vm.restOver, isTrue);
+    await note(vm);
+    expect(vm.mode, WorkoutMode.allDone);
+    expect(vm.restOver, isFalse);
+  });
+
+  test(
+    'E08-REQ-04.2 rest over, then the last incomplete exercise is left: no « À toi » on a finished Séance',
+    () async {
+      await (db.delete(db.templateItems)..where((i) => i.id.isIn(['u2', 'u3']))).go();
+      final vm = await open();
+      for (var i = 0; i < 3; i++) {
+        await note(vm);
+        clock.advance(const Duration(seconds: 120));
+      }
+      // Un repos resté en base d'une version d'avant.
+      okValue(await repository.startRest(90));
+      clock.advance(const Duration(seconds: 91));
+      await pumpEventQueue();
+      expect((vm.mode, vm.restOver), (WorkoutMode.allDone, false));
+    },
+  );
+
   group('story 2.2 replace and favorite', () {
     const dumbbellBench = 'developpe-couche-avec-halteres';
     ReplaceChoice choice(String id, String name, SwapReason reason) =>
@@ -500,6 +530,38 @@ void main() {
       expect(vm.entry!.exerciseId, bench);
       expect(vm.draft!.weightKg, 60);
     });
+
+    test(
+      'E08-REQ-03.2 X preferred, Y machine taken, X again: « Retour à X »; the star taken back is not a no',
+      () async {
+        const smithBench = 'developpe-couche-a-la-smith-machine';
+        const x = 'Développé couché avec haltères', y = 'Développé couché à la Smith machine';
+        final vm = await open();
+        Future<void> replace(String id, String name, SwapReason reason) async {
+          await vm.replace.execute(choice(id, name, reason));
+          await pumpEventQueue();
+          clock.advance(const Duration(seconds: 1));
+        }
+
+        await replace(dumbbellBench, x, SwapReason.preferred);
+        await replace(smithBench, y, SwapReason.machineTaken);
+        expect(vm.confirmation, Fr.replacedForSession(y));
+        await vm.toggleFavorite.execute();
+        await pumpEventQueue();
+        expect(vm.confirmation, Fr.favoriteKept(vm.entry!.name, 'Haut'));
+        await vm.toggleFavorite.execute();
+        await pumpEventQueue();
+        expect(vm.confirmation, Fr.favoriteOff(vm.entry!.name), reason: 'Haut ne garde pas son exercice : X l\'attend');
+        await replace(dumbbellBench, x, SwapReason.machineTaken);
+        expect(vm.confirmation, Fr.replacedBack(x));
+        expect(vm.entry!.isKeptInTemplate, isTrue);
+        await replace(bench, 'Développé couché avec barre', SwapReason.machineTaken);
+        expect(vm.confirmation, Fr.replacedBack('Développé couché avec barre'));
+        await vm.toggleFavorite.execute();
+        await pumpEventQueue();
+        expect(vm.confirmation, Fr.favoriteOn('Développé couché avec barre'));
+      },
+    );
 
     test('sets already noted: the replacement comes next with the sets left', () async {
       final vm = await open();
