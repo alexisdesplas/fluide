@@ -427,6 +427,59 @@ void main() {
     });
   }
 
+  // ——— Le repos montre la série suivante (E02-REQ-62, 63)
+
+  for (final (label, size, padding) in [
+    ('375 × 667, no home bar', const Size(375, 667), const FakeViewPadding(top: 20 * 3)),
+    ('393 × 852, home bar', const Size(393, 852), const FakeViewPadding(top: 59 * 3, bottom: 34 * 3)),
+  ]) {
+    testWidgets('E02-REQ-62.1, 63.1, 63.2 rest at $label, a name on two lines: « Up next » whole without scrolling, '
+        'exits at the top, « Start set » in the bar', (tester) async {
+      // Comme dans le catalogue livré, le développé couché a ses photos (`benchPhoto`) : « Movement » s'affiche au repos.
+      final phone = await pumpApp(tester, upperId, size: size, padding: padding);
+      expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 80, reason: 'two lines of 40 on the set');
+      await phone.tap(find.byTooltip(En.heavier));
+      // Ni scrollUntilVisible ni ensureVisible : l'écran du repos tel qu'il s'ouvre.
+      await tester.tap(find.byKey(const ValueKey('note-set')));
+      await phone.settle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('rest-clock')), findsOneWidget);
+
+      // 62.1 : la carte entière, sous le chrono, au-dessus de la barre.
+      final card = find.byKey(const ValueKey('next-set'));
+      final scrollable = find.byType(Scrollable).first;
+      expect(tester.state<ScrollableState>(scrollable).position.pixels, 0);
+      expect(card.hitTestable(), findsOneWidget);
+      expect(find.text('62.5 KG × 10').hitTestable(), findsOneWidget);
+      final cardRect = tester.getRect(card), contentRect = tester.getRect(scrollable);
+      expect(cardRect.top, greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('rest-clock'))).bottom));
+      expect(cardRect.bottom, lessThanOrEqualTo(contentRect.bottom), reason: 'the whole card above the bar');
+      // « Movement » de l'exercice qui vient, sous la carte : il ne la repousse plus sous la barre.
+      final movement = find.byKey(const ValueKey('movement'));
+      expect(movement, findsOneWidget);
+      expect(tester.getRect(movement).top, greaterThanOrEqualTo(cardRect.bottom));
+
+      // 63.1 : « Finish » et toute sortie hors du tiers bas.
+      final finish = find.byKey(const ValueKey('finish'));
+      expect(finish.hitTestable(), findsOneWidget);
+      final exits = [...find.byType(OutlineActionButton).evaluate(), ...find.byType(FlatActionButton).evaluate()];
+      expect(exits, isNotEmpty);
+      for (final exit in exits) {
+        expect(
+          tester.getCenter(find.byWidget(exit.widget)).dy,
+          lessThan(size.height * 2 / 3),
+          reason: '${exit.widget}',
+        );
+      }
+
+      // 63.2 : « Start set » dans la barre fixe, hors du contenu qui défile, centre dans les 15 % du bas.
+      final startSet = find.byKey(const ValueKey('start-set'));
+      expect(startSet.hitTestable(), findsOneWidget);
+      expect(find.ancestor(of: startSet, matching: find.byType(Scrollable)), findsNothing);
+      expect(tester.getCenter(startSet).dy, greaterThan(size.height * 0.85));
+    });
+  }
+
   group('E02-REQ-58.2 the main action at the same place', () {
     // À 390 × 844, barre d'accueil de 34 : la barre de 64 posée 34 au-dessus du bas, au milieu de la largeur.
     const center = Offset(390 / 2, 844 - 34 - 64 / 2);
