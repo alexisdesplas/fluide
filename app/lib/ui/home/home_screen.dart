@@ -1,4 +1,5 @@
-// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » en barre.
+// Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » et
+// Réglages en barre.
 // Un exercice se touche pour le changer (E01-REQ-13) ; « Modifier mon programme » lance une regénération (E01-REQ-14).
 // Tant qu'aucun nouveau programme n'est validé, l'accueil montre celui en base. Pendant une séance, le programme
 // ne se modifie pas : la séance en cours s'appuie sur ses séances types.
@@ -97,6 +98,11 @@ class HomeScreen extends StatelessWidget {
                 tooltip: Fr.myData,
                 icon: const Icon(Icons.import_export),
                 onPressed: () => _openData(context),
+              ),
+              IconButton(
+                tooltip: Fr.settingsTitle,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => context.push(Routes.settings),
               ),
             ],
           ),

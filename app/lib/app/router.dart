@@ -2,12 +2,14 @@
 // L'accueil redirige selon l'état de départ : bienvenue sans programme, profil à compléter après un import.
 // La regénération et le changement d'exercice partent de l'accueil ; la redirection ne s'y applique pas.
 
+import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/catalogue/catalogue.dart';
 import '../data/repositories/import_repository.dart';
+import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/workout_repository.dart';
@@ -21,6 +23,11 @@ import '../ui/data_import/pwa_import_screen.dart';
 import '../ui/data_import/pwa_import_view_model.dart';
 import '../ui/home/home_screen.dart';
 import '../ui/home/home_view_model.dart';
+import '../ui/places/place_screen.dart';
+import '../ui/places/place_view_model.dart';
+import '../ui/places/places_screen.dart';
+import '../ui/places/places_view_model.dart';
+import '../ui/settings/settings_screen.dart';
 import '../ui/onboarding/global_goal_screen.dart';
 import '../ui/onboarding/muscle_goals_screen.dart';
 import '../ui/onboarding/muscle_points_screen.dart';
@@ -97,6 +104,31 @@ GoRouter createRouter({required SettingsRepository settingsRepository, String in
           ),
         ),
         GoRoute(
+          path: Routes.settings,
+          builder: (context, state) => const SettingsScreen(),
+          routes: [
+            GoRoute(
+              path: 'places',
+              builder: (context, state) => ChangeNotifierProvider(
+                create: (context) => PlacesViewModel(placesRepository: context.read<PlacesRepository>()),
+                child: Consumer<PlacesViewModel>(builder: (context, vm, _) => PlacesScreen(viewModel: vm)),
+              ),
+              routes: [
+                GoRoute(
+                  path: ':kind',
+                  // La salle est complète et ne s'ouvre pas ; un lieu inconnu renvoie à la liste.
+                  redirect: (context, state) => _editablePlace(state) == null ? Routes.places : null,
+                  builder: (context, state) => ChangeNotifierProvider(
+                    create: (context) =>
+                        PlaceViewModel(kind: _editablePlace(state)!, placesRepository: context.read<PlacesRepository>()),
+                    child: Consumer<PlaceViewModel>(builder: (context, vm, _) => PlaceScreen(viewModel: vm)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        GoRoute(
           path: Routes.workout,
           builder: (context, state) => ChangeNotifierProvider(
             create: (context) => WorkoutViewModel(
@@ -161,3 +193,8 @@ ShellRoute _onboardingShell(OnboardingMode mode, Map<String, Widget Function(Onb
           GoRoute(path: path, builder: (context, state) => screen(context.read<OnboardingViewModel>())),
       ],
     );
+
+PlaceKind? _editablePlace(GoRouterState state) => switch (PlaceKind.fromKey(state.pathParameters['kind'])) {
+  PlaceKind.gym || null => null,
+  final kind => kind,
+};
