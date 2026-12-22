@@ -1073,6 +1073,50 @@ void main() {
       expect(await squatItem(), (65, 6), reason: '55 days before: in the window, chest 133');
     });
 
+    test('E07-REQ-21.1 the rounds of an EMOM or a Tabata stay out of the group loads; the Séance ends well', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      // Développé à 100 × 10, en EMOM puis en Tabata : comptés, ils mettraient les pecs à 133 et feraient passer la
+      // montée du squat (test des 8 semaines plus haut).
+      for (final (i, format) in [ExerciseFormat.emom, ExerciseFormat.tabata].indexed) {
+        await db
+            .into(db.templateItems)
+            .insert(
+              TemplateItemsCompanion.insert(
+                id: 'r$i',
+                templateId: upperId,
+                position: 4 + i,
+                exerciseId: const Value(bench),
+                format: format,
+                rounds: const Value(4),
+                referenceWeightKg: const Value(100),
+              ),
+            );
+      }
+      Future<void> doRounds() async {
+        for (final e in (await active(repository)).entries.where((e) => e.isInterval)) {
+          okValue(await repository.startClock(e.id, weightKg: 100, reps: 10));
+          expect(okValue(await repository.noteRounds(e.id, upTo: 4, weightKg: 100, reps: 10)), 4);
+        }
+      }
+
+      // Dans une séance passée de la fenêtre, puis dans la séance qui se termine.
+      okValue(await repository.launch(upperId));
+      await doRounds();
+      okValue(await repository.finish());
+      clock.advance(const Duration(days: 2));
+      okValue(await repository.launch(upperId));
+      await doRounds();
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      await noteAll(entries.firstWhere((e) => e.exerciseId == squat).id, 3, weight: 62.5, reps: 8);
+      final finished = okValue(await repository.finish());
+
+      expect(await squatItem(), (62.5, 8), reason: 'chest 80 from the sets alone, the increase is still held');
+      final rounds = finished.entries.where((e) => e.isInterval).map((e) => e.id);
+      expect(finished.nextRoundReps.keys, unorderedEquals(rounds));
+      expect(finished.nextLoads.keys.toSet().intersection(rounds.toSet()), isEmpty);
+    });
+
     test('an abandoned Séance does not count', () async {
       await setPhysique(PhysiqueTarget.gymnast);
       okValue(await repository.launch(upperId));
