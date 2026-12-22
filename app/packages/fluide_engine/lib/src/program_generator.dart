@@ -1,6 +1,10 @@
 // Génération du programme (E01-REQ-08, 12) : un programme par type au choix, autant de séances types que Ta semaine,
 // chacune dans le temps par séance. Porté de la PWA (`generateProgram`, `fitTime`, `recommend`, `SPREAD`
 // dans js/store.js), sans corde ni charges de départ (E03), avec une répartition exacte de la cible.
+// Formats au choix (E08-REQ-05, story 5 d'E08) : séries seules, supersets, ou le mélange de Fluide, qui donne à chaque
+// muscle le format de son objectif ; les séries par muscle restent les mêmes, comptées par le compteur de volume.
+
+import 'dart:math' as math;
 
 import 'enums.dart';
 import 'focus.dart';
@@ -16,6 +20,51 @@ const minutesStep = 15;
 
 /// Pas plus de 4 séries par exercice : 12 séries deviennent 3 exercices de 4.
 const maxSetsPerExercise = 4;
+
+/// Formats du programme proposé (E08-REQ-05.10), dans l'ordre où l'aperçu les montre.
+enum FormatStyle implements KeyedEnum {
+  /// Tout en séries classiques, chaque exercice seul.
+  sets('sets'),
+
+  /// Séries classiques, liées en supersets partout où c'est possible ; aucun format chronométré.
+  supersets('supersets'),
+
+  /// Le mélange de Fluide : le format de l'objectif de chaque muscle (E08-REQ-05.1 à 05.3).
+  mix('mix');
+
+  const FormatStyle(this.key);
+  @override
+  final String key;
+}
+
+/// Petits muscles : en endurance, ils passent en Tabata ; les autres en EMOM (E08-REQ-05.3).
+const smallMuscles = {Muscle.shoulders, Muscle.biceps, Muscle.triceps, Muscle.calves, Muscle.abs};
+
+/// Paires d'antagonistes, liées d'abord dans un superset (E08-REQ-05.4).
+const antagonists = {
+  Muscle.chest: Muscle.back,
+  Muscle.back: Muscle.chest,
+  Muscle.biceps: Muscle.triceps,
+  Muscle.triceps: Muscle.biceps,
+  Muscle.quads: Muscle.hamstrings,
+  Muscle.hamstrings: Muscle.quads,
+};
+
+/// Tabata généré (E08-REQ-05.5) : 20 s d'effort, 10 s de pause, 4 rounds par série prévue (80 s d'effort = 1 série).
+const generatedTabataWorkSeconds = 20;
+const generatedTabataOffSeconds = 10;
+const tabataRoundsPerSet = 4;
+
+/// EMOM généré (E08-REQ-05.6) : un round par minute, 3 rounds par série prévue.
+const generatedEmomEverySeconds = 60;
+const emomRoundsPerSet = 3;
+
+/// Reps visées par round d'un Tabata ou d'un EMOM généré.
+const generatedRoundReps = 10;
+
+/// Exercices liés dans un superset généré : deux, jamais trois (les trisets restent un choix en séance, au plus
+/// `maxSupersetSize`).
+const generatedSupersetSize = 2;
 
 /// Type d'une séance type : il dit les muscles qu'elle travaille. L'UI le nomme (« Haut », « Jambes »…).
 enum SessionKind {
@@ -151,6 +200,8 @@ class ProgramInput {
     required this.muscles,
     required this.exercises,
     this.focus = const [],
+    this.goal = GlobalGoal.muscleGain,
+    this.formats = FormatStyle.sets,
   }) {
     RangeError.checkValueInInterval(sessionsPerWeek, minSessionsPerWeek, maxSessionsPerWeek, 'sessionsPerWeek');
     RangeError.checkValueInInterval(minutesPerSession, minMinutesPerSession, maxMinutesPerSession, 'minutesPerSession');
@@ -168,9 +219,26 @@ class ProgramInput {
   /// Mouvements à faire progresser (E03-REQ-16), du plus ancien choix au plus récent. Une regénération les passe
   /// (E03-REQ-19, décision d'Alexis du 2026-12-22) ; vide pour l'onboarding.
   final List<(String id, Muscle muscle)> focus;
+
+  /// Objectif global : en perte de poids, le mélange lie l'hypertrophie en supersets (E08-REQ-05.2).
+  final GlobalGoal goal;
+
+  /// Formats choisis (E08-REQ-05.10).
+  final FormatStyle formats;
+
+  /// Les mêmes réglages, en [formats].
+  ProgramInput withFormats(FormatStyle formats) => ProgramInput(
+    sessionsPerWeek: sessionsPerWeek,
+    minutesPerSession: minutesPerSession,
+    muscles: muscles,
+    exercises: exercises,
+    focus: focus,
+    goal: goal,
+    formats: formats,
+  );
 }
 
-/// Exercice d'une séance type proposée, en séries classiques.
+/// Exercice d'une séance type proposée : en séries, lié dans un superset ([groupKey]), ou en Tabata ou EMOM.
 class GeneratedItem {
   const GeneratedItem({
     required this.exerciseId,
@@ -179,15 +247,46 @@ class GeneratedItem {
     required this.repsMin,
     required this.repsMax,
     required this.restSeconds,
+    this.format = ExerciseFormat.series,
+    this.groupKey,
+    this.rounds,
+    this.everySeconds,
+    this.workSeconds,
+    this.offSeconds,
   });
 
   final String exerciseId;
   final Muscle muscle;
-  ExerciseFormat get format => ExerciseFormat.series;
+  final ExerciseFormat format;
+
+  /// Séries prévues ; pour un Tabata ou un EMOM, les séries que valent ses rounds (E08-REQ-05.7).
   final int sets;
+
+  /// Reps visées : la fourchette des séries, ou les reps par round d'un format (min = max).
   final int repsMin;
   final int repsMax;
+
+  /// Repos après chaque série ; dans un superset, celui du dernier exercice tombe après le tour ; après un format.
   final int restSeconds;
+
+  /// Superset : les éléments qui se suivent avec la même clé s'enchaînent sans repos ; null hors superset.
+  final String? groupKey;
+
+  /// Rounds d'un Tabata ou d'un EMOM ; null en séries.
+  final int? rounds;
+
+  /// EMOM : durée d'un round.
+  final int? everySeconds;
+
+  /// Tabata : effort et pause d'un round.
+  final int? workSeconds;
+  final int? offSeconds;
+
+  bool get isTimed => format == ExerciseFormat.tabata || format == ExerciseFormat.emom;
+
+  /// Ce qu'il prévoit pour le compteur de volume (AD-4) : ses séries, ou les rounds de son format.
+  VolumeItem get volumeItem =>
+      VolumeItem(muscle: muscle, format: format, sets: rounds ?? sets, workSeconds: workSeconds);
 }
 
 class GeneratedSession {
@@ -235,15 +334,94 @@ class GeneratedProgram {
   final int score;
 }
 
-/// Durée estimée en minutes : 45 s d'effort par série + le repos prévu, plus 5 min d'échauffement (décision 1).
-int estimateMinutes(Iterable<GeneratedItem> items) =>
-    ((items.fold(0, (a, it) => a + it.sets * (45 + it.restSeconds)) + 300) / 60).round();
+/// Durée estimée en minutes, plus 5 min d'échauffement (décision 1). Une série : 45 s d'effort et son repos ; dans un
+/// superset, les exercices qui s'enchaînent n'ont pas de repos, celui du dernier tombe une fois par tour (le nombre de
+/// séries de l'exercice qui en a le plus). Un Tabata ou un EMOM : son chrono, puis son repos (E08-REQ-05.9).
+int estimateMinutes(Iterable<GeneratedItem> items) {
+  final list = items.toList();
+  var seconds = 300;
+  for (final (i, it) in list.indexed) {
+    switch (it.format) {
+      case ExerciseFormat.tabata:
+        final rounds = it.rounds ?? 0;
+        seconds += rounds * (it.workSeconds ?? 0) + math.max(0, rounds - 1) * (it.offSeconds ?? 0) + it.restSeconds;
+      case ExerciseFormat.emom:
+        seconds += (it.rounds ?? 0) * (it.everySeconds ?? 0) + it.restSeconds;
+      case ExerciseFormat.series || ExerciseFormat.amrap:
+        seconds += it.sets * 45;
+        final key = it.groupKey;
+        final chained = key != null && i + 1 < list.length && list[i + 1].groupKey == key;
+        if (chained) continue;
+        final group = key == null ? null : _groupAround(list, i);
+        final rounds = group == null || group.length < 2 ? it.sets : group.map((g) => g.sets).reduce(math.max);
+        seconds += rounds * it.restSeconds;
+    }
+  }
+  return (seconds / 60).round();
+}
+
+/// Les éléments contigus du groupe de l'élément [i].
+List<GeneratedItem> _groupAround(List<GeneratedItem> items, int i) {
+  final key = items[i].groupKey;
+  var first = i;
+  while (first > 0 && items[first - 1].groupKey == key) {
+    first--;
+  }
+  var last = i;
+  while (last + 1 < items.length && items[last + 1].groupKey == key) {
+    last++;
+  }
+  return items.sublist(first, last + 1);
+}
 
 /// Volume prévu d'une liste de séances, par le compteur de volume (AD-4).
 Map<Muscle, int> plannedVolume(Iterable<GeneratedSession> sessions) => volumeOf([
   for (final s in sessions)
-    for (final it in s.items) VolumeItem(muscle: it.muscle, format: it.format, sets: it.sets),
+    for (final it in s.items) it.volumeItem,
 ]);
+
+/// Formats au choix pour un type de programme (E08-REQ-05.10 à 05.12) : [programs], le même split généré dans chaque
+/// format. Le mélange est recommandé ; s'il donne le même programme que Séries seules ou Supersets, c'est ce choix qui
+/// est recommandé et le mélange n'est pas montré ; Supersets n'est pas montré s'il ne lie rien.
+({List<FormatStyle> styles, FormatStyle recommended}) formatChoices(Map<FormatStyle, GeneratedProgram> programs) {
+  final sets = programs[FormatStyle.sets]!, supersets = programs[FormatStyle.supersets]!;
+  final mix = programs[FormatStyle.mix]!;
+  final showSupersets = !sameProgram(supersets, sets);
+  final recommended = sameProgram(mix, sets)
+      ? FormatStyle.sets
+      : sameProgram(mix, supersets)
+      ? FormatStyle.supersets
+      : FormatStyle.mix;
+  return (
+    styles: [
+      FormatStyle.sets,
+      if (showSupersets) FormatStyle.supersets,
+      if (recommended == FormatStyle.mix) FormatStyle.mix,
+    ],
+    recommended: recommended,
+  );
+}
+
+/// Deux programmes identiques : mêmes séances, mêmes exercices, dans le même ordre et les mêmes formats.
+bool sameProgram(GeneratedProgram a, GeneratedProgram b) {
+  if (a.split != b.split || a.sessions.length != b.sessions.length) return false;
+  for (final (i, s) in a.sessions.indexed) {
+    final other = b.sessions[i].items;
+    if (s.items.length != other.length) return false;
+    for (final (j, x) in s.items.indexed) {
+      final y = other[j];
+      if (x.exerciseId != y.exerciseId ||
+          x.format != y.format ||
+          x.sets != y.sets ||
+          x.rounds != y.rounds ||
+          x.restSeconds != y.restSeconds ||
+          x.groupKey != y.groupKey) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 /// Le programme proposé : chaque split qui a autant de séances que Ta semaine est généré, puis le meilleur
 /// score l'emporte (à égalité, le premier de [candidateSplits]).
@@ -348,6 +526,8 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   // Premier exercice d'un gros muscle pris à la barre ou à la Smith.
   bool free(ExerciseOption e) => e.equipment == Equipment.barbell || e.equipment == Equipment.smith;
 
+  // Mouvements à faire progresser : jamais liés ni chronométrés, même placés par le générateur (E08-REQ-05.1).
+  final focusIds = {for (final (id, _) in input.focus) id};
   final seen = <Muscle, int>{};
   final sessions = <List<_Item>>[];
   for (final kind in kinds) {
@@ -368,8 +548,16 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
         if (ex == null) continue;
         // Un favori d'isolation peut ouvrir la séance, mais avec la fourchette et le repos habituels (E01-REQ-14.16).
         final light = ex.isIsolation && ex.preference == Preference.favorite;
-        final p = prescription(m, input.muscles[m]!.goal, heavy: items.isEmpty && big && !light);
-        items.add(_Item(ex.id, m, n, p.repsMin, p.repsMax, p.restSeconds));
+        final heavy = items.isEmpty && big && !light;
+        final goal = input.muscles[m]!.goal;
+        final p = prescription(m, goal, heavy: heavy);
+        // Mélange : un muscle en endurance passe en Tabata (petit muscle) ou en EMOM, sauf l'ouverture lourde
+        // (E08-REQ-05.1, 05.3).
+        final format =
+            input.formats == FormatStyle.mix && goal == TrainingGoal.endurance && !heavy && !focusIds.contains(ex.id)
+            ? (smallMuscles.contains(m) ? ExerciseFormat.tabata : ExerciseFormat.emom)
+            : ExerciseFormat.series;
+        items.add(_Item(ex.id, m, n, p.repsMin, p.repsMax, p.restSeconds, format: format, heavy: heavy));
       }
     }
     sessions.add(items);
@@ -380,15 +568,18 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   int low(Muscle m) =>
       target[m]! < statusRange(input.muscles[m]!.status).min ? target[m]! : statusRange(input.muscles[m]!.status).min;
   // Séries comptées par le compteur de volume (AD-4), comme le volume prévu.
-  int setsIn(List<_Item> s, Muscle m) =>
-      s.where((it) => it.muscle == m).fold(0, (a, it) => a + countedSets(ExerciseFormat.series, it.sets));
+  int setsIn(List<_Item> s, Muscle m) => s.where((it) => it.muscle == m).fold(0, (a, it) => a + it.counted);
   int total(Muscle m) => sessions.fold(0, (a, s) => a + setsIn(s, m));
   bool canCut(Muscle m, List<_Item> s) => total(m) > low(m) && setsIn(s, m) > low(m) ~/ freq[m]!;
   // Séances dont les repos ont déjà été raccourcis : un second ajustement ne les raccourcit pas deux fois.
   final shortened = <int>{};
   for (var i = 0; i < sessions.length; i++) {
-    if (estimateMinutes(sessions[i].map((it) => it.freeze())) > input.minutesPerSession) shortened.add(i);
-    sessions[i] = _fitTime(sessions[i], input, canCut, const {});
+    // Supersets d'emblée : tout ce qui peut l'être, ou l'hypertrophie du mélange en perte de poids (E08-REQ-05.2).
+    // Un mouvement à faire progresser déjà placé par le générateur reste seul (E08-REQ-05.1) ; ses séries, elles, se
+    // coupent comme avant à ce premier ajustement (Séries seules identique).
+    if (input.formats == FormatStyle.supersets) _pair(sessions[i], input, focusIds, endurance: true);
+    if (input.formats == FormatStyle.mix && input.goal == GlobalGoal.weightLoss) _pair(sessions[i], input, focusIds);
+    if (_fitTime(sessions[i], input, canCut, const {}, keepAlone: focusIds)) shortened.add(i);
   }
 
   // Mouvements à faire progresser (E03-REQ-19, décision d'Alexis du 2026-12-22) : chacun qui manque entre en tête de
@@ -396,14 +587,14 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   // premier élément de ce muscle dans cette séance une fois ajustée au temps, sinon 3 × 8-12, 90 s. Du plus ancien
   // choix au plus récent : le plus récent finit en tête. La séance qui le reçoit est réajustée au temps ; les autres
   // exercices cèdent d'abord, un mouvement à faire progresser ne perd de séries qu'en dernier.
-  final focusIds = {for (final (id, _) in input.focus) id};
   final hosts = <int>{};
   for (final (id, muscle) in input.focus) {
     if (sessions.isEmpty || sessions.any((items) => items.any((it) => it.exerciseId == id))) continue;
     final index = templateForMuscle([
       for (final items in sessions) [for (final it in items) it.muscle],
     ], muscle)!;
-    final model = sessions[index].where((it) => it.muscle == muscle).firstOrNull;
+    // Le modèle : un élément en séries du muscle ; un mouvement à faire progresser reste en séries, seul (E08-REQ-05.1).
+    final model = sessions[index].where((it) => it.muscle == muscle && it.format == ExerciseFormat.series).firstOrNull;
     sessions[index].insert(
       0,
       _Item(
@@ -418,7 +609,7 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
     hosts.add(index);
   }
   for (final i in hosts) {
-    sessions[i] = _fitTime(sessions[i], input, canCut, focusIds, shortenRests: !shortened.contains(i));
+    _fitTime(sessions[i], input, canCut, focusIds, shortenRests: !shortened.contains(i));
   }
 
   final letters = <SessionKind, int>{};
@@ -431,7 +622,7 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
             ? String.fromCharCode('A'.codeUnitAt(0) + (letters[kind] = (letters[kind] ?? -1) + 1))
             : null,
         weekday: weekdays[i],
-        items: [for (final it in sessions[i]) it.freeze()],
+        items: _freeze(sessions[i]),
       ),
   ];
 
@@ -466,21 +657,28 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   );
 }
 
-/// Séance trop longue : repos raccourcis d'abord, puis une série en moins sur les exercices les moins prioritaires
+/// Séance trop longue, ajustée sur place : dans le mélange, supersets d'abord (E08-REQ-05.8) ; puis repos raccourcis,
+/// puis une série en moins sur les exercices les moins prioritaires
 /// (maintenir avant progresser avant point faible, isolation avant gros muscles). On reste d'abord dans la
 /// fourchette de chaque muscle ([canCut]) ; on n'en sort que si le temps ne suffit vraiment pas. Les mouvements à
 /// faire progresser ([focus]) ne perdent de séries qu'en dernier, et jamais leur dernière. [shortenRests] : faux
-/// quand les repos de la séance ont déjà été raccourcis.
-List<_Item> _fitTime(
+/// quand les repos de la séance ont déjà été raccourcis. [keepAlone] : exercices jamais liés, sans être protégés de
+/// la coupe. Vrai si les repos ont été raccourcis ici.
+bool _fitTime(
   List<_Item> items,
   ProgramInput input,
   bool Function(Muscle, List<_Item>) canCut,
   Set<String> focus, {
   bool shortenRests = true,
+  Set<String> keepAlone = const {},
 }) {
   final minutes = input.minutesPerSession;
-  int estimate() => estimateMinutes(items.map((it) => it.freeze()));
-  if (estimate() <= minutes) return items;
+  int estimate() => estimateMinutes(_freeze(items));
+  if (estimate() <= minutes) return false;
+  if (input.formats == FormatStyle.mix) {
+    _pair(items, input, {...focus, ...keepAlone});
+    if (estimate() <= minutes) return false;
+  }
   if (shortenRests) {
     for (final it in items) {
       final shorter = it.rest - 30;
@@ -508,25 +706,125 @@ List<_Item> _fitTime(
   trim((it) => !kept(it) && it.sets > 1);
   trim((it) => !kept(it));
   trim((it) => it.sets > 1);
-  return items;
+  // Un exercice retiré laisse son partenaire seul : il quitte le superset.
+  for (final it in items) {
+    if (it.group != null && items.where((o) => o.group == it.group).length < 2) it.group = null;
+  }
+  return shortenRests;
 }
 
+/// Lie en supersets, sur place, les exercices de [items] qui le peuvent (E08-REQ-05.4) : en séries, seuls, ni
+/// l'ouverture lourde, ni un mouvement à faire progresser ([focus]), ni un muscle en force ; en hypertrophie, et aussi
+/// en endurance si [endurance]. Chacun, dans l'ordre, prend pour partenaire le premier exercice suivant d'un autre
+/// muscle, un antagoniste d'abord, qui vient juste après lui ; le dernier des deux garde le plus long repos.
+void _pair(List<_Item> items, ProgramInput input, Set<String> focus, {bool endurance = false}) {
+  bool ok(_Item it) {
+    if (it.format != ExerciseFormat.series || it.group != null || it.heavy || focus.contains(it.exerciseId)) {
+      return false;
+    }
+    final goal = input.muscles[it.muscle]?.goal;
+    return goal == TrainingGoal.hypertrophy || (endurance && goal == TrainingGoal.endurance);
+  }
+
+  var n = 0;
+  String nextKey() {
+    String key;
+    do {
+      key = 'superset-${++n}';
+    } while (items.any((it) => it.group == key));
+    return key;
+  }
+
+  for (var i = 0; i < items.length; i++) {
+    final a = items[i];
+    if (!ok(a)) continue;
+    int? partner;
+    for (var j = i + 1; j < items.length; j++) {
+      final b = items[j];
+      if (!ok(b) || b.muscle == a.muscle) continue;
+      if (antagonists[a.muscle] == b.muscle) {
+        partner = j;
+        break;
+      }
+      partner ??= j;
+    }
+    if (partner == null) continue;
+    final b = items.removeAt(partner);
+    items.insert(i + 1, b);
+    a.group = b.group = nextKey();
+    b.rest = math.max(a.rest, b.rest);
+    i++;
+  }
+}
+
+List<GeneratedItem> _freeze(List<_Item> items) => [for (final it in items) it.freeze()];
+
 class _Item {
-  _Item(this.exerciseId, this.muscle, this.sets, this.repsMin, this.repsMax, this.rest);
+  _Item(
+    this.exerciseId,
+    this.muscle,
+    this.sets,
+    this.repsMin,
+    this.repsMax,
+    this.rest, {
+    this.format = ExerciseFormat.series,
+    this.heavy = false,
+  });
 
   final String exerciseId;
   final Muscle muscle;
+
+  /// Séries prévues ; pour un format, les séries que valent ses rounds : le temps se coupe série par série.
   int sets;
   final int repsMin;
   final int repsMax;
   int rest;
+  final ExerciseFormat format;
 
-  GeneratedItem freeze() => GeneratedItem(
-    exerciseId: exerciseId,
-    muscle: muscle,
-    sets: sets,
-    repsMin: repsMin,
-    repsMax: repsMax,
-    restSeconds: rest,
-  );
+  /// Premier exercice lourd de la séance : jamais lié ni chronométré (E08-REQ-05.1).
+  final bool heavy;
+
+  /// Superset ; null hors superset.
+  String? group;
+
+  /// Séries comptées par le compteur de volume (AD-4), comme le volume prévu.
+  int get counted {
+    final g = freeze();
+    return countedSets(g.format, g.rounds ?? g.sets, workSeconds: g.workSeconds);
+  }
+
+  GeneratedItem freeze() => switch (format) {
+    ExerciseFormat.tabata => GeneratedItem(
+      exerciseId: exerciseId,
+      muscle: muscle,
+      format: format,
+      sets: sets,
+      repsMin: generatedRoundReps,
+      repsMax: generatedRoundReps,
+      restSeconds: rest,
+      rounds: sets * tabataRoundsPerSet,
+      workSeconds: generatedTabataWorkSeconds,
+      offSeconds: generatedTabataOffSeconds,
+    ),
+    ExerciseFormat.emom => GeneratedItem(
+      exerciseId: exerciseId,
+      muscle: muscle,
+      format: format,
+      sets: sets,
+      repsMin: generatedRoundReps,
+      repsMax: generatedRoundReps,
+      restSeconds: rest,
+      rounds: sets * emomRoundsPerSet,
+      everySeconds: generatedEmomEverySeconds,
+    ),
+    _ => GeneratedItem(
+      exerciseId: exerciseId,
+      muscle: muscle,
+      sets: sets,
+      repsMin: repsMin,
+      repsMax: repsMax,
+      restSeconds: rest,
+      groupKey: group,
+    ),
+  };
 }
