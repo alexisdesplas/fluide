@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'data_view_model.dart';
 
 class DataScreen extends StatelessWidget {
@@ -24,7 +24,7 @@ class DataScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text(Fr.myData)),
+      appBar: AppBar(title: const Text(En.myData)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: Listenable.merge([viewModel, viewModel.exportData]),
@@ -42,16 +42,16 @@ class DataScreen extends StatelessWidget {
                       child: Semantics(
                         liveRegion: true,
                         child: Text(
-                          Fr.exportError,
+                          En.exportError,
                           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onErrorContainer),
                         ),
                       ),
                     ),
                   ),
-                Text(Fr.exportBody, style: theme.textTheme.bodyLarge),
+                Text(En.exportBody, style: theme.textTheme.bodyLarge),
                 const SizedBox(height: 8),
                 Text(
-                  theme.platform == TargetPlatform.iOS ? Fr.storageOnIphone : Fr.storageOnAndroid,
+                  theme.platform == TargetPlatform.iOS ? En.storageOnIphone : En.storageOnAndroid,
                   style: theme.textTheme.bodyLarge,
                 ),
                 const SizedBox(height: 16),
@@ -62,20 +62,20 @@ class DataScreen extends StatelessWidget {
                     icon: exporting
                         ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.ios_share),
-                    label: Text(exporting ? Fr.exporting : Fr.exportData),
+                    label: Text(exporting ? En.exporting : En.exportData),
                   ),
                 ),
                 const SizedBox(height: 32),
                 // Pendant une séance, pas d'import : il remplacerait tout, séance en cours comprise.
                 if (viewModel.importBlocked)
-                  Text(Fr.importDuringWorkout, style: theme.textTheme.bodyLarge)
+                  Text(En.importDuringWorkout, style: theme.textTheme.bodyLarge)
                 else ...[
-                  Text(Fr.importFileBody, style: theme.textTheme.bodyLarge),
+                  Text(En.importFileBody, style: theme.textTheme.bodyLarge),
                   const SizedBox(height: 16),
                   OutlinedButton.icon(
                     onPressed: exporting ? null : () => context.push(Routes.pwaImportAndPick),
                     icon: const Icon(Icons.file_download_outlined),
-                    label: const Text(Fr.importFile),
+                    label: const Text(En.importFile),
                   ),
                 ],
               ],

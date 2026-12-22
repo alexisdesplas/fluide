@@ -85,8 +85,9 @@ final _isolation = RegExp(
   caseSensitive: false,
 );
 
-/// L'exercice [name] est-il un mouvement d'isolation ?
-bool isIsolationName(String name) => _isolation.hasMatch(name);
+/// L'exercice [pwaName] est-il un mouvement d'isolation ? Se lit sur le nom français de la PWA, jamais sur le nom
+/// affiché, en anglais.
+bool isIsolationName(String pwaName) => _isolation.hasMatch(pwaName);
 
 /// Muscles qui partent d'une charge plus lourde (`BIG`, js/store.js).
 const _bigMuscles = {Muscle.chest, Muscle.back, Muscle.quads, Muscle.hamstrings, Muscle.glutes};
@@ -94,9 +95,9 @@ const _bigMuscles = {Muscle.chest, Muscle.back, Muscle.quads, Muscle.hamstrings,
 /// Charge courante d'un exercice jamais fait, par haltère pour les haltères (port de `typicalLoad`, js/store.js),
 /// calée sur le matériel : rien au poids du corps ; kettlebell 16 kg sur un gros muscle, 12 sinon ;
 /// barre 20 kg en isolation, 40 sur un gros muscle, 30 sinon ; autre matériel 8, 20 ou 14.
-double typicalLoad(Equipment equipment, Muscle muscle, String name, {StackSetting? stack}) {
+double typicalLoad(Equipment equipment, Muscle muscle, String pwaName, {StackSetting? stack}) {
   if (equipment == Equipment.bodyweight) return 0;
-  final big = _bigMuscles.contains(muscle), small = isIsolationName(name);
+  final big = _bigMuscles.contains(muscle), small = isIsolationName(pwaName);
   final kg = switch (equipment) {
     Equipment.kettlebell => big ? 16.0 : 12.0,
     Equipment.barbell => small ? 20.0 : (big ? 40.0 : 30.0),

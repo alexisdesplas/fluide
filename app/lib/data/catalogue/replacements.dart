@@ -14,10 +14,10 @@ final _equipmentWords = RegExp(
   r'|kettlebells?|élastiques?|poids\s+du\s+corps)(?=\s|$)',
 );
 
-/// Clé du mouvement : le nom sans son matériel, casse ignorée.
+/// Clé du mouvement : le nom français de la PWA sans son matériel, casse ignorée.
 /// « Développé couché avec barre » et « Développé Couché à la Smith Machine » donnent « développé couché ».
-String movementKey(String name) =>
-    name.toLowerCase().replaceAll(_equipmentWords, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+String movementKey(String pwaName) =>
+    pwaName.toLowerCase().replaceAll(_equipmentWords, '').replaceAll(RegExp(r'\s+'), ' ').trim();
 
 /// Ce que la feuille propose, section par section.
 typedef ReplacementLists = ({List<CatalogueExercise> sameMovement, List<CatalogueExercise> sameMuscle});
@@ -68,10 +68,12 @@ ReplacementLists replacementsFor(
       if (e.muscle == current.muscle && e.id != current.id && !excluded.contains(e.id)) e,
   ]..sort(compare);
 
-  final key = movementKey(current.name);
+  final key = movementKey(current.pwaName);
   final byEquipment = <Equipment, CatalogueExercise>{};
   for (final e in candidates) {
-    if (e.equipment != current.equipment && movementKey(e.name) == key) byEquipment.putIfAbsent(e.equipment, () => e);
+    if (e.equipment != current.equipment && movementKey(e.pwaName) == key) {
+      byEquipment.putIfAbsent(e.equipment, () => e);
+    }
   }
   final sameMovement = byEquipment.values.toList()..sort(compare);
   final picked = {for (final e in sameMovement) e.id};

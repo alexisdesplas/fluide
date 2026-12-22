@@ -2,9 +2,10 @@
 // programme proposé. Un seul ViewModel pour tout le parcours (porté par une ShellRoute) : les réglages restent en
 // mémoire jusqu'à « Valider », rien n'est écrit avant (INV-1). En mode profileOnly (après un import PWA),
 // seuls l'objectif global et le physique visé sont demandés, puis seul le profil s'écrit (E01-REQ-03.2).
-// En mode regenerate (« Modifier mon programme »), le parcours part des réglages en base ; refuser passe à la
-// répartition suivante du moteur, et seul « Valider » écrit (E01-REQ-14, INV-1). Annuler, c'est quitter le parcours :
-// ce ViewModel disparaît et la base n'a pas changé (E01-REQ-14.7).
+// En mode regenerate (« Modifier mon programme »), le parcours part des réglages en base et seul « Valider »
+// écrit (E01-REQ-14, INV-1). Annuler, c'est quitter le parcours :
+// ce ViewModel disparaît et la base n'a pas changé (E01-REQ-14.7). Dans les deux parcours, l'aperçu laisse
+// choisir le type de programme, la recommandation de Fluide présélectionnée (E01-REQ-08, décision du 2026-12-22).
 
 import 'package:flutter/foundation.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -15,7 +16,7 @@ import '../../data/models/program_adoption.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/settings_repository.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../utils/clock.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
@@ -233,19 +234,38 @@ class OnboardingViewModel extends ChangeNotifier {
   GeneratedProgram? _proposal;
   GeneratedProgram? get proposal => _proposal;
 
-  // Regénération : les répartitions du moteur pour les réglages en cours, et celle qui est proposée.
+  // Les types de programme au choix pour les réglages en cours, la recommandation de Fluide d'abord (E01-REQ-08).
   List<GeneratedProgram>? _options;
-  int _optionIndex = 0;
-  bool _noOtherOption = false;
 
-  /// Regénération : un refus de plus n'a pas trouvé d'autre répartition ; la dernière reste proposée (E01-REQ-14.6).
-  bool get noOtherOption => _noOtherOption;
+  /// Type choisi par l'utilisateur ; gardé quand un réglage change, tant que Ta semaine le permet.
+  SplitKind? _chosenSplit;
+
+  /// Types de programme au choix pour Ta semaine, dans l'ordre de [availableSplits] (sans ceux qui laissent une
+  /// séance vide) ; vide avant [propose].
+  List<SplitKind> get splitChoices {
+    final offered = {for (final p in _options ?? const <GeneratedProgram>[]) p.split};
+    return [
+      for (final s in availableSplits(_sessionsPerWeek))
+        if (offered.contains(s)) s,
+    ];
+  }
+
+  /// La recommandation de Fluide pour les réglages en cours.
+  SplitKind? get recommendedSplit => _options?.first.split;
+
+  /// Choisit un autre type de programme : l'aperçu change, rien n'est écrit (INV-1).
+  void chooseSplit(SplitKind split) {
+    final program = _options?.where((p) => p.split == split).firstOrNull;
+    if (program == null || identical(program, _proposal)) return;
+    _chosenSplit = split;
+    _proposal = program;
+    adopt.clearResult();
+    notifyListeners();
+  }
 
   void _dropProposal() {
     _proposal = null;
     _options = null;
-    _optionIndex = 0;
-    _noOtherOption = false;
   }
 
   ProgramInput _input() => ProgramInput(
@@ -261,7 +281,7 @@ class OnboardingViewModel extends ChangeNotifier {
             equipment: e.equipment,
             rank: e.rank,
             preference: _preferences[e.id] ?? Preference.neutral,
-            isIsolation: isIsolationName(e.name),
+            isIsolation: isIsolationName(e.pwaName),
           ),
     ],
     // Regénération : les mouvements à faire progresser entrent dans chaque proposition, dans le temps de la séance, même
@@ -272,13 +292,11 @@ class OnboardingViewModel extends ChangeNotifier {
     ],
   );
 
-  /// Génère le programme pour les réglages en cours (sans rien écrire) et le garde jusqu'au refus ou à la validation.
-  /// En regénération, c'est la répartition en cours parmi celles du moteur, la première d'abord (décision 3).
+  /// Génère les programmes au choix pour les réglages en cours (sans rien écrire) et propose le type choisi, sinon la
+  /// recommandation de Fluide ; la proposition reste jusqu'au refus, à la validation ou à un réglage changé.
   GeneratedProgram propose() {
-    if (!regenerating) return _proposal ??= generateProgram(_input());
-    // L'avertissement « pas d'autre répartition » répond à un refus, pas à un nouvel affichage de l'aperçu.
-    _noOtherOption = false;
-    return _proposal ??= (_options ??= programOptions(_input()))[_optionIndex];
+    final options = _options ??= programOptions(_input());
+    return _proposal ??= options.where((p) => p.split == _chosenSplit).firstOrNull ?? options.first;
   }
 
   /// Séances types proposées, pour l'aperçu (E01-REQ-09.1).
@@ -286,7 +304,7 @@ class OnboardingViewModel extends ChangeNotifier {
     for (final (i, s) in (_proposal?.sessions ?? const <GeneratedSession>[]).indexed)
       TemplateOverview(
         id: 'proposed-$i',
-        name: Fr.sessionName(s.kind, s.letter),
+        name: En.sessionName(s.kind, s.letter),
         weekdays: [s.weekday],
         items: [
           for (final it in s.items)
@@ -304,19 +322,8 @@ class OnboardingViewModel extends ChangeNotifier {
   ];
 
   /// Refus (E01-REQ-11) : la proposition est oubliée, les réglages restent en mémoire, rien n'est écrit.
-  /// En regénération (E01-REQ-14.5, 14.6) : la répartition suivante du moteur est proposée, avec les mêmes réglages ;
-  /// s'il n'y en a plus, [noOtherOption] le dit et la dernière proposition reste. Rien n'est écrit non plus.
   void refuse() {
-    if (regenerating) {
-      final options = _options;
-      if (options != null && _optionIndex + 1 < options.length) {
-        _proposal = options[++_optionIndex];
-      } else {
-        _noOtherOption = true;
-      }
-    } else {
-      _proposal = null;
-    }
+    _proposal = null;
     adopt.clearResult();
     notifyListeners();
   }
@@ -333,8 +340,8 @@ class OnboardingViewModel extends ChangeNotifier {
         muscles: muscles,
         goal: goal,
         physique: physique,
-        programName: Fr.programName(program.split),
-        templateNames: [for (final s in program.sessions) Fr.sessionName(s.kind, s.letter)],
+        programName: En.programName(program.split),
+        templateNames: [for (final s in program.sessions) En.sessionName(s.kind, s.letter)],
         program: program,
         now: _now(),
       ),

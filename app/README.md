@@ -19,8 +19,12 @@ La base est locale (SQLite via drift) ; l'app ne fait aucun appel réseau.
 
 ```sh
 dart run build_runner build        # code drift (lib/data/database/app_database.g.dart)
-node tool/build_catalogue.mjs      # catalogue d'exercices depuis ../js/exercices.js
+node tool/build_catalogue.mjs      # catalogue d'exercices depuis ../js/exercices.js et tool/exercise_names_en.json
 ```
+
+L'app est en anglais seulement : tous ses textes sont dans `lib/l10n/en.dart`. Dans le catalogue, `name` est le nom
+affiché (traduit dans `tool/exercise_names_en.json`) ; `pwaName` est le nom français de la PWA, lu par l'import et par
+les règles qui dépendent du nom (`typicalLoad`, `isIsolationName`, `movementKey`). Ne jamais leur passer `name`.
 
 Le catalogue (`assets/catalogue/exercises.json`) est livré avec l'app, en lecture seule. L'id de chaque exercice
 est le slug de son nom ; il ne doit plus changer une fois des données importées. Régénérer après toute modification

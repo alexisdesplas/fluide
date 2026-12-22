@@ -9,7 +9,7 @@ import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/ui/places/ensure_place_described.dart';
@@ -86,16 +86,16 @@ void main() {
 
   Future<void> openPlaces(WidgetTester tester) async {
     await pumpApp(tester);
-    await tester.tap(find.byTooltip(Fr.settingsTitle));
+    await tester.tap(find.byTooltip(En.settingsTitle));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(Fr.myPlaces));
+    await tester.tap(find.text(En.myPlaces));
     await tester.pumpAndSettle();
     expect(find.byType(PlacesScreen), findsOneWidget);
   }
 
   Finder tile(PlaceKind kind) => find.byKey(ValueKey('place-${kind.key}'));
   Finder chip(String label) => find.widgetWithText(FilterChip, label);
-  Finder saveButton() => find.widgetWithText(FilledButton, Fr.save);
+  Finder saveButton() => find.widgetWithText(FilledButton, En.save);
 
   Future<PlaceDescription?> stored(WidgetTester tester, PlaceKind kind) async =>
       ((await tester.runAsync(() => PlacesRepository(db).load(kind)))!
@@ -115,21 +115,21 @@ void main() {
       expect(
         find.descendant(
           of: tile(PlaceKind.gym),
-          matching: find.text(Fr.placeAllEquipment),
+          matching: find.text(En.placeAllEquipment),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: tile(PlaceKind.home),
-          matching: find.text(Fr.placeToDescribe),
+          matching: find.text(En.placeToDescribe),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: tile(PlaceKind.street),
-          matching: find.text(Fr.placeToDescribe),
+          matching: find.text(En.placeToDescribe),
         ),
         findsOneWidget,
       );
@@ -164,21 +164,21 @@ void main() {
       expect(find.byType(PlaceScreen), findsOneWidget);
       expect(
         tester
-            .widget<FilterChip>(chip(Fr.familyName(EquipmentFamily.bodyweight)))
+            .widget<FilterChip>(chip(En.familyName(EquipmentFamily.bodyweight)))
             .selected,
         isTrue,
       );
       expect(
-        find.text(Fr.placeDumbbells),
+        find.text(En.placeDumbbells),
         findsNothing,
         reason: 'haltères pas encore cochés',
       );
 
-      await tapAndSettle(tester, chip(Fr.familyName(EquipmentFamily.dumbbell)));
-      expect(find.text(Fr.placeDumbbells), findsOneWidget);
+      await tapAndSettle(tester, chip(En.familyName(EquipmentFamily.dumbbell)));
+      expect(find.text(En.placeDumbbells), findsOneWidget);
       await tapAndSettle(tester, chip('5'));
       await tapAndSettle(tester, chip('10'));
-      await tapAndSettle(tester, chip(Fr.extraName(PlaceExtra.bench)));
+      await tapAndSettle(tester, chip(En.extraName(PlaceExtra.bench)));
       await tapAndSettle(tester, saveButton());
 
       expect(
@@ -190,7 +190,7 @@ void main() {
         find.descendant(
           of: tile(PlaceKind.home),
           matching: find.text(
-            'Haltères de 5 et 10 kg, poids du corps, banc plat',
+            '5 and 10 kg dumbbells, bodyweight, flat bench',
           ),
         ),
         findsOneWidget,
@@ -210,16 +210,16 @@ void main() {
     (tester) async {
       await openPlaces(tester);
       await tapAndSettle(tester, tile(PlaceKind.home));
-      await tapAndSettle(tester, chip(Fr.familyName(EquipmentFamily.dumbbell)));
+      await tapAndSettle(tester, chip(En.familyName(EquipmentFamily.dumbbell)));
       await tapAndSettle(tester, saveButton());
       expect(
-        find.text('Coche au moins une charge d\'haltères'),
+        find.text('Select at least one dumbbell weight'),
         findsOneWidget,
       );
       expect(find.byType(PlaceScreen), findsOneWidget);
       expect(
         tester
-            .widget<FilterChip>(chip(Fr.familyName(EquipmentFamily.dumbbell)))
+            .widget<FilterChip>(chip(En.familyName(EquipmentFamily.dumbbell)))
             .selected,
         isTrue,
       );
@@ -232,11 +232,11 @@ void main() {
   ) async {
     await openPlaces(tester);
     await tapAndSettle(tester, tile(PlaceKind.street));
-    await tapAndSettle(tester, chip(Fr.familyName(EquipmentFamily.bodyweight)));
-    expect(find.text('Garde au moins un matériel'), findsOneWidget);
+    await tapAndSettle(tester, chip(En.familyName(EquipmentFamily.bodyweight)));
+    expect(find.text('Keep at least one type of equipment'), findsOneWidget);
     expect(
       tester
-          .widget<FilterChip>(chip(Fr.familyName(EquipmentFamily.bodyweight)))
+          .widget<FilterChip>(chip(En.familyName(EquipmentFamily.bodyweight)))
           .selected,
       isTrue,
     );
@@ -255,19 +255,19 @@ void main() {
       expect(
         find.descendant(
           of: tile(PlaceKind.street),
-          matching: find.text('Poids du corps, barre de traction'),
+          matching: find.text('Bodyweight, pull-up bar'),
         ),
         findsOneWidget,
       );
       await tapAndSettle(tester, tile(PlaceKind.street));
       expect(
         tester
-            .widget<FilterChip>(chip(Fr.extraName(PlaceExtra.pullup)))
+            .widget<FilterChip>(chip(En.extraName(PlaceExtra.pullup)))
             .selected,
         isTrue,
       );
-      await tapAndSettle(tester, chip(Fr.extraName(PlaceExtra.incline)));
-      await tapAndSettle(tester, chip(Fr.familyName(EquipmentFamily.band)));
+      await tapAndSettle(tester, chip(En.extraName(PlaceExtra.incline)));
+      await tapAndSettle(tester, chip(En.familyName(EquipmentFamily.band)));
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -276,7 +276,7 @@ void main() {
       expect(
         find.descendant(
           of: tile(PlaceKind.street),
-          matching: find.text('Poids du corps, barre de traction'),
+          matching: find.text('Bodyweight, pull-up bar'),
         ),
         findsOneWidget,
       );
@@ -286,14 +286,14 @@ void main() {
   placesTest('a barbell takes its maximum load', (tester) async {
     await openPlaces(tester);
     await tapAndSettle(tester, tile(PlaceKind.home));
-    await tapAndSettle(tester, chip(Fr.familyName(EquipmentFamily.barbell)));
-    expect(find.text(Fr.noLimit), findsOneWidget);
+    await tapAndSettle(tester, chip(En.familyName(EquipmentFamily.barbell)));
+    expect(find.text(En.noLimit), findsOneWidget);
     for (var i = 0; i < 5; i++) {
-      await tapAndSettle(tester, find.byTooltip(Fr.heavier));
+      await tapAndSettle(tester, find.byTooltip(En.heavier));
     }
     expect(find.text('60 kg'), findsOneWidget);
     await tapAndSettle(tester, saveButton());
-    expect(find.textContaining('Barre jusqu\'à 60 kg'), findsOneWidget);
+    expect(find.textContaining('Barbell up to 60 kg'), findsOneWidget);
     expect((await stored(tester, PlaceKind.home))!.barbellMaxKg, 60);
   });
 
@@ -330,14 +330,14 @@ void main() {
       expect(
         find.descendant(
           of: tile(PlaceKind.gym),
-          matching: find.text(Fr.placeAllEquipment),
+          matching: find.text(En.placeAllEquipment),
         ),
         findsOneWidget,
       );
       expect(
         find.descendant(
           of: tile(PlaceKind.home),
-          matching: find.text('2 haltères de 8 kg, poids du corps, banc plat'),
+          matching: find.text('2 × 8 kg dumbbells, bodyweight, flat bench'),
         ),
         findsOneWidget,
       );
@@ -345,7 +345,7 @@ void main() {
         find.descendant(
           of: tile(PlaceKind.street),
           matching: find.text(
-            'Poids du corps, barre de traction, anneaux ou sangles',
+            'Bodyweight, pull-up bar, rings or straps',
           ),
         ),
         findsOneWidget,
@@ -356,7 +356,7 @@ void main() {
       expect(tester.widget<FilterChip>(chip('8')).selected, isTrue);
       expect(
         tester
-            .widget<FilterChip>(chip(Fr.extraName(PlaceExtra.bench)))
+            .widget<FilterChip>(chip(En.extraName(PlaceExtra.bench)))
             .selected,
         isTrue,
       );
@@ -382,7 +382,7 @@ void main() {
       (tester) async {
         final (:result) = await ensure(tester, PlaceKind.home);
         expect(find.byType(PlaceScreen), findsOneWidget);
-        expect(find.text(Fr.placeName(PlaceKind.home)), findsOneWidget);
+        expect(find.text(En.placeName(PlaceKind.home)), findsOneWidget);
         await tapAndSettle(tester, saveButton());
         expect(
           find.byType(HomeScreen),

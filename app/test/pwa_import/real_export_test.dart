@@ -13,7 +13,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/pwa_import/import_issue.dart';
 import 'package:fluide/pwa_import/legacy_names.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
@@ -59,12 +59,12 @@ void main() {
     };
     unknownIds = {
       for (final MapEntry(:key, :value) in names.entries)
-        if (!circuitIds.contains(key) && catalogue.byName(resolved(value)) == null) key,
+        if (!circuitIds.contains(key) && catalogue.byPwaName(resolved(value)) == null) key,
     };
     // Rapport lisible : ce qui n'est pas repris, avec sa raison.
     // ignore: avoid_print
     print(
-      'Rejets de l\'export réel (${result.issues.length}) :\n${result.issues.map((i) => '  - ${Fr.issue(i)}').join('\n')}',
+      'Rejets de l\'export réel (${result.issues.length}) :\n${result.issues.map((i) => '  - ${En.issue(i)}').join('\n')}',
     );
   });
 
@@ -98,7 +98,7 @@ void main() {
   }, skip: skip);
 
   test('only expected issues: nothing unreadable', () {
-    final unreadable = result.issues.where((i) => i.kind == ImportIssueKind.unreadable).map(Fr.issue).toList();
+    final unreadable = result.issues.where((i) => i.kind == ImportIssueKind.unreadable).map(En.issue).toList();
     expect(unreadable, isEmpty);
   }, skip: skip);
 
@@ -142,7 +142,7 @@ void main() {
       for (final i in result.data.templateItems)
         (
           templateNames[i.templateId],
-          i.circuitId != null ? circuitNames[i.circuitId] : catalogue.byId(i.exerciseId!)!.name,
+          i.circuitId != null ? circuitNames[i.circuitId] : catalogue.byId(i.exerciseId!)!.pwaName,
           i.referenceWeightKg,
         ),
     ];

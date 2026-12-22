@@ -11,11 +11,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../utils/clock.dart';
 import 'sound_player.dart';
 
-/// Un bip d'EMOM, de Tabata ou d'AMRAP : son heure et son texte, tiré de `fr.dart`.
+/// Un bip d'EMOM, de Tabata ou d'AMRAP : son heure et son texte, tiré de `en.dart`.
 class Beep {
   const Beep({required this.at, required this.title, required this.body, this.isEnd = false});
   final DateTime at;
@@ -69,17 +69,17 @@ enum AlarmSound {
   timerEndCountdown(
     'timer_end_countdown',
     'countdown_timer_end',
-    Fr.timerEndCountdownChannelName,
-    Fr.timerEndCountdownChannelDescription,
+    En.timerEndCountdownChannelName,
+    En.timerEndCountdownChannelDescription,
   ),
-  timerEnd('timer_end', 'timer_end', Fr.timerEndChannelName, Fr.timerEndChannelDescription),
+  timerEnd('timer_end', 'timer_end', En.timerEndChannelName, En.timerEndChannelDescription),
   phaseChangeCountdown(
     'phase_change_countdown',
     'countdown_phase_change',
-    Fr.phaseChangeCountdownChannelName,
-    Fr.phaseChangeCountdownChannelDescription,
+    En.phaseChangeCountdownChannelName,
+    En.phaseChangeCountdownChannelDescription,
   ),
-  phaseChange('phase_change', 'phase_change', Fr.phaseChangeChannelName, Fr.phaseChangeChannelDescription);
+  phaseChange('phase_change', 'phase_change', En.phaseChangeChannelName, En.phaseChangeChannelDescription);
 
   const AlarmSound(this.channelId, this.file, this.channelName, this.channelDescription);
 
@@ -205,7 +205,7 @@ class DeviceRestAlarm implements RestAlarm {
     _rest = at.isAfter(_now())
         ? _TimerEnd(
             id: _restId,
-            beep: Beep(at: at, title: Fr.restOverTitle, body: Fr.restOverBody, isEnd: true),
+            beep: Beep(at: at, title: En.restOverTitle, body: En.restOverBody, isEnd: true),
           )
         : null;
     return _replaced(const [_restId]);
@@ -377,7 +377,7 @@ class DeviceRestAlarm implements RestAlarm {
     final EndNotification(:at, :withCountdown) = notification;
     await _plugin.zonedSchedule(
       id: end.id!,
-      title: withCountdown ? Fr.inFiveSeconds(end.beep.title) : end.beep.title,
+      title: withCountdown ? En.inFiveSeconds(end.beep.title) : end.beep.title,
       body: end.beep.body,
       // Un instant absolu : l'heure UTC suffit, pas besoin du fuseau du téléphone.
       scheduledDate: tz.TZDateTime.from(_departure(at, now).toUtc(), tz.UTC),

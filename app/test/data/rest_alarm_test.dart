@@ -3,7 +3,7 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:fluide/data/services/rest_alarm.dart';
 import 'package:fluide/data/services/sound_player.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -82,7 +82,7 @@ void main() {
 
   List<Beep> beepsOf(IntervalPlan plan) => [
     for (final p in plan.phaseEnds(start.add(Duration(seconds: plan.totalSeconds))))
-      Beep(at: p.at, title: p.isEnd ? Fr.clockOverTitle : Fr.effortPhase, body: '', isEnd: p.isEnd),
+      Beep(at: p.at, title: p.isEnd ? En.clockOverTitle : En.effortPhase, body: '', isEnd: p.isEnd),
   ];
 
   group('app on screen', () {
@@ -193,7 +193,7 @@ void main() {
         expect(heard(phone), [for (var m = 1; m <= 9; m++) ...countdown(60.0 * m, _phase), ...countdown(600, _end)]);
       });
       run((alarm, phone, until) {
-        alarm.scheduleBeeps([Beep(at: at(720), title: Fr.amrapOverTitle, body: '', isEnd: true)]);
+        alarm.scheduleBeeps([Beep(at: at(720), title: En.amrapOverTitle, body: '', isEnd: true)]);
         until(800);
         expect(heard(phone), countdown(720, _end));
       });
@@ -239,7 +239,7 @@ void main() {
         until(11);
         final notification = phone.pending.values.single;
         expect(notification.at.isAtSameMomentAs(at(85)), isTrue);
-        expect((notification.title, notification.sound), ('Repos terminé dans 5 s', AlarmSound.timerEndCountdown));
+        expect((notification.title, notification.sound), ('In 5 s: Rest over', AlarmSound.timerEndCountdown));
         until(120);
         expect(heard(phone), countdown(90, _end));
         expect(phone.heard.map((h) => h.by).toSet(), {'phone'});
@@ -254,7 +254,7 @@ void main() {
         until(87.5);
         final notification = phone.pending.values.single;
         expect(notification.at.isAtSameMomentAs(at(90)), isTrue);
-        expect((notification.title, notification.sound), (Fr.restOverTitle, AlarmSound.timerEnd));
+        expect((notification.title, notification.sound), (En.restOverTitle, AlarmSound.timerEnd));
         until(120);
         expect(heard(phone), [(85, _click), (86, _click), (87, _click), (90, _end)]);
       });

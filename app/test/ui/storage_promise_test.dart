@@ -7,7 +7,7 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/data_import/pwa_import_screen.dart';
 import 'package:fluide/ui/data_import/pwa_import_view_model.dart';
 import 'package:fluide/ui/onboarding/welcome_screen.dart';
@@ -30,23 +30,23 @@ void main() {
   }
 
   final promise = RegExp(
-    r'tout reste|(ne|jamais) quitt|restent? (seulement|uniquement|toujours)? ?(sur|dans) (ton|ce|le) (téléphone|iphone)',
+    r'(never|not|nothing|n.t)( ever)? leaves?|(stays?|kept|remains?) (only |always )?(on|in) (your|this|the) (phone|iphone|device)',
     caseSensitive: false,
   );
   void expectNoPromise(String text) => expect(text, isNot(contains(promise)));
 
   test('E01-REQ-25.5 no text of the app makes the promise, except the Android one', () {
-    final source = File('lib/l10n/fr.dart').readAsStringSync();
+    final source = File('lib/l10n/en.dart').readAsStringSync();
     // Vraie sur Android seulement ; data_screen_test vérifie qu'elle ne s'affiche pas sur iPhone.
-    expect(promise.hasMatch(Fr.storageOnAndroid), isTrue);
-    expect(source, contains(Fr.storageOnAndroid));
-    expectNoPromise(source.replaceAll(Fr.storageOnAndroid, ''));
+    expect(promise.hasMatch(En.storageOnAndroid), isTrue);
+    expect(source, contains(En.storageOnAndroid));
+    expectNoPromise(source.replaceAll(En.storageOnAndroid, ''));
   });
 
   testWidgets('E01-REQ-25.5 the welcome says the app works offline, not that the data never leaves', (tester) async {
     final text = await textOf(tester, const WelcomeScreen());
-    expect(text, contains(Fr.welcomeTitle));
-    expect(text, contains('Tout marche sans connexion.'));
+    expect(text, contains(En.welcomeTitle));
+    expect(text, contains('Everything works offline.'));
     expectNoPromise(text);
   });
 
@@ -61,8 +61,8 @@ void main() {
     );
     addTearDown(viewModel.dispose);
     final text = await textOf(tester, PwaImportScreen(viewModel: viewModel));
-    expect(text, contains(Fr.chooseFile));
-    expect(text, contains('Rien n\'est remplacé avant ta confirmation.'));
+    expect(text, contains(En.chooseFile));
+    expect(text, contains('Nothing is replaced until you confirm.'));
     expectNoPromise(text);
   });
 }

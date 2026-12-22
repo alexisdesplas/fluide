@@ -20,8 +20,12 @@ String foldForSearch(String text) {
   return out.toString();
 }
 
-/// [text] contient-il chacun des mots de [query], sans accents ni casse ?
+/// [text] contient-il chacun des mots de [query], sans accents ni casse ? Le trait d'union est facultatif :
+/// « pullup » et « pull up » trouvent « Pull-up ».
 bool matchesSearch(String text, String query) {
-  final folded = foldForSearch(text);
-  return foldForSearch(query).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).every(folded.contains);
+  final folded = foldForSearch(text), joined = folded.replaceAll('-', '');
+  return foldForSearch(query)
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .every((w) => folded.contains(w) || joined.contains(w.replaceAll('-', '')));
 }

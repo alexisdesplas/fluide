@@ -7,10 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('loads', () {
-    expect(formatLoad(62.5, Equipment.barbell), '62,5 kg');
+    expect(formatLoad(62.5, Equipment.barbell), '62.5 kg');
     expect(formatLoad(45.4, Equipment.cable), '100 lbs');
     expect(formatLoad(45.4, Equipment.machine), '100 lbs');
-    expect(formatLoad(0, Equipment.bodyweight), 'poids du corps');
+    expect(formatLoad(0, Equipment.bodyweight), 'bodyweight');
     expect(formatLoad(10, Equipment.bodyweight), '+10 kg');
   });
 
@@ -50,7 +50,7 @@ void main() {
       timeSeconds: 720,
     );
     expect(formatPrescription(amrap()), 'AMRAP · 12 min · 3 × 10 reps');
-    expect(formatPrescription(amrap(rounds: 6)), 'AMRAP · 12 min · 6 tours visés · 10 reps');
+    expect(formatPrescription(amrap(rounds: 6)), 'AMRAP · 12 min · target: 6 rounds · 10 reps');
     const emom = TemplateItemOverview(
       name: 'x',
       equipment: Equipment.bodyweight,
@@ -61,7 +61,7 @@ void main() {
       repsMin: 5,
       repsMax: 5,
     );
-    expect(formatPrescription(emom), 'EMOM · 10 rounds · toutes les 1 min · 5 reps');
+    expect(formatPrescription(emom), 'EMOM · 10 rounds · every 1 min · 5 reps');
     // E07-REQ-19.1 : tous les rounds réussis, la séance type vise une rep de plus.
     const next = TemplateItemOverview(
       name: 'x',
@@ -74,14 +74,14 @@ void main() {
       repsMax: 5,
       referenceReps: 6,
     );
-    expect(formatPrescription(next), 'EMOM · 10 rounds · toutes les 1 min · 6 reps');
+    expect(formatPrescription(next), 'EMOM · 10 rounds · every 1 min · 6 reps');
   });
 
   test('E08-REQ-02 a proposed program does not call a loaded exercise « sans charge »: it gets a starting load', () {
     TemplateItemOverview item(Equipment equipment, {String? id}) =>
         TemplateItemOverview(id: id, name: 'x', equipment: equipment, format: ExerciseFormat.series, isCircuit: false);
     expect(formatItemLoad(item(Equipment.barbell)), isEmpty);
-    expect(formatItemLoad(item(Equipment.bodyweight)), 'sans charge');
-    expect(formatItemLoad(item(Equipment.barbell, id: 'u1')), 'sans charge', reason: 'saved without a load');
+    expect(formatItemLoad(item(Equipment.bodyweight)), 'no weight');
+    expect(formatItemLoad(item(Equipment.barbell, id: 'u1')), 'no weight', reason: 'saved without a load');
   });
 }

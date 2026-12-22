@@ -1,0 +1,796 @@
+// Tous les textes affichés, en anglais, et la raison de chaque rejet de l'import.
+// L'app est en anglais seulement ; tout texte montré à l'écran vit ici, jamais dans un écran.
+// Vocabulaire : séance = workout, séance type = workout template, série = set, tour = round.
+
+import 'package:fluide_engine/fluide_engine.dart';
+
+import '../data/models/program_overview.dart';
+import '../pwa_import/import_issue.dart';
+
+abstract final class En {
+  static const appTitle = 'Fluide';
+
+  // ——— Accueil
+  static const homeTitle = 'Fluide';
+  static const homeEmptyTitle = 'No program yet';
+  // Le menu de la PWA est cité dans sa langue, le français.
+  static const homeEmptyBody =
+      'Bring your data back from a Fluide backup, or from the PWA: in the PWA, open '
+      'Réglages › Exporter mes données, then choose that file here.';
+  static const importMyData = 'Import my data';
+  // Séance du jour (E04, story 1)
+  static const todaySession = 'Today\'s workout';
+  static const nextSession = 'Next workout';
+  static const otherSessions = 'Other workouts';
+  static const legs = 'Legs';
+
+  /// « Legs: 12 sets missing this week ».
+  static String missingSets(String what, int n) => '$what: ${_count(n, 'set', 'sets')} missing this week';
+  static const proposalExplained =
+      'Fluide picks the workout that makes up the most missing sets in your week. You can start another one.';
+  static const nothingToCatchUp =
+      'Your workouts have nothing left to catch up this week. Here is the one you did longest ago.';
+  static const homeLoadError = 'Your workout templates couldn\'t be read.';
+  static String otherPrograms(int n) => n == 1 ? '1 other saved program' : '$n other saved programs';
+  static const editProgram = 'Edit my program';
+  static const tapExerciseHint = 'Tap an exercise to change it.';
+
+  /// Indication du lecteur d'écran sur un exercice de séance type qu'on peut toucher.
+  static const changeExerciseHint = 'Change exercise';
+
+  // ——— Changer un exercice d'une séance type (E01-REQ-13)
+  static const changeExerciseTitle = 'Change exercise';
+  static String replaceExerciseIntro(String current, Muscle muscle) =>
+      'Instead of “$current”. Every ${muscleName(muscle).toLowerCase()} exercise in the catalogue, most common first.';
+  static const searchCatalogue = 'Search the whole catalogue';
+  static const noCatalogueMatch =
+      'No exercise in the catalogue has this name, apart from those marked as painful or missing from your gym.';
+  static const noOtherSameMuscle =
+      'The catalogue has no other exercise for this muscle, apart from those marked as painful or missing from your '
+      'gym. Search covers the whole catalogue.';
+  static const replaceConfirmTitle = 'Replace this exercise?';
+
+  /// [loaded] : l'exercice se charge, sa charge de départ est annoncée (E01-REQ-13.7, E08-REQ-02).
+  static String replaceConfirmBody(
+    String from,
+    String to,
+    String template,
+    String prescription, {
+    required bool loaded,
+  }) =>
+      '“$to” replaces “$from” in $template${prescription.isEmpty ? '' : ', at $prescription'}.'
+      '${loaded ? ' It starts from the weight of its last workout done in sets, or from a starting weight to adjust.' : ''}';
+  static const confirm = 'Confirm';
+  static const replaceExerciseError =
+      'The exercise couldn\'t be replaced. Your workout template hasn\'t changed, try again.';
+  static const replaceExerciseLoadError = 'This exercise couldn\'t be read. Your workout template hasn\'t changed.';
+  static String exerciseDetail(Muscle muscle, Equipment equipment) =>
+      '${muscleName(muscle)} · ${equipmentName(equipment)}';
+  // ——— Regénérer le programme (E01-REQ-14)
+  static const regenerateWeekIntro =
+      'Change what you like and Fluide will suggest a new program. '
+      'Your current program stays in place until you accept the new one.';
+  static const regenerateLoadError = 'Your settings couldn\'t be read. Your program hasn\'t changed.';
+  static const regenerateProposedTitle = 'New program';
+  static const regenerateProposedIntro =
+      'Fluide\'s suggestion, pick another type if you prefer. Your current program stays until you accept this one.';
+
+  // ——— Réglages
+  static const settingsTitle = 'Settings';
+  static const myPlaces = 'My places';
+  static const myPlacesSubtitle = 'The equipment at the gym, at home and at the street workout park';
+
+  // ——— Mes lieux (E05)
+  static const placesIntro = 'Your workout adapts to what you have on site.';
+  static const placesGymNote = 'The gym has all the equipment: your program runs there as is.';
+  static const placesLoadError = 'Your places couldn\'t be read.';
+  static const placeAllEquipment = 'All equipment';
+  static const placeToDescribe = 'Not set up yet';
+  static String placeName(PlaceKind kind) => switch (kind) {
+    PlaceKind.gym => 'Gym',
+    PlaceKind.home => 'Home',
+    PlaceKind.street => 'Street',
+  };
+
+  // ——— Écran d'un lieu
+  static const placeEquipment = 'Equipment';
+  static const placeEquipmentCaption = 'What you have on site: your workout only suggests these.';
+  static const placeDumbbells = 'Your dumbbells, in pairs';
+  static const placeDumbbellsCaption = 'The weights you have, in kg per dumbbell.';
+  static const placeKettlebells = 'Your kettlebells';
+  static const placeKettlebellsCaption = 'The weights you have, in kg.';
+  static const allLoads = 'All';
+  static const barbellMax = 'Barbell loaded up to';
+  static const noLimit = 'No limit';
+  static const placeAround = 'Around you';
+  static const placeAroundCaption =
+      'A bench press needs a bench, a pull-up needs a bar: without them, the exercise isn\'t suggested.';
+  static const placeReadError = 'This place couldn\'t be read.';
+  static const placeWriteError = 'The place couldn\'t be saved. Try again.';
+  static String placeProblem(PlaceProblem p) => switch (p) {
+    PlaceProblem.noEquipment => 'Keep at least one type of equipment',
+    PlaceProblem.noDumbbellLoad => 'Select at least one dumbbell weight',
+    PlaceProblem.noKettlebellLoad => 'Select at least one kettlebell weight',
+  };
+  static String familyName(EquipmentFamily f) => switch (f) {
+    EquipmentFamily.machines => 'Machines and cables',
+    EquipmentFamily.barbell => 'Barbells',
+    EquipmentFamily.dumbbell => 'Dumbbells',
+    EquipmentFamily.kettlebell => 'Kettlebells',
+    EquipmentFamily.band => 'Resistance bands',
+    EquipmentFamily.bodyweight => 'Bodyweight',
+  };
+  static String extraName(PlaceExtra x) => switch (x) {
+    PlaceExtra.bench => 'Flat bench',
+    PlaceExtra.incline => 'Adjustable bench',
+    PlaceExtra.pullup => 'Pull-up bar',
+    PlaceExtra.dips => 'Dip bars',
+    PlaceExtra.rings => 'Rings or straps',
+    PlaceExtra.chair => 'Sturdy chair',
+  };
+
+  // ——— Résumé d'un lieu : « 5 and 10 kg dumbbells, bodyweight, flat bench »
+  static String pairOfDumbbells(String kg) => '2 × $kg kg dumbbells';
+  static String dumbbellLoads(String loads) => '$loads kg dumbbells';
+  static String oneKettlebell(String kg) => '$kg kg kettlebell';
+  static String kettlebellLoads(String loads) => '$loads kg kettlebells';
+  static String barbellUpTo(String kg) => 'Barbell up to $kg kg';
+  static String loadRange(String from, String to) => '$from to $to';
+  static String loadList(List<String> loads) => _join(loads);
+
+  // ——— Bienvenue (E01-REQ-01.1, 01.4)
+  static const welcomeTitle = 'Welcome to Fluide';
+  static const welcomeBody =
+      'Fluide builds your program from your week, your goal and your muscles. '
+      'Everything works offline.';
+  static const createProgram = 'Create my program';
+  static const welcomeImportHint =
+      'Have a Fluide backup, or used the PWA? Bring your data back instead of starting from scratch.';
+
+  // ——— Onboarding : Ta semaine (E01-REQ-01.2, 01.3)
+  static const continueButton = 'Continue';
+  static const weekTitle = 'Your week';
+  static const weekIntro = 'How many strength workouts can you do per week, and how long is each one?';
+  static const sessionsPerWeekLabel = 'Workouts per week';
+  static const minutesPerSessionLabel = 'Time per workout';
+  static const minutesPerSessionHint = 'Warm-up included';
+  static String sessionsValue(int n) => _count(n, 'workout', 'workouts');
+  static String minutesValue(int m) => '$m min';
+  static const fewerSessions = 'One workout fewer';
+  static const moreSessions = 'One workout more';
+  static const lessTime = 'Less time';
+  static const moreTime = 'More time';
+
+  // ——— Onboarding : objectif global (E01-REQ-02.1)
+  static const globalGoalTitle = 'Your goal';
+  static const globalGoalIntro = 'It sets where each muscle\'s set target sits in its range.';
+  static String globalGoalName(GlobalGoal g) => switch (g) {
+    GlobalGoal.weightLoss => 'Weight loss',
+    GlobalGoal.muscleGain => 'Muscle gain',
+  };
+  static String globalGoalDescription(GlobalGoal g) => switch (g) {
+    GlobalGoal.weightLoss => 'Targets in the middle of the range: 6, 13 or 19 sets per week.',
+    GlobalGoal.muscleGain => 'Targets at the top of the range: 8, 16 or 22 sets per week.',
+  };
+
+  // ——— Onboarding : physique visé (E01-REQ-03.1)
+  static const physiqueTitle = 'Your target physique';
+  static const physiqueIntro = 'The build you are aiming for. It will guide how your weights progress.';
+  static String physiqueName(PhysiqueTarget p) => switch (p) {
+    PhysiqueTarget.sprinter => 'Sprinter',
+    PhysiqueTarget.gymnast => 'Gymnast',
+    PhysiqueTarget.swimmer => 'Swimmer',
+    PhysiqueTarget.climber => 'Climber',
+    PhysiqueTarget.boxer => 'Boxer',
+    PhysiqueTarget.classicBodybuilder => 'Classic bodybuilder',
+    PhysiqueTarget.rugbyPlayer => 'Rugby player',
+    PhysiqueTarget.weightlifter => 'Weightlifter',
+  };
+  static const saveProfile = 'Save';
+  static const profileAfterImport =
+      'Your data is back. Only your goal and target physique are left to set: '
+      'your program doesn\'t change.';
+  static const profileSaveError = 'Your profile couldn\'t be saved. Nothing has changed, try again.';
+
+  // ——— Onboarding : points forts et faibles (E01-REQ-04)
+  static const pointsTitle = 'Your strong and weak points';
+  static const pointsIntro =
+      'A strong point grows fast: it stays on Maintain. A weak point lags behind: it moves to Weak point. '
+      'The other muscles progress.';
+  static const strongPoints = 'Strong points';
+  static const weakPoints = 'Weak points';
+  static const pointTakenHint = 'A muscle can\'t be both a strong point and a weak point.';
+
+  // ——— Onboarding : objectif par muscle (E01-REQ-05)
+  static const muscleGoalsTitle = 'Goal per muscle';
+  static const muscleGoalsIntro = 'It sets the reps and rest of each exercise. Hypertrophy by default.';
+  static String muscleGoalSheetTitle(Muscle m) => 'Goal · ${muscleName(m)}';
+  static const seeProgram = 'See my program';
+  static String trainingGoalName(TrainingGoal g) => switch (g) {
+    TrainingGoal.strength => 'Strength',
+    TrainingGoal.hypertrophy => 'Hypertrophy',
+    TrainingGoal.endurance => 'Endurance',
+  };
+  static String trainingGoalDescription(TrainingGoal g) => switch (g) {
+    TrainingGoal.strength => 'Heavy weights, 4 to 8 reps, 2 min 30 to 3 min of rest.',
+    TrainingGoal.hypertrophy => '6 to 15 reps depending on the exercise, 1 min 15 to 2 min 30 of rest.',
+    TrainingGoal.endurance => 'Long sets, 15 to 20 reps, 45 s of rest.',
+  };
+  static String muscleSetting(MuscleStatus status, int target, TrainingGoal goal) =>
+      '${statusName(status)} · ${_count(target, 'set', 'sets')} per week · ${trainingGoalName(goal)}';
+
+  // ——— Onboarding : programme proposé (E01-REQ-08 à 12)
+  static const proposedTitle = 'Your program';
+  static const proposedIntro =
+      'Fluide\'s suggestion, pick another type if you prefer. Nothing is saved until you accept.';
+  static const programTypeTitle = 'Program type';
+  static const recommendedSplit = 'Fluide\'s pick for your week.';
+  static String otherThanRecommended(SplitKind recommended) =>
+      'Your choice. Fluide recommends ${programName(recommended)} for your week.';
+  static String proposedWeek(int sessions, int minutes) =>
+      '${_count(sessions, 'workout', 'workouts')} of $minutes min at most';
+  static String estimatedMinutes(int minutes) => 'about $minutes min';
+  static String loweredWarning(List<Muscle> muscles) =>
+      'Short on time: ${_list(muscles)} ${muscles.length > 1 ? 'drop' : 'drops'} towards the bottom of '
+      '${muscles.length > 1 ? 'their' : 'its'} range.';
+
+  /// [withDiscarded] : ceux de ces muscles qui ont aussi des exercices écartés (E01-REQ-14.17).
+  static String belowRangeWarning(List<Muscle> muscles, {List<Muscle> withDiscarded = const []}) =>
+      'Below ${muscles.length > 1 ? 'their' : 'its'} range: ${_list(muscles)}. Your week is too short '
+      'for ${muscles.length > 1 ? 'them' : 'it'}. '
+      '${withDiscarded.isEmpty ? '' : 'Another cause, exercises marked as painful or missing from your gym: ${_list(withDiscarded)}. '}'
+      'You can accept anyway, or make your week longer.';
+
+  /// Ce que la regénération retire du programme en cours (E01-REQ-14.15).
+  static String retiredFormatsWarning(List<RetiredFormat> formats) =>
+      'Your new program will be all in sets. '
+      'Removed from the current one: ${_join([for (final f in formats) _retiredFormat(f)])}.';
+  static String _retiredFormat(RetiredFormat f) => switch (f) {
+    RetiredFormat.superset => 'superset',
+    RetiredFormat.emom => formatName(ExerciseFormat.emom),
+    RetiredFormat.tabata => formatName(ExerciseFormat.tabata),
+    RetiredFormat.amrap => formatName(ExerciseFormat.amrap),
+    RetiredFormat.circuit => 'circuit',
+  };
+  static const plannedVolumeTitle = 'Sets per week';
+  static String plannedVolume(int planned, int target) => '$planned / $target';
+  static const validateProgram = 'Accept this program';
+  static const refuseProgram = 'Decline';
+  static const adoptError = 'The program couldn\'t be saved. Nothing has changed, try again.';
+  static String sessionName(SessionKind kind, String? letter) {
+    final name = switch (kind) {
+      SessionKind.fullBody => 'Full body',
+      SessionKind.upper => 'Upper',
+      SessionKind.lower || SessionKind.legs => 'Legs',
+      SessionKind.push => 'Push',
+      SessionKind.pull => 'Pull',
+      SessionKind.chestAbs => 'Chest and abs',
+      SessionKind.back => 'Back',
+      SessionKind.shoulders => 'Shoulders',
+      SessionKind.arms => 'Arms',
+    };
+    return letter == null ? name : '$name $letter';
+  }
+
+  static String programName(SplitKind split) => switch (split) {
+    SplitKind.fullBody => 'Full body',
+    SplitKind.pushPullLegs => 'Push / Pull / Legs',
+    SplitKind.upperLower => 'Upper / Legs',
+    SplitKind.upperLowerPushPullLegs => 'Upper / Legs + Push / Pull / Legs',
+    SplitKind.musclePerSession => 'One muscle per workout',
+    SplitKind.pushPullLegsTwice => 'Push / Pull / Legs × 2',
+  };
+
+  // ——— Muscles et statuts
+  static String statusName(MuscleStatus s) => switch (s) {
+    MuscleStatus.maintain => 'Maintain',
+    MuscleStatus.progress => 'Progress',
+    MuscleStatus.weakPoint => 'Weak point',
+  };
+
+  static String _list(List<Muscle> muscles) => _join([for (final m in muscles) muscleName(m)]);
+
+  /// « a, b and c ».
+  static String _join(List<String> names) {
+    if (names.length < 2) return names.join();
+    return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+  }
+
+  // ——— Mes données : export et import (E01-REQ-20, INV-6)
+  static const myData = 'My data';
+  static const exportData = 'Export my data';
+  static const exportBody = 'All your data in a single file, to save or send wherever you want.';
+
+  /// Où vont les données hors export, selon le téléphone (E01-REQ-25.4).
+  static const storageOnIphone = 'Your phone\'s iCloud backup, if it is on, also keeps your data.';
+  static const storageOnAndroid = 'Unless you export it, your data stays only on this phone.';
+  static const exporting = 'Preparing the file…';
+  static const exportError = 'The export couldn\'t be completed. Nothing was sent.';
+  static const importFile = 'Import a file';
+  static const importDuringWorkout =
+      'A workout is in progress. Finish or discard it before importing a file: the import would replace everything, '
+      'this workout included. You can still export.';
+  static const importFileBody = 'A Fluide backup or the PWA export. Nothing is replaced until you confirm.';
+
+  // ——— Import : aperçu
+  static const importTitle = 'Import my data';
+  static const importIntro =
+      'Choose a Fluide backup, or the file exported from the PWA (Réglages › Exporter mes données). '
+      'Nothing is replaced until you confirm.';
+  static const chooseFile = 'Choose the file';
+  static const chooseAnotherFile = 'Choose another file';
+  static const reading = 'Reading the file…';
+  static const previewTitle = 'What will be imported';
+  static const issuesTitle = 'What won\'t be imported';
+  static const noIssues = 'Everything is imported.';
+  static const importButton = 'Import';
+  static const importing = 'Importing…';
+
+  static String countPrograms(int n) => _count(n, 'program', 'programs');
+  static String countTemplates(int n) => _count(n, 'workout template', 'workout templates');
+  static String countTemplateItems(int n) => _count(n, 'exercise in the program', 'exercises in the program');
+  static String countSessions(int n) => _count(n, 'past workout', 'past workouts');
+  static String countSets(int n) => _count(n, 'set', 'sets');
+  static String countMuscles(int n) =>
+      n == 1 ? '1 muscle with its status, target and goal' : '$n muscles with their status, target and goal';
+  static String countPlaces(int n) => _count(n, 'place', 'places');
+  static String countExerciseSettings(int n) => _count(
+    n,
+    'customized exercise (favorite, preference, pulley, weight stack)',
+    'customized exercises (favorites, preferences, pulleys, weight stacks)',
+  );
+  static String countCircuits(int n) => _count(n, 'circuit', 'circuits');
+  static String week(int sessions, int minutes) =>
+      'Your week: ${_count(sessions, 'workout', 'workouts')} of $minutes min';
+
+  // ——— Import : erreurs
+  static const unreadableFileTitle = 'Unreadable file';
+  static const unreadableFileBody =
+      'The file is cut off or damaged. Export it again, then retry. Your data hasn\'t changed.';
+  static const notFluideFileTitle = 'File not recognized';
+  static const notFluideFileBody = 'Neither a Fluide backup nor a PWA export. Your data hasn\'t changed.';
+  static const newerBackupTitle = 'Backup too recent';
+  static const newerBackupBody =
+      'This backup comes from a newer version: update the app, then retry. Your data hasn\'t changed.';
+  static const pickerError = 'The file couldn\'t be opened. Your data hasn\'t changed.';
+  static const writeError = 'The import couldn\'t be completed. Your previous data is kept.';
+
+  // ——— Import : confirmation (INV-1)
+  static const replaceTitle = 'Replace my data?';
+  static const replaceBody =
+      'Fluide already contains data. The import replaces all of it with the data in the file. '
+      'Cancel changes nothing.';
+  static const replace = 'Replace';
+  static const cancel = 'Cancel';
+
+  // ——— Import : résultat
+  static const resultTitle = 'Import complete';
+  static const resultBody = 'Your workout templates, with the reference weight of each exercise:';
+  static const resultNoProgram = 'The file contained no workout template.';
+  static const done = 'Done';
+
+  // ——— Séances types
+  static const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  static const emptyTemplate = 'No exercises';
+  static const noLoad = 'no weight';
+  static const kg = 'kg';
+  static const lbs = 'lbs';
+  static const bodyweight = 'bodyweight';
+  static const superset = 'Superset';
+  static String pulley(String ratio) => '$ratio pulley';
+  static String reps(String count) => count == '1' ? '1 rep' : '$count reps';
+  static String rounds(int n) => _count(n, 'round', 'rounds');
+  static String every(String interval) => 'every $interval';
+  static String seconds(int s) => '$s s';
+  static String minutes(int m) => '$m min';
+  static String minutesSeconds(int m, String s) => '$m min $s';
+  static String formatName(ExerciseFormat f) => switch (f) {
+    ExerciseFormat.series => 'Sets',
+    ExerciseFormat.emom => 'EMOM',
+    ExerciseFormat.tabata => 'Tabata',
+    ExerciseFormat.amrap => 'AMRAP',
+  };
+
+  // ——— Lancer une séance (E02)
+  static const launch = 'Start';
+  static String launchTemplate(String name) => 'Start $name';
+  static const workoutInProgress = 'Workout in progress';
+  static const resume = 'Resume';
+  static const launchError = 'The workout couldn\'t be started. Nothing was created, try again.';
+  static const launchEmptyTemplate = 'This workout template has no exercises.';
+
+  // ——— Séance : série à faire
+  static const workoutClose = 'Back to home (the workout stays in progress)';
+  static String setOf(int n, int total) => 'Set $n / $total';
+  static const load = 'Weight';
+  static const repsLabel = 'Reps';
+  static const rpeLabel = 'Perceived effort (RPE), optional';
+  static String rpeChip(int rpe) => 'RPE $rpe';
+  static const lighter = 'Lighter';
+  static const heavier = 'Heavier';
+  static const fewerReps = 'One rep fewer';
+  static const moreReps = 'One rep more';
+  static const setDone = 'Set done';
+  static const previousExercise = 'Previous exercise';
+  static const nextExercise = 'Next exercise';
+  static const doneSetsTitle = 'Logged sets';
+  static const tapToCorrect = 'Tap a set to correct it.';
+  static String plannedReps(String reps) => 'Planned: $reps';
+  static const noteError = 'The set couldn\'t be logged. It is still here, try again.';
+  static const saveError = 'The change couldn\'t be saved. Try again.';
+  static const formatComingTitle = 'Format coming soon';
+  static const formatComingBody =
+      'Circuits done in sets are coming in a future version. '
+      'Do this one on your own for now, then move on.';
+  static const next = 'Next';
+  static String setLine(String load, int reps, double? rpe) =>
+      rpe == null ? '$load × $reps' : '$load × $reps · RPE ${_rpe(rpe)}';
+  static String exerciseProgress(int done, int total) => '$done / $total';
+
+  // ——— Séance : remplacer un exercice et favori (story 2.2)
+  static const replaceExercise = 'Replace';
+  static const replaceExerciseTitle = 'Replace exercise';
+  static String replaceSubtitle(String name) => 'Instead of $name. You\'ll say why next.';
+  static const sameMovementTitle = 'Same movement, other equipment';
+  static String otherExercisesFor(Muscle? muscle) =>
+      muscle == null ? 'Other exercises' : 'Other exercises for ${musclePhrase(muscle)}';
+  static const nothingElseTitle = 'Nothing else here';
+  static String nothingElseBody(Muscle? muscle) =>
+      'No other exercise${muscle == null ? '' : ' for ${musclePhrase(muscle)}'}, apart from those marked as painful. '
+      'Wait for the machine to free up.';
+  static const waitForMachine = 'Wait for the machine';
+  static const favorite = 'favorite';
+  static const neverDone = 'never done';
+  static String doneOn(DateTime date, int sets, String load) =>
+      'done on ${months[date.month - 1]} ${date.day}, $sets × $load';
+  static const whyTitle = 'Why?';
+  static String whySubtitle(String name) => '$name instead.';
+  static const reasonMachineTaken = 'Machine taken';
+  static const reasonMachineTakenBody = 'For this workout only.';
+  static const reasonPreferred = 'I prefer this one';
+  static String reasonPreferredBody(String origin, String template) =>
+      'It replaces $origin in $template from next time.';
+  static String reasonPreferredBackBody(String template) => 'It stays in $template, as planned.';
+  static const back = 'Back';
+  static String replacedForSession(String name) => '$name instead, for this workout only';
+  static String replacedInTemplate(String name, String origin, String template) =>
+      '$name replaces $origin in $template from next time';
+  static String replacedBack(String name) => 'Back to $name';
+  static const addFavorite = 'Add to favorites';
+  static const removeFavorite = 'Remove from favorites';
+  static String favoriteOn(String name) => '$name added to favorites';
+  static String favoriteKept(String name, String template) => '$name added to favorites, kept in $template';
+  static String favoriteOff(String name) => '$name removed from favorites';
+  static String favoriteOffNotKept(String name, String template) =>
+      '$name removed from favorites: $template keeps its exercise';
+  static const replaceError = 'The replacement couldn\'t be saved. The original exercise is kept, try again.';
+  static const replacementsError = 'The replacement exercises couldn\'t be read. Try again.';
+
+  // ——— Réglages : mouvements à faire progresser
+  static const focusSettingsRow = 'Focus lifts';
+  static String focusCount(int n, int max) => '$n of $max';
+
+  // ——— Réglages › À faire progresser (E03, story 3.3)
+  static const focusTitle = 'Focus lifts';
+  static String focusHelp(int max) =>
+      'Up to $max lifts. They come first in their workout, while you are fresh, and their weight goes up as soon as one '
+      'set reaches the top of the range. For every exercise, a set beyond the range raises the weight at the next '
+      'workout, adjusted to what you did.';
+  static const focusEmpty = 'No focus lift yet.';
+  static const focusLoadError = 'Your focus lifts couldn\'t be read.';
+  static String inTemplate(String template) => 'in $template';
+  static const inNoTemplate = 'in no workout template';
+  static String focusNext(String load, int reps) => 'Next: $load × $reps';
+  static const focusRemove = 'Remove';
+  static String focusRemoveLabel(String name) => 'Remove $name';
+  static String focusRemoved(String name) => '$name removed';
+  static const focusRemoveError = 'The lift couldn\'t be removed. Try again.';
+  static const focusPick = 'Choose a lift';
+  static String focusWillLeave(String name) => '$name will be removed';
+
+  // ——— Réglages › À faire progresser › Choisir un mouvement
+  static const focusPickSubtitle =
+      'Not in your program? It goes first in the workout that trains this muscle the most.';
+  static const searchExercise = 'Search for an exercise';
+  static const noExerciseFound = 'No exercise matches.';
+  static const alreadyChosen = 'already chosen';
+  static const inProgram = 'in your program';
+  static String focusAddedTo(String name, String template) => '$name added at the top of $template';
+  static String focusChosen(String name) => '$name is now a focus lift';
+  static const focusChooseError = 'Your choice couldn\'t be saved. Nothing has changed, try again.';
+
+  // ——— Matériel et muscles
+  static String equipmentName(Equipment e) => switch (e) {
+    Equipment.barbell => 'Barbell',
+    Equipment.dumbbell => 'Dumbbells',
+    Equipment.cable => 'Cable',
+    Equipment.machine => 'Machine',
+    Equipment.smith => 'Smith',
+    Equipment.kettlebell => 'Kettlebell',
+    Equipment.band => 'Band',
+    Equipment.bodyweight => 'Bodyweight',
+  };
+
+  static String muscleName(Muscle m) => switch (m) {
+    Muscle.chest => 'Chest',
+    Muscle.back => 'Back',
+    Muscle.shoulders => 'Shoulders',
+    Muscle.biceps => 'Biceps',
+    Muscle.triceps => 'Triceps',
+    Muscle.quads => 'Quads',
+    Muscle.hamstrings => 'Hamstrings',
+    Muscle.glutes => 'Glutes',
+    Muscle.calves => 'Calves',
+    Muscle.abs => 'Abs',
+    Muscle.forearms => 'Forearms',
+    Muscle.warmup => 'Warm-up',
+    Muscle.mobility => 'Mobility',
+  };
+
+  /// Le muscle dans une phrase : « chest », « back », « warm-up ».
+  static String musclePhrase(Muscle m) => muscleName(m).toLowerCase();
+
+  // ——— Séance : repos (AD-10)
+  static const rest = 'Rest';
+  static String thenExercise(String name) => 'Next: $name';
+  static String thenSet(int n, int total) => 'Next: set $n / $total';
+  static const restOver = 'Your turn';
+  static const minus15 = '−15 s';
+  static const plus15 = '+15 s';
+  static const shortenRest = 'Shorten rest by 15 seconds';
+  static const extendRest = 'Extend rest by 15 seconds';
+  static const skipRest = 'Skip';
+  static const startSet = 'Start set';
+  static const restOverTitle = 'Rest over';
+  static const restOverBody = 'Your turn: next set.';
+
+  // ——— Séance : sons des chronos (E02-REQ-54 à 57)
+  /// Titre d'une notification qui part avec les clics, 5 s avant la fin qu'annonce [title].
+  static String inFiveSeconds(String title) => 'In 5 s: $title';
+
+  /// Canaux de notification, visibles dans les réglages d'Android : un par son.
+  static const timerEndCountdownChannelName = 'Timer end, with clicks';
+  static const timerEndCountdownChannelDescription = 'Five clicks, then the end sound of a rest or a timer.';
+  static const timerEndChannelName = 'Timer end';
+  static const timerEndChannelDescription = 'The end sound of a rest or a timer, without the clicks.';
+  static const phaseChangeCountdownChannelName = 'Phase change, with clicks';
+  static const phaseChangeCountdownChannelDescription =
+      'Five clicks, then the short sound of a phase change, in EMOM and Tabata.';
+  static const phaseChangeChannelName = 'Phase change';
+  static const phaseChangeChannelDescription =
+      'The short sound of a phase change, in EMOM and Tabata, without the clicks.';
+
+  // ——— Séance : EMOM et Tabata (E07)
+  /// Ce qu'est le format, avant « Start the timer » (E07-REQ-30).
+  static String emomExplained(int reps, String every) =>
+      'EMOM: at the start of each $every interval, do your ${En.reps('$reps')}; the rest of the interval is your rest. '
+      'Each round logs itself at the end of the interval.';
+  static String tabataExplained(String work, String off) =>
+      'Tabata: $work of work, for as many reps as planned, then $off of rest, round after round. '
+      'Each round logs itself when the work ends.';
+  static String tabataMovesExplained(int moves, String work, String off) =>
+      'Tabata with $moves exercises, one per round: $work of work, $off to switch. '
+      'Each round logs itself when the work ends.';
+  static const roundsFixLater = 'Tap a logged round to correct it.';
+  static String emomSettings(int rounds, String every) => '${En.rounds(rounds)} · every $every';
+  static String tabataSettings(int rounds, String work, String off) => '${En.rounds(rounds)} · $work / $off';
+  static const movesTitle = 'Exercises';
+  static const roundReps = 'Reps per round';
+  static const startClock = 'Start the timer';
+  static String clockRunningElsewhere(String name) => 'The $name timer is still running: stop it first.';
+  static const clockRunningError = 'Another timer is still running. Stop it before starting a new one.';
+  static const roundsError = 'The finished rounds couldn\'t be logged. Fluide will retry in a second.';
+  static String intervalRoundOf(int round, int rounds) => 'Round $round / $rounds';
+  static const effortPhase = 'Work';
+  static const restPhase = 'Rest';
+  static String minuteOf(int round, int rounds) => 'Minute $round / $rounds';
+  static const nowMove = 'Now';
+  static const nextMove = 'Next';
+  static const lastRoundDone = 'Last round done';
+  static String roundsNoted(int n) => _count(n, 'round logged', 'rounds logged');
+  static const roundsTitle = 'Logged rounds';
+  static const stopClock = 'Stop the timer';
+  static const stopClockTitle = 'Stop the timer?';
+  static String stopClockBody(int noted) => noted == 0
+      ? 'No round finished yet: nothing will be logged.'
+      : '${roundsNoted(noted)}: ${noted > 1 ? 'they stay' : 'it stays'}. The current round isn\'t logged.';
+  static const continueClock = 'Continue';
+  static String roundsDoneTitle(int n, int planned) => '$n / $planned rounds done';
+  static const skipFormat = 'Skip this format';
+  static String correctRoundSubtitle(String exercise, int n) => '$exercise · round $n';
+  static const removeRound = 'Remove round';
+
+  /// Textes des bips (notifications) d'un chrono.
+  static String restBeepBody(int round, int rounds, String? nextMove) =>
+      'Round $round / $rounds done.${nextMove == null ? '' : ' Next: $nextMove.'}';
+  static String effortBeepBody(int round, int rounds, String move) => 'Round $round / $rounds: $move.';
+  static const clockOverTitle = 'Timer finished';
+  static String clockOverBody(String name, int rounds) => '$name: ${En.rounds(rounds)}.';
+
+  /// Reps par round de la prochaine fois sous un EMOM ou un Tabata du bilan (E07-REQ-19).
+  static String nextRoundReps(int reps, String? load) =>
+      'Next time: ${En.reps('$reps')} per round${load == null ? '' : ' · $load'}';
+
+  // ——— Séance : AMRAP (E07-REQ-12, 13, 20, 30)
+  static const amrapExplained =
+      'AMRAP: go through the exercises without rest, and do as many rounds as possible before time runs out.';
+  static String amrapSettings(String time, int exercises) => '$time · ${_count(exercises, 'exercise', 'exercises')}';
+  static String amrapTarget(int n) => 'target: ${_count(n, 'round', 'rounds')}';
+  static const amrapSetUp = 'Tap an exercise to set its weight and reps.';
+  static const amrapReps = 'Reps per round';
+  static const startAmrap = 'Start the AMRAP';
+  static String amrapRoundOf(int round, int? target) =>
+      target == null ? 'Round $round' : 'Round $round · ${amrapTarget(target)}';
+  static const amrapCircuit = 'Circuit';
+  static const amrapExerciseDone = 'Exercise done';
+  static const amrapRoundDone = 'Round done';
+  static String amrapNext(String name) => 'Next: $name, no rest.';
+  static String amrapNextRound(String name) => 'Then the next round: $name, no rest.';
+  static String amrapRounds(int n) => _count(n, 'round done', 'rounds done');
+  static const stopAmrap = 'Stop the AMRAP';
+  static const stopAmrapTitle = 'Stop the AMRAP?';
+  static String stopAmrapBody(int rounds) => rounds == 0
+      ? 'No round finished yet: nothing will be logged.'
+      : '${amrapRounds(rounds)}: ${rounds > 1 ? 'they stay' : 'it stays'}. The current round doesn\'t count.';
+  static const amrapEndError = 'The end of the AMRAP couldn\'t be saved. Fluide will retry in a second.';
+  static const amrapOverTitle = 'AMRAP finished';
+  static const amrapOverBody = 'Put the weight down: your finished rounds are logged.';
+  static String correctAmrapSubtitle(String exercise, int n) => '$exercise · round $n';
+  static const removeAmrapRound = 'Remove this round from the circuit';
+
+  /// Tours visés la prochaine fois sous un exercice d'AMRAP du bilan (E07-REQ-20).
+  static String nextAmrap(int rounds, String? load) =>
+      'Next time: ${En.rounds(rounds)}${load == null ? '' : ' · $load'}';
+
+  // ——— Séance : superset (E07-REQ-15, 16)
+  static const triset = 'Triset';
+  static String roundOf(int n, int total) => n >= total ? 'Last round · $n / $total' : 'Round $n / $total';
+  static String startRound(int n) => 'Start round $n';
+  static const roundDone = 'Done';
+  static const roundUpcoming = 'Up next';
+  static const roundFinished = 'Finished';
+  static String chainWith(String name) => 'Go straight to $name, no rest.';
+  static String restThenRound(String rest, int round) => 'Then rest $rest, and round $round.';
+  static String restThenExercise(String rest, String name) => 'Then rest $rest, and $name.';
+  static const lastRound = 'Last round.';
+  static const lastSetOfWorkout = 'Last set of the workout.';
+  static String roundTileCorrect(String name) => 'Correct $name';
+
+  // ——— Séance : corriger une série (E02-REQ-08)
+  static const correctSetTitle = 'Correct the set';
+  static String correctSetSubtitle(String exercise, int n) => '$exercise · set $n';
+  static const save = 'Save';
+  static const removeSet = 'Remove set';
+
+  // ——— Séance : fin
+  static const allSetsDone = 'All sets done';
+  static const allSetsDoneBody = 'Finish the workout to save it and keep your weights.';
+  static const finish = 'Finish workout';
+  static const finishTitle = 'Finish the workout?';
+  static const finishBody =
+      'The workout is saved, and Fluide writes next time\'s weight and reps into your workout templates.';
+  static const finishNoSets = 'No set logged: there is nothing to save. Discard the workout to leave it.';
+  static const keepGoing = 'Keep going';
+  static const finishError = 'The workout couldn\'t be saved. It is still in progress, nothing is lost.';
+  static const abandon = 'Discard workout';
+  static const abandonTitle = 'Discard the workout?';
+  static const abandonBody = 'The workout and its sets are deleted. Your workout templates and weights don\'t change.';
+  static const abandonConfirm = 'Discard';
+  static const abandonError = 'The workout couldn\'t be deleted. Try again.';
+
+  // ——— Bilan (E02-REQ-23)
+  static const summaryTitle = 'Workout complete';
+
+  /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Next time: 42.5 kg × 8 ».
+  static String nextTime(String load, int reps) => 'Next time: $load × $reps';
+
+  /// Raison d'une charge gardée par un rapport du physique visé, sous « Next time » (E03-REQ-12.1) :
+  /// « Weight kept: legs / chest ratio ».
+  static String ratioKept(MuscleGroup group) => 'Weight kept: ${muscleGroupName(group)} / chest ratio';
+  static String muscleGroupName(MuscleGroup group) => switch (group) {
+    MuscleGroup.arms => 'arms',
+    MuscleGroup.back => 'back',
+    MuscleGroup.chest => 'chest',
+    MuscleGroup.legs => 'legs',
+  };
+  static const backHome = 'Back to home';
+  static const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  /// « Tuesday, December 22, 2026 ».
+  static String date(DateTime d) => '${weekdays[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}, ${d.year}';
+  static String summarySets(int n) => _count(n, 'set', 'sets');
+
+  static String _rpe(double rpe) => rpe == rpe.roundToDouble() ? rpe.toInt().toString() : rpe.toString();
+
+  // ——— Raisons des rejets (INV-4, E01-REQ-17)
+  static String issue(ImportIssue i) => switch (i.kind) {
+    ImportIssueKind.unknownExercise => _unknownExercise(i),
+    ImportIssueKind.unreadable => _unreadable(i),
+    ImportIssueKind.notImported => _notImported(i),
+  };
+
+  static String _unknownExercise(ImportIssue i) {
+    final cited = [
+      if (i.templateItemCount > 0)
+        _count(i.templateItemCount, 'workout template exercise', 'workout template exercises'),
+      if (i.sessionCount > 0) _count(i.sessionCount, 'past workout', 'past workouts'),
+    ];
+    final where = cited.isEmpty ? 'not used anywhere' : 'used by ${cited.join(' and ')}';
+    return '“${i.subject}”: exercise missing from the v1 catalogue, $where.';
+  }
+
+  static String _unreadable(ImportIssue i) {
+    final s = i.subject;
+    return switch (i.field!) {
+      UnreadableField.setWeight => '“$s”: unreadable weight, ${_count(i.count, 'set', 'sets')} rejected.',
+      UnreadableField.setReps => '“$s”: unreadable reps, ${_count(i.count, 'set', 'sets')} rejected.',
+      UnreadableField.setRpe => '“$s”: unreadable RPE, ${_count(i.count, 'set', 'sets')} kept without RPE.',
+      UnreadableField.itemWeight =>
+        '“$s”: unreadable reference weight, ${_count(i.count, 'exercise', 'exercises')} kept without a weight.',
+      UnreadableField.format => '“$s”: unknown format, ${_count(i.count, 'exercise', 'exercises')} rejected.',
+      UnreadableField.sessionDate =>
+        '${s.isEmpty ? 'Workout' : '“$s”'}: unreadable date, ${_count(i.count, 'workout', 'workouts')} rejected.',
+      UnreadableField.exerciseReference =>
+        'Exercise not found in the export: ${_count(i.count, 'item', 'items')} rejected.',
+      UnreadableField.muscleSetting => '“$s”: unreadable muscle setting, not imported.',
+      UnreadableField.place => 'Place “${_placeName(s)}”: unreadable setting, the PWA default is used.',
+      UnreadableField.equipment => '“$s”: unreadable equipment, the catalogue\'s is used.',
+      UnreadableField.circuitSetting =>
+        '“$s”: unreadable circuit muscle or equipment, shoulders or barbell used by default.',
+      UnreadableField.sessionPlace => '“$s”: unreadable workout place, the gym is used.',
+      UnreadableField.sessionFeeling => '“$s”: unreadable feeling, workout kept without it.',
+      UnreadableField.exercise =>
+        'Unreadable exercise in the export: ${_count(i.count, 'exercise', 'exercises')} rejected.',
+      UnreadableField.template =>
+        'Program “$s”: unreadable workout template, ${_count(i.count, 'workout template', 'workout templates')} rejected.',
+      UnreadableField.templateItem =>
+        'Workout template “$s”: unreadable exercise, ${_count(i.count, 'exercise', 'exercises')} rejected.',
+      UnreadableField.supersetSize =>
+        'Workout template “$s”: a superset links three exercises at most, '
+            '${_count(i.count, 'exercise', 'exercises')} taken out of the superset.',
+      UnreadableField.sessionEntry =>
+        '${s.isEmpty ? 'Workout' : '“$s”'}: unreadable exercise, ${_count(i.count, 'exercise', 'exercises')} rejected.',
+      UnreadableField.workoutSet => '“$s”: unreadable set, ${_count(i.count, 'set', 'sets')} rejected.',
+    };
+  }
+
+  static String _placeName(String key) => switch (PlaceKind.fromKey(key)) {
+    final kind? => placeName(kind),
+    null => key,
+  };
+
+  static String _notImported(ImportIssue i) => switch (i.category!) {
+    NotImportedCategory.dailyHabits => 'Daily steps and habits: not in v1 yet.',
+    NotImportedCategory.ropePlan => 'Jump rope plan: not in v1 yet.',
+    NotImportedCategory.blocks =>
+      'Blocks (past, current, block week and deload of each workout): they return with block tracking.',
+    NotImportedCategory.returnAfterBreak => 'Return after a break: it comes back with the adaptive week.',
+    NotImportedCategory.activeWorkout => 'Unfinished workout in progress: only finished workouts are imported.',
+    NotImportedCategory.recentExercises => 'Recent exercises: the list rebuilds as you train.',
+    NotImportedCategory.profile =>
+      'Profile (first name, age, height, weight, goal, level, warm-up): it comes back with onboarding.',
+    NotImportedCategory.lastPlace => 'Last place chosen: it comes back with places and equipment.',
+    NotImportedCategory.focusExercises => 'Focus lifts (${i.count}): they come back with weight progression.',
+    NotImportedCategory.exerciseNotes => 'Exercise notes (${i.count}): no place for them in v1 yet.',
+    NotImportedCategory.programOrigin =>
+      'Generated program type and origin of shared programs: generation comes back with onboarding.',
+    NotImportedCategory.suggestedLoads =>
+      'Weight suggested after each past workout: progression will work it out again. '
+          'The weights in your workout templates are imported.',
+  };
+
+  static String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+}

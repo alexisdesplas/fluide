@@ -12,7 +12,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/models/workout.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../utils/clock.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
@@ -204,7 +204,7 @@ class WorkoutViewModel extends ChangeNotifier {
   CurrentWorkout? get workout => _workout;
   FinishedWorkout? get summary => _summary;
 
-  /// Message à montrer, tiré de `fr.dart` ; null sans erreur.
+  /// Message à montrer, tiré de `en.dart` ; null sans erreur.
   String? get message => _message;
 
   void clearMessage() {
@@ -378,7 +378,7 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<Result<void>> _noteAmrapSet(WorkoutEntry e, SetDraft d) async {
     final result = await _repository.noteAmrapSet(e.id, weightKg: d.weightKg, reps: d.reps);
     if (result case Error(:final error)) {
-      _message = Fr.noteError;
+      _message = En.noteError;
       return Result.error(error);
     }
     _lock();
@@ -416,8 +416,8 @@ class WorkoutViewModel extends ChangeNotifier {
         return const Result.ok(null);
       case Error(:final error):
         _message = error is WorkoutException && error.failure == WorkoutFailure.clockRunning
-            ? Fr.clockRunningError
-            : Fr.saveError;
+            ? En.clockRunningError
+            : En.saveError;
         return Result.error(error);
     }
   }
@@ -434,7 +434,7 @@ class WorkoutViewModel extends ChangeNotifier {
       // _beepsFor garde l'heure de fin arrêtée : une relecture encore en route ne reprogramme pas ses bips.
       await _cancelAlarm(keepRest: true);
     } else {
-      _message = Fr.saveError;
+      _message = En.saveError;
     }
     return result;
   }
@@ -449,7 +449,7 @@ class WorkoutViewModel extends ChangeNotifier {
               : _repository.updateClockDraft(weightKg: d.weightKg, reps: d.reps))
           .then((result) {
             if (result is! Error || _disposed) return;
-            _message = Fr.saveError;
+            _message = En.saveError;
             notifyListeners();
           }),
     );
@@ -469,9 +469,9 @@ class WorkoutViewModel extends ChangeNotifier {
       final d = _intervalDraftOf(e);
       final result = await _repository.noteRounds(e.id, upTo: st.roundsDone, weightKg: d.weightKg, reps: d.reps);
       if (result is Error) {
-        _message = Fr.roundsError;
+        _message = En.roundsError;
         if (!_disposed) notifyListeners();
-      } else if (_message == Fr.roundsError) {
+      } else if (_message == En.roundsError) {
         _message = null;
       }
       return result;
@@ -485,9 +485,9 @@ class WorkoutViewModel extends ChangeNotifier {
     try {
       final result = await _repository.closeEndedAmrap();
       if (result is Error) {
-        _message = Fr.amrapEndError;
+        _message = En.amrapEndError;
         if (!_disposed) notifyListeners();
-      } else if (_message == Fr.amrapEndError) {
+      } else if (_message == En.amrapEndError) {
         _message = null;
       }
       return result;
@@ -517,7 +517,7 @@ class WorkoutViewModel extends ChangeNotifier {
     final now = _now();
     final beeps = [
       if (plan == null)
-        Beep(at: endsAt, title: Fr.amrapOverTitle, body: Fr.amrapOverBody, isEnd: true)
+        Beep(at: endsAt, title: En.amrapOverTitle, body: En.amrapOverBody, isEnd: true)
       else
         for (final p in plan.phaseEnds(endsAt))
           if (p.at.isAfter(now)) _beepOf(e, plan, p),
@@ -526,16 +526,16 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   Beep _beepOf(WorkoutEntry e, IntervalPlan plan, PhaseEnd p) => switch (p.next) {
-    null => Beep(at: p.at, title: Fr.clockOverTitle, body: Fr.clockOverBody(e.name, plan.rounds), isEnd: true),
+    null => Beep(at: p.at, title: En.clockOverTitle, body: En.clockOverBody(e.name, plan.rounds), isEnd: true),
     IntervalPhase.rest => Beep(
       at: p.at,
-      title: Fr.restPhase,
-      body: Fr.restBeepBody(p.round, plan.rounds, e.moveOf(p.round + 1)),
+      title: En.restPhase,
+      body: En.restBeepBody(p.round, plan.rounds, e.moveOf(p.round + 1)),
     ),
     IntervalPhase.effort => Beep(
       at: p.at,
-      title: Fr.effortPhase,
-      body: Fr.effortBeepBody(p.round + 1, plan.rounds, e.moveOf(p.round + 1) ?? e.name),
+      title: En.effortPhase,
+      body: En.effortBeepBody(p.round + 1, plan.rounds, e.moveOf(p.round + 1) ?? e.name),
     ),
   };
 
@@ -650,7 +650,7 @@ class WorkoutViewModel extends ChangeNotifier {
     );
     switch (result) {
       case Error(:final error):
-        _message = Fr.noteError;
+        _message = En.noteError;
         return Result.error(error);
       case Ok(:final value):
         _lock();
@@ -710,7 +710,7 @@ class WorkoutViewModel extends ChangeNotifier {
       _lock();
       await _cancelAlarm(keepClock: true);
     } else {
-      _message = Fr.saveError;
+      _message = En.saveError;
     }
     return result;
   }
@@ -727,7 +727,7 @@ class WorkoutViewModel extends ChangeNotifier {
         }
         return const Result.ok(null);
       case Error(:final error):
-        _message = Fr.saveError;
+        _message = En.saveError;
         return Result.error(error);
     }
   }
@@ -760,7 +760,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (result is Ok) {
       _lock();
     } else {
-      _message = Fr.saveError;
+      _message = En.saveError;
     }
     return result;
   }
@@ -774,7 +774,7 @@ class WorkoutViewModel extends ChangeNotifier {
       if (result is Ok) _lock();
       return result;
     }
-    _message = Fr.saveError;
+    _message = En.saveError;
     return next;
   }
 
@@ -795,7 +795,7 @@ class WorkoutViewModel extends ChangeNotifier {
         _message = null;
         return Result.ok(value);
       case Error(:final error):
-        _message = Fr.replacementsError;
+        _message = En.replacementsError;
         return Result.error(error);
     }
   }
@@ -812,14 +812,14 @@ class WorkoutViewModel extends ChangeNotifier {
         final isBack =
             choice.exerciseId == e.originExerciseId || choice.exerciseId == preferredReplacementOf(w.entries, e);
         _confirmation = isBack
-            ? Fr.replacedBack(choice.name)
+            ? En.replacedBack(choice.name)
             : switch (choice.reason) {
-                SwapReason.machineTaken => Fr.replacedForSession(choice.name),
-                SwapReason.preferred => Fr.replacedInTemplate(choice.name, choice.originName, w.name),
+                SwapReason.machineTaken => En.replacedForSession(choice.name),
+                SwapReason.preferred => En.replacedInTemplate(choice.name, choice.originName, w.name),
               };
         return const Result.ok(null);
       case Error(:final error):
-        _message = Fr.replaceError;
+        _message = En.replaceError;
         return Result.error(error);
     }
   }
@@ -836,13 +836,13 @@ class WorkoutViewModel extends ChangeNotifier {
       case Ok():
         _message = null;
         _confirmation = favorite
-            ? (e.isReplacement ? Fr.favoriteKept(e.name, w.name) : Fr.favoriteOn(e.name))
+            ? (e.isReplacement ? En.favoriteKept(e.name, w.name) : En.favoriteOn(e.name))
             : (e.isReplacement && e.swapReason != SwapReason.preferred && otherPreferred == null
-                  ? Fr.favoriteOffNotKept(e.name, w.name)
-                  : Fr.favoriteOff(e.name));
+                  ? En.favoriteOffNotKept(e.name, w.name)
+                  : En.favoriteOff(e.name));
         return const Result.ok(null);
       case Error(:final error):
-        _message = Fr.saveError;
+        _message = En.saveError;
         return Result.error(error);
     }
   }
@@ -906,7 +906,7 @@ class WorkoutViewModel extends ChangeNotifier {
       _correction = null;
       _message = null;
     } else {
-      _message = Fr.saveError;
+      _message = En.saveError;
     }
   }
 
@@ -924,7 +924,7 @@ class WorkoutViewModel extends ChangeNotifier {
         await _quietly(_alarm.cancel);
         return const Result.ok(null);
       case Error(:final error):
-        _message = Fr.finishError;
+        _message = En.finishError;
         return Result.error(error);
     }
   }
@@ -934,7 +934,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (result is Ok) {
       await _quietly(_alarm.cancel);
     } else {
-      _message = Fr.abandonError;
+      _message = En.abandonError;
     }
     return result;
   }
@@ -948,7 +948,7 @@ class WorkoutViewModel extends ChangeNotifier {
       case Ok(:final value):
         _workout = value;
       case Error():
-        _message = Fr.saveError;
+        _message = En.saveError;
     }
     _syncTicker();
     notifyListeners();

@@ -17,7 +17,7 @@ import '../data/repositories/workout_repository.dart';
 import '../data/services/file_sharer.dart';
 import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
-import '../l10n/fr.dart';
+import '../l10n/en.dart';
 import '../utils/clock.dart';
 import 'router.dart';
 import 'routes.dart';
@@ -94,7 +94,7 @@ class _FluideAppState extends State<FluideApp> {
         Provider<Now>.value(value: widget.now),
       ],
       child: MaterialApp.router(
-        title: Fr.appTitle,
+        title: En.appTitle,
         debugShowCheckedModeBanner: false,
         theme: fluideTheme,
         routerConfig: _router,

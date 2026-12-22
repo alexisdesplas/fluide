@@ -6,7 +6,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../core/formatters.dart';
 import 'workout_view_model.dart';
 
@@ -74,16 +74,16 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
 
   Widget _list(BuildContext context) {
     final theme = Theme.of(context);
-    final wait = TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Fr.waitForMachine));
+    final wait = TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(En.waitForMachine));
     if (choices.isEmpty) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _header(context, Fr.replaceExerciseTitle, Fr.replaceSubtitle(choices.exerciseName)),
-          Text(Fr.nothingElseTitle, style: theme.textTheme.titleMedium),
+          _header(context, En.replaceExerciseTitle, En.replaceSubtitle(choices.exerciseName)),
+          Text(En.nothingElseTitle, style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text(Fr.nothingElseBody(choices.muscle), style: theme.textTheme.bodyMedium),
+          Text(En.nothingElseBody(choices.muscle), style: theme.textTheme.bodyMedium),
           const SizedBox(height: 24),
           wait,
         ],
@@ -95,11 +95,11 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
     );
     final rows = <Widget>[
       if (choices.sameMovement.isNotEmpty) ...[
-        section(Fr.sameMovementTitle),
+        section(En.sameMovementTitle),
         for (final r in choices.sameMovement) _row(context, r),
       ],
       if (choices.sameMuscle.isNotEmpty) ...[
-        section(Fr.otherExercisesFor(choices.muscle)),
+        section(En.otherExercisesFor(choices.muscle)),
         for (final r in choices.sameMuscle) _row(context, r),
       ],
     ];
@@ -107,7 +107,7 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _header(context, Fr.replaceExerciseTitle, Fr.replaceSubtitle(choices.exerciseName)),
+        _header(context, En.replaceExerciseTitle, En.replaceSubtitle(choices.exerciseName)),
         Flexible(
           child: ListView(key: const ValueKey('replacements'), shrinkWrap: true, children: rows),
         ),
@@ -120,13 +120,13 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
   Widget _row(BuildContext context, Replacement r) {
     final theme = Theme.of(context);
     final detail = [
-      Fr.equipmentName(r.equipment),
+      En.equipmentName(r.equipment),
       if (r.isFavorite)
-        Fr.favorite
+        En.favorite
       else if (r.last case final last?)
-        Fr.doneOn(last.date, last.sets, formatLoad(last.weightKg, r.equipment))
+        En.doneOn(last.date, last.sets, formatLoad(last.weightKg, r.equipment))
       else
-        Fr.neverDone,
+        En.neverDone,
     ].join(' · ');
     return Card(
       key: ValueKey('replacement:${r.exerciseId}'),
@@ -141,7 +141,7 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
               if (r.isFavorite) ...[
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
-                  child: Icon(Icons.star, size: 16, color: theme.colorScheme.primary, semanticLabel: Fr.favorite),
+                  child: Icon(Icons.star, size: 16, color: theme.colorScheme.primary, semanticLabel: En.favorite),
                 ),
                 const TextSpan(text: ' '),
               ],
@@ -182,25 +182,25 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _header(context, Fr.whyTitle, Fr.whySubtitle(picked.name)),
+          _header(context, En.whyTitle, En.whySubtitle(picked.name)),
           card(
             const ValueKey('reason:machine_taken'),
-            Fr.reasonMachineTaken,
+            En.reasonMachineTaken,
             alreadyPreferred
-                ? Fr.reasonPreferredBody(choices.originName, choices.templateName)
-                : Fr.reasonMachineTakenBody,
+                ? En.reasonPreferredBody(choices.originName, choices.templateName)
+                : En.reasonMachineTakenBody,
             SwapReason.machineTaken,
           ),
           card(
             const ValueKey('reason:preferred'),
-            Fr.reasonPreferred,
+            En.reasonPreferred,
             backToOrigin
-                ? Fr.reasonPreferredBackBody(choices.templateName)
-                : Fr.reasonPreferredBody(choices.originName, choices.templateName),
+                ? En.reasonPreferredBackBody(choices.templateName)
+                : En.reasonPreferredBody(choices.originName, choices.templateName),
             SwapReason.preferred,
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: () => setState(() => _picked = null), child: const Text(Fr.back)),
+          TextButton(onPressed: () => setState(() => _picked = null), child: const Text(En.back)),
         ],
       ),
     );

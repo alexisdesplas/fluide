@@ -18,6 +18,7 @@ class CatalogueExercise {
   const CatalogueExercise({
     required this.id,
     required this.name,
+    required this.pwaName,
     required this.muscle,
     required this.equipment,
     required this.rank,
@@ -26,8 +27,12 @@ class CatalogueExercise {
 
   final String id;
 
-  /// Nom affiché (en français).
+  /// Nom affiché, en anglais.
   final String name;
+
+  /// Nom français de la PWA, jamais affiché : l'import le cherche, et les règles qui lisent le nom d'un exercice
+  /// (`typicalLoad`, `movementKey`) sont écrites pour lui.
+  final String pwaName;
   final Muscle muscle;
   final Equipment equipment;
 
@@ -58,8 +63,8 @@ class Catalogue {
   Catalogue._(this.version, List<CatalogueExercise> exercises)
     : exercises = UnmodifiableListView(exercises),
       _byId = {for (final e in exercises) e.id: e},
-      _byName = {for (final e in exercises.reversed) e.name: e},
-      _byLowerName = _uniqueLowerNames(exercises);
+      _byPwaName = {for (final e in exercises.reversed) e.pwaName: e},
+      _byLowerPwaName = _uniqueLowerPwaNames(exercises);
 
   /// Lit le fichier du catalogue.
   factory Catalogue.fromJson(String source) {
@@ -81,10 +86,15 @@ class Catalogue {
     final ids = <String>{};
     for (final raw in list) {
       if (raw is! Map<String, Object?>) throw const CatalogueFormatException('fiche illisible');
-      final id = raw['id'], name = raw['name'], rank = raw['rank'], photo = raw['photo'];
+      final id = raw['id'], name = raw['name'], pwaName = raw['pwaName'], rank = raw['rank'], photo = raw['photo'];
       final muscle = Muscle.fromKey(raw['muscle'] as String?);
       final equipment = Equipment.fromKey(raw['equipment'] as String?);
-      if (id is! String || name is! String || rank is! int || muscle == null || equipment == null) {
+      if (id is! String ||
+          name is! String ||
+          pwaName is! String ||
+          rank is! int ||
+          muscle == null ||
+          equipment == null) {
         throw CatalogueFormatException('fiche incomplète : $raw');
       }
       if (photo != null && (photo is! String || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(photo))) {
@@ -95,6 +105,7 @@ class Catalogue {
         CatalogueExercise(
           id: id,
           name: name,
+          pwaName: pwaName,
           muscle: muscle,
           equipment: equipment,
           rank: rank,
@@ -117,23 +128,23 @@ class Catalogue {
   final List<CatalogueExercise> exercises;
 
   final Map<String, CatalogueExercise> _byId;
-  final Map<String, CatalogueExercise> _byName;
-  final Map<String, CatalogueExercise> _byLowerName;
+  final Map<String, CatalogueExercise> _byPwaName;
+  final Map<String, CatalogueExercise> _byLowerPwaName;
 
   CatalogueExercise? byId(String id) => _byId[id];
 
-  /// Recherche par nom : le nom exact d'abord, puis le nom sans tenir compte de la casse
+  /// Recherche par nom français de la PWA : le nom exact d'abord, puis le nom sans tenir compte de la casse
   /// quand un seul exercice y répond.
-  CatalogueExercise? byName(String name) {
+  CatalogueExercise? byPwaName(String name) {
     final trimmed = name.trim();
-    return _byName[trimmed] ?? _byLowerName[trimmed.toLowerCase()];
+    return _byPwaName[trimmed] ?? _byLowerPwaName[trimmed.toLowerCase()];
   }
 
-  static Map<String, CatalogueExercise> _uniqueLowerNames(List<CatalogueExercise> exercises) {
+  static Map<String, CatalogueExercise> _uniqueLowerPwaNames(List<CatalogueExercise> exercises) {
     final out = <String, CatalogueExercise>{};
     final ambiguous = <String>{};
     for (final e in exercises) {
-      final key = e.name.toLowerCase();
+      final key = e.pwaName.toLowerCase();
       if (out.containsKey(key)) ambiguous.add(key);
       out[key] = e;
     }

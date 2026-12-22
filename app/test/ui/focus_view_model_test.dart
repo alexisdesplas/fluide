@@ -6,7 +6,7 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/settings/focus_view_model.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -60,21 +60,21 @@ void main() {
     }
     await pumpEventQueue();
     expect(vm.movements.map((m) => m.exerciseId), [pullUp, bench, cableCrunch]);
-    expect(vm.leavingName, 'Traction');
+    expect(vm.leavingName, 'Pull-up');
     await vm.choose.execute('developpe-militaire');
     await pumpEventQueue();
     expect(vm.movements.map((m) => m.exerciseId), [bench, cableCrunch, 'developpe-militaire']);
-    expect(vm.leavingName, 'Développé couché avec barre');
+    expect(vm.leavingName, 'Barbell bench press');
   });
 
   test('E03-REQ-19.2 the confirmation names the host template, or says it will progress', () async {
     final vm = await open();
     await vm.choose.execute(bench);
-    expect(vm.confirmation, Fr.focusChosen('Développé couché avec barre'));
+    expect(vm.confirmation, En.focusChosen('Barbell bench press'));
     vm.clearConfirmation();
     expect(vm.confirmation, isNull);
     await vm.choose.execute('developpe-militaire');
-    expect(vm.confirmation, 'Développé militaire ajouté en tête de Haut');
+    expect(vm.confirmation, 'Military press added at the top of Haut');
   });
 
   test('remove: the confirmation, and the list follows', () async {
@@ -82,16 +82,16 @@ void main() {
     await vm.choose.execute(bench);
     await vm.remove.execute(bench);
     await pumpEventQueue();
-    expect(vm.confirmation, 'Développé couché avec barre retiré');
+    expect(vm.confirmation, 'Barbell bench press removed');
     expect(vm.movements, isEmpty);
   });
 
   test('a failed write: the error message, no confirmation', () async {
     final vm = await open(_FailingFocusRepository(db, catalogue));
     await vm.choose.execute(bench);
-    expect((vm.choose.error, vm.message, vm.confirmation), (true, Fr.focusChooseError, null));
+    expect((vm.choose.error, vm.message, vm.confirmation), (true, En.focusChooseError, null));
     await vm.remove.execute(bench);
-    expect(vm.message, Fr.focusRemoveError);
+    expect(vm.message, En.focusRemoveError);
   });
 
   group('the pick list', () {
@@ -109,15 +109,15 @@ void main() {
       }
     });
 
-    test('search without accents nor case: « elevation LATERALE » finds « Élévation latérale »', () async {
+    test('search without accents nor case: « LATERAL ráise » finds « Dumbbell lateral raise »', () async {
       final vm = await open();
-      vm.search('elevation LATERALE');
+      vm.search('LATERAL ráise');
       final names = [
         for (final g in vm.candidates)
           for (final c in g.candidates) c.exercise.name,
       ];
-      expect(names, contains('Élévation latérale avec haltères'));
-      expect(names.every((n) => n.toLowerCase().contains('latérale')), isTrue);
+      expect(names, contains('Dumbbell lateral raise'));
+      expect(names.every((n) => n.toLowerCase().contains('lateral')), isTrue);
       expect(vm.candidates.map((g) => g.muscle), contains(Muscle.shoulders));
       vm.search('zzz');
       expect(vm.candidates, isEmpty);
