@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/imported_data.dart';
+import 'package:fluide/data/models/program_adoption.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart' show plannedWeekKey;
 import 'package:fluide/data/repositories/program_repository.dart';
@@ -12,6 +13,7 @@ import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
 
 void main() {
@@ -47,6 +49,55 @@ void main() {
     expect(await db.select(db.sessions).get(), hasLength(1));
     expect(await db.select(db.sessionEntries).get(), hasLength(2));
     expect(await db.select(db.workoutSets).get(), hasLength(2));
+  });
+
+  group('E01-REQ-26 the original targets of the PWA', () {
+    String withTarget(int target) => pwaExport(
+      matrix: {
+        'Épaules': {'status': 'faible', 'target': target},
+      },
+    );
+    Future<Map<String, int>> targetsOf(String table) async => {
+      for (final row in await db.customSelect('SELECT muscle, target_sets FROM $table').get())
+        row.read<String>('muscle'): row.read<int>('target_sets'),
+    };
+
+    test('E01-REQ-26.1, 26.2 kept at the import, and unchanged by a new program', () async {
+      expect(await repository.replaceAll(translate(withTarget(14))), isA<Ok<void>>());
+      expect(await targetsOf('muscle_settings'), {'shoulders': 14});
+      expect(await targetsOf('original_muscle_targets'), {'shoulders': 14});
+
+      final adoption = adoptionFor(catalogue);
+      final adopted = adoption.muscles[Muscle.shoulders]!;
+      final muscles = {
+        ...adoption.muscles,
+        Muscle.shoulders: MuscleTarget(status: adopted.status, targetSets: 16, goal: adopted.goal),
+      };
+      expect(
+        await ProgramRepository(db, catalogue).adoptProgram(
+          ProgramAdoption(
+            sessionsPerWeek: adoption.sessionsPerWeek,
+            minutesPerSession: adoption.minutesPerSession,
+            muscles: muscles,
+            goal: adoption.goal,
+            physique: adoption.physique,
+            programName: adoption.programName,
+            templateNames: adoption.templateNames,
+            program: adoption.program,
+            now: adoption.now,
+          ),
+        ),
+        isA<Ok<void>>(),
+      );
+      expect((await targetsOf('muscle_settings'))['shoulders'], 16);
+      expect(await targetsOf('original_muscle_targets'), {'shoulders': 14});
+    });
+
+    test('a new import replaces them', () async {
+      await repository.replaceAll(translate(withTarget(14)));
+      await repository.replaceAll(translate(withTarget(18)));
+      expect(await targetsOf('original_muscle_targets'), {'shoulders': 18});
+    });
   });
 
   test('E04-REQ-19.2 the import measures the past weeks at once, marked as assumed', () async {

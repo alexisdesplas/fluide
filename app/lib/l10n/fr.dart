@@ -268,9 +268,11 @@ abstract final class Fr {
   // ——— Mes données : export et import (E01-REQ-20, INV-6)
   static const myData = 'Mes données';
   static const exportData = 'Exporter mes données';
-  static const exportBody =
-      'Toutes tes données dans un seul fichier, que tu enregistres ou envoies où tu veux. '
-      'Rien ne quitte ton téléphone sans ton choix.';
+  static const exportBody = 'Toutes tes données dans un seul fichier, que tu enregistres ou envoies où tu veux.';
+
+  /// Où vont les données hors export, selon le téléphone (E01-REQ-25.4).
+  static const storageOnIphone = 'La sauvegarde iCloud de ton téléphone, si elle est active, garde aussi tes données.';
+  static const storageOnAndroid = 'Sans export, tes données restent seulement sur ce téléphone.';
   static const exporting = 'Préparation du fichier…';
   static const exportError = 'L\'export n\'a pas pu aller au bout. Rien n\'a été envoyé.';
   static const importFile = 'Importer un fichier';

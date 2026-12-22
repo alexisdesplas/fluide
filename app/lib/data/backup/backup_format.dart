@@ -7,8 +7,9 @@
 // Le format est générique : une table ou une colonne ajoutée à la base part dans l'export sans code à écrire.
 // Chaque migration de la base incrémente le schéma ; une migration de sauvegarde `from → from + 1` relit l'ancien
 // numéro. Une migration absente n'a rien à transformer : une colonne ajoutée prend `null` ou sa valeur par défaut
-// (`withDefault(Constant(…))`), comme à la migration de la base. Seule une colonne obligatoire sans défaut, un
-// renommage ou une table retirée demandent une migration de sauvegarde.
+// (`withDefault(Constant(…))`), comme à la migration de la base. Une colonne obligatoire sans défaut, un renommage, une
+// table retirée ou des lignes que la migration de la base écrit elle-même demandent une migration de sauvegarde, avec la
+// même règle : `migration_test.dart` compare les deux pour chaque schéma.
 // Ce fichier est pur : il ne lit ni n'écrit la base.
 
 import 'dart:convert';
@@ -22,8 +23,29 @@ typedef BackupTables = Map<String, List<Map<String, Object?>>>;
 /// Transforme les tables d'un schéma `from` en tables du schéma `from + 1`.
 typedef BackupMigration = BackupTables Function(BackupTables tables);
 
-/// Migrations de production, par schéma de départ. Vide tant que la base n'a qu'un schéma.
-const Map<int, BackupMigration> backupMigrations = {};
+/// Migrations de production, par schéma de départ. Un schéma absent n'a rien à transformer.
+const Map<int, BackupMigration> backupMigrations = {8: _addOriginalTargets};
+
+/// 8 → 9 : les cibles d'origine de la PWA (E01-REQ-26.3), selon la règle de la migration v9 d'`app_database.dart`. Un
+/// programme actif jamais regénéré : les cibles en usage sont celles d'origine. Une regénération écrit le même instant
+/// dans le programme et le profil ; les cibles d'origine sont alors perdues.
+BackupTables _addOriginalTargets(BackupTables tables) {
+  final active = [
+    for (final program in tables['programs'] ?? const <Map<String, Object?>>[])
+      if (program['is_active'] == 1) program,
+  ];
+  final isRegenerated = (tables['profiles'] ?? const []).any(
+    (profile) => active.any((p) => p['created_at'] != null && p['created_at'] == profile['updated_at']),
+  );
+  return {
+    ...tables,
+    'original_muscle_targets': [
+      if (active.isNotEmpty && !isRegenerated)
+        for (final setting in tables['muscle_settings'] ?? const <Map<String, Object?>>[])
+          {'muscle': setting['muscle'], 'target_sets': setting['target_sets']},
+    ],
+  };
+}
 
 /// Pourquoi un fichier n'est pas importé.
 enum BackupFailure {

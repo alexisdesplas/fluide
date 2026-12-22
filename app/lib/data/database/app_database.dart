@@ -1,4 +1,6 @@
-// Base locale de l'app (AD-1, INV-6) : SQLite sur le téléphone, rien ailleurs.
+// Base locale de l'app (AD-1, INV-6) : SQLite, dans les documents de l'app. L'app ne l'envoie nulle part. Sur iPhone, la
+// sauvegarde iCloud du téléphone, si elle est active, la copie aussi ; sur Android, `AndroidManifest.xml` coupe la copie
+// vers Google Drive (E01-REQ-25).
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
@@ -29,13 +31,14 @@ part 'app_database.g.dart';
     Profiles,
     PlannedWeeks,
     SeenExplanations,
+    OriginalMuscleTargets,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -91,6 +94,21 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(plannedWeeks, plannedWeeks.isAssumed);
       }
       if (from < 8) await m.createTable(seenExplanations);
+      if (from < 9) {
+        // v9 (E01, story 3) : les cibles d'origine de la PWA. Celles en usage le sont encore si le programme actif n'a pas
+        // été regénéré : `adoptProgram` écrit le même instant dans le programme et le profil, l'import PWA jamais.
+        // Même règle pour une sauvegarde : `_addOriginalTargets` dans `backup_format.dart`.
+        await m.createTable(originalMuscleTargets);
+        await customStatement('''
+          INSERT INTO original_muscle_targets (muscle, target_sets)
+          SELECT muscle, target_sets FROM muscle_settings
+          WHERE EXISTS (SELECT 1 FROM programs WHERE is_active = 1)
+            AND NOT EXISTS (
+              SELECT 1 FROM programs JOIN profiles ON profiles.updated_at = programs.created_at
+              WHERE programs.is_active = 1
+            )
+        ''');
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -108,6 +126,7 @@ class AppDatabase extends _$AppDatabase {
     sessionTemplates,
     programs,
     muscleSettings,
+    originalMuscleTargets,
     circuits,
     exerciseSettings,
     places,

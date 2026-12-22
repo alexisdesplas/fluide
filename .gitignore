@@ -4,6 +4,9 @@
 .vercel
 .env*
 
+# Sauvegardes de l'app : données personnelles, jamais dans le dépôt public
+fluide-sauvegarde*.json
+
 # Notes et contexte de travail, gardés en local (pas publiés)
 memoire.md
 CLAUDE.md
