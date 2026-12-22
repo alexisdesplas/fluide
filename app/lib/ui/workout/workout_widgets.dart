@@ -164,10 +164,10 @@ class DoneSets extends StatelessWidget {
   }
 }
 
-/// Bande du tour d'un superset (E07-REQ-16.1) : une case par exercice, dans l'ordre. Un exercice fait se touche pour
-/// corriger sa dernière série, un exercice à venir pour y aller.
+/// Bande du tour d'un superset (E07-REQ-16.1) ou d'un AMRAP : une case par exercice, dans l'ordre. Un exercice fait se
+/// touche pour corriger sa dernière série, un exercice à venir pour y aller.
 class RoundBand extends StatelessWidget {
-  const RoundBand({super.key, required this.title, required this.tiles, required this.onCorrect, required this.onOpen});
+  const RoundBand({super.key, required this.title, required this.tiles, required this.onCorrect, this.onOpen});
 
   final String title;
   final List<RoundTile> tiles;
@@ -175,8 +175,8 @@ class RoundBand extends StatelessWidget {
   /// Reçoit l'id de la série à corriger.
   final ValueChanged<String> onCorrect;
 
-  /// Reçoit l'id de l'exercice.
-  final ValueChanged<String> onOpen;
+  /// Reçoit l'id de l'exercice ; null : l'ordre est fixé (AMRAP lancé), un exercice à venir ne s'ouvre pas.
+  final ValueChanged<String>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +208,7 @@ class RoundBand extends StatelessWidget {
     final onTap = switch (tile.state) {
       RoundTileState.now => null,
       RoundTileState.done || RoundTileState.finished => () => onCorrect(entry.lastSet!.id),
-      RoundTileState.upcoming => () => onOpen(entry.id),
+      RoundTileState.upcoming => onOpen == null ? null : () => onOpen!(entry.id),
     };
     // Une case, un élément pour le lecteur d'écran : l'exercice, son état et sa charge, puis ce que fait un tap.
     return Semantics(

@@ -1,6 +1,6 @@
 // Écran de séance : photo, pas de la pile, double tap, exercice suivant, sans photo sans cadre,
 // correction, fin et abandon ; feuille Remplacer et favori (story 2.2) ; sans quitter la route /workout
-// (E02-REQ-02.1) ; EMOM et Tabata (story 7.1).
+// (E02-REQ-02.1) ; EMOM et Tabata (story 7.1) ; AMRAP (story 7.2).
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -79,6 +79,7 @@ void main() {
     bool running = true,
     String template = upperId,
     bool formats = false,
+    Future<void> Function(WorkoutRepository repository)? before,
   }) async {
     tester.view.physicalSize = const Size(1170, 6000);
     tester.view.devicePixelRatio = 3;
@@ -89,6 +90,8 @@ void main() {
       if (template == supersetId) {
         await seedSuperset(db, sets: supersetSets ?? const {bench: 3, row: 3}, followed: supersetFollowed);
       }
+      if (template == amrapId) await seedAmrap(db);
+      await before?.call(WorkoutRepository(db, catalogue, now: clock.now));
       // Profil renseigné (E08) : sans lui, l'accueil demanderait l'objectif et le physique visé.
       await db
           .into(db.profiles)
@@ -484,12 +487,23 @@ void main() {
       expectOnWorkoutRoute();
     });
 
-    testWidgets('an AMRAP keeps « Format à venir »', (tester) async {
-      await pumpApp(tester, template: formatsId, formats: true);
+    testWidgets('E07-REQ-30.3 the second time, an EMOM shows its settings only', (tester) async {
+      await pumpApp(
+        tester,
+        template: formatsId,
+        formats: true,
+        before: (repository) async {
+          okValue(await repository.launch(formatsId));
+          final emom = (await active(repository)).entries.first;
+          okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
+          okValue(await repository.noteRounds(emom.id, upTo: 10, weightKg: 20, reps: 5));
+          okValue(await repository.finish());
+        },
+      );
+      expect(find.text(Fr.emomSettings(10, '1 min')), findsOneWidget);
+      expect(find.byKey(const ValueKey('format-explained')), findsNothing);
       await tapAndSettle(tester, find.byTooltip(Fr.nextExercise));
-      clock.advance(const Duration(seconds: 1));
-      await tapAndSettle(tester, find.byTooltip(Fr.nextExercise));
-      expect(find.text(Fr.formatComingTitle), findsOneWidget);
+      expect(find.text(Fr.tabataMovesExplained(10, '30 s', '30 s')), findsOneWidget, reason: 'first Tabata');
     });
 
     testWidgets('E07-REQ-06.1, 08.1, 10.1 EMOM: clock, rounds noted alone, Arrêter asks first, then Suivant', (
@@ -573,6 +587,148 @@ void main() {
       expect(find.text(Fr.summaryTitle), findsOneWidget);
       expect(find.text(Fr.roundsNoted(10)), findsOneWidget);
       expect(find.text(Fr.nextRoundReps(6, '20 kg')), findsOneWidget);
+    });
+  });
+
+  group('story 7.2 AMRAP (E07)', () {
+    const press = 'Développé couché au sol à un bras avec kettlebell';
+    const row = 'Rowing penché avec kettlebell';
+    const lunge = 'Fente arrière avec kettlebell';
+    final noteButton = find.byKey(const ValueKey('note-set'));
+
+    String textOf(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(ValueKey(key))).data!;
+
+    Future<void> doExercises(WidgetTester tester, int count) async {
+      for (var i = 0; i < count; i++) {
+        await tapAndSettle(tester, noteButton);
+      }
+    }
+
+    testWidgets('E07-REQ-14.1, 30.2 before the clock: 12 min, the sentence, each exercise to set up', (tester) async {
+      await pumpApp(tester, template: amrapId);
+      expect(find.text(Fr.formatComingTitle), findsNothing);
+      expect(find.text('12 min · 3 exercices'), findsOneWidget);
+      expect(find.text(Fr.amrapExplained), findsOneWidget);
+      expect(find.text(Fr.amrapTarget(6)), findsNothing);
+      for (final name in [press, row, lunge]) {
+        expect(find.text(name), findsOneWidget);
+      }
+      await tapAndSettle(tester, find.text(row));
+      await tester.tap(find.byTooltip(Fr.moreReps));
+      await tester.pump();
+      expect(find.text('16 kg × 11'), findsOneWidget);
+      expect(find.text('16 kg × 10'), findsNWidgets(2));
+      expectOnWorkoutRoute();
+    });
+
+    testWidgets('E07-REQ-12.2, 13.1 the clock: current exercise, next one, time left, rounds done', (tester) async {
+      await pumpApp(tester, template: amrapId);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      expect(textOf(tester, 'amrap-round'), 'AMRAP · Tour 1');
+      expect(textOf(tester, 'amrap-current'), press);
+      expect(textOf(tester, 'amrap-next'), Fr.amrapNext(row));
+      expect(alarm.pendingBeeps, hasLength(1));
+      expect(find.text(Fr.amrapExerciseDone), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(textOf(tester, 'amrap-clock'), '11:59');
+
+      await doExercises(tester, 2);
+      expect(textOf(tester, 'amrap-current'), lunge);
+      expect(textOf(tester, 'amrap-next'), Fr.amrapNextRound(press));
+      expect(find.text(Fr.amrapRoundDone), findsOneWidget);
+      expect(find.byKey(const ValueKey('rest-clock')), findsNothing);
+      await doExercises(tester, 1);
+      expect(textOf(tester, 'amrap-round'), 'AMRAP · Tour 2');
+      expect(textOf(tester, 'amrap-current'), press);
+      expect(await setCount(tester), 3);
+      expectOnWorkoutRoute();
+    });
+
+    testWidgets('stop asks first, says how many rounds stay, then Suivant leaves the circuit', (tester) async {
+      await pumpApp(tester, template: amrapId);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      await tester.tap(find.byKey(const ValueKey('stop-clock')));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.stopAmrapBody(0)), findsOneWidget);
+      await tester.tap(find.text(Fr.continueClock));
+      await tester.pumpAndSettle();
+      await doExercises(tester, 4);
+      await tester.tap(find.byKey(const ValueKey('stop-clock')));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.stopAmrapBody(1)), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, Fr.stopAmrap));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(textOf(tester, 'amrap-done'), '1 tour fait');
+      expect(await setCount(tester), 3);
+      clock.advance(const Duration(seconds: 1));
+      await tapAndSettle(tester, find.byKey(const ValueKey('interval-next')));
+      expect(find.text('Traction'), findsOneWidget);
+    });
+
+    testWidgets('E07-REQ-13.2, 20.1 time over: 5 rounds, then the summary aims for 6 with the same load', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: amrapId);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      await doExercises(tester, 16);
+      clock.advance(const Duration(minutes: 12));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(textOf(tester, 'amrap-done'), '5 tours faits');
+      await tester.tap(find.widgetWithText(OutlinedButton, Fr.finish));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, Fr.finish));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.summaryTitle), findsOneWidget);
+      expect(find.text('5 tours faits'), findsNWidgets(3));
+      expect(find.text('Prochaine fois : 6 tours, même charge'), findsNWidgets(3));
+    });
+
+    testWidgets('E07-REQ-20.1, 30.3 the next time: 6 rounds aimed, no sentence', (tester) async {
+      await pumpApp(
+        tester,
+        template: amrapId,
+        before: (repository) async {
+          okValue(await repository.launch(amrapId));
+          var w = await active(repository);
+          okValue(await repository.startAmrap(w.entries.first.id));
+          for (var i = 0; i < 15; i++) {
+            w = await active(repository);
+            okValue(await repository.noteAmrapSet(w.amrapOf(w.entries.first)!.current.id, weightKg: 16, reps: 10));
+          }
+          okValue(await repository.finish());
+        },
+      );
+      expect(find.text('6 tours visés'), findsOneWidget);
+      expect(find.byKey(const ValueKey('format-explained')), findsNothing);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      expect(textOf(tester, 'amrap-round'), 'AMRAP · Tour 1 · 6 tours visés');
+    });
+
+    testWidgets('a noted set opens its correction, which removes the whole round', (tester) async {
+      await pumpApp(tester, template: amrapId);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      await doExercises(tester, 3);
+      await tapAndSettle(tester, find.text('16 kg × 10').last);
+      expect(find.text(Fr.correctAmrapSubtitle(lunge, 1)), findsOneWidget);
+      await tapAndSettle(tester, find.text(Fr.removeAmrapRound));
+      expect(await setCount(tester), 0);
+      expect(textOf(tester, 'amrap-round'), 'AMRAP · Tour 1');
+    });
+
+    testWidgets('on a phone-sized screen: clock, current, next and the button show without scrolling', (tester) async {
+      await pumpApp(tester, template: amrapId);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      tester.view.physicalSize = const Size(1170, 2532);
+      await settle(tester);
+      for (final key in ['amrap-clock', 'amrap-current', 'amrap-next', 'note-set']) {
+        expect(find.byKey(ValueKey(key)).hitTestable(), findsOneWidget, reason: key);
+      }
+      expect(tester.getBottomLeft(noteButton).dy, lessThanOrEqualTo(844));
+      expect(tester.takeException(), isNull);
     });
   });
 

@@ -1,7 +1,8 @@
 // Écran de séance (E02) : série à faire, repos, correction d'une série, fin et bilan, sur une seule route.
 // Les séries sont écrites par le dépôt dès qu'elles sont notées (INV-3) ; le ViewModel garde seulement le brouillon
 // de la série à l'écran. EMOM et Tabata (E07) : chrono ancré sur son heure de fin (AD-10), rounds notés tout seuls à
-// chaque seconde et à chaque relecture, bips programmés en notifications.
+// chaque seconde et à chaque relecture, bips programmés en notifications. AMRAP (E07) : même chrono, un bip à la fin ;
+// l'utilisateur note chaque exercice, le suivant s'enchaîne sans repos.
 
 import 'dart:async';
 
@@ -23,11 +24,14 @@ enum WorkoutMode {
   /// Série à faire : photo, numéro de série, charge et reps.
   toDo,
 
-  /// Format chronométré ou circuit pas encore mené (AMRAP, story 7.2 ; autres circuits) : « Format à venir » et Suivant.
+  /// Circuit en séries, pas encore mené : « Format à venir » et Suivant.
   timed,
 
   /// EMOM ou Tabata (E07) : avant le chrono, pendant, puis ses rounds et Suivant.
   interval,
+
+  /// AMRAP (E07) : avant le chrono, pendant, puis ses tours et Suivant.
+  amrap,
 
   /// Repos ancré sur son heure de fin.
   rest,
@@ -53,7 +57,7 @@ class SetDraft {
   double? rpe;
 }
 
-/// Où en est un EMOM ou un Tabata à l'écran.
+/// Où en est un EMOM, un Tabata ou un AMRAP à l'écran.
 enum IntervalStage {
   /// Pas encore lancé : explication, réglages, Lancer le chrono.
   before,
@@ -159,8 +163,8 @@ class WorkoutViewModel extends ChangeNotifier {
   SetDraft? _correction;
   String? _lastNotedEntryId;
 
-  /// Brouillon de chaque EMOM ou Tabata, par id d'entrée : il ne suit pas les rounds notés, corriger un round ne
-  /// change pas les suivants.
+  /// Brouillon de chaque EMOM, Tabata ou exercice d'AMRAP, par id d'entrée : il ne suit pas les rounds notés,
+  /// corriger un round ne change pas les suivants.
   final _intervalDrafts = <String, SetDraft>{};
 
   /// Heure de fin du chrono dont les bips sont programmés ; null sans bips.
@@ -191,7 +195,7 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Étoile : pose ou retire le favori de l'exercice à faire.
   late final Command0<void> toggleFavorite;
 
-  /// Lance le chrono de l'EMOM ou du Tabata à l'écran.
+  /// Lance le chrono de l'EMOM, du Tabata ou de l'AMRAP à l'écran.
   late final Command0<void> startClock;
 
   /// Arrête le chrono en cours, après confirmation ; les rounds finis restent notés.
@@ -224,15 +228,18 @@ class WorkoutViewModel extends ChangeNotifier {
     if (w.allSetsDone) return WorkoutMode.allDone;
     final e = entry;
     if (e?.isInterval ?? false) return WorkoutMode.interval;
+    if (e?.isAmrap ?? false) return WorkoutMode.amrap;
     return (e?.isTimed ?? false) ? WorkoutMode.timed : WorkoutMode.toDo;
   }
 
   /// L'exercice à l'écran : celui à faire, sinon le premier resté incomplet, sinon celui dont le chrono tourne encore
-  /// (on doit pouvoir le suivre et l'arrêter).
+  /// (on doit pouvoir le suivre et l'arrêter). Pendant un AMRAP, l'exercice en cours du circuit, déduit de ses séries.
   WorkoutEntry? get entry {
     final w = _workout;
     if (w == null) return null;
-    return w.currentEntry ?? w.entries.where((e) => !e.isTimed && !e.isComplete).firstOrNull ?? w.clockEntry;
+    final e = w.currentEntry ?? w.entries.where((e) => !e.isTimed && !e.isComplete).firstOrNull ?? w.clockEntry;
+    final amrap = e == null ? null : w.amrapOf(e);
+    return amrap != null && amrap.lead.id == w.clockEntryId ? amrap.current : e;
   }
 
   int? get entryIndex {
@@ -240,8 +247,16 @@ class WorkoutViewModel extends ChangeNotifier {
     return e == null ? null : _workout!.entries.indexOf(e);
   }
 
-  bool get hasPrevious => (entryIndex ?? 0) > 0;
-  bool get hasNext => entryIndex != null && entryIndex! < _workout!.entries.length - 1;
+  /// Premier et dernier exercice, en index, de ce qui est à l'écran : un circuit AMRAP entier, sinon l'exercice.
+  (int first, int last)? get _span {
+    final w = _workout, e = entry;
+    if (w == null || e == null) return null;
+    final members = w.amrapOf(e)?.members ?? [e];
+    return (w.entries.indexOf(members.first), w.entries.indexOf(members.last));
+  }
+
+  bool get hasPrevious => (_span?.$1 ?? 0) > 0;
+  bool get hasNext => _span != null && _span!.$2 < _workout!.entries.length - 1;
 
   /// Numéro de la série à faire.
   int get setNumber => (entry?.sets.length ?? 0) + 1;
@@ -251,7 +266,7 @@ class WorkoutViewModel extends ChangeNotifier {
   /// sa fourchette de reps.
   SetDraft? get draft {
     final e = entry;
-    if (e != null && e.isInterval) return _intervalDraftOf(e);
+    if (e != null && (e.isInterval || e.isAmrap)) return _intervalDraftOf(e);
     if (e == null || e.isTimed) return null;
     final last = e.lastSet;
     // La correction de la dernière série change aussi la proposition.
@@ -266,8 +281,9 @@ class WorkoutViewModel extends ChangeNotifier {
 
   // ——— EMOM et Tabata (E07)
 
-  /// Brouillon de l'EMOM ou du Tabata [e] : créé une fois, depuis les réglages gardés avec son chrono (reprise après
-  /// fermeture), sinon le dernier round noté, sinon la charge prévue calée sur le matériel et les reps visées par round.
+  /// Brouillon de l'EMOM, du Tabata ou de l'exercice d'AMRAP [e] : créé une fois, depuis les réglages gardés avec son
+  /// chrono (reprise après fermeture), sinon le dernier round noté, sinon la charge prévue calée sur le matériel et les
+  /// reps visées par round.
   SetDraft _intervalDraftOf(WorkoutEntry e) => _intervalDrafts.putIfAbsent(e.id, () {
     final w = _workout, last = e.lastSet, planned = e.plannedWeightKg;
     final weightKg = w?.clockWeightKg, reps = w?.clockReps;
@@ -281,21 +297,25 @@ class WorkoutViewModel extends ChangeNotifier {
   /// Le chrono tourne-t-il sur l'exercice à l'écran ?
   bool get clockRunsHere {
     final w = _workout, e = entry;
-    return w != null && e != null && w.clockEntryId == e.id && w.clockEndsAt != null;
+    // Le chrono d'un AMRAP est porté par le premier exercice de son circuit.
+    return w != null && e != null && w.clockEntryId == (w.amrapOf(e)?.lead ?? e).id && w.clockEndsAt != null;
   }
 
   /// Le chrono d'un autre exercice tourne : on ne lance pas un second chrono.
   WorkoutEntry? get otherClockEntry {
     final w = _workout, e = w?.clockEntry;
-    return e == null || e.id == entry?.id || w!.clockEndsAt == null ? null : e;
+    return e == null || clockRunsHere || w!.clockEndsAt == null ? null : e;
   }
 
   IntervalStage? get intervalStage {
     final e = entry;
-    if (e == null || !e.isInterval) return null;
+    if (e == null || !(e.isInterval || e.isAmrap)) return null;
     if (clockRunsHere) return IntervalStage.running;
     return e.sets.isEmpty ? IntervalStage.before : IntervalStage.after;
   }
+
+  /// La phrase qui explique le format à l'écran ne s'affiche qu'avant sa première fois (E07-REQ-30.2, 30.3).
+  bool get explainsFormat => !(_workout?.ledFormats.contains(entry?.format) ?? true);
 
   /// Round, phase et temps restant du chrono à l'écran, recalculés sur son heure de fin (AD-10) ; null sans chrono.
   IntervalState? get intervalState {
@@ -311,6 +331,59 @@ class WorkoutViewModel extends ChangeNotifier {
     return (st.secondsLeft / st.phaseSeconds).clamp(0, 1);
   }
 
+  // ——— AMRAP (E07-REQ-12, 13)
+
+  /// Le circuit AMRAP à l'écran ; null dans un autre format.
+  Amrap? get amrap {
+    final w = _workout, e = entry;
+    return w == null || e == null ? null : w.amrapOf(e);
+  }
+
+  /// Secondes restantes de l'AMRAP lancé, recalculées sur son heure de fin (AD-10) ; sa durée avant le départ.
+  int get amrapRemaining {
+    final a = amrap, end = _workout?.clockEndsAt;
+    if (a == null) return 0;
+    return clockRunsHere && end != null ? remainingSeconds(end, _now()) : a.seconds;
+  }
+
+  /// Part du temps qui reste, de 1 à 0.
+  double get amrapProgress => amrap == null ? 0 : (amrapRemaining / amrap!.seconds).clamp(0, 1);
+
+  /// Une case par exercice du circuit : fait ce tour-ci, en cours, à venir.
+  List<RoundTile> get amrapTiles {
+    final a = amrap, current = entry;
+    if (a == null || current == null) return const [];
+    return [
+      for (final e in a.members)
+        () {
+          final done = e.sets.length > a.roundsDone ? e.lastSet : null;
+          final d = _intervalDraftOf(e);
+          return RoundTile(
+            entry: e,
+            state: e.id == current.id
+                ? RoundTileState.now
+                : done != null
+                ? RoundTileState.done
+                : RoundTileState.upcoming,
+            weightKg: done?.weightKg ?? d.weightKg,
+            reps: done?.reps ?? d.reps,
+          );
+        }(),
+    ];
+  }
+
+  /// « Exercice fait » : écrit tout de suite, puis l'exercice suivant du circuit, sans repos.
+  Future<Result<void>> _noteAmrapSet(WorkoutEntry e, SetDraft d) async {
+    final result = await _repository.noteAmrapSet(e.id, weightKg: d.weightKg, reps: d.reps);
+    if (result case Error(:final error)) {
+      _message = Fr.noteError;
+      return Result.error(error);
+    }
+    _lock();
+    _message = null;
+    return const Result.ok(null);
+  }
+
   /// Un round se retire, sauf pendant son chrono : il serait noté à nouveau à la seconde suivante.
   bool get canRemoveCorrectedSet {
     final e = correctingEntry, w = _workout;
@@ -319,9 +392,17 @@ class WorkoutViewModel extends ChangeNotifier {
 
   Future<Result<void>> _startClock() async {
     final e = entry;
-    if (_locked || e == null || !e.isInterval) return const Result.ok(null);
+    if (_locked || e == null || !(e.isInterval || e.isAmrap)) return const Result.ok(null);
     final d = _intervalDraftOf(e);
-    final result = await _repository.startClock(e.id, weightKg: d.weightKg, reps: d.reps);
+    final result = e.isAmrap
+        ? await _repository.startAmrap(
+            e.id,
+            drafts: {
+              for (final m in amrap!.members)
+                if (_intervalDraftOf(m) case final d) m.id: (weightKg: d.weightKg, reps: d.reps),
+            },
+          )
+        : await _repository.startClock(e.id, weightKg: d.weightKg, reps: d.reps);
     switch (result) {
       case Ok(value: final endsAt):
         _lock();
@@ -368,11 +449,12 @@ class WorkoutViewModel extends ChangeNotifier {
     );
   }
 
-  /// Note les rounds finis du chrono en cours (idempotent). Une écriture ratée laisse un message ; la seconde suivante
-  /// réessaie (E07-REQ-08.1).
+  /// Note les rounds finis du chrono en cours, ou arrête l'AMRAP dont le temps est fini (idempotent). Une écriture
+  /// ratée laisse un message ; la seconde suivante réessaie (E07-REQ-08.1).
   Future<Result<void>> _catchUp({bool force = false}) async {
     if (_catchingUp && !force) return const Result.ok(null);
     final w = _workout, e = w?.clockEntry, end = w?.clockEndsAt, plan = e?.intervalPlan;
+    if (e != null && e.isAmrap && end != null) return end.isAfter(_now()) ? const Result.ok(null) : _closeAmrap();
     if (e == null || end == null || plan == null) return const Result.ok(null);
     final st = intervalStateAt(plan, end, _now());
     if (st.roundsDone <= e.sets.length && !st.isFinished) return const Result.ok(null);
@@ -384,6 +466,22 @@ class WorkoutViewModel extends ChangeNotifier {
         _message = Fr.roundsError;
         if (!_disposed) notifyListeners();
       } else if (_message == Fr.roundsError) {
+        _message = null;
+      }
+      return result;
+    } finally {
+      _catchingUp = false;
+    }
+  }
+
+  Future<Result<void>> _closeAmrap() async {
+    _catchingUp = true;
+    try {
+      final result = await _repository.closeEndedAmrap();
+      if (result is Error) {
+        _message = Fr.amrapEndError;
+        if (!_disposed) notifyListeners();
+      } else if (_message == Fr.amrapEndError) {
         _message = null;
       }
       return result;
@@ -404,15 +502,19 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   /// Programme les bips qui restent du chrono de [e] qui finit à [endsAt] : fin de chaque effort et de chaque repos,
-  /// puis la fin (E07-REQ-07). Sans notification, le chrono s'affiche quand même.
+  /// puis la fin (E07-REQ-07) ; la fin seule pour un AMRAP (E07-REQ-13.2). Sans notification, le chrono s'affiche quand
+  /// même.
   Future<void> _scheduleBeeps(WorkoutEntry e, DateTime endsAt) async {
     final plan = e.intervalPlan;
-    if (plan == null || endsAt == _beepsFor) return;
+    if ((plan == null && !e.isAmrap) || endsAt == _beepsFor) return;
     _beepsFor = endsAt;
     final now = _now();
     final beeps = [
-      for (final p in plan.phaseEnds(endsAt))
-        if (p.at.isAfter(now)) _beepOf(e, plan, p),
+      if (plan == null)
+        Beep(at: endsAt, title: Fr.amrapOverTitle, body: Fr.amrapOverBody)
+      else
+        for (final p in plan.phaseEnds(endsAt))
+          if (p.at.isAfter(now)) _beepOf(e, plan, p),
     ];
     await _quietly(() => _alarm.scheduleBeeps(beeps));
   }
@@ -532,6 +634,7 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<Result<void>> _noteSet() async {
     final e = entry, d = draft;
     if (_locked || e == null || d == null) return const Result.ok(null);
+    if (e.isAmrap) return _noteAmrapSet(e, d);
     final result = await _repository.noteSet(
       entryId: e.id,
       weightKg: d.weightKg,
@@ -634,11 +737,12 @@ class WorkoutViewModel extends ChangeNotifier {
   // ——— Changer d'exercice
 
   Future<Result<void>> _goToEntry(int delta) async {
-    final w = _workout, i = entryIndex;
-    if (w == null || i == null) return const Result.ok(null);
-    final target = i + delta;
+    final w = _workout, span = _span;
+    if (w == null || span == null) return const Result.ok(null);
+    final target = (delta < 0 ? span.$1 : span.$2) + delta;
     if (target < 0 || target >= w.entries.length) return const Result.ok(null);
-    return _moveTo(w.entries[target].id);
+    // Un AMRAP s'ouvre sur le premier exercice de son circuit, d'où qu'on vienne.
+    return _moveTo((w.amrapOf(w.entries[target])?.lead ?? w.entries[target]).id);
   }
 
   // Les cases du repos tombent sous le doigt juste après « Série faite » : ignorées pendant le verrou (E02-REQ-07).
@@ -776,7 +880,10 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<Result<void>> _removeCorrectedSet() async {
     final id = _correctingSetId;
     if (id == null) return const Result.ok(null);
-    final result = await _repository.removeSet(id);
+    // Un tour d'AMRAP se retire en entier : une série par exercice du circuit.
+    final result = (correctingEntry?.isAmrap ?? false)
+        ? await _repository.removeAmrapRound(id)
+        : await _repository.removeSet(id);
     _afterCorrection(result);
     return result;
   }

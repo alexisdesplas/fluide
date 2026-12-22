@@ -375,7 +375,7 @@ abstract final class Fr {
   static const saveError = 'Le changement n\'a pas pu être enregistré. Réessaie.';
   static const formatComingTitle = 'Format à venir';
   static const formatComingBody =
-      'L\'AMRAP et les circuits arrivent dans une prochaine version. '
+      'Les circuits en séries arrivent dans une prochaine version. '
       'Fais-le à part pour l\'instant, puis passe à la suite.';
   static const next = 'Suivant';
   static String setLine(String load, int reps, double? rpe) =>
@@ -556,6 +556,37 @@ abstract final class Fr {
   /// Reps par round de la prochaine fois sous un EMOM ou un Tabata du bilan (E07-REQ-19).
   static String nextRoundReps(int reps, String? load) =>
       'Prochaine fois : $reps reps par round${load == null ? '' : ' · $load'}';
+
+  // ——— Séance : AMRAP (E07-REQ-12, 13, 20, 30)
+  static const amrapExplained =
+      'AMRAP : enchaîne les exercices sans repos, et fais autant de tours que possible avant la fin du temps.';
+  static String amrapSettings(String time, int exercises) => '$time · ${_count(exercises, 'exercice', 'exercices')}';
+  static String amrapTarget(int n) => _count(n, 'tour visé', 'tours visés');
+  static const amrapSetUp = 'Touche un exercice pour régler sa charge et ses reps.';
+  static const amrapReps = 'Reps par tour';
+  static const startAmrap = 'Lancer l\'AMRAP';
+  static String amrapRoundOf(int round, int? target) =>
+      target == null ? 'Tour $round' : 'Tour $round · ${amrapTarget(target)}';
+  static const amrapCircuit = 'Circuit';
+  static const amrapExerciseDone = 'Exercice fait';
+  static const amrapRoundDone = 'Tour fait';
+  static String amrapNext(String name) => 'Ensuite $name, sans repos.';
+  static String amrapNextRound(String name) => 'Ensuite tour suivant : $name, sans repos.';
+  static String amrapRounds(int n) => _count(n, 'tour fait', 'tours faits');
+  static const stopAmrap = 'Arrêter l\'AMRAP';
+  static const stopAmrapTitle = 'Arrêter l\'AMRAP ?';
+  static String stopAmrapBody(int rounds) => rounds == 0
+      ? 'Aucun tour fini pour l\'instant : rien ne sera noté.'
+      : '${amrapRounds(rounds)} : ${rounds > 1 ? 'ils restent' : 'il reste'}. Le tour en cours ne compte pas.';
+  static const amrapEndError =
+      'La fin de l\'AMRAP n\'a pas pu être enregistrée. Fluide réessaie à la seconde suivante.';
+  static const amrapOverTitle = 'AMRAP terminé';
+  static const amrapOverBody = 'Pose ta charge : les tours finis sont notés.';
+  static String correctAmrapSubtitle(String exercise, int n) => '$exercise · tour $n';
+  static const removeAmrapRound = 'Retirer ce tour du circuit';
+
+  /// Tours visés la prochaine fois sous un exercice d'AMRAP du bilan (E07-REQ-20).
+  static String nextAmrapRounds(int n) => 'Prochaine fois : ${_count(n, 'tour', 'tours')}, même charge';
 
   // ——— Séance : superset (E07-REQ-15, 16)
   static const triset = 'Triset';

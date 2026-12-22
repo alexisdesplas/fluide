@@ -31,6 +31,9 @@ enum WorkoutFailure {
   /// Ni EMOM ni Tabata : pas de chrono d'intervalles (E07).
   notInterval,
 
+  /// Pas un AMRAP (E07).
+  notAmrap,
+
   /// Des rounds sont déjà notés : le chrono ne se relance pas (E07).
   roundsAlreadyNoted,
 
@@ -225,7 +228,23 @@ class WorkoutRepository {
       clockEndsAt: active.clockEndsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(active.clockEndsAt!),
       clockWeightKg: active.clockWeightKg,
       clockReps: active.clockReps,
+      ledFormats: await _ledFormats(),
     );
+  }
+
+  /// Les formats qui ont au moins une série notée, dans la séance en cours ou une autre, reprises de la PWA comprises
+  /// (E07-REQ-30.3).
+  Future<Set<ExerciseFormat>> _ledFormats() async {
+    final format = _db.sessionEntries.format;
+    final rows =
+        await (_db.selectOnly(_db.sessionEntries, distinct: true)
+              ..addColumns([format])
+              ..join([
+                innerJoin(_db.workoutSets, _db.workoutSets.entryId.equalsExp(_db.sessionEntries.id), useColumns: false),
+              ])
+              ..where(format.equalsValue(ExerciseFormat.series).not()))
+            .get();
+    return {for (final row in rows) ?row.readWithConverter<ExerciseFormat?, String>(format)};
   }
 
   Future<List<WorkoutEntry>> _readEntries(String sessionId) async {
@@ -276,10 +295,12 @@ class WorkoutRepository {
         isKeptInTemplate: e.isKeptInTemplate ?? false,
         isFavorite: setting?.preference == Preference.favorite,
         isTempo: e.isTempo,
-        rounds: e.rounds ?? circuit?.rounds,
+        // Tours visés pour un AMRAP : les rounds d'un circuit de Tabata n'en sont pas.
+        rounds: e.rounds ?? (e.format == ExerciseFormat.amrap ? null : circuit?.rounds),
         everySeconds: e.everySeconds,
         workSeconds: e.workSeconds ?? circuit?.workSeconds,
         offSeconds: e.offSeconds ?? circuit?.restSeconds,
+        timeSeconds: e.timeSeconds,
         moves: circuit?.moves ?? const [],
         sets: [
           for (final s in sets)
@@ -372,8 +393,10 @@ class WorkoutRepository {
   Future<Result<String?>> nextEntryAfter(String entryId) => _guard(() async {
     final active = await _requireActive();
     final entries = await _readEntries(active.sessionId);
-    final index = entries.indexWhere((e) => e.id == entryId);
-    return index < 0 ? null : _nextAfter(entries, index)?.id;
+    final entry = entries.where((e) => e.id == entryId).firstOrNull;
+    if (entry == null) return null;
+    // Un AMRAP se passe en entier : la suite vient après son dernier exercice.
+    return _nextAfter(entries, entries.indexOf(amrapIn(entries, entry)?.members.last ?? entry))?.id;
   });
 
   /// Corrige une série notée (E02-REQ-08).
@@ -445,38 +468,60 @@ class WorkoutRepository {
       final entry = entries.firstWhere((e) => e.id == entryId);
       final plan = entry.intervalPlan;
       if (plan == null) throw const WorkoutException(WorkoutFailure.notInterval);
-      final now = _now();
-      final running = active.clockEndsAt != null && active.clockEndsAt! > now.millisecondsSinceEpoch;
-      if (running && active.clockEntryId == entryId) {
-        return DateTime.fromMillisecondsSinceEpoch(active.clockEndsAt!);
-      }
-      if (running && active.clockEntryId != null) throw const WorkoutException(WorkoutFailure.clockRunning);
-      if (entry.sets.isNotEmpty) throw const WorkoutException(WorkoutFailure.roundsAlreadyNoted);
-      // Un chrono fini dont les derniers rounds ne sont pas encore écrits : ils le sont avant d'être remplacé (INV-3).
-      final ended = entries.where((e) => e.id == active.clockEntryId).firstOrNull;
-      final endedWeightKg = active.clockWeightKg, endedReps = active.clockReps;
-      if (ended != null && endedWeightKg != null && endedReps != null) {
-        await _writeRounds(ended, ended.intervalPlan?.rounds ?? 0, weightKg: endedWeightKg, reps: endedReps);
-      }
-      // En millisecondes, comme en base : l'heure rendue est celle qui sera relue.
-      final endsAt = DateTime.fromMillisecondsSinceEpoch(
-        now.add(Duration(seconds: plan.totalSeconds)).millisecondsSinceEpoch,
+      return _anchorClock(
+        active,
+        entries,
+        holderId: entryId,
+        hasRounds: entry.sets.isNotEmpty,
+        seconds: plan.totalSeconds,
+        weightKg: weightKg,
+        reps: reps,
       );
-      await _updateActive(
-        ActiveWorkoutsCompanion(
-          currentEntryId: Value(entryId),
-          clockEntryId: Value(entryId),
-          clockEndsAt: Value(endsAt.millisecondsSinceEpoch),
-          clockWeightKg: Value(weightKg),
-          clockReps: Value(reps),
-          restEndsAt: const Value(null),
-          restSeconds: const Value(null),
-        ),
-      );
-      await _commitPoint('startClock');
-      return endsAt;
     }),
   );
+
+  /// Écrit l'heure de fin d'un chrono de [seconds] porté par l'entrée [holderId] ; à appeler dans une transaction.
+  Future<DateTime> _anchorClock(
+    ActiveWorkoutRow active,
+    List<WorkoutEntry> entries, {
+    required String holderId,
+    required bool hasRounds,
+    required int seconds,
+    double? weightKg,
+    int? reps,
+  }) async {
+    final now = _now();
+    final running = active.clockEndsAt != null && active.clockEndsAt! > now.millisecondsSinceEpoch;
+    if (running && active.clockEntryId == holderId) {
+      return DateTime.fromMillisecondsSinceEpoch(active.clockEndsAt!);
+    }
+    if (running && active.clockEntryId != null) throw const WorkoutException(WorkoutFailure.clockRunning);
+    if (hasRounds) throw const WorkoutException(WorkoutFailure.roundsAlreadyNoted);
+    // Un chrono fini dont les derniers rounds ne sont pas encore écrits : ils le sont avant d'être remplacé (INV-3) ;
+    // un AMRAP fini perd son tour pas terminé.
+    final ended = entries.where((e) => e.id == active.clockEntryId).firstOrNull;
+    final endedWeightKg = active.clockWeightKg, endedReps = active.clockReps;
+    if (ended != null && ended.isAmrap) {
+      await _dropUnfinishedRound(amrapIn(entries, ended)!);
+    } else if (ended != null && endedWeightKg != null && endedReps != null) {
+      await _writeRounds(ended, ended.intervalPlan?.rounds ?? 0, weightKg: endedWeightKg, reps: endedReps);
+    }
+    // En millisecondes, comme en base : l'heure rendue est celle qui sera relue.
+    final endsAt = DateTime.fromMillisecondsSinceEpoch(now.add(Duration(seconds: seconds)).millisecondsSinceEpoch);
+    await _updateActive(
+      ActiveWorkoutsCompanion(
+        currentEntryId: Value(holderId),
+        clockEntryId: Value(holderId),
+        clockEndsAt: Value(endsAt.millisecondsSinceEpoch),
+        clockWeightKg: Value(weightKg),
+        clockReps: Value(reps),
+        restEndsAt: const Value(null),
+        restSeconds: const Value(null),
+      ),
+    );
+    await _commitPoint('startClock');
+    return endsAt;
+  }
 
   static const _noClock = ActiveWorkoutsCompanion(
     clockEntryId: Value(null),
@@ -535,11 +580,109 @@ class WorkoutRepository {
     return noted;
   }
 
-  /// Arrête le chrono en cours ; les rounds notés restent (E07-REQ-10).
-  Future<Result<void>> stopClock() => _guard(() async {
-    await _requireActive();
-    await _updateActive(_noClock);
-  });
+  /// Arrête le chrono en cours ; les rounds notés restent (E07-REQ-10), et les tours finis d'un AMRAP.
+  Future<Result<void>> stopClock() => _guard(
+    () => _db.transaction(() async {
+      final active = await _requireActive();
+      final entries = await _readEntries(active.sessionId);
+      final holder = entries.where((e) => e.id == active.clockEntryId).firstOrNull;
+      if (holder != null && holder.isAmrap) await _dropUnfinishedRound(amrapIn(entries, holder)!);
+      await _updateActive(_noClock);
+      await _commitPoint('stopClock');
+    }),
+  );
+
+  // ——— AMRAP (E07-REQ-12, 13, AD-10)
+
+  /// Lance l'AMRAP dont [entryId] fait partie : l'heure de fin est écrite tout de suite sur le premier exercice du
+  /// circuit, et le repos en cours s'arrête. Il ne se relance que sans tour noté. [drafts] : charge et reps réglées par
+  /// id d'exercice ; elles deviennent la prescription de cette Séance, pour qu'une fermeture de l'app ne les perde pas
+  /// (INV-3). La séance type n'est pas touchée. Renvoie l'heure de fin.
+  Future<Result<DateTime>> startAmrap(String entryId, {Map<String, ({double weightKg, int reps})> drafts = const {}}) =>
+      _guard(
+        () => _db.transaction(() async {
+          final active = await _requireActive();
+          final (_, entries) = await _requireEntry(entryId);
+          final amrap = amrapIn(entries, entries.firstWhere((e) => e.id == entryId));
+          if (amrap == null) throw const WorkoutException(WorkoutFailure.notAmrap);
+          for (final e in amrap.members) {
+            final draft = drafts[e.id];
+            if (draft == null) continue;
+            await (_db.update(_db.sessionEntries)..where((s) => s.id.equals(e.id))).write(
+              SessionEntriesCompanion(plannedWeightKg: Value(draft.weightKg), plannedReps: Value(draft.reps)),
+            );
+          }
+          return _anchorClock(
+            active,
+            entries,
+            holderId: amrap.lead.id,
+            hasRounds: amrap.roundsDone > 0,
+            seconds: amrap.seconds,
+          );
+        }),
+      );
+
+  /// Note l'exercice [entryId], en cours dans l'AMRAP lancé ; le suivant s'enchaîne sans repos (E07-REQ-12.1). Un
+  /// second appel pour le même exercice ne note rien : ce n'est plus lui l'exercice en cours. Après l'heure de fin, rien n'est
+  /// noté et le circuit s'arrête (E07-REQ-13.2). Renvoie vrai si la série est notée.
+  Future<Result<bool>> noteAmrapSet(String entryId, {required double weightKg, required int reps}) => _guard(
+    () => _db.transaction(() async {
+      final active = await _requireActive();
+      final (_, entries) = await _requireEntry(entryId);
+      final entry = entries.firstWhere((e) => e.id == entryId);
+      final amrap = amrapIn(entries, entry), endsAt = active.clockEndsAt;
+      if (amrap == null) throw const WorkoutException(WorkoutFailure.notAmrap);
+      if (active.clockEntryId != amrap.lead.id || endsAt == null || amrap.current.id != entryId) return false;
+      if (endsAt <= _now().millisecondsSinceEpoch) {
+        await _dropUnfinishedRound(amrap);
+        await _updateActive(_noClock);
+        return false;
+      }
+      await _writeRounds(entry, entry.sets.length + 1, weightKg: weightKg, reps: reps);
+      await _commitPoint('noteAmrapSet');
+      return true;
+    }),
+  );
+
+  /// Arrête l'AMRAP dont l'heure de fin est passée ; ne fait rien sinon (E07-REQ-13.2).
+  Future<Result<void>> closeEndedAmrap() => _guard(
+    () => _db.transaction(() async {
+      final active = await _activeRow();
+      final endsAt = active?.clockEndsAt;
+      if (active == null || endsAt == null || endsAt > _now().millisecondsSinceEpoch) return;
+      final entries = await _readEntries(active.sessionId);
+      final holder = entries.where((e) => e.id == active.clockEntryId).firstOrNull;
+      if (holder == null || !holder.isAmrap) return;
+      await _dropUnfinishedRound(amrapIn(entries, holder)!);
+      await _updateActive(_noClock);
+      await _commitPoint('closeEndedAmrap');
+    }),
+  );
+
+  /// Retire le tour d'AMRAP dont [setId] est une série : la même série de chaque exercice du circuit.
+  Future<Result<void>> removeAmrapRound(String setId) => _guard(
+    () => _db.transaction(() async {
+      final active = await _requireActive();
+      final entries = await _readEntries(active.sessionId);
+      final entry = entries.where((e) => e.isAmrap && e.sets.any((s) => s.id == setId)).firstOrNull;
+      if (entry == null) throw const WorkoutException(WorkoutFailure.setNotFound);
+      final round = entry.sets.indexWhere((s) => s.id == setId);
+      await _deleteSets([
+        for (final e in amrapIn(entries, entry)!.members)
+          if (round < e.sets.length) e.sets[round].id,
+      ]);
+    }),
+  );
+
+  /// Retire les séries du tour commencé et pas fini : seuls les tours finis comptent (E07-REQ-13).
+  Future<void> _dropUnfinishedRound(Amrap amrap) => _deleteSets([
+    for (final e in amrap.members)
+      for (final s in e.sets.skip(amrap.roundsDone)) s.id,
+  ]);
+
+  Future<void> _deleteSets(List<String> ids) async {
+    if (ids.isNotEmpty) await (_db.delete(_db.workoutSets)..where((s) => s.id.isIn(ids))).go();
+  }
 
   // ——— Remplacer (story 2.2 : E02-REQ-13 à 20, INV-2, INV-9)
 
@@ -809,7 +952,13 @@ class WorkoutRepository {
       );
       await (_db.delete(_db.activeWorkouts)..where((a) => a.id.equals(_activeId))).go();
       final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(active.sessionId))).getSingle();
-      final entries = await _readEntries(session.id);
+      var entries = await _readEntries(session.id);
+      // Terminer pendant un AMRAP : le tour commencé et pas fini ne compte pas (E07-REQ-13).
+      for (final e in entries.where((e) => e.isAmrap)) {
+        final amrap = amrapIn(entries, e)!;
+        if (amrap.lead.id == e.id) await _dropUnfinishedRound(amrap);
+      }
+      if (entries.any((e) => e.isAmrap)) entries = await _readEntries(session.id);
       // Remplaçants gardés (INV-9) : l'élément de la séance type prend l'exercice, avec sa dernière charge notée,
       // sinon sa charge prévue ; séries, reps, repos et format ne changent pas (E02-REQ-17.2).
       // Dans l'ordre de la séance : le dernier remplaçant gardé d'un élément l'emporte. La progression qui suit
@@ -907,6 +1056,19 @@ class WorkoutRepository {
           TemplateItemsCompanion(referenceReps: Value(next)),
         );
       }
+      // AMRAP (E07-REQ-20) : un tour de plus que les tours faits, dans chaque élément du circuit resté en AMRAP. La
+      // charge ne change pas.
+      final amrapTargets = <String, int>{};
+      for (final e in entries) {
+        final roundsDone = amrapIn(entries, e)?.roundsDone ?? 0, itemId = e.templateItemId;
+        if (roundsDone == 0) continue;
+        final next = nextAmrapRounds(roundsDone);
+        amrapTargets[e.id] = next;
+        if (itemId == null) continue;
+        await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId) & i.format.equalsValue(e.format))).write(
+          TemplateItemsCompanion(rounds: Value(next)),
+        );
+      }
       await _commitPoint('finish');
       // Le bilan montre exactement ce qui est écrit : l'élément copié au lancement s'il fait (désormais) cet exercice,
       // sinon le premier élément de l'exercice ; rien pour un exercice qu'aucune séance type ne fait en séries.
@@ -929,6 +1091,7 @@ class WorkoutRepository {
             if (e.sets.isNotEmpty && progresses(e)) e.id: ?writtenFor(e),
         },
         nextRoundReps: roundReps,
+        nextAmrapRounds: amrapTargets,
       );
     }),
   );

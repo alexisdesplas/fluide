@@ -3697,6 +3697,8 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
 
   /// Superset, triset ou circuit AMRAP : les éléments qui se suivent avec la même clé s'enchaînent.
   final String? groupKey;
+
+  /// Rounds prévus d'un EMOM ou d'un Tabata ; tours visés d'un AMRAP, écrits en fin de séance (E07-REQ-20).
   final int? rounds;
   final int? everySeconds;
   final int? workSeconds;
@@ -5483,7 +5485,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
   final int? repsMax;
   final int? restSeconds;
 
-  /// Charge de référence de la séance type au lancement, en kg affichés.
+  /// Charge de référence de la séance type au lancement, en kg affichés ; pour un AMRAP, celle réglée au départ du
+  /// chrono.
   final double? plannedWeightKg;
   final String? groupKey;
   final int? rounds;
@@ -5500,7 +5503,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
   /// `null` se lit faux, et une insertion sans valeur prend le défaut.
   final bool? isKeptInTemplate;
 
-  /// Reps de référence de la séance type au lancement (E03) : la première série les propose.
+  /// Reps de référence de la séance type au lancement (E03) : la première série les propose ; pour un AMRAP, celles
+  /// réglées au départ du chrono.
   final int? plannedReps;
   const SessionEntry({
     required this.id,
@@ -7023,8 +7027,8 @@ class ActiveWorkoutRow extends DataClass
   /// Durée du repos lancé, en secondes : la barre de progression s'y rapporte.
   final int? restSeconds;
 
-  /// Chrono d'un EMOM ou d'un Tabata (E07, AD-10) : l'entrée qui le porte, pour que changer d'exercice ne l'arrête
-  /// pas, et son heure de fin. `null` sans chrono ; effacés avec la séance.
+  /// Chrono d'un EMOM, d'un Tabata ou d'un AMRAP (E07, AD-10) : l'entrée qui le porte (la première du circuit), pour
+  /// que changer d'exercice ne l'arrête pas, et son heure de fin. `null` sans chrono ; effacés avec la séance.
   final String? clockEntryId;
   final int? clockEndsAt;
 
