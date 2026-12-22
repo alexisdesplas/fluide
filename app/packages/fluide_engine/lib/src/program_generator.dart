@@ -753,8 +753,8 @@ void _groupSets(List<_Item> items, ProgramInput input, Set<String> focus) {
     return session;
   }
 
-  // La séance qui regroupe le plus de muscles dans son temps ; celui qu'on laisse de côté est à chaque fois celui qui
-  // fait gagner le plus de temps. Null si aucun ne tient.
+  // Une séance qui tient dans son temps : tous les muscles regroupés, puis un de moins à chaque fois, celui qui fait
+  // gagner le plus de temps. Une approximation : toutes les combinaisons ne sont pas essayées. Null si rien ne tient.
   List<_Item>? fitting(_GroupingWay way) {
     var muscles = scattered();
     while (muscles.isNotEmpty) {
@@ -795,8 +795,8 @@ int _spareExercises(List<_Item> items, Muscle m, Set<String> focus) {
   return math.min(series.length - needed, series.where((it) => !focus.contains(it.exerciseId)).length);
 }
 
-/// Regroupe les séries de [m] sur ses premiers exercices, un favori avant un neutre, en gardant [extra] exercices de
-/// plus que nécessaire. Les exercices gardés ne perdent rien : ils reçoivent une à une les séries des autres.
+/// Regroupe les séries de [m] sur ses premiers exercices, le goût d'abord (E01-REQ-14.14), en gardant [extra] exercices
+/// de plus que nécessaire. Les exercices gardés ne perdent rien : ils reçoivent une à une les séries des autres.
 /// [shortRests] : celui qui a le repos le plus court d'abord, au lieu de celui qui a le moins de séries.
 void _groupMuscle(
   List<_Item> items,
@@ -808,11 +808,11 @@ void _groupMuscle(
 }) {
   final series = _seriesOf(items, m);
   bool isFocus(_Item it) => focus.contains(it.exerciseId);
-  bool isFavorite(_Item it) => options[it.exerciseId]?.preference == Preference.favorite;
+  final others = series.where((it) => !isFocus(it));
   final kept = [
     ...series.where(isFocus),
-    ...series.where((it) => !isFocus(it) && isFavorite(it)),
-    ...series.where((it) => !isFocus(it) && !isFavorite(it)),
+    for (final taste in [Preference.favorite, Preference.neutral, Preference.dislike])
+      ...others.where((it) => options[it.exerciseId]!.preference == taste),
   ].take(series.length - _spareExercises(items, m, focus) + extra).toSet();
   final gone = series.where((it) => !kept.contains(it)).toList();
   final receivers = series.where(kept.contains).toList();
@@ -822,14 +822,16 @@ void _groupMuscle(
         .reduce((a, b) => (shortRests && a.ownRest != b.ownRest ? b.ownRest < a.ownRest : b.sets < a.sets) ? b : a)
         .sets++;
   }
-  // Un favori placé après l'ouverture lourde la remplace : il ouvre à sa place, en lourd sauf si c'est un petit
-  // mouvement (E01-REQ-14.16). Un mouvement à faire progresser garde ses reps et son repos.
+  // Un exercice préféré à l'ouverture lourde, mais placé après elle, la remplace : il ouvre à sa place, en lourd sauf si
+  // c'est un petit mouvement favori (E01-REQ-14.16). Un mouvement à faire progresser garde ses reps et son repos.
   final opener = gone.where((it) => it.heavy).firstOrNull;
   final heir = receivers.first;
   if (opener != null && !isFocus(heir)) {
     heir.group = null;
     items.remove(heir);
-    items[items.indexOf(opener)] = options[heir.exerciseId]!.isIsolation ? heir : heir.openingLike(opener);
+    final option = options[heir.exerciseId]!;
+    final light = option.isIsolation && option.preference == Preference.favorite;
+    items[items.indexOf(opener)] = light ? heir : heir.openingLike(opener);
   }
   items.removeWhere(gone.contains);
 }

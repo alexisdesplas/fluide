@@ -60,7 +60,7 @@ void main() {
   );
 
   test('rule 1: three sets left on two exercises become three sets on one', () {
-    // Séance 2 de 3 × 60 min : avant, 20 exercices ; dos, quadriceps… passaient de 1 + 2 séries à 3.
+    // Première séance de 3 × 60 min : avant, 20 exercices ; dos, quadriceps… passaient de 1 + 2 séries à 3.
     final p = generateSplit(SplitKind.fullBody, input(3, 60, GlobalGoal.weightLoss));
     final first = p.sessions.first;
     for (final m in [Muscle.back, Muscle.quads, Muscle.hamstrings, Muscle.glutes, Muscle.calves, Muscle.abs]) {
@@ -191,7 +191,7 @@ void main() {
 
     // Trois exercices de pecs et les épaules, 2 séances de 30 min : la première séance prend le favori et un neutre ; la
     // seconde s'ouvre sur le dernier neutre, puis revient au favori. Le temps ne laisse aux pecs qu'un exercice.
-    List<GeneratedItem> chestOfSecond({required bool isolation}) {
+    List<GeneratedItem> chestOfSecond(List<ExerciseOption> options) {
       final p = generateSplit(
         SplitKind.fullBody,
         only(
@@ -199,12 +199,7 @@ void main() {
             Muscle.chest: const MuscleTarget(status: MuscleStatus.progress, targetSets: 10),
             Muscle.shoulders: const MuscleTarget(status: MuscleStatus.weakPoint, targetSets: 22),
           },
-          [
-            option('favourite', 9, preference: Preference.favorite, isIsolation: isolation),
-            option('neutral-1', 1),
-            option('neutral-2', 2),
-            ...catalogue.where((e) => e.muscle == Muscle.shoulders),
-          ],
+          [...options, ...catalogue.where((e) => e.muscle == Muscle.shoulders)],
         ),
       );
       expect(p.sessions.last.estimatedMinutes, lessThanOrEqualTo(30));
@@ -212,14 +207,31 @@ void main() {
       return p.sessions.last.items;
     }
 
+    List<ExerciseOption> withFavourite({required bool isolation}) => [
+      option('favourite', 9, preference: Preference.favorite, isIsolation: isolation),
+      option('neutral-1', 1),
+      option('neutral-2', 2),
+    ];
+
+    test('a disliked exercise placed first gives way to a neutral one, which opens heavy', () {
+      // Comme ci-dessous, avec un évité : il ouvre la seconde séance faute de mieux, et un neutre déjà pris le suit.
+      final chest = chestOfSecond([
+        option('neutral-1', 1),
+        option('neutral-2', 2),
+        option('disliked', 0, preference: Preference.dislike),
+      ]);
+      expect(chest.first.exerciseId, 'neutral-1');
+      expect((chest.first.repsMin, chest.first.repsMax), (6, 10));
+    });
+
     test('a favourite placed after a neutral opener takes its place, heavy', () {
-      final chest = chestOfSecond(isolation: false);
+      final chest = chestOfSecond(withFavourite(isolation: false));
       expect(chest.first.exerciseId, 'favourite');
       expect((chest.first.repsMin, chest.first.repsMax), (6, 10));
     });
 
     test('an isolation favourite takes the place of the opener with its usual reps', () {
-      final chest = chestOfSecond(isolation: true);
+      final chest = chestOfSecond(withFavourite(isolation: true));
       expect(chest.first.exerciseId, 'favourite');
       expect((chest.first.repsMin, chest.first.repsMax), (8, 12));
     });
@@ -335,6 +347,7 @@ void main() {
                     }
                     for (final s in p.sessions) {
                       expect(s.estimatedMinutes, lessThanOrEqualTo(minutes), reason: why);
+                      if ((sessions, minutes) == (3, 60)) expect(s.items.length, lessThan(20), reason: why);
                       for (final key in {for (final it in s.items) ?it.groupKey}) {
                         final members = s.items.where((it) => it.groupKey == key);
                         expect(members, hasLength(generatedSupersetSize), reason: why);
