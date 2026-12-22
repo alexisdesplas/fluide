@@ -19,6 +19,17 @@ class MuscleSettings extends Table {
   Set<Column> get primaryKey => {muscle};
 }
 
+/// Cibles de séries réglées dans la PWA, gardées telles quelles à l'import (E01-REQ-26) : une regénération change les
+/// cibles en usage ([MuscleSettings]), jamais celles-ci. Vide pour qui n'a pas importé la PWA, ou l'a regénérée avant
+/// le schéma 9.
+class OriginalMuscleTargets extends Table {
+  TextColumn get muscle => text().map(const EnumKeyConverter(Muscle.values))();
+  IntColumn get targetSets => integer()();
+
+  @override
+  Set<Column> get primaryKey => {muscle};
+}
+
 /// Ta semaine : une seule ligne (id 1).
 class WeekSettings extends Table {
   IntColumn get id => integer()();

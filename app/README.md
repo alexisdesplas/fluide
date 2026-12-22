@@ -26,8 +26,11 @@ Le catalogue (`assets/catalogue/exercises.json`) est livré avec l'app, en lectu
 est le slug de son nom ; il ne doit plus changer une fois des données importées. Régénérer après toute modification
 de `js/exercices.js` et relire le diff : un id qui change casse les liens des données existantes.
 
-La base a un numéro de schéma (`schemaVersion` dans `lib/data/database/app_database.dart`, 2 depuis la séance) :
-toute table ou colonne ajoutée passe par une migration dans `onUpgrade`, testée dans `test/data/migration_test.dart`.
+La base a un numéro de schéma (`schemaVersion` dans `lib/data/database/app_database.dart`) : toute table ou colonne
+ajoutée passe par une migration dans `onUpgrade`, testée dans `test/data/migration_test.dart`. Chaque schéma a sa base
+d'essai dans `test/fixtures/schema_seeds.dart` ; les tests échouent si celle du nouveau schéma manque, ou si une
+sauvegarde restaurée ne donne pas la même base que la migration (`backupMigrations` dans
+`lib/data/backup/backup_format.dart`).
 
 ## Photos des exercices
 
@@ -75,6 +78,20 @@ flutter analyze
 (cd packages/fluide_engine && dart test)
 flutter test
 ```
+
+## Vérifier la sauvegarde Android
+
+À faire avant chaque livraison Android. L'app coupe la copie de ses données vers Google Drive (`allowBackup` et
+`res/xml/data_extraction_rules.xml`). `flutter test` le vérifie dans les sources ; le manifeste fusionné d'un APK, où une
+dépendance pourrait changer ces valeurs, se vérifie après sa construction :
+
+```sh
+flutter build apk --release
+FLUIDE_MERGED_MANIFEST=build/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml \
+  flutter test test/data/android_backup_test.dart
+```
+
+Sans la variable, ce test est ignoré.
 
 ## Rejouer l'import de l'export PWA réel
 

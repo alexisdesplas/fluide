@@ -12,6 +12,7 @@ import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
+import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
@@ -19,6 +20,7 @@ import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
 
 /// Les semaines prévues telles que les écrivaient les schémas 5 à 7 : sans leur mesure ni leur origine (E04).
@@ -30,6 +32,10 @@ void withoutWeekMeasure(Map<String, dynamic> root) {
       ..remove('is_assumed');
   }
 }
+
+/// Une sauvegarde d'un schéma antérieur au 9 : les cibles d'origine n'y étaient pas (E01-REQ-26).
+void withoutOriginalTargets(Map<String, dynamic> root) =>
+    (root['tables'] as Map<String, dynamic>).remove('original_muscle_targets');
 
 void main() {
   late Catalogue catalogue;
@@ -347,6 +353,7 @@ void main() {
     root['schema'] = 1;
     final tables = root['tables'] as Map<String, dynamic>
       ..remove('active_workouts');
+    withoutOriginalTargets(root);
     for (final MapEntry(key: table, value: columns)
         in addedAfterSchema1.entries) {
       for (final row in tables[table] as List) {
@@ -366,7 +373,7 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 8);
+    expect(db.schemaVersion, 9);
     await importPwa(fullExport());
     await launchWorkout();
     // Au schéma 5, l'import ne mesurait pas encore les semaines de la PWA.
@@ -388,6 +395,7 @@ void main() {
       (row as Map).remove('focused_at');
     }
     withoutWeekMeasure(root);
+    withoutOriginalTargets(root);
     for (final row in (root['tables'] as Map<String, dynamic>)['active_workouts'] as List) {
       (row as Map)
         ..remove('clock_entry_id')
@@ -405,7 +413,7 @@ void main() {
   });
 
   test('a schema 6 backup (story 3.3, before E07) restores its running Séance, without a clock', () async {
-    expect(db.schemaVersion, 8);
+    expect(db.schemaVersion, 9);
     await importPwa(fullExport());
     await launchWorkout();
     final workouts = WorkoutRepository(db, catalogue);
@@ -416,6 +424,7 @@ void main() {
     final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
     // Sauvegarde telle que l'écrivait main au schéma 6 : sans les colonnes du chrono des formats (E07).
     root['schema'] = 6;
+    withoutOriginalTargets(root);
     for (final row in (root['tables'] as Map<String, dynamic>)['active_workouts'] as List) {
       (row as Map)
         ..remove('clock_entry_id')
@@ -443,6 +452,7 @@ void main() {
     final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
     root['schema'] = 7;
     withoutWeekMeasure(root);
+    withoutOriginalTargets(root);
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
@@ -491,10 +501,54 @@ void main() {
     root['schema'] = 7;
     (root['tables'] as Map).remove('seen_explanations');
     withoutWeekMeasure(root);
+    withoutOriginalTargets(root);
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     expect(await seen(), isTrue, reason: 'sauvegarde sans la table');
     expect(await restoring.replaceAll(translatePwaExport(fullExport(), catalogue).data), isA<Ok<void>>());
     expect(await seen(), isTrue, reason: 'import de la PWA');
+  });
+
+  test('E01-REQ-26.3, 26.4 a schema 8 backup follows the same rule after a real regeneration', () async {
+    Future<List<Map<String, Object?>>> restoredFromSchema8() async {
+      final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+      root['schema'] = 8;
+      withoutOriginalTargets(root);
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      final restoring = ImportRepository(other, catalogue);
+      expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+      return (await dump(other))['original_muscle_targets']!;
+    }
+
+    await importPwa(fullExport());
+    // Le profil demandé après l'import n'est pas une regénération.
+    expect(
+      await SettingsRepository(db)
+          .saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.gymnast, now: DateTime(2026, 12, 21, 9)),
+      isA<Ok<void>>(),
+    );
+    expect(await restoredFromSchema8(), [
+      {'muscle': 'back', 'target_sets': 10},
+      {'muscle': 'shoulders', 'target_sets': 18},
+    ]);
+
+    expect(await ProgramRepository(db, catalogue).adoptProgram(adoptionFor(catalogue)), isA<Ok<void>>());
+    expect(await restoredFromSchema8(), isEmpty, reason: 'cibles d\'origine déjà remplacées par la regénération');
+  });
+
+  test('E01-REQ-26.4 a schema 9 backup made after a regeneration brings the original targets back', () async {
+    await importPwa(fullExport());
+    expect(await ProgramRepository(db, catalogue).adoptProgram(adoptionFor(catalogue)), isA<Ok<void>>());
+    final before = await dump(db);
+    expect(before['original_muscle_targets'], [
+      {'muscle': 'back', 'target_sets': 10},
+      {'muscle': 'shoulders', 'target_sets': 18},
+    ]);
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, await exportOf(repository))), isA<Ok<void>>());
+    expect(await dump(other), before);
   });
 
   test('a backup made while a clock runs carries it: entry, end time, load and reps (E07)', () async {
@@ -622,6 +676,29 @@ void main() {
         ),
         BackupFailure.unreadable,
       );
+    });
+
+    test('E01-REQ-26.4 damaged original targets, in a schema 9 backup or in the settings they come from', () {
+      for (final damage in <void Function(Map<String, dynamic> row)>[
+        (row) => row.remove('target_sets'),
+        (row) => row['target_sets'] = 14.5,
+        (row) => row['muscle'] = 'épaules',
+      ]) {
+        expect(
+          refusal(edited((r) => damage((r['tables']['original_muscle_targets'] as List).first))),
+          BackupFailure.unreadable,
+        );
+        expect(
+          refusal(
+            edited((r) {
+              r['schema'] = 8;
+              withoutOriginalTargets(r);
+              damage((r['tables']['muscle_settings'] as List).first);
+            }),
+          ),
+          BackupFailure.unreadable,
+        );
+      }
     });
 
     test('E01-REQ-23.4 a value of the wrong type', () {

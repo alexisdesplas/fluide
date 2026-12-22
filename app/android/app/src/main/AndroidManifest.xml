@@ -5,9 +5,13 @@
     <!-- Android 13 et plus : USE_EXACT_ALARM, accordée à l'installation. Avant : SCHEDULE_EXACT_ALARM. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <!-- Pas de copie vers Google Drive (INV-6, E01-REQ-25) : allowBackup la coupe, data_extraction_rules aussi depuis
+         Android 12. -->
     <application
         android:label="fluide"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
