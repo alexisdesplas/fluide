@@ -739,6 +739,30 @@ void main() {
     expect(await seenKeys(tester), ['week_incomplete:2026-12-21']);
   });
 
+  for (final (label, Future<void> Function(WidgetTester) leave, Future<void> Function(WidgetTester) back) in [
+    (
+      'the Settings tab',
+      (WidgetTester tester) => tap(tester, key('tab-settings')),
+      (WidgetTester tester) async {
+        await tester.tap(key('tab-today'));
+        await tester.pumpAndSettle();
+      },
+    ),
+    ('Change', (WidgetTester tester) => tap(tester, key('change')), back),
+  ]) {
+    todayTest('E04-REQ-17.3 the message shown, then $label and back the same day: the gauge, no message', (
+      tester,
+    ) async {
+      clock.current = december(25);
+      await pumpHome(tester, seed: incomplete);
+      expect(key('week-notice'), findsOneWidget);
+      await leave(tester);
+      await back(tester);
+      expect(key('week-notice'), findsNothing);
+      expect(key('week-gauge'), findsOneWidget);
+    });
+  }
+
   todayTest('a week within reach: neither message nor gauge', (tester) async {
     clock.current = december(25);
     await pumpHome(tester, seed: () => done(21, [bench, pullUp]));

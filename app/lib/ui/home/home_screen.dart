@@ -174,9 +174,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (explain && _isVisible(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.explanationShown());
     }
-    // Marqué vu seulement quand Aujourd'hui se voit (E04-REQ-17.3), comme la phrase d'explication.
-    if (viewModel.showWeekNotice && _isVisible(context)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.weekNoticeShown());
+    // Marqué vu seulement quand Aujourd'hui se voit ; une fois montré, il part quand on quitte Aujourd'hui (E04-REQ-17.3).
+    if (viewModel.showWeekNotice) {
+      final visible = _isVisible(context);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => visible ? viewModel.weekNoticeShown() : viewModel.weekNoticeLeft(),
+      );
     }
     final accents = FluideAccents.of(context);
     final planFailed = viewModel.failedTemplateId == proposed.id;

@@ -138,12 +138,19 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   /// Le message de la semaine incomplète vient de s'afficher : marqué vu pour la semaine, il reste jusqu'à « Got it »,
-  /// ou jusqu'à ce qu'on quitte l'accueil ou que le jour change (E04-REQ-17.3). Le marquage en échec, il revient le
-  /// lendemain.
+  /// jusqu'à ce qu'Aujourd'hui ne se voie plus ([weekNoticeLeft]) ou que le jour change (E04-REQ-17.3). Le marquage
+  /// en échec, il revient le lendemain.
   Future<void> weekNoticeShown() async {
     if (_weekNoticeShownAt != null) return;
     _weekNoticeShownAt = _now();
     await _explanationRepository.markSeenThisWeek(Explanation.weekIncomplete);
+  }
+
+  /// Aujourd'hui ne se voit plus : un message déjà montré laisse la place à la jauge au retour (E04-REQ-17.3).
+  void weekNoticeLeft() {
+    if (_weekNoticeShownAt == null || _weekNoticeSeen != false || _disposed) return;
+    _weekNoticeSeen = true;
+    notifyListeners();
   }
 
   /// « Got it » : le message laisse la place à la jauge.

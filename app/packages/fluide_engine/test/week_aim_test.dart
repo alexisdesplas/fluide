@@ -68,7 +68,10 @@ void main() {
   };
 
   group('E04-REQ-17.1, 17.2, 18.1 Friday, 1 workout done out of 4', () {
-    test('45 min: 2 more sets on each exercise at most, 18 / 20 each muscle: 90 %, the bound by hand', () {
+    // Le mieux atteignable dans les règles de l'adaptation (4.2) : 10 séries par muscle, temps par séance, 2 séries de
+    // plus par exercice prévu, exercices ajoutés pris dans les séances types.
+    test('45 min: 2 more sets on each exercise at most, 18 / 20 each muscle: 90 %, the best within Fluide\'s '
+        'adaptation rules', () {
       final aim = aimWeek(templates: [full()], gaps: friday, remaining: 3, minutes: 45);
       expect((aim.donePercent, aim.aimPercent, aim.isComplete), (15, 90, false));
       expect(
@@ -80,7 +83,7 @@ void main() {
       expect(aim.aim, closeTo(0.9, 1e-9));
     });
 
-    test('35 min: 13 sets a workout, all useful, 9 + 3 × 13 = 48 / 60: 80 %, the bound by hand', () {
+    test('35 min: 13 sets a workout, all useful, 9 + 3 × 13 = 48 / 60: 80 %, the best within the time', () {
       // 300 s + 13 × 135 s : 34 min ; 14 séries : 37 min.
       final aim = aimWeek(templates: [full()], gaps: friday, remaining: 3, minutes: 35);
       expect(aim.aimPercent, 80);
