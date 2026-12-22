@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/pwa_export.dart';
 import '../fixtures/schema_seeds.dart';
+import '../fixtures/schema_v9.dart';
 
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
   final tables = await db
@@ -369,6 +370,17 @@ void main() {
         await originalsOf((raw) {
           seedV8(raw);
           raw.execute('DELETE FROM profiles');
+        }),
+        {'shoulders': 14, 'back': 10},
+      );
+    });
+
+    test('cut right after the targets were written: the next opening runs the step again and opens', () async {
+      expect(
+        await originalsOf((raw) {
+          seedV8(raw);
+          raw.execute(schemaV9.singleWhere((sql) => sql.contains('"original_muscle_targets"')));
+          raw.execute('INSERT INTO original_muscle_targets SELECT muscle, target_sets FROM muscle_settings');
         }),
         {'shoulders': 14, 'back': 10},
       );

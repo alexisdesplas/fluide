@@ -97,10 +97,11 @@ class AppDatabase extends _$AppDatabase {
       if (from < 9) {
         // v9 (E01, story 3) : les cibles d'origine de la PWA. Celles en usage le sont encore si le programme actif n'a pas
         // été regénéré : `adoptProgram` écrit le même instant dans le programme et le profil, l'import PWA jamais.
-        // Même règle pour une sauvegarde : `_addOriginalTargets` dans `backup_format.dart`.
+        // Même règle pour une sauvegarde : `_addOriginalTargets` dans `backup_format.dart`. OR IGNORE : si l'app est coupée
+        // avant que drift note la v9, l'étape rejouée n'échoue pas.
         await m.createTable(originalMuscleTargets);
         await customStatement('''
-          INSERT INTO original_muscle_targets (muscle, target_sets)
+          INSERT OR IGNORE INTO original_muscle_targets (muscle, target_sets)
           SELECT muscle, target_sets FROM muscle_settings
           WHERE EXISTS (SELECT 1 FROM programs WHERE is_active = 1)
             AND NOT EXISTS (
