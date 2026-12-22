@@ -155,6 +155,42 @@ void main() {
     expect((await adapt('t', PlaceKind.home)).adapted.items.single.referenceWeightKg, 16);
   });
 
+  group('E05-REQ-14.1 a band last noted at 0 kg', () {
+    const barbellRdl = 'souleve-de-terre-roumain', bandRdl = 'souleve-de-terre-roumain-avec-elastique';
+    final bandsOnly = PlaceDescription(
+      kind: PlaceKind.home,
+      families: const [EquipmentFamily.band],
+      extras: const [PlaceExtra.chair],
+    );
+
+    test('it replaces an 80 kg barbell: its usual load, and the history stays', () async {
+      await seed([item(barbellRdl, kg: 80)]);
+      await describePlace(db, bandsOnly);
+      await doneBefore(bandRdl, [0, 0]);
+      final adapted = (await adapt('t', PlaceKind.home)).adapted.items.single;
+      expect((adapted.exerciseId, adapted.referenceWeightKg), (bandRdl, 20));
+      expect([for (final s in await db.select(db.workoutSets).get()) s.weightKg], [0, 0]);
+    });
+
+    test('its own earlier load still counts', () async {
+      await seed([item(barbellRdl, kg: 80)]);
+      await describePlace(db, bandsOnly);
+      await doneBefore(bandRdl, [10], day: 7);
+      await doneBefore(bandRdl, [0]);
+      expect((await adapt('t', PlaceKind.home)).adapted.items.single.referenceWeightKg, 10);
+    });
+
+    test('it is replaced: the same load as if it had never been done', () async {
+      await seed([item(bandRdl, kg: 0)]);
+      await describePlace(db, homeWith([10, 20, 40]));
+      final never = (await adapt('t', PlaceKind.home)).adapted.items.single;
+      await doneBefore(bandRdl, [0]);
+      final noted = (await adapt('t', PlaceKind.home)).adapted.items.single;
+      expect((never.exerciseId, never.referenceWeightKg), ('souleve-de-terre-roumain-avec-halteres', 10));
+      expect((noted.exerciseId, noted.referenceWeightKg), (never.exerciseId, never.referenceWeightKg));
+    });
+  });
+
   test(
     'E05-REQ-09.1 the planned exercise without a reference is judged on its last load, then on the usual one',
     () async {
