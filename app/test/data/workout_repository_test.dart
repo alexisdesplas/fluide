@@ -1,6 +1,7 @@
 // Dépôt de séance : matrice de la story 2.1 (lancement, séries, repos, fin, abandon, reprise), écritures coupées ;
 // matrice de la story 2.2 (remplacer, raison, séries gardées, favori, séance type à la fin) ;
 // story E03 (charges qui avancent seules : deux séances types, RPE, formats intacts, écriture coupée, reps proposées) ;
+// story E03 3.2 (rapports du physique visé : squat retenu, rattrapage, sans physique, séances hors fenêtre) ;
 // story 3.3 (mouvements à faire progresser : en tête de la Séance avec leur superset, charge qui monte plus tôt).
 
 import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
@@ -9,6 +10,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -974,6 +976,233 @@ void main() {
       okValue(await repository.finish());
       final u1 = await (db.select(db.templateItems)..where((i) => i.id.equals('u1'))).getSingle();
       expect((u1.exerciseId, u1.referenceWeightKg, u1.referenceReps), ('developpe-couche-avec-halteres', 30, null));
+    });
+  });
+
+  group('story E03 3.2 loads that respect the target physique (INV-8)', () {
+    const squat = 'squat-avec-barre';
+
+    /// Squat à la barre en fin de « Haut » : 3 × 6-8 à 62,5 kg.
+    Future<void> addSquat() => db
+        .into(db.templateItems)
+        .insert(
+          TemplateItemsCompanion.insert(
+            id: 'u4',
+            templateId: upperId,
+            position: 3,
+            exerciseId: const Value(squat),
+            format: ExerciseFormat.series,
+            sets: const Value(3),
+            repsMin: const Value(6),
+            repsMax: const Value(8),
+            referenceWeightKg: const Value(62.5),
+          ),
+        );
+
+    Future<void> setPhysique(PhysiqueTarget physique) =>
+        db.into(db.profiles).insertOnConflictUpdate(profileRow(GlobalGoal.muscleGain, physique, clock.current));
+
+    /// « Haut » : développé couché 3 × [benchReps] à [benchKg], squat 3 × 8 à 62,5 kg, puis fin.
+    /// Développé 60 × 10 : pecs 80. Squat 62,5 × 8 : jambes 79,2, soit 0,99. Sa montée à 65 kg × 6 demande
+    /// 65 × (1 + 8/30) = 82,3, soit 1,03.
+    Future<FinishedWorkout> benchAndSquat({double benchKg = 60, int benchReps = 10}) async {
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: benchKg, reps: benchReps);
+      await noteAll(entries.firstWhere((e) => e.exerciseId == squat).id, 3, weight: 62.5, reps: 8);
+      return okValue(await repository.finish());
+    }
+
+    Future<(double?, int?)> squatItem() async {
+      final u4 = await (db.select(db.templateItems)..where((i) => i.id.equals('u4'))).getSingle();
+      return (u4.referenceWeightKg, u4.referenceReps);
+    }
+
+    setUp(addSquat);
+
+    test('E03-REQ-11.1, 12.1 Gymnaste: the squat increase would make legs 1.03, the done load is kept', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      final finished = await benchAndSquat();
+      expect(await squatItem(), (62.5, 8), reason: 'the load of the template and the top of the range, like RPE 10');
+      final entry = finished.entries.firstWhere((e) => e.exerciseId == squat);
+      final next = finished.nextLoads[entry.id]!;
+      expect(
+        (next.weightKg, next.reps, next.hint, next.ratioGroup),
+        (62.5, 8, ProgressionHint.ratio, MuscleGroup.legs),
+      );
+      final bench = finished.nextLoads[finished.entries.first.id]!;
+      expect((bench.weightKg, bench.hint, bench.ratioGroup), (62.5, ProgressionHint.step, null));
+      expect((await templateNext())['u1'], (62.5, 6, null), reason: 'the bench increase leaves every ratio in place');
+    });
+
+    test('E03-REQ-11.2 Sprinter (legs 1.4): the same increase brings legs closer to the target, accepted', () async {
+      await setPhysique(PhysiqueTarget.sprinter);
+      final finished = await benchAndSquat();
+      expect(await squatItem(), (65, 6));
+      // Le développé monte aussi, même si les jambes (0,99 pour 1,4) traînent : les pecs ne sont jamais retenus.
+      final bench = finished.nextLoads[finished.entries.first.id]!;
+      expect((bench.weightKg, bench.reps, bench.ratioGroup), (62.5, 6, null));
+    });
+
+    test('E03-REQ-11.1 no physique (no profile): double progression alone', () async {
+      await benchAndSquat();
+      expect(await squatItem(), (65, 6));
+    });
+
+    test('INV-8 only the finished Séances of the 8 weeks before the end count, the current one included', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      // Un développé à 100 × 10 (pecs 133) mettrait les jambes à 0,6 : la montée du squat les rapprocherait de 0,9.
+      okValue(await repository.launch(upperId));
+      await noteAll((await active(repository)).entries.first.id, 3, weight: 100, reps: 10);
+      okValue(await repository.finish());
+
+      clock.advance(const Duration(days: 57));
+      await benchAndSquat();
+      expect(await squatItem(), (62.5, 8), reason: '57 days before: out of the window, chest 80 from this Séance');
+
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals('u4'))).write(const TemplateItemsCompanion(referenceWeightKg: Value(62.5)));
+      okValue(await repository.launch(upperId));
+      await noteAll((await active(repository)).entries.first.id, 3, weight: 100, reps: 10);
+      okValue(await repository.finish());
+      clock.advance(const Duration(days: 55));
+      await benchAndSquat();
+      expect(await squatItem(), (65, 6), reason: '55 days before: in the window, chest 133');
+    });
+
+    test('an abandoned Séance does not count', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      okValue(await repository.launch(upperId));
+      await noteAll((await active(repository)).entries.first.id, 3, weight: 100, reps: 10);
+      okValue(await repository.abandon());
+      await benchAndSquat();
+      expect(await squatItem(), (62.5, 8));
+    });
+
+    test(
+      'the equipment set on the exercise is the one of its factor: a leg press set to barbell counts as a bar',
+      () async {
+        // Sans réglage, la presse à cuisses (machine) compte 0,6 ; réglée sur la barre, elle compte comme un squat.
+        await setPhysique(PhysiqueTarget.gymnast);
+        await (db.update(
+          db.templateItems,
+        )..where((i) => i.id.equals('u4'))).write(const TemplateItemsCompanion(exerciseId: Value('presse-a-cuisses')));
+        await db
+            .into(db.exerciseSettings)
+            .insert(
+              ExerciseSettingsCompanion.insert(
+                exerciseId: 'presse-a-cuisses',
+                equipment: const Value(Equipment.barbell),
+              ),
+            );
+        okValue(await repository.launch(upperId));
+        final entries = (await active(repository)).entries;
+        await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+        await noteAll(entries.last.id, 3, weight: 62.5, reps: 8);
+        okValue(await repository.finish());
+        expect(await squatItem(), (62.5, 8));
+      },
+    );
+
+    /// Presse à cuisses à la place du squat de « Haut » (3 × 6-8 à 230 lb), développé 60 × 10 (pecs 80), presse 3 × 8.
+    /// 230 lb (104,3 kg) × 8 : 132,1 × 0,6 = 79,3, soit 0,99. Le cran suivant (235 lb) × 6 demande 81, soit 1,01.
+    Future<(double?, int?)> pressAfterBench() async {
+      await (db.update(db.templateItems)..where((i) => i.id.equals('u4'))).write(
+        TemplateItemsCompanion(exerciseId: const Value('presse-a-cuisses'), referenceWeightKg: Value(lbsToKg(230))),
+      );
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      await noteAll(entries.last.id, 3, weight: lbsToKg(230), reps: 8);
+      okValue(await repository.finish());
+      return squatItem();
+    }
+
+    /// Une séance avec un squat léger (40 × 8), terminée il y a [daysAgo] jours.
+    Future<void> lightSquat({required int daysAgo}) async {
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.firstWhere((e) => e.exerciseId == squat).id, 1, reps: 8);
+      okValue(await repository.finish());
+      clock.advance(Duration(days: daysAgo));
+    }
+
+    test('E03-REQ-10.4 a squat 55 days ago: the leg press is not checked, it goes up', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      await lightSquat(daysAgo: 55);
+      final (weight, reps) = await pressAfterBench();
+      expect(weight, greaterThan(lbsToKg(230) + 1));
+      expect(reps, 6);
+    });
+
+    test('E03-REQ-10.5 last squat 9 weeks ago: the leg press makes the legs, its increase is held', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      await lightSquat(daysAgo: 63);
+      expect(await pressAfterBench(), (lbsToKg(230), 8));
+    });
+
+    /// « Haut » avec le squat en 3 × 8-12, jambes déjà à 1,225 des pecs : squat 70 × 12 (98) pour un développé à 80.
+    Future<FinishedWorkout> legsAlreadyAhead() async {
+      await (db.update(db.templateItems)..where((i) => i.id.equals('u4'))).write(
+        const TemplateItemsCompanion(repsMin: Value(8), repsMax: Value(12), referenceWeightKg: Value(70)),
+      );
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      await noteAll(entries.firstWhere((e) => e.exerciseId == squat).id, 3, weight: 70, reps: 12);
+      return okValue(await repository.finish());
+    }
+
+    test(
+      'E03-REQ-11.1 legs already above the tolerance: the squat does not go up, even for less than its 1RM',
+      () async {
+        await setPhysique(PhysiqueTarget.gymnast);
+        final finished = await legsAlreadyAhead();
+        // La montée à 72,5 demande 96,7, sous les 98 déjà montrés : le rapport reste sorti, donc la charge reste.
+        expect(await squatItem(), (70, 12));
+        expect(finished.nextLoads.values.map((n) => n.ratioGroup), contains(MuscleGroup.legs));
+      },
+    );
+
+    test('E03-REQ-06, 11.1 squat done heavier than planned, legs out: the template keeps its load', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      final id = entries.firstWhere((e) => e.exerciseId == squat).id;
+      await noteAll(id, 3, weight: 75, reps: 6);
+      final finished = okValue(await repository.finish());
+      expect(await squatItem(), (62.5, 8), reason: 'legs 90 / 80 = 1.125 for 0.9: 75 kg is not written');
+      expect(finished.nextLoads[id]!.weightKg, 62.5);
+      expect(finished.nextLoads[id]!.ratioGroup, MuscleGroup.legs);
+    });
+
+    /// Squat choisi comme mouvement à faire progresser : une seule série touche le haut de 6-8, à 62,5 kg.
+    Future<FinishedWorkout> focusSquat() async {
+      okValue(await FocusRepository(db, catalogue, now: clock.now).choose(squat));
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.firstWhere((e) => e.exerciseId == bench).id, 3, weight: 60, reps: 10);
+      final id = entries.firstWhere((e) => e.exerciseId == squat).id;
+      for (final reps in [8, 7, 7]) {
+        okValue(await repository.noteSet(entryId: id, weightKg: 62.5, reps: reps));
+      }
+      return okValue(await repository.finish());
+    }
+
+    test('stories 3.2 and 3.3: a focus movement whose group leaves its ratio keeps its load too', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      final finished = await focusSquat();
+      expect(await squatItem(), (62.5, 8));
+      final entry = finished.entries.firstWhere((e) => e.exerciseId == squat);
+      expect(finished.nextLoads[entry.id]!.ratioGroup, MuscleGroup.legs);
+    });
+
+    test('stories 3.2 and 3.3: within its ratio, a focus movement still goes up on one set at the top', () async {
+      await setPhysique(PhysiqueTarget.sprinter);
+      await focusSquat();
+      expect(await squatItem(), (65, 6));
     });
   });
 

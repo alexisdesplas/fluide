@@ -455,6 +455,54 @@ void main() {
     });
   });
 
+  testWidgets('E03-REQ-12.1 a load kept by a ratio: « Prochaine fois » at the old load, then the ratio named', (
+    tester,
+  ) async {
+    const squat = WorkoutEntry(
+      id: 'e1',
+      position: 0,
+      exerciseId: 'squat-avec-barre',
+      name: 'Squat avec barre',
+      equipment: Equipment.barbell,
+      format: ExerciseFormat.series,
+      isCircuit: false,
+      sets: [NotedSet(id: 's1', position: 0, weightKg: 62.5, reps: 8)],
+    );
+    const kept = NextLoad(
+      weightKg: 62.5,
+      reps: 8,
+      hint: ProgressionHint.ratio,
+      fromWeightKg: 62.5,
+      fromReps: 8,
+      fromSets: 1,
+      ratioGroup: MuscleGroup.legs,
+    );
+    const moved = NextLoad(
+      weightKg: 65,
+      reps: 6,
+      hint: ProgressionHint.step,
+      fromWeightKg: 62.5,
+      fromReps: 8,
+      fromSets: 1,
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              SummaryEntry(entry: squat, next: kept),
+              SummaryEntry(entry: squat, next: moved),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text(Fr.nextTime('62,5 kg', 8)), findsOneWidget);
+    expect(find.text('Charge gardée : rapport jambes / pecs'), findsOneWidget);
+    expect(find.text(Fr.nextTime('65 kg', 6)), findsOneWidget);
+    expect(find.textContaining('Charge gardée'), findsOneWidget, reason: 'no reason under an increase');
+  });
+
   testWidgets('E07-REQ-16 superset: the round, its band and what follows, on the same route', (tester) async {
     await pumpApp(tester, template: supersetId);
     const rowName = 'Rowing assis à la poulie';

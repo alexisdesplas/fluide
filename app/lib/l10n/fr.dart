@@ -548,6 +548,16 @@ abstract final class Fr {
 
   /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Prochaine fois : 42,5 kg × 8 ».
   static String nextTime(String load, int reps) => 'Prochaine fois : $load × $reps';
+
+  /// Raison d'une charge gardée par un rapport du physique visé, sous « Prochaine fois » (E03-REQ-12.1) :
+  /// « Charge gardée : rapport jambes / pecs ».
+  static String ratioKept(MuscleGroup group) => 'Charge gardée : rapport ${muscleGroupName(group)} / pecs';
+  static String muscleGroupName(MuscleGroup group) => switch (group) {
+    MuscleGroup.arms => 'bras',
+    MuscleGroup.back => 'dos',
+    MuscleGroup.chest => 'pecs',
+    MuscleGroup.legs => 'jambes',
+  };
   static const backHome = 'Retour à l\'accueil';
   static const months = [
     'janvier',
