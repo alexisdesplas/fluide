@@ -17,6 +17,41 @@ abstract final class Fr {
   static const importMyData = 'Importer mes données';
   static const homeLoadError = 'Tes séances types n\'ont pas pu être lues.';
   static String otherPrograms(int n) => n == 1 ? '1 autre programme enregistré' : '$n autres programmes enregistrés';
+  static const editProgram = 'Modifier mon programme';
+  static const tapExerciseHint = 'Touche un exercice pour le changer.';
+
+  /// Indication du lecteur d'écran sur un exercice de séance type qu'on peut toucher.
+  static const changeExerciseHint = 'Changer d\'exercice';
+
+  // ——— Changer un exercice d'une séance type (E01-REQ-13)
+  static const changeExerciseTitle = 'Changer d\'exercice';
+  static String replaceExerciseIntro(String current, Muscle muscle) =>
+      'À la place de « $current ». Les exercices ${muscleName(muscle)} du catalogue, les plus courants d\'abord.';
+  static const searchCatalogue = 'Rechercher dans tout le catalogue';
+  static const noCatalogueMatch = 'Aucun exercice du catalogue ne porte ce nom.';
+  static const noOtherSameMuscle =
+      'Le catalogue n\'a pas d\'autre exercice pour ce muscle. La recherche couvre tout le catalogue.';
+  static const replaceConfirmTitle = 'Remplacer cet exercice ?';
+  static String replaceConfirmBody(String from, String to, String template, String prescription) =>
+      '« $to » remplace « $from » dans $template${prescription.isEmpty ? '' : ', en $prescription'}, '
+      'sans charge de référence.';
+  static const confirm = 'Confirmer';
+  static const replaceExerciseError =
+      'L\'exercice n\'a pas pu être remplacé. Ta séance type n\'a pas changé, réessaie.';
+  static const replaceExerciseLoadError = 'Cet exercice n\'a pas pu être lu. Ta séance type n\'a pas changé.';
+  static String exerciseDetail(Muscle muscle, Equipment equipment) =>
+      '${muscleName(muscle)} · ${equipmentName(equipment)}';
+  // ——— Regénérer le programme (E01-REQ-14)
+  static const regenerateWeekIntro =
+      'Change ce que tu veux, Fluide te proposera un nouveau programme. '
+      'Ton programme actuel reste en place tant que tu n\'as pas validé le nouveau.';
+  static const regenerateLoadError = 'Tes réglages n\'ont pas pu être lus. Ton programme n\'a pas changé.';
+  static const regenerateProposedTitle = 'Nouveau programme';
+  static const regenerateProposedIntro =
+      'Le programme que Fluide te propose. Ton programme actuel reste en place tant que tu ne valides pas celui-ci.';
+  static const otherProposal = 'Autre proposition';
+  static const noOtherProposal =
+      'Pas d\'autre répartition pour ta semaine : voici la dernière proposition. Valide-la, ou annule.';
 
   // ——— Réglages
   static const settingsTitle = 'Réglages';

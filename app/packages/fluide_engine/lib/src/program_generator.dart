@@ -3,6 +3,7 @@
 // dans js/store.js), sans corde ni charges de départ (E03), avec une répartition exacte de la cible.
 
 import 'enums.dart';
+import 'focus.dart';
 import 'profile.dart';
 import 'volume.dart';
 
@@ -231,6 +232,78 @@ GeneratedProgram generateProgram(ProgramInput input) {
     if (best == null || program.score > best.score) best = program;
   }
   return best!;
+}
+
+/// Propositions successives d'une regénération (E01-REQ-14.5, 14.6) : chaque proposition a un autre split.
+/// Candidats : ceux de [candidateSplits], puis le full body s'il n'y est pas. La première est celle de
+/// [generateProgram] ; les suivantes viennent par score décroissant (à égalité, dans l'ordre des candidats).
+/// Avec 2 séances, le full body est seul : il n'y a pas d'autre proposition.
+List<GeneratedProgram> programOptions(ProgramInput input) {
+  final splits = candidateSplits(input.sessionsPerWeek);
+  final programs = [
+    for (final split in [...splits, if (!splits.contains(SplitKind.fullBody)) SplitKind.fullBody])
+      generateSplit(split, input),
+  ];
+  // Même choix que generateProgram : le meilleur score parmi les candidats de la story 1, le premier à égalité.
+  final first = programs.take(splits.length).reduce((best, p) => p.score > best.score ? p : best);
+  // À égalité de score, l'ordre des candidats est gardé (List.sort n'est pas stable).
+  final rest =
+      [
+        for (final (i, p) in programs.indexed)
+          if (p != first) (i, p),
+      ]..sort(
+        (a, b) => switch (b.$2.score.compareTo(a.$2.score)) {
+          0 => a.$1.compareTo(b.$1),
+          final c => c,
+        },
+      );
+  return List.unmodifiable([first, for (final (_, p) in rest) p]);
+}
+
+/// [program] avec les mouvements à faire progresser [focus] qu'il ne contient pas (E03-REQ-19, appliqué à une
+/// regénération, décision d'Alexis du 2026-12-22) : chacun entre en tête de la séance qui travaille le plus son
+/// muscle (la première à égalité), avec les séries, la fourchette et le repos du premier élément de ce muscle dans
+/// cette séance, sinon 3 × 8-12, 90 s. [focus] va du plus ancien choix au plus récent : le plus récent finit en tête.
+/// Le volume prévu est recompté ; le score et les muscles nommés restent ceux de la génération.
+GeneratedProgram withFocusMovements(GeneratedProgram program, List<(String id, Muscle muscle)> focus) {
+  final sessions = [
+    for (final s in program.sessions) [...s.items],
+  ];
+  var changed = false;
+  for (final (id, muscle) in focus) {
+    if (sessions.any((items) => items.any((it) => it.exerciseId == id))) continue;
+    final index = templateForMuscle([
+      for (final items in sessions) [for (final it in items) it.muscle],
+    ], muscle);
+    if (index == null) break;
+    final model = sessions[index].where((it) => it.muscle == muscle).firstOrNull;
+    sessions[index].insert(
+      0,
+      GeneratedItem(
+        exerciseId: id,
+        muscle: muscle,
+        sets: model?.sets ?? focusDefaultSets,
+        repsMin: model?.repsMin ?? focusDefaultRepsMin,
+        repsMax: model?.repsMax ?? focusDefaultRepsMax,
+        restSeconds: model?.restSeconds ?? focusDefaultRestSeconds,
+      ),
+    );
+    changed = true;
+  }
+  if (!changed) return program;
+  final next = [
+    for (final (i, s) in program.sessions.indexed)
+      GeneratedSession(kind: s.kind, letter: s.letter, weekday: s.weekday, items: List.unmodifiable(sessions[i])),
+  ];
+  return GeneratedProgram(
+    split: program.split,
+    sessions: List.unmodifiable(next),
+    targets: program.targets,
+    planned: plannedVolume(next),
+    lowered: program.lowered,
+    belowRange: program.belowRange,
+    score: program.score,
+  );
 }
 
 /// Génère les séances types d'un split pour Ta semaine.

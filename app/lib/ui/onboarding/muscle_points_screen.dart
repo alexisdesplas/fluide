@@ -4,8 +4,8 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/routes.dart';
 import '../../l10n/fr.dart';
+import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
 
@@ -23,7 +23,7 @@ class MusclePointsScreen extends StatelessWidget {
         intro: Fr.pointsIntro,
         actions: [
           FilledButton(
-            onPressed: () => context.push(Routes.onboardingMuscleGoals),
+            onPressed: () => context.push(viewModel.mode.paths.muscleGoals),
             child: const Text(Fr.continueButton),
           ),
         ],

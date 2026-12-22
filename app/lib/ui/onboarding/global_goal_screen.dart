@@ -4,8 +4,8 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/routes.dart';
 import '../../l10n/fr.dart';
+import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
 
@@ -22,9 +22,7 @@ class GlobalGoalScreen extends StatelessWidget {
         intro: viewModel.profileOnly ? Fr.profileAfterImport : Fr.globalGoalIntro,
         actions: [
           FilledButton(
-            onPressed: viewModel.goal == null
-                ? null
-                : () => context.push(viewModel.profileOnly ? Routes.profilePhysique : Routes.onboardingPhysique),
+            onPressed: viewModel.goal == null ? null : () => context.push(viewModel.mode.paths.physique),
             child: const Text(Fr.continueButton),
           ),
         ],
