@@ -13,6 +13,7 @@ import '../data/catalogue/catalogue.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
+import '../data/repositories/place_adaptation_repository.dart';
 import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
 import '../data/repositories/settings_repository.dart';
@@ -23,6 +24,7 @@ import '../data/services/haptics.dart';
 import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
 import '../data/services/screen_wake.dart';
+import '../l10n/en.dart';
 import '../utils/clock.dart';
 import '../ui/data/data_screen.dart';
 import '../ui/data/data_view_model.dart';
@@ -33,6 +35,8 @@ import '../ui/home/change_screen.dart';
 import '../ui/home/change_view_model.dart';
 import '../ui/home/home_screen.dart';
 import '../ui/home/home_view_model.dart';
+import '../ui/home/session_changes_screen.dart';
+import '../ui/home/session_changes_view_model.dart';
 import '../ui/settings/focus_pick_screen.dart';
 import '../ui/settings/focus_screen.dart';
 import '../ui/settings/focus_view_model.dart';
@@ -103,6 +107,8 @@ GoRouter createRouter({
                     workoutRepository: context.read<WorkoutRepository>(),
                     weekRepository: context.read<WeekRepository>(),
                     explanationRepository: context.read<ExplanationRepository>(),
+                    placesRepository: context.read<PlacesRepository>(),
+                    adaptationRepository: context.read<PlaceAdaptationRepository>(),
                     restAlarm: context.read<RestAlarm>(),
                     now: context.read<Now>(),
                   ),
@@ -160,9 +166,31 @@ GoRouter createRouter({
             programRepository: context.read<ProgramRepository>(),
             weekRepository: context.read<WeekRepository>(),
             workoutRepository: context.read<WorkoutRepository>(),
+            placesRepository: context.read<PlacesRepository>(),
+            adaptationRepository: context.read<PlaceAdaptationRepository>(),
             restAlarm: context.read<RestAlarm>(),
           ),
           child: Consumer<ChangeViewModel>(builder: (context, vm, _) => ChangeScreen(viewModel: vm)),
+        ),
+      ),
+      GoRoute(
+        path: Routes.sessionChangesPattern,
+        builder: (context, state) => ChangeNotifierProvider(
+          create: (context) => SessionChangesViewModel(
+            templateId: state.pathParameters['templateId']!,
+            programRepository: context.read<ProgramRepository>(),
+            placesRepository: context.read<PlacesRepository>(),
+            adaptationRepository: context.read<PlaceAdaptationRepository>(),
+            workoutRepository: context.read<WorkoutRepository>(),
+            explanationRepository: context.read<ExplanationRepository>(),
+            restAlarm: context.read<RestAlarm>(),
+          ),
+          child: Consumer<SessionChangesViewModel>(
+            builder: (context, vm, _) => SessionChangesScreen(
+              viewModel: vm,
+              backLabel: state.uri.queryParameters['from'] == 'change' ? En.changeTitle : En.today,
+            ),
+          ),
         ),
       ),
       GoRoute(

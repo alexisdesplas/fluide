@@ -8,6 +8,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
+import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
@@ -20,6 +21,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/fakes.dart';
+import '../fixtures/place_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
 
 /// Dépôt dont l'écriture des séries échoue.
@@ -670,12 +672,14 @@ void main() {
         workoutRepository: repository,
         weekRepository: WeekRepository(db, catalogue, now: clock.now),
         explanationRepository: ExplanationRepository(db),
+        placesRepository: PlacesRepository(db, now: clock.now),
+        adaptationRepository: placeAdaptations(db, catalogue, clock.now),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);
       await pumpEventQueue();
       expect(home.activeWorkout, isNull);
-      await home.launch.execute(upperId);
+      await home.launch.execute(home.program!.templates.firstWhere((t) => t.id == upperId));
       await pumpEventQueue();
       expect(home.launch.completed, isTrue);
       expect(alarm.permissionRequests, 1);
@@ -689,10 +693,13 @@ void main() {
         workoutRepository: repository,
         weekRepository: WeekRepository(db, catalogue, now: clock.now),
         explanationRepository: ExplanationRepository(db),
+        placesRepository: PlacesRepository(db, now: clock.now),
+        adaptationRepository: placeAdaptations(db, catalogue, clock.now),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);
-      await home.launch.execute(emptyId);
+      await pumpEventQueue();
+      await home.launch.execute(home.program!.templates.firstWhere((t) => t.id == emptyId));
       expect(home.launch.error, isTrue);
       expect(home.message, En.launchEmptyTemplate);
       expect(alarm.permissionRequests, 0);

@@ -1,26 +1,31 @@
 // « Change » (E02-REQ-51) : les séances types autres que celle proposée sur Aujourd'hui (toutes sans proposition),
 // relues à chaque changement de la base, chacune avec « Start », et le mode « Edit » où un exercice se touche pour être
-// changé (E02-REQ-51.2, 76).
+// changé (E02-REQ-51.2, 76). « Start » suit le lieu choisi sur Aujourd'hui (E05-REQ-06).
 
 import 'dart:async';
 
+import 'package:fluide_engine/fluide_engine.dart' show PlaceKind;
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/program_overview.dart';
 import '../../data/models/week_overview.dart';
+import '../../data/repositories/place_adaptation_repository.dart';
+import '../../data/repositories/places_repository.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/week_repository.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
-import 'home_view_model.dart';
+import 'start_workout.dart';
 
 class ChangeViewModel extends ChangeNotifier {
   ChangeViewModel({
     required ProgramRepository programRepository,
     required WeekRepository weekRepository,
     required this._workoutRepository,
+    required this._placesRepository,
+    required this._adaptationRepository,
     required RestAlarm restAlarm,
   }) : _alarm = restAlarm {
     launch = Command1(_launch)..addListener(notifyListeners);
@@ -44,6 +49,8 @@ class ChangeViewModel extends ChangeNotifier {
   }
 
   final WorkoutRepository _workoutRepository;
+  final PlacesRepository _placesRepository;
+  final PlaceAdaptationRepository _adaptationRepository;
   final RestAlarm _alarm;
   late final StreamSubscription<Result<ProgramOverview?>> _programSubscription;
   late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
@@ -84,11 +91,19 @@ class ChangeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
-  late final Command1<String, String> launch;
+  /// Lance une séance type au lieu du jour, ou dit que ses changements sont à voir avant.
+  late final Command1<StartOutcome, TemplateOverview> launch;
 
-  Future<Result<String>> _launch(String templateId) async {
-    final result = await launchTemplate(_workoutRepository, _alarm, templateId);
+  Future<Result<StartOutcome>> _launch(TemplateOverview template) async {
+    // Lieux illisibles : comme à la salle, Aujourd'hui l'a dit.
+    final place = await _placesRepository.loadChosen();
+    final result = await startWorkout(
+      adaptations: _adaptationRepository,
+      workouts: _workoutRepository,
+      alarm: _alarm,
+      template: template,
+      place: place is Ok<PlaceKind> ? place.value : PlaceKind.gym,
+    );
     _message = launchMessageOf(result);
     return result;
   }

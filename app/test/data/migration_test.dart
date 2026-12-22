@@ -415,6 +415,25 @@ void main() {
     },
   );
 
+  test(
+    'v9 → v10 (E05-REQ-06, 23): no place chosen yet, nothing replaced by hand; both columns can be written',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[9]));
+      addTearDown(db.close);
+      final place = await db.select(db.places).getSingle();
+      expect([place.kind, place.extras, place.lastChosenAt], [PlaceKind.gym, isEmpty, null]);
+      final entry = await db.select(db.sessionEntries).getSingle();
+      expect([entry.exerciseId, entry.plannedReps, entry.isReplacedByHand], ['traction', 8, false]);
+      await db.update(db.places).write(const PlacesCompanion(lastChosenAt: Value(6000)));
+      await db
+          .update(db.sessionEntries)
+          .write(const SessionEntriesCompanion(isReplacedByHand: Value(true), swapReason: Value(SwapReason.place)));
+      expect((await db.select(db.places).getSingle()).lastChosenAt, 6000);
+      final changed = await db.select(db.sessionEntries).getSingle();
+      expect([changed.isReplacedByHand, changed.swapReason], [true, SwapReason.place]);
+    },
+  );
+
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[1]));
     addTearDown(db.close);

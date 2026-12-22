@@ -112,7 +112,9 @@ void main() {
       'swap_reason',
       'is_kept_in_template',
       'planned_reps',
+      'is_replaced_by_hand',
     ],
+    'places': ['last_chosen_at'],
     'template_items': ['reference_rpe', 'reference_reps'],
     'exercise_settings': ['focused_at'],
   };
@@ -373,7 +375,7 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 9);
+    expect(db.schemaVersion, 10);
     await importPwa(fullExport());
     await launchWorkout();
     // Au schéma 5, l'import ne mesurait pas encore les semaines de la PWA.
@@ -413,7 +415,7 @@ void main() {
   });
 
   test('a schema 6 backup (story 3.3, before E07) restores its running Séance, without a clock', () async {
-    expect(db.schemaVersion, 9);
+    expect(db.schemaVersion, 10);
     await importPwa(fullExport());
     await launchWorkout();
     final workouts = WorkoutRepository(db, catalogue);

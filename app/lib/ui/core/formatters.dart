@@ -31,13 +31,15 @@ String formatSeconds(int seconds) {
   return s == 0 ? En.minutes(m) : En.minutesSeconds(m, s.toString().padLeft(2, '0'));
 }
 
-/// Prescription d'un exercice de séance type : séries × reps, ou réglages du format.
-String formatPrescription(TemplateItemOverview item) {
+/// Prescription d'un exercice de séance type : séries × reps, ou réglages du format. Sans [showsUnit], des séries
+/// s'écrivent « 3 × 6–10 », sans « reps ».
+String formatPrescription(TemplateItemOverview item, {bool showsUnit = true}) {
+  String withUnit(String reps) => showsUnit || item.format != ExerciseFormat.series ? En.reps(reps) : reps;
   String reps() {
     final lo = item.repsMin, hi = item.repsMax;
     if (lo == null && hi == null) return '';
-    if (lo == null || hi == null || lo == hi) return En.reps('${lo ?? hi}');
-    return En.reps('$lo–$hi');
+    if (lo == null || hi == null || lo == hi) return withUnit('${lo ?? hi}');
+    return withUnit('$lo–$hi');
   }
 
   // EMOM et Tabata : les reps visées par round la prochaine fois, si elles ont monté.

@@ -34,6 +34,7 @@ void main() {
     test('swap reasons are stored as machine_taken and preferred', () {
       expect(SwapReason.machineTaken.key, 'machine_taken');
       expect(SwapReason.fromKey('preferred'), SwapReason.preferred);
+      expect(SwapReason.fromKey('place'), SwapReason.place);
       expect(SwapReason.fromKey('machine prise'), isNull);
     });
 

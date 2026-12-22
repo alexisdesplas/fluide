@@ -55,6 +55,10 @@ class TemplateOverview {
 
   /// Durée estimée en minutes, comme pour un programme proposé, formats compris (E02-REQ-48).
   int get estimatedMinutes => estimateMinutes([for (final i in items) _EstimatedTemplateItem(i)]);
+
+  /// La même séance avec d'autres exercices : la copie du jour, jamais enregistrée (INV-2).
+  TemplateOverview withItems(List<TemplateItemOverview> items) =>
+      TemplateOverview(id: id, name: name, weekdays: weekdays, items: items);
 }
 
 class TemplateItemOverview {
@@ -65,6 +69,7 @@ class TemplateItemOverview {
     required this.equipment,
     required this.format,
     required this.isCircuit,
+    this.muscle,
     this.sets,
     this.repsMin,
     this.repsMax,
@@ -91,6 +96,9 @@ class TemplateItemOverview {
   final Equipment equipment;
   final ExerciseFormat format;
   final bool isCircuit;
+
+  /// Muscle de l'exercice dans le catalogue, ou celui du circuit ; null pour un exercice inconnu.
+  final Muscle? muscle;
   final int? sets;
   final int? repsMin;
   final int? repsMax;
@@ -119,6 +127,69 @@ class TemplateItemOverview {
   /// Ses séries prévues : les rounds d'un EMOM ou d'un Tabata (absents : ceux du format, comme la séance les joue ; ses
   /// séries n'y comptent pas), sinon ses séries.
   int get plannedSets => isTimed ? IntervalPlan.of(format, rounds: rounds)!.rounds : sets ?? defaultPlannedSets;
+
+  /// Ce qu'elles comptent pour l'objectif de la semaine (AD-4) : un format vaut moins de séries que de rounds.
+  int get countedVolume => countedSets(format, plannedSets, workSeconds: workSeconds);
+
+  /// La même ligne à une autre charge.
+  TemplateItemOverview withLoad(double weightKg) => _copy(referenceWeightKg: weightKg);
+
+  /// La même ligne avec un autre repos ou une autre durée d'AMRAP, quand son groupe a perdu un exercice.
+  TemplateItemOverview withTimes({required int? restSeconds, required int? timeSeconds}) =>
+      _copy(restSeconds: restSeconds, timeSeconds: timeSeconds);
+
+  /// La même ligne avec un autre exercice, à sa charge : séries, reps, repos et format ne changent pas. Les reps visées
+  /// étaient celles de l'exercice prévu.
+  TemplateItemOverview withExercise({
+    required String exerciseId,
+    required String name,
+    required Equipment equipment,
+    required double? weightKg,
+    double? pulleyRatio,
+  }) => TemplateItemOverview(
+    id: id,
+    exerciseId: exerciseId,
+    name: name,
+    equipment: equipment,
+    format: format,
+    isCircuit: isCircuit,
+    muscle: muscle,
+    sets: sets,
+    repsMin: repsMin,
+    repsMax: repsMax,
+    referenceWeightKg: weightKg,
+    pulleyRatio: pulleyRatio,
+    groupKey: groupKey,
+    rounds: rounds,
+    everySeconds: everySeconds,
+    workSeconds: workSeconds,
+    offSeconds: offSeconds,
+    timeSeconds: timeSeconds,
+    restSeconds: restSeconds,
+  );
+
+  TemplateItemOverview _copy({double? referenceWeightKg, int? restSeconds, int? timeSeconds}) => TemplateItemOverview(
+    id: id,
+    exerciseId: exerciseId,
+    name: name,
+    equipment: equipment,
+    format: format,
+    isCircuit: isCircuit,
+    muscle: muscle,
+    sets: sets,
+    repsMin: repsMin,
+    repsMax: repsMax,
+    referenceReps: referenceReps,
+    referenceWeightKg: referenceWeightKg ?? this.referenceWeightKg,
+    pulleyRatio: pulleyRatio,
+    groupKey: groupKey,
+    rounds: rounds,
+    everySeconds: everySeconds,
+    workSeconds: workSeconds,
+    offSeconds: offSeconds,
+    timeSeconds: timeSeconds ?? this.timeSeconds,
+    restSeconds: restSeconds ?? this.restSeconds,
+  );
 }
 
 /// Une ligne de séance type, vue par l'estimation de durée : réglages absents, ceux que la séance prend au lancement.

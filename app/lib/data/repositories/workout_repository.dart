@@ -12,8 +12,10 @@ import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
 import '../catalogue/replacements.dart';
 import '../database/app_database.dart';
+import '../models/program_overview.dart';
 import '../models/workout.dart';
 import 'focus_repository.dart';
+import 'places_repository.dart';
 import 'program_repository.dart';
 import 'week_repository.dart';
 
@@ -92,107 +94,122 @@ class WorkoutRepository {
 
   /// Crée la Séance qui copie la séance type [templateId] et la marque en cours, en une transaction. Les mouvements à
   /// faire progresser y passent en tête, avec leur superset, dans l'ordre de la séance type ; la séance type ne change
-  /// pas (E03-REQ-17). Un exercice sans charge de référence part de sa charge de départ (E08-REQ-02). Renvoie
-  /// l'id de la Séance.
-  Future<Result<String>> launch(String templateId) => _guard(
-    () => _db.transaction(() async {
-      if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
-      final template = await (_db.select(
-        _db.sessionTemplates,
-      )..where((t) => t.id.equals(templateId))).getSingleOrNull();
-      if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
-      final focus = await _focusIds();
-      final items = focusFirst(
-        await (_db.select(_db.templateItems)
-              ..where((i) => i.templateId.equals(templateId))
-              ..orderBy([(i) => OrderingTerm(expression: i.position)]))
-            .get(),
-        groupKeyOf: (i) => i.groupKey,
-        isFocus: (i) => focus.contains(i.exerciseId),
-      );
-      if (items.isEmpty) throw const WorkoutException(WorkoutFailure.emptyTemplate);
+  /// pas (E03-REQ-17). Un exercice sans charge de référence part de sa charge de départ (E08-REQ-02).
+  /// [place] : où la séance se fait. [adapted] : la séance type adaptée au jour (E05-REQ-17) ; seules ses lignes sont
+  /// copiées, avec leurs séries, exercice, charge, repos et durée, le reste vient de la base. Un exercice changé garde
+  /// celui de la séance type dans `swapped_from_exercise_id`, pour la raison « lieu ». Renvoie l'id de la Séance.
+  Future<Result<String>> launch(String templateId, {TemplateOverview? adapted, PlaceKind place = PlaceKind.gym}) =>
+      _guard(
+        () => _db.transaction(() async {
+          if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
+          final template = await (_db.select(
+            _db.sessionTemplates,
+          )..where((t) => t.id.equals(templateId))).getSingleOrNull();
+          if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
+          final focus = await _focusIds();
+          final changed = adapted == null ? null : {for (final i in adapted.items) i.id: i};
+          // Les mouvements à faire progresser se lisent sur l'exercice prévu : son remplaçant passe à sa place.
+          final items = [
+            for (final item in focusFirst(
+              await (_db.select(_db.templateItems)
+                    ..where((i) => i.templateId.equals(templateId))
+                    ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+                  .get(),
+              groupKeyOf: (i) => i.groupKey,
+              isFocus: (i) => focus.contains(i.exerciseId),
+            ))
+              if (changed == null || changed.containsKey(item.id)) item,
+          ];
+          if (items.isEmpty) throw const WorkoutException(WorkoutFailure.emptyTemplate);
 
-      final sessionId = _uuid.v4();
-      await _db
-          .into(_db.sessions)
-          .insert(
-            SessionsCompanion.insert(
-              id: sessionId,
-              templateId: Value(template.id),
-              name: template.name,
-              placeId: await _gymPlaceId(),
-              startedAt: _now().millisecondsSinceEpoch,
-            ),
-          );
-      final entryIds = <String>[];
-      for (final (position, item) in items.indexed) {
-        final id = _uuid.v4(), exerciseId = item.exerciseId;
-        entryIds.add(id);
-        await _db
-            .into(_db.sessionEntries)
-            .insert(
-              SessionEntriesCompanion.insert(
-                id: id,
-                sessionId: sessionId,
-                position: position,
-                exerciseId: Value(item.exerciseId),
-                circuitId: Value(item.circuitId),
-                format: item.format,
-                workSeconds: Value(item.workSeconds),
-                plannedSets: Value(item.sets),
-                repsMin: Value(item.repsMin),
-                repsMax: Value(item.repsMax),
-                restSeconds: Value(item.restSeconds),
-                plannedWeightKg: Value(
-                  exerciseId == null
-                      ? item.referenceWeightKg
-                      : await referenceOrStartingWeight(_db, _catalogue, exerciseId, item.referenceWeightKg),
+          final sessionId = _uuid.v4();
+          await _db
+              .into(_db.sessions)
+              .insert(
+                SessionsCompanion.insert(
+                  id: sessionId,
+                  templateId: Value(template.id),
+                  name: template.name,
+                  placeId: await placeIdOf(_db, place, newId: _uuid.v4),
+                  startedAt: _now().millisecondsSinceEpoch,
                 ),
-                plannedReps: Value(item.referenceReps),
-                groupKey: Value(item.groupKey),
-                rounds: Value(item.rounds),
-                everySeconds: Value(item.everySeconds),
-                offSeconds: Value(item.offSeconds),
-                timeSeconds: Value(item.timeSeconds),
-                templateItemId: Value(item.id),
-              ),
-            );
-      }
-      await _db
-          .into(_db.activeWorkouts)
-          .insert(
-            ActiveWorkoutsCompanion.insert(
-              id: const Value(_activeId),
-              sessionId: sessionId,
-              currentEntryId: Value(entryIds.first),
-            ),
-          );
-      await _commitPoint('launch');
-      return sessionId;
-    }),
-  );
+              );
+          final entryIds = <String>[];
+          for (final (position, item) in items.indexed) {
+            final today = changed?[item.id];
+            final id = _uuid.v4(), exerciseId = today?.exerciseId ?? item.exerciseId;
+            final isSwapped = exerciseId != item.exerciseId;
+            final weightKg = today == null ? item.referenceWeightKg : today.referenceWeightKg;
+            entryIds.add(id);
+            await _db
+                .into(_db.sessionEntries)
+                .insert(
+                  SessionEntriesCompanion.insert(
+                    id: id,
+                    sessionId: sessionId,
+                    position: position,
+                    exerciseId: Value(exerciseId),
+                    circuitId: Value(item.circuitId),
+                    format: item.format,
+                    workSeconds: Value(item.workSeconds),
+                    plannedSets: Value(today == null ? item.sets : today.sets),
+                    repsMin: Value(item.repsMin),
+                    repsMax: Value(item.repsMax),
+                    restSeconds: Value(today == null ? item.restSeconds : today.restSeconds),
+                    plannedWeightKg: Value(
+                      exerciseId == null
+                          ? item.referenceWeightKg
+                          : await referenceOrStartingWeight(_db, _catalogue, exerciseId, weightKg),
+                    ),
+                    // Les reps visées sont celles de l'exercice de la séance type : un remplaçant ne les reprend pas.
+                    plannedReps: Value(isSwapped ? null : item.referenceReps),
+                    groupKey: Value(item.groupKey),
+                    rounds: Value(item.rounds),
+                    everySeconds: Value(item.everySeconds),
+                    offSeconds: Value(item.offSeconds),
+                    timeSeconds: Value(today == null ? item.timeSeconds : today.timeSeconds),
+                    templateItemId: Value(item.id),
+                    swappedFromExerciseId: Value(isSwapped ? item.exerciseId : null),
+                    swapReason: Value(isSwapped ? SwapReason.place : null),
+                  ),
+                );
+          }
+          await _db
+              .into(_db.activeWorkouts)
+              .insert(
+                ActiveWorkoutsCompanion.insert(
+                  id: const Value(_activeId),
+                  sessionId: sessionId,
+                  currentEntryId: Value(entryIds.first),
+                ),
+              );
+          await _commitPoint('launch');
+          return sessionId;
+        }),
+      );
 
   /// Les mouvements à faire progresser (story 3.3) : les exercices dont le réglage porte un instant de choix.
   Future<Set<String>> _focusIds() async => {
     for (final s in await (_db.select(_db.exerciseSettings)..where((s) => s.focusedAt.isNotNull())).get()) s.exerciseId,
   };
 
-  /// Le lieu de la séance : la salle tant que les lieux n'existent pas (E05). Créée si elle manque.
-  Future<String> _gymPlaceId() async {
-    final gym = await (_db.select(_db.places)..where((p) => p.kind.equalsValue(PlaceKind.gym))).getSingleOrNull();
-    if (gym != null) return gym.id;
-    final id = _uuid.v4();
-    await _db
-        .into(_db.places)
-        .insert(
-          PlacesCompanion.insert(
-            id: id,
-            kind: PlaceKind.gym,
-            equipmentFamilies: Equipment.values,
-            extras: const ['bench', 'incline', 'pullup', 'dips'],
-          ),
-        );
-    return id;
+  Future<PlaceKind> _placeKindOf(String sessionId) async {
+    final query =
+        _db.selectOnly(_db.sessions).join([
+            innerJoin(_db.places, _db.places.id.equalsExp(_db.sessions.placeId), useColumns: false),
+          ])
+          ..addColumns([_db.places.kind])
+          ..where(_db.sessions.id.equals(sessionId));
+    final row = await query.getSingleOrNull();
+    return row?.readWithConverter<PlaceKind?, String>(_db.places.kind) ?? PlaceKind.gym;
+  }
+
+  /// Le lieu de la séance [sessionId]. Description illisible : le poids du corps seul, une séance se finit toujours.
+  Future<PlaceDescription> _placeOf(String sessionId) async {
+    final kind = await _placeKindOf(sessionId);
+    if (kind == PlaceKind.gym) return PlaceDescription.gym;
+    final place = await PlacesRepository(_db).load(kind);
+    return (place is Ok<PlaceDescription?> ? place.value : null) ?? PlaceDescription.undescribed(kind);
   }
 
   // ——— Lire
@@ -274,6 +291,8 @@ class WorkoutRepository {
       for (final i in await (_db.select(_db.templateItems)..where((i) => i.id.isIn(itemIds))).get()) i.id: i.exerciseId,
     };
 
+    final isAtGym = await _placeKindOf(sessionId) == PlaceKind.gym;
+
     WorkoutEntry entryOf(SessionEntry e) {
       final exercise = e.exerciseId == null ? null : _catalogue.byId(e.exerciseId!);
       final circuit = e.circuitId == null ? null : circuits[e.circuitId!];
@@ -308,6 +327,7 @@ class WorkoutRepository {
         isKeptInTemplate: e.isKeptInTemplate ?? false,
         isFavorite: setting?.preference == Preference.favorite,
         isTempo: e.isTempo,
+        isAtGym: isAtGym,
         // Tours visés pour un AMRAP : les rounds d'un circuit de Tabata n'en sont pas.
         rounds: e.rounds ?? (e.format == ExerciseFormat.amrap ? null : circuit?.rounds),
         everySeconds: e.everySeconds,
@@ -828,8 +848,9 @@ class WorkoutRepository {
   /// (E02-REQ-18) ; dans un superset, l'exercice d'origine en sort et passe devant lui, le remplaçant prend sa place.
   /// Une préférence survit à « machine prise » (E08-REQ-03.2) : sans série, elle attend dans `swapped_from_exercise_id`
   /// de l'entrée réécrite ; avec des séries, elle reste sur la sienne. Reprendre le remplaçant préféré le garde, quelle
-  /// que soit la raison. « Je préfère » l'exercice de la séance type efface toute préférence de l'élément. Renvoie
-  /// l'entrée à faire.
+  /// que soit la raison. « Je préfère » l'exercice de la séance type efface toute préférence de l'élément. L'entrée est
+  /// marquée remplacée à la main (E05-REQ-23), sauf quand elle revient à un exercice que le lieu n'avait pas changé.
+  /// Renvoie l'entrée à faire.
   Future<Result<String>> replaceExercise(String entryId, String exerciseId, SwapReason reason) => _guard(
     () => _db.transaction(() async {
       final (row, entries) = await _requireEntry(entryId);
@@ -866,6 +887,8 @@ class WorkoutRepository {
         proposed = await _freshWeight(entry, target);
       }
       final plannedWeight = await referenceOrStartingWeight(_db, _catalogue, exerciseId, proposed);
+      final byHand =
+          !backToOrigin || entry.isPlaceSwap || await _isBlockedAtPlace(row.sessionId, target, plannedWeight);
       final swap = SessionEntriesCompanion(
         exerciseId: Value(exerciseId),
         equipmentOverride: const Value(null),
@@ -875,6 +898,7 @@ class WorkoutRepository {
         plannedWeightKg: Value(plannedWeight),
         // Les reps de référence sont celles de l'exercice de la séance type : un remplaçant ne les reprend pas.
         plannedReps: Value(item?.exerciseId == exerciseId ? item!.referenceReps : null),
+        isReplacedByHand: Value(byHand),
       );
 
       // « Je préfère » l'exercice de la séance type : plus aucun remplaçant de cet élément n'est gardé ni en attente.
@@ -885,7 +909,7 @@ class WorkoutRepository {
             SessionEntriesCompanion(
               isKeptInTemplate: const Value(false),
               swappedFromExerciseId: Value(isOrigin ? null : origin),
-              swapReason: Value(isOrigin ? null : SwapReason.machineTaken),
+              swapReason: Value(isOrigin ? null : (e.isPlaceSwap ? SwapReason.place : SwapReason.machineTaken)),
             ),
           );
         }
@@ -930,6 +954,7 @@ class WorkoutRepository {
                     isKeptInTemplate: swap.isKeptInTemplate,
                     plannedWeightKg: swap.plannedWeightKg,
                     plannedReps: swap.plannedReps,
+                    isReplacedByHand: swap.isReplacedByHand,
                   ),
             );
       }
@@ -938,6 +963,42 @@ class WorkoutRepository {
       return toDo;
     }),
   );
+
+  /// L'exercice [exercise] ne se fait pas au lieu de la séance [sessionId] à [targetKg] : le lieu l'avait remplacé au
+  /// lancement, même si un autre remplacement l'a fait oublier depuis.
+  Future<bool> _isBlockedAtPlace(String sessionId, CatalogueExercise exercise, double? targetKg) async {
+    final place = await _placeOf(sessionId);
+    if (place.isGym) return false;
+    final setting = await (_db.select(
+      _db.exerciseSettings,
+    )..where((s) => s.exerciseId.equals(exercise.id))).getSingleOrNull();
+    return _obstacleAt(place, exercise, setting?.equipment ?? exercise.equipment, targetKg) != null;
+  }
+
+  PlaceObstacle? _obstacleAt(
+    PlaceDescription place,
+    CatalogueExercise exercise,
+    Equipment equipment,
+    double? targetKg,
+  ) => placeObstacle(
+    place,
+    PlaceExercise(id: exercise.id, pwaName: exercise.pwaName, muscle: exercise.muscle, equipment: equipment),
+    targetKg,
+  );
+
+  /// Le lieu a-t-il tiré la charge de [entry] sous [referenceKg], la référence d'un élément de séance type ? Hors de la
+  /// salle : l'exercice remplace celui prévu, sa charge prévue est sous la référence, ou le lieu n'a pas cette charge.
+  /// Ce qui s'y note ne dit alors rien d'une charge trop lourde (E05-REQ-17.1).
+  bool _isHeldByPlace(PlaceDescription place, WorkoutEntry entry, double? referenceKg) {
+    if (place.isGym) return false;
+    if (entry.isPlaceSwap) return true;
+    if (referenceKg == null || referenceKg <= 0) return false;
+    final planned = entry.plannedWeightKg, exercise = _catalogue.byId(entry.exerciseId ?? '');
+    if (planned != null && planned < referenceKg) return true;
+    if (exercise == null) return false;
+    if (_obstacleAt(place, exercise, entry.equipment, referenceKg) != null) return true;
+    return closeLoad(place, entry.equipment, referenceKg)! < referenceKg - 0.01;
+  }
 
   /// Charge proposée pour un remplaçant jamais fait. Le même mouvement avec un autre matériel reprend la charge en
   /// cours (dernière série, sinon prévue) convertie pour ce matériel (`convertWeight`) ; un autre exercice part de la
@@ -993,7 +1054,8 @@ class WorkoutRepository {
   /// type qui le fait en séries, et écrites sans rien demander (E03-REQ-01, 13, 14, INV-7). Le RPE de la dernière série
   /// est retenu avec elles (E02-REQ-22). La charge d'un mouvement à faire progresser monte dès qu'une série touche le
   /// haut de la fourchette (E03-REQ-18) ; une charge qui casse un rapport du physique visé laisse l'ancienne, pour ces
-  /// mouvements aussi (E03-REQ-11, INV-8). Une écriture coupée ne change rien : la séance reste en cours
+  /// mouvements aussi (E03-REQ-11, INV-8). Hors de la salle, un exercice remplacé ou allégé par le lieu ne baisse aucune
+  /// charge de référence et ne fait progresser ni les rounds ni les tours (E05-REQ-17.1). Une écriture coupée ne change rien : la séance reste en cours
   /// (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
@@ -1012,6 +1074,7 @@ class WorkoutRepository {
       }
       if (entries.any((e) => e.isAmrap)) entries = await _readEntries(session.id);
       final activeItems = await _activeProgramItemIds();
+      final place = await _placeOf(session.id);
       // Remplaçants gardés ou en attente (INV-9, E08-REQ-03) : l'élément de la séance type prend l'exercice, avec sa
       // dernière charge notée, sinon sa charge prévue, sinon sa charge de départ ; séries, reps, repos et format ne
       // changent pas (E02-REQ-17.2). Le choix « à faire progresser » suit l'exercice dans le programme en cours. La
@@ -1039,6 +1102,7 @@ class WorkoutRepository {
       // Séries de la séance par exercice : entrées en séries, hors tempo ; ni circuit ni format chronométré (E07).
       final done = <String, List<NotedSet>>{};
       final lastEntry = <String, WorkoutEntry>{};
+      final entriesOf = <String, List<WorkoutEntry>>{};
       // Ce qui est écrit dans le programme en cours : par élément de séance type, et le premier élément écrit de chaque
       // exercice. Un ancien programme est écrit aussi, mais le bilan n'annonce jamais sa charge (E08-REQ-04.1).
       final written = <String, NextLoad>{};
@@ -1050,6 +1114,7 @@ class WorkoutRepository {
         if (exerciseId == null || e.sets.isEmpty || !progresses(e)) continue;
         done.putIfAbsent(exerciseId, () => []).addAll(e.sets);
         lastEntry[exerciseId] = e;
+        entriesOf.putIfAbsent(exerciseId, () => []).add(e);
       }
       // Rapports du physique visé (E03-REQ-10, 11, INV-8) : charges des groupes avant toute écriture, séance comprise ;
       // chaque montée est jugée contre elles, sans enchaînement entre les montées de la séance.
@@ -1089,6 +1154,12 @@ class WorkoutRepository {
             stack: entry.stack,
             pulleyRatio: entry.pulleyRatio ?? 1,
           );
+          final before = item.referenceWeightKg;
+          if (before != null &&
+              next.weightKg < before &&
+              entriesOf[exerciseId]!.any((e) => _isHeldByPlace(place, e, before))) {
+            continue;
+          }
           if (activeItems.contains(item.id)) {
             written[item.id] = next;
             itemExercise[item.id] = exerciseId;
@@ -1110,6 +1181,7 @@ class WorkoutRepository {
       for (final e in entries) {
         final plan = e.intervalPlan, itemId = e.templateItemId;
         if (plan == null || e.sets.isEmpty) continue;
+        if (!place.isGym && _isHeldByPlace(place, e, await _referenceOf(itemId))) continue;
         final target = e.roundReps;
         final next = nextRoundReps([for (final s in e.sets) s.reps], plan.rounds, target);
         roundReps[e.id] = next;
@@ -1124,6 +1196,7 @@ class WorkoutRepository {
       for (final e in entries) {
         final roundsDone = amrapIn(entries, e)?.roundsDone ?? 0, itemId = e.templateItemId;
         if (roundsDone == 0) continue;
+        if (!place.isGym && await _isCircuitChanged(place, session.templateId, amrapIn(entries, e)!)) continue;
         final next = nextAmrapRounds(roundsDone);
         final item = itemId == null
             ? null
@@ -1162,6 +1235,30 @@ class WorkoutRepository {
       );
     }),
   );
+
+  Future<double?> _referenceOf(String? itemId) async => itemId == null
+      ? null
+      : (await (_db.select(_db.templateItems)..where((i) => i.id.equals(itemId))).getSingleOrNull())?.referenceWeightKg;
+
+  /// Le lieu a-t-il changé, allégé ou retiré un exercice du circuit AMRAP ? Ses tours ne se comparent alors plus à ceux
+  /// de la séance type.
+  Future<bool> _isCircuitChanged(PlaceDescription place, String? templateId, Amrap amrap) async {
+    for (final e in amrap.members) {
+      if (_isHeldByPlace(place, e, await _referenceOf(e.templateItemId))) return true;
+    }
+    final groupKey = amrap.lead.groupKey;
+    if (templateId == null || groupKey == null) return false;
+    final planned =
+        await (_db.select(_db.templateItems)..where(
+              (i) =>
+                  i.templateId.equals(templateId) &
+                  i.groupKey.equals(groupKey) &
+                  i.format.equalsValue(ExerciseFormat.amrap),
+            ))
+            .get();
+    final done = {for (final e in amrap.members) e.templateItemId};
+    return planned.any((i) => !done.contains(i.id));
+  }
 
   /// Les éléments des séances types du programme en cours.
   Future<Set<String>> _activeProgramItemIds() async {

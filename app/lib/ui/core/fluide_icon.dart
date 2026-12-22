@@ -56,6 +56,25 @@ enum FluideIcons {
     stroke: 2.1875,
     path: 'M 0 2 L 15 2 M 0 9 L 15 9 M 10 0 L 10 4 M 5 7 L 5 11',
   ),
+
+  /// Le lieu du jour : une épingle.
+  pin(
+    box: 20,
+    offset: Offset(3.75, 1.875),
+    stroke: 1.875,
+    path:
+        'M 12.5 6.25 C 12.5 11.875 6.25 16.25 6.25 16.25 C 6.25 16.25 0 11.875 0 6.25 C 0 2.798 2.798 0 6.25 0 '
+        'C 9.702 0 12.5 2.798 12.5 6.25 Z M 8.75 6.25 C 8.75 7.631 7.631 8.75 6.25 8.75 '
+        'C 4.869 8.75 3.75 7.631 3.75 6.25 C 3.75 4.869 4.869 3.75 6.25 3.75 C 7.631 3.75 8.75 4.869 8.75 6.25 Z',
+  ),
+
+  /// Un avertissement : un point d'exclamation dans un triangle.
+  alert(
+    box: 20,
+    offset: Offset(1.875, 2.5),
+    stroke: 1.875,
+    path: 'M 8.125 0 L 16.25 13.75 L 0 13.75 Z M 8.125 5.25 L 8.125 8.5 M 8.125 11 L 8.125 11.01',
+  ),
   link(
     box: 16,
     offset: Offset(3, 3),

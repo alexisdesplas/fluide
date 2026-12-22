@@ -2,16 +2,21 @@
 // séance type (E02-REQ-01). La séance type qui comble le plus de retard dans la semaine est montrée en grand, avec sa
 // raison (E04-REQ-06, 07, E02-REQ-47) ; les autres attendent derrière « Change » (E02-REQ-51). Une séance en cours
 // s'ouvre avant Aujourd'hui, par la redirection du routeur (E02-REQ-52.2).
+// Le lieu du jour se choisit ici (E05-REQ-06) ; ce qu'il change à la séance proposée est annoncé, puis recalculé au
+// moment de « Start ».
 
 import 'dart:async';
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../data/models/place_adaptation.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
 import '../../data/repositories/explanation_repository.dart';
+import '../../data/repositories/place_adaptation_repository.dart';
+import '../../data/repositories/places_repository.dart';
 import '../../data/repositories/program_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/week_repository.dart';
@@ -21,6 +26,7 @@ import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/clock.dart';
 import '../../utils/result.dart';
+import 'start_workout.dart';
 
 class HomeViewModel extends ChangeNotifier {
   HomeViewModel({
@@ -29,6 +35,8 @@ class HomeViewModel extends ChangeNotifier {
     required WorkoutRepository workoutRepository,
     required this._weekRepository,
     required this._explanationRepository,
+    required this._placesRepository,
+    required this._adaptationRepository,
     required RestAlarm restAlarm,
     Now? now,
   }) : _now = now ?? DateTime.now,
@@ -45,6 +53,13 @@ class HomeViewModel extends ChangeNotifier {
         case Error():
           _failed = true;
       }
+      _adapt();
+      notifyListeners();
+    });
+    _placeSubscription = _placesRepository.watchChosen().listen((result) {
+      _placeRead = true;
+      _place = result is Ok<PlaceKind> ? result.value : null;
+      _adapt();
       notifyListeners();
     });
     _workoutSubscription = workoutRepository.watchActive().listen((result) {
@@ -59,12 +74,15 @@ class HomeViewModel extends ChangeNotifier {
   final SettingsRepository _settingsRepository;
   final WeekRepository _weekRepository;
   final ExplanationRepository _explanationRepository;
+  final PlacesRepository _placesRepository;
+  final PlaceAdaptationRepository _adaptationRepository;
   final Now _now;
   final WorkoutRepository _workoutRepository;
   final RestAlarm _alarm;
   late final StreamSubscription<Result<ProgramOverview?>> _subscription;
   late final StreamSubscription<Result<CurrentWorkout?>> _workoutSubscription;
   late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
+  late final StreamSubscription<Result<PlaceKind>> _placeSubscription;
   late final Future<Result<void>> _recorded;
   bool _disposed = false;
 
@@ -92,6 +110,26 @@ class HomeViewModel extends ChangeNotifier {
   void _showWeek(Result<WeekOverview> result) {
     _weekRead = true;
     _week = result is Ok<WeekOverview> ? result.value : null;
+    _adapt();
+    notifyListeners();
+  }
+
+  /// Ce que le lieu change à la séance proposée, recalculé à chaque changement de l'une ou de l'autre. En échec : rien
+  /// n'est annoncé, « Start » le dira.
+  Future<void> _adapt() async {
+    final template = proposedTemplate, place = _place, run = ++_adaptRun;
+    if (template == null || place == null || place == PlaceKind.gym) {
+      _adapting = false;
+      // Accueil déjà lu à la salle : le premier passage à un autre lieu ne le remplace pas par un chargement.
+      if (_program != null && _weekRead && _placeRead) _hasAdapted = true;
+      return;
+    }
+    _adapting = true;
+    final result = await _adaptationRepository.adapt(template, place);
+    if (_disposed || run != _adaptRun) return;
+    _adapting = false;
+    _hasAdapted = true;
+    _adaptation = result is Ok<PlaceAdaptation> ? result.value : null;
     notifyListeners();
   }
 
@@ -115,6 +153,12 @@ class HomeViewModel extends ChangeNotifier {
   bool _failed = false;
   bool _weekRead = false;
   bool _workoutRead = false;
+  bool _placeRead = false;
+  bool _adapting = false;
+  bool _hasAdapted = false;
+  int _adaptRun = 0;
+  PlaceKind? _place;
+  PlaceAdaptation? _adaptation;
   bool? _explanationSeen;
   DateTime? _explainedAt;
   ProgramOverview? _program;
@@ -122,9 +166,12 @@ class HomeViewModel extends ChangeNotifier {
   WeekOverview? _week;
   String? _message;
 
-  /// La semaine, la séance en cours et la phrase déjà vue ou non sont attendues aussi : une séance n'est jamais proposée pendant une autre, et rien
-  /// ne se déplace sous le doigt.
-  bool get loading => _loading || (_program != null && !(_weekRead && _workoutRead && _explanationSeen != null));
+  /// La semaine, la séance en cours, la phrase déjà vue ou non, le lieu et ce qu'il change sont attendus aussi : une
+  /// séance n'est jamais proposée pendant une autre, et rien ne se déplace sous le doigt.
+  bool get loading =>
+      _loading ||
+      (_program != null && !(_weekRead && _workoutRead && _placeRead && _explanationSeen != null)) ||
+      (_adapting && !_hasAdapted);
   bool get failed => _failed;
 
   /// Programme en cours ; null tant que rien n'a été importé.
@@ -168,6 +215,34 @@ class HomeViewModel extends ChangeNotifier {
   /// « Change » mène à d'autres séances types : il y en a au moins une à part la proposée (E02-REQ-51.3).
   bool get canChange => otherTemplates.isNotEmpty;
 
+  /// Le lieu du jour : le dernier choisi, la salle si aucun ne l'a été ; null si les lieux sont illisibles, et la
+  /// séance se lance alors comme à la salle (E05-REQ-06.1).
+  PlaceKind? get place => _place;
+
+  /// Ce que le lieu change à la séance proposée ; null à la salle, ou tant que ce n'est pas calculé.
+  PlaceAdaptation? get adaptation => switch (_adaptation) {
+    final adaptation? when adaptation.place == _place && adaptation.planned.id == proposedTemplate?.id => adaptation,
+    _ => null,
+  };
+
+  /// [kind] a déjà été décrit ; sinon il se décrit avant d'être choisi. null : illisible, [message] le dit.
+  Future<bool?> isPlaceDescribed(PlaceKind kind) async {
+    final result = await _placesRepository.isDescribed(kind);
+    if (result is Ok<bool>) return result.value;
+    if (_disposed) return null;
+    _message = En.placesLoadError;
+    notifyListeners();
+    return null;
+  }
+
+  /// Retient [kind] comme lieu du jour ; il restera présélectionné (E05-REQ-06.1).
+  Future<void> choosePlace(PlaceKind kind) async {
+    final result = await _placesRepository.choose(kind);
+    if (_disposed) return;
+    _message = result is Ok<void> ? null : En.placeChooseError;
+    notifyListeners();
+  }
+
   bool _editing = false;
 
   /// Mode « Edit » : les exercices se touchent pour être changés ; sinon les lignes sont inertes (E02-REQ-76).
@@ -186,11 +261,17 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
-  late final Command1<String, String> launch;
+  /// Lance une séance type au lieu du jour, ou dit que ses changements sont à voir avant.
+  late final Command1<StartOutcome, TemplateOverview> launch;
 
-  Future<Result<String>> _launch(String templateId) async {
-    final result = await launchTemplate(_workoutRepository, _alarm, templateId);
+  Future<Result<StartOutcome>> _launch(TemplateOverview template) async {
+    final result = await startWorkout(
+      adaptations: _adaptationRepository,
+      workouts: _workoutRepository,
+      alarm: _alarm,
+      template: template,
+      place: _place ?? PlaceKind.gym,
+    );
     _message = launchMessageOf(result);
     return result;
   }
@@ -201,23 +282,8 @@ class HomeViewModel extends ChangeNotifier {
     _subscription.cancel();
     _workoutSubscription.cancel();
     _weekSubscription.cancel();
+    _placeSubscription.cancel();
     launch.removeListener(notifyListeners);
     super.dispose();
   }
 }
-
-/// Lance la séance type [templateId] (E02-REQ-01) ; sur le geste qui la lance, demande les notifications dont le bip de
-/// fin de repos a besoin (E02-REQ-11).
-Future<Result<String>> launchTemplate(WorkoutRepository repository, RestAlarm alarm, String templateId) async {
-  final result = await repository.launch(templateId);
-  if (result is Ok<String>) await alarm.requestPermission();
-  return result;
-}
-
-/// Le message d'un lancement en échec, tiré de `en.dart` ; null s'il a réussi.
-String? launchMessageOf(Result<String> result) => switch (result) {
-  Ok() => null,
-  Error(:final error) when error is WorkoutException && error.failure == WorkoutFailure.emptyTemplate =>
-    En.launchEmptyTemplate,
-  Error() => En.launchError,
-};

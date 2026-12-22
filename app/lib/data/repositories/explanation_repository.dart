@@ -9,7 +9,10 @@ import '../database/app_database.dart';
 /// Une explication à ne montrer qu'une fois, et sa clé en base.
 enum Explanation {
   /// Comment la séance du jour est choisie.
-  sessionProposal('session_proposal');
+  sessionProposal('session_proposal'),
+
+  /// Pourquoi la séance change au lieu du jour, et que la séance type reste la même (E05-REQ-24.1).
+  placeAdaptation('place_adaptation');
 
   const Explanation(this.key);
   final String key;

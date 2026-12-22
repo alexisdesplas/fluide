@@ -134,6 +134,100 @@ abstract final class En {
     PlaceKind.street => 'Street',
   };
 
+  // ——— Le lieu du jour (E05-REQ-06, 13)
+  static String placeChanges(int n, PlaceKind place) => n == 1
+      ? '1 exercise changes at ${placeName(place)}. You\'ll see it before you start.'
+      : '$n exercises change at ${placeName(place)}. You\'ll see them before you start.';
+  static String nothingFeasible(String template, PlaceKind place, {bool hasOthers = true}) =>
+      'No exercise in $template can be done at ${placeName(place)}. '
+      'Pick another place${hasOthers ? ' or another workout' : ''}.';
+  static const chooseAnotherWorkout = 'Choose another workout';
+  static String placesUnreadable(String? template) =>
+      'Your places couldn\'t be read. ${template ?? 'Your workout'} will start as planned, with all the equipment.';
+  static const placeChooseError = 'Your place couldn\'t be saved. Nothing has changed, try again.';
+  static const adaptationError =
+      'The workout couldn\'t be adapted. Nothing was created. Try again, or pick Gym to start it as planned.';
+  static String setUpPlaceFirst(PlaceKind place) => 'Set up ${placeName(place)} first';
+  static const setUpPlaceBody = 'Tell Fluide what you have there, and your workout will adapt. It takes a minute.';
+  static String setUpPlace(PlaceKind place) => 'Set up ${placeName(place)}';
+  static String stayAt(PlaceKind place) => 'Stay at ${placeName(place)}';
+
+  // ——— Ce que le lieu change (E05-REQ-18)
+  static String templateAt(String template, PlaceKind place) => '$template at ${placeName(place)}';
+  static const placeExplained =
+      'Fluide adapts today\'s workout to the equipment you have here. Your template doesn\'t change.';
+  static String unchangedExercises(int n) => n == 1 ? '1 exercise doesn\'t change.' : '$n exercises don\'t change.';
+
+  /// Lu à la place de « 52 › 49 ».
+  static String changedFact(int before, int after, String unit) => '$after $unit, $before planned';
+  static const tagSwapped = 'Swapped';
+  static const tagRemoved = 'Removed';
+  static const tagLighter = 'Lighter';
+  static const tagHeavier = 'Heavier';
+  static String insteadOf(String name) => 'Instead of $name.';
+
+  /// « No barbell at Home ».
+  static String noneAt(String missing, PlaceKind place) => 'No $missing at ${placeName(place)}';
+  static String noEquipmentForMovement(PlaceKind place) => 'No equipment for this movement at ${placeName(place)}';
+  static String noCloseLoad(String load, PlaceKind place) => 'No weight close to $load at ${placeName(place)}';
+  static String closestWeight(String planned, PlaceKind place) =>
+      'Instead of $planned: the closest weight you have at ${placeName(place)}.';
+  static String missingEquipment(Equipment e) => switch (e) {
+    Equipment.barbell => 'barbell',
+    Equipment.dumbbell => 'dumbbells',
+    Equipment.cable => 'cable',
+    Equipment.machine => 'machine',
+    Equipment.smith => 'Smith machine',
+    Equipment.kettlebell => 'kettlebell',
+    Equipment.band => 'resistance band',
+    Equipment.bodyweight => 'bodyweight exercises',
+  };
+  static String missingNeed(PlaceNeed n) => switch (n) {
+    PlaceNeed.gym => 'gym equipment',
+    PlaceNeed.bench => 'bench',
+    PlaceNeed.incline => 'adjustable bench',
+    PlaceNeed.pullup => 'pull-up bar',
+    PlaceNeed.dips => 'dip bars',
+    PlaceNeed.rings => 'rings or straps',
+    PlaceNeed.seat => 'bench or chair',
+  };
+  static String sameMovementWith(Equipment e) => switch (e) {
+    Equipment.barbell => 'same movement with a barbell.',
+    Equipment.dumbbell => 'same movement with dumbbells.',
+    Equipment.cable => 'same movement on a cable.',
+    Equipment.machine => 'same movement on a machine.',
+    Equipment.smith => 'same movement on a Smith machine.',
+    Equipment.kettlebell => 'same movement with a kettlebell.',
+    Equipment.band => 'same movement with a band.',
+    Equipment.bodyweight => 'same movement at bodyweight.',
+  };
+  static String sameMovementWithout(Equipment e) => switch (e) {
+    Equipment.dumbbell => 'Same movement without dumbbells.',
+    _ => 'Same movement without a ${missingEquipment(e)}.',
+  };
+  static String anotherExercise(Muscle? m) => m == null ? 'another exercise.' : 'another ${musclePhrase(m)} exercise.';
+
+  /// « Nothing at Street trains them. », sous le nom du muscle.
+  static String nothingTrains(Muscle m, PlaceKind place) =>
+      'Nothing at ${placeName(place)} trains ${_isPlural(m) ? 'them' : 'it'}.';
+  static String nothingReplaces(PlaceKind place) => 'Nothing at ${placeName(place)} replaces it.';
+
+  /// Les séries retirées qui restent à rattraper cette semaine ; null : aucune (E05-REQ-15.1). [muscle] : le retrait
+  /// porte sur tout un muscle.
+  static String? setsStayMissing(int sets, int missing, {Muscle? muscle}) {
+    if (missing == 0) return null;
+    final whose = muscle != null && _isPlural(muscle) ? 'their' : 'its';
+    final which = missing == sets
+        ? '${whose == 'their' ? 'Their' : 'Its'} ${setCount(sets)}'
+        : '$missing of $whose ${setCount(sets)}';
+    return '$which ${missing == 1 ? 'stays' : 'stay'} in your missing sets this week.';
+  }
+
+  static bool _isPlural(Muscle m) => switch (m) {
+    Muscle.chest || Muscle.back || Muscle.warmup || Muscle.mobility => false,
+    _ => true,
+  };
+
   // ——— Écran d'un lieu
   static const placeEquipment = 'Equipment';
   static const placeEquipmentCaption = 'What you have on site: your workout only suggests these.';
@@ -813,6 +907,7 @@ abstract final class En {
   static String summaryOverline(DateTime d) =>
       '${weekdays[d.weekday - 1]}, ${months[d.month - 1]} ${d.day} · workout complete';
   static String setsUnit(int n) => n == 1 ? 'set' : 'sets';
+  static String setCount(int n) => '$n ${setsUnit(n)}';
   static String exercisesUnit(int n) => n == 1 ? 'exercise' : 'exercises';
   static String minutesUnit(int n) => n == 1 ? 'minute' : 'minutes';
 

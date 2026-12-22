@@ -118,10 +118,12 @@ enum Preference implements KeyedEnum {
 }
 
 /// Raison d'un remplacement en séance (E02-REQ-15) : « machine prise » ne touche que la Séance (INV-2),
-/// « je préfère celui-ci » remplace l'exercice dans sa séance type à la fin de la séance (INV-9).
+/// « je préfère celui-ci » remplace l'exercice dans sa séance type à la fin de la séance (INV-9). « lieu » est posé par
+/// l'app quand l'exercice prévu ne se fait pas au lieu du jour (E05) : il ne touche jamais la séance type.
 enum SwapReason implements KeyedEnum {
   machineTaken('machine_taken'),
-  preferred('preferred');
+  preferred('preferred'),
+  place('place');
 
   const SwapReason(this.key);
   @override

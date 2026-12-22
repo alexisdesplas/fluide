@@ -38,7 +38,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -109,6 +109,11 @@ class AppDatabase extends _$AppDatabase {
               WHERE programs.is_active = 1
             )
         ''');
+      }
+      if (from < 10) {
+        // v10 (E05, story 2) : le dernier lieu choisi, et ce qui est remplacé à la main pendant la séance.
+        await m.addColumn(places, places.lastChosenAt);
+        await m.addColumn(sessionEntries, sessionEntries.isReplacedByHand);
       }
     },
     beforeOpen: (details) async {

@@ -6,6 +6,11 @@ abstract final class Routes {
 
   /// Les autres séances types, en plein écran (E02-REQ-51).
   static const change = '/change';
+
+  /// Ce que le lieu change avant de lancer une séance type (E05-REQ-06.2), depuis Aujourd'hui ou « Change ».
+  static const sessionChangesPattern = '/session-changes/:templateId';
+  static String sessionChanges(String templateId, {bool fromChange = false}) =>
+      '/session-changes/${Uri.encodeComponent(templateId)}${fromChange ? '?from=change' : ''}';
   static const pwaImport = '/import';
 
   /// Mes données : exporter, importer un fichier.

@@ -59,6 +59,7 @@ class WorkoutEntry {
     this.isKeptInTemplate = false,
     this.isFavorite = false,
     this.isTempo = false,
+    this.isAtGym = true,
     this.rounds,
     this.everySeconds,
     this.workSeconds,
@@ -121,6 +122,9 @@ class WorkoutEntry {
   /// Tempo lent (charge trop légère pour le lieu, séances importées) : ses séries ne font pas progresser la charge.
   final bool isTempo;
 
+  /// La séance se fait à la salle ; ailleurs, un favori ne change jamais la séance type (E05-REQ-17).
+  final bool isAtGym;
+
   // Réglages d'un format copiés au lancement (E07), sinon ceux du circuit ; null : défaut du format.
 
   /// Rounds prévus d'un EMOM ou d'un Tabata ; tours visés d'un AMRAP (E07-REQ-20), null tant qu'il n'a pas été fait.
@@ -157,12 +161,17 @@ class WorkoutEntry {
   /// Mouvement du round [round] (à partir de 1) d'un Tabata d'exercices variés ; null sans mouvement.
   String? moveOf(int round) => moves.isEmpty || round < 1 ? null : moves[(round - 1) % moves.length];
 
-  /// Exercice pris à la place de celui de la séance type pendant la séance.
-  bool get isReplacement => swappedFromExerciseId != null && exerciseId != originExerciseId;
+  /// L'exercice a été choisi par l'app : celui de la séance type ne se fait pas au lieu du jour (E05-REQ-11, 12).
+  bool get isPlaceSwap => swapReason == SwapReason.place;
+
+  /// Exercice pris par l'utilisateur à la place de celui de la séance type, à la salle : en faire un favori vaut accord
+  /// pour la séance type (E02-REQ-19). Hors de la salle, le remplaçant tient au lieu : il n'y entre pas par un favori.
+  bool get isReplacement => isAtGym && !isPlaceSwap && swappedFromExerciseId != null && exerciseId != originExerciseId;
 
   /// Le remplaçant préféré qui attend derrière celui-ci : il prendra la place de l'exercice dans la séance type à la fin
   /// de la séance, même s'il n'a plus d'entrée (E08-REQ-03.2). null sans préférence en attente.
-  String? get pendingExerciseId => swappedFromExerciseId == originExerciseId ? null : swappedFromExerciseId;
+  String? get pendingExerciseId =>
+      isPlaceSwap || swappedFromExerciseId == originExerciseId ? null : swappedFromExerciseId;
 
   /// Circuit ou format chronométré : copié dans la séance, mené avec les formats (E07).
   bool get isTimed => isCircuit || format != ExerciseFormat.series;

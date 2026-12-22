@@ -13,14 +13,15 @@ import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../core/template_list.dart';
 import 'change_view_model.dart';
+import 'open_started.dart';
 
 class ChangeScreen extends StatelessWidget {
   const ChangeScreen({super.key, required this.viewModel});
   final ChangeViewModel viewModel;
 
-  Future<void> _launch(BuildContext context, String templateId) async {
-    await viewModel.launch.execute(templateId);
-    if (viewModel.launch.completed && context.mounted) context.go(Routes.workout);
+  Future<void> _launch(BuildContext context, TemplateOverview template) async {
+    await viewModel.launch.execute(template);
+    if (context.mounted) openStarted(context, viewModel.launch.result, fromChange: true);
   }
 
   @override
@@ -45,7 +46,7 @@ class ChangeScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _TemplateTile(
                 template: t,
-                onLaunch: viewModel.launch.running || t.items.isEmpty ? null : () => _launch(context, t.id),
+                onLaunch: viewModel.launch.running || t.items.isEmpty ? null : () => _launch(context, t),
                 onItemTap: viewModel.editing ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
               ),
             ],

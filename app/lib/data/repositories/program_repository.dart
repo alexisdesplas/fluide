@@ -258,6 +258,7 @@ class ProgramRepository {
         equipment: setting?.equipment ?? exercise?.equipment ?? circuit?.equipment ?? Equipment.barbell,
         format: item.format,
         isCircuit: circuit != null,
+        muscle: exercise?.muscle ?? circuit?.muscle,
         sets: item.sets,
         // Un circuit sans réglage copié reprend les siens, comme au lancement de la séance.
         repsMin: item.repsMin ?? circuit?.reps,

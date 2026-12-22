@@ -545,7 +545,7 @@ void main() {
 
   todayTest('E02-REQ-53.1 the full home shows nothing the app can\'t do yet', (tester) async {
     await pumpHome(tester, seed: legsLate);
-    for (final word in ['place', 'gym', 'block', 'progress', 'rope', 'warm-up', 'ago']) {
+    for (final word in ['block', 'progress', 'rope', 'warm-up', 'ago']) {
       expect(
         find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase().contains(word)),
         findsNothing,
