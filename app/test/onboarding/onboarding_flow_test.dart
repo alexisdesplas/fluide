@@ -176,7 +176,7 @@ void main() {
     await tapText(tester, En.programName(SplitKind.fullBody));
     // E02-REQ-82.1, 82.2 : le programme se lit d'abord ; ses alertes suivent, repliées, et s'ouvrent d'un toucher.
     final alerts = find.byKey(const ValueKey('program-alerts'));
-    expect(find.text(En.programAlerts(2)), findsOneWidget);
+    expect(find.descendant(of: alerts, matching: find.text(En.programAlerts(2))), findsOneWidget);
     expect(find.textContaining('Below '), findsNothing, reason: 'alertes repliées');
     expect(tester.getTopLeft(find.text('Full body A')).dy, lessThan(tester.getTopLeft(alerts).dy));
     await openAlerts(tester);
@@ -267,6 +267,73 @@ void main() {
     final accept = primary(En.validateProgram);
     expect(tester.getSize(accept).height, 64);
     expect(tester.getTopLeft(find.byType(TemplateCard).first).dy, lessThan(tester.getTopLeft(accept).dy - 48));
+  });
+
+  testWidgets('E01-REQ-12.1 on an iPhone SE, the alerts are announced above « Accept » without scrolling', (
+    tester,
+  ) async {
+    await tester.runAsync(loadAppFonts);
+    await pumpApp(tester);
+    tester.view.physicalSize = const Size(750, 1334);
+    tester.view.devicePixelRatio = 2;
+    await tester.pumpAndSettle();
+    await tapText(tester, En.createProgram);
+    // 2 × 45 min : trop court, des muscles passent sous leur fourchette.
+    await tester.tap(find.byTooltip(En.fewerSessions));
+    await tester.tap(find.byTooltip(En.lessTime));
+    await tester.pumpAndSettle();
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.globalGoalName(GlobalGoal.weightLoss));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.physiqueName(PhysiqueTarget.sprinter));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.seeProgram);
+
+    final notice = find.byKey(const ValueKey('program-alerts-notice'));
+    final accept = find.widgetWithText(FilledButton, En.validateProgram);
+    final alerts = find.byKey(const ValueKey('program-alerts'));
+    expect(find.descendant(of: notice, matching: find.text(En.programAlerts(1))), findsOneWidget);
+    expect(tester.getSize(notice).height, greaterThanOrEqualTo(48));
+    expect(tester.getTopLeft(accept).dy - tester.getBottomLeft(notice).dy, inInclusiveRange(8, 16));
+    expect(tester.getTopLeft(alerts).dy, greaterThan(667), reason: 'le détail est sous les séances, hors écran');
+    expect(find.textContaining('Below '), findsNothing);
+    // Le programme reste en premier : la première séance se voit au-dessus de la ligne.
+    expect(tester.getTopLeft(find.byType(TemplateCard).first).dy, lessThan(tester.getTopLeft(notice).dy));
+
+    // Un toucher ouvre les alertes et y mène ; un second les laisse ouvertes.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(notice);
+      await tester.pumpAndSettle();
+      final detail = find.textContaining('Below ');
+      expect(detail, findsOneWidget);
+      expect(tester.getBottomLeft(detail).dy, lessThan(tester.getTopLeft(notice).dy), reason: 'détail lisible');
+      expect(tester.getTopLeft(alerts).dy, greaterThanOrEqualTo(56), reason: 'sous le titre');
+    }
+
+    // Accepter reste possible.
+    await tapText(tester, En.validateProgram);
+    expect(await tester.runAsync(db.hasUserData), isTrue);
+  });
+
+  testWidgets('no alert, no line above « Accept »', (tester) async {
+    await pumpApp(tester);
+    await tapText(tester, En.createProgram);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip(En.moreSessions));
+      await tester.tap(find.byTooltip(En.moreTime));
+      await tester.pump();
+    }
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.globalGoalName(GlobalGoal.weightLoss));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.physiqueName(PhysiqueTarget.sprinter));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.seeProgram);
+    expect(find.text(En.validateProgram), findsOneWidget);
+    expect(find.byKey(const ValueKey('program-alerts')), findsNothing);
+    expect(find.byKey(const ValueKey('program-alerts-notice')), findsNothing);
   });
 
   testWidgets('E01-REQ-11.1 after « Refuser », Ta semaine keeps its settings and leads back to the welcome screen', (

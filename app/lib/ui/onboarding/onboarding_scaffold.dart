@@ -13,6 +13,7 @@ class OnboardingScaffold extends StatelessWidget {
     this.intro,
     required this.children,
     required this.actions,
+    this.notice,
     this.link,
   });
 
@@ -22,6 +23,9 @@ class OnboardingScaffold extends StatelessWidget {
 
   /// Boutons en bas de l'écran, le principal en premier.
   final List<Widget> actions;
+
+  /// Rappel toujours visible, juste au-dessus du bouton principal (alertes du programme proposé).
+  final Widget? notice;
 
   /// Action secondaire en lien, sous les boutons et écartée d'eux (« Decline »).
   final Widget? link;
@@ -74,6 +78,7 @@ class OnboardingScaffold extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (notice case final notice?) ...[notice, const SizedBox(height: 8)],
                   for (final (i, action) in actions.indexed) ...[if (i > 0) const SizedBox(height: 8), action],
                   // À l'écart du bouton principal, pour ne pas le toucher par erreur (E02-REQ-83.1).
                   if (link case final link?) ...[const SizedBox(height: 24), link],
