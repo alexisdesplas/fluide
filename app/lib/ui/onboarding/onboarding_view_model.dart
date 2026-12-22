@@ -5,7 +5,8 @@
 // En mode regenerate (« Modifier mon programme »), le parcours part des réglages en base et seul « Valider »
 // écrit (E01-REQ-14, INV-1). Annuler, c'est quitter le parcours :
 // ce ViewModel disparaît et la base n'a pas changé (E01-REQ-14.7). Dans les deux parcours, l'aperçu laisse
-// choisir le type de programme, la recommandation de Fluide présélectionnée (E01-REQ-08, décision du 2026-12-22).
+// choisir le type de programme et ses formats, la recommandation de Fluide présélectionnée (E01-REQ-08, E08-REQ-05,
+// décisions du 2026-12-22).
 
 import 'package:flutter/foundation.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -73,9 +74,17 @@ class OnboardingViewModel extends ChangeNotifier {
   Map<String, Preference> _preferences = const {};
   Set<String> _discardedIds = const {};
 
-  /// Regénération : ce que le nouveau programme, tout en séries, retire du programme en cours, à nommer avant « Valider »
-  /// (E01-REQ-14.15) ; vide si tout y est déjà en séries.
-  List<RetiredFormat> get retiredFormats => _retiredFormats;
+  /// Regénération : les supersets, formats et circuits du programme en cours que la proposition n'a pas, à nommer
+  /// avant « Valider » (E01-REQ-14.15) ; vide si elle les a tous, ou s'il n'y en a pas.
+  List<RetiredFormat> get retiredFormats {
+    if (_retiredFormats.isEmpty) return const [];
+    final kept = ProgramOverview(name: '', templates: proposedTemplates, otherProgramCount: 0).retiredFormats;
+    return [
+      for (final f in _retiredFormats)
+        if (!kept.contains(f)) f,
+    ];
+  }
+
   List<RetiredFormat> _retiredFormats = const [];
 
   /// Muscles proposés sous leur fourchette qui ont aussi des exercices écartés : la semaine n'est pas la seule cause
@@ -234,41 +243,75 @@ class OnboardingViewModel extends ChangeNotifier {
   GeneratedProgram? _proposal;
   GeneratedProgram? get proposal => _proposal;
 
-  // Les types de programme au choix pour les réglages en cours, la recommandation de Fluide d'abord (E01-REQ-08).
-  List<GeneratedProgram>? _options;
+  // Pour chaque format, les types de programme au choix pour les réglages en cours, la recommandation de Fluide
+  // d'abord (E01-REQ-08) ; générés à la demande.
+  final Map<FormatStyle, List<GeneratedProgram>> _options = {};
+  List<GeneratedProgram> _optionsFor(FormatStyle formats) => _options[formats] ??= programOptions(_input(formats));
 
   /// Type choisi par l'utilisateur ; gardé quand un réglage change, tant que Ta semaine le permet.
   SplitKind? _chosenSplit;
 
+  /// Formats choisis par l'utilisateur ; gardés quand un réglage ou le type change, tant qu'ils sont proposés
+  /// (E08-REQ-05.14).
+  FormatStyle? _chosenFormats;
+
+  /// Formats de la proposition, et ceux au choix pour son type (E08-REQ-05.10 à 05.12) ; null avant [propose].
+  FormatStyle? _formats;
+  ({List<FormatStyle> styles, FormatStyle recommended})? _formatChoices;
+
   /// Types de programme au choix pour Ta semaine, dans l'ordre de [availableSplits] (sans ceux qui laissent une
   /// séance vide) ; vide avant [propose].
   List<SplitKind> get splitChoices {
-    final offered = {for (final p in _options ?? const <GeneratedProgram>[]) p.split};
+    final formats = _formats;
+    if (formats == null || !_options.containsKey(formats)) return const [];
+    final offered = {for (final p in _optionsFor(formats)) p.split};
     return [
       for (final s in availableSplits(_sessionsPerWeek))
         if (offered.contains(s)) s,
     ];
   }
 
-  /// La recommandation de Fluide pour les réglages en cours.
-  SplitKind? get recommendedSplit => _options?.first.split;
+  /// La recommandation de Fluide pour les réglages en cours, choisie avec son mélange de formats (E08-REQ-05.15).
+  SplitKind? get recommendedSplit => _formats == null ? null : _optionsFor(FormatStyle.mix).first.split;
+
+  /// Formats de la proposition en cours ; null avant [propose].
+  FormatStyle? get formats => _formats;
+
+  /// Formats au choix pour le type proposé, dans l'ordre de l'aperçu ; vide avant [propose].
+  List<FormatStyle> get formatStyles => _formatChoices?.styles ?? const [];
+
+  /// Les formats que Fluide recommande pour le type proposé.
+  FormatStyle? get recommendedFormats => _formatChoices?.recommended;
 
   /// Choisit un autre type de programme : l'aperçu change, rien n'est écrit (INV-1).
   void chooseSplit(SplitKind split) {
-    final program = _options?.where((p) => p.split == split).firstOrNull;
-    if (program == null || identical(program, _proposal)) return;
+    if (_proposal == null || _proposal!.split == split || !splitChoices.contains(split)) return;
     _chosenSplit = split;
-    _proposal = program;
+    _repropose();
+  }
+
+  /// Choisit d'autres formats (E08-REQ-05.13) : l'aperçu, ses durées et son volume changent, rien n'est écrit (INV-1).
+  void chooseFormats(FormatStyle formats) {
+    if (_proposal == null || formats == _formats || !formatStyles.contains(formats)) return;
+    _chosenFormats = formats;
+    _repropose();
+  }
+
+  void _repropose() {
+    _proposal = null;
+    propose();
     adopt.clearResult();
     notifyListeners();
   }
 
   void _dropProposal() {
     _proposal = null;
-    _options = null;
+    _options.clear();
+    _formats = null;
+    _formatChoices = null;
   }
 
-  ProgramInput _input() => ProgramInput(
+  ProgramInput _input(FormatStyle formats) => ProgramInput(
     sessionsPerWeek: _sessionsPerWeek,
     minutesPerSession: _minutesPerSession,
     muscles: muscles,
@@ -290,13 +333,26 @@ class OnboardingViewModel extends ChangeNotifier {
       for (final id in _focusIds)
         if (_catalogue.byId(id) case final e?) (id, e.muscle),
     ],
+    goal: _goal ?? GlobalGoal.muscleGain,
+    formats: formats,
   );
 
-  /// Génère les programmes au choix pour les réglages en cours (sans rien écrire) et propose le type choisi, sinon la
-  /// recommandation de Fluide ; la proposition reste jusqu'au refus, à la validation ou à un réglage changé.
+  /// Génère les programmes au choix pour les réglages en cours (sans rien écrire) et propose le type et les formats
+  /// choisis, sinon la recommandation de Fluide ; la proposition reste jusqu'au refus, à la validation ou à un réglage
+  /// changé.
   GeneratedProgram propose() {
-    final options = _options ??= programOptions(_input());
-    return _proposal ??= options.where((p) => p.split == _chosenSplit).firstOrNull ?? options.first;
+    if (_proposal case final proposal?) return proposal;
+    final recommended = _optionsFor(FormatStyle.mix);
+    final split = recommended.where((p) => p.split == _chosenSplit).firstOrNull?.split ?? recommended.first.split;
+    GeneratedProgram programFor(FormatStyle formats) {
+      final options = _optionsFor(formats);
+      return options.where((p) => p.split == split).firstOrNull ?? options.first;
+    }
+
+    final choices = _formatChoices = formatChoices({for (final f in FormatStyle.values) f: programFor(f)});
+    final chosen = _chosenFormats;
+    final formats = _formats = chosen != null && choices.styles.contains(chosen) ? chosen : choices.recommended;
+    return _proposal = programFor(formats);
   }
 
   /// Séances types proposées, pour l'aperçu (E01-REQ-09.1).
@@ -313,9 +369,14 @@ class OnboardingViewModel extends ChangeNotifier {
               equipment: _catalogue.byId(it.exerciseId)?.equipment ?? Equipment.barbell,
               format: it.format,
               isCircuit: false,
-              sets: it.sets,
+              sets: it.isTimed ? null : it.sets,
               repsMin: it.repsMin,
               repsMax: it.repsMax,
+              groupKey: it.groupKey,
+              rounds: it.rounds,
+              everySeconds: it.everySeconds,
+              workSeconds: it.workSeconds,
+              offSeconds: it.offSeconds,
             ),
         ],
       ),

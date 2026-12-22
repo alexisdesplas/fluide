@@ -1,7 +1,7 @@
 // Programme proposé (E01-REQ-09 à 12) : chaque séance type avec ses exercices, séries et reps ; les muscles descendus
 // ou passés sous leur fourchette sont nommés, ainsi que les formats retirés du programme en cours (E01-REQ-14.15) ;
-// en haut, le type de programme au choix, celui de Fluide présélectionné : toucher un autre type change l'aperçu
-// (E01-REQ-08). « Valider » enregistre tout d'un bloc, « Refuser » revient à Ta semaine sans rien écrire. En
+// en haut, le type de programme puis les formats au choix, ceux de Fluide présélectionnés : toucher un autre choix
+// change l'aperçu (E01-REQ-08, E08-REQ-05.10 à 05.13). « Valider » enregistre tout d'un bloc, « Refuser » revient à Ta semaine sans rien écrire. En
 // regénération (E01-REQ-14) : « Annuler » ramène à l'accueil sans rien écrire ; l'accueil garde l'ancien programme
 // jusqu'à « Valider ».
 
@@ -91,6 +91,34 @@ class ProposedProgramScreen extends StatelessWidget {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
+            if (viewModel.formatStyles.length > 1) ...[
+              const SizedBox(height: 16),
+              Text(En.formatsTitle, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final f in viewModel.formatStyles)
+                    ChoiceChip(
+                      label: Text(En.formatStyleName(f)),
+                      selected: f == viewModel.formats,
+                      onSelected: adopt.running ? null : (_) => viewModel.chooseFormats(f),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (viewModel.recommendedFormats case final recommendedFormats?)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    recommendedFormats == viewModel.formats
+                        ? En.recommendedFormats(recommendedFormats)
+                        : En.otherThanRecommendedFormats(recommendedFormats),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+            ],
             const SizedBox(height: 16),
             Text(
               En.proposedWeek(viewModel.sessionsPerWeek, viewModel.minutesPerSession),
