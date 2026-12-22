@@ -199,6 +199,41 @@ void main() {
       },
     );
 
+    test('E08-REQ-06.8 an adopted program with scattered sets stays as it is; only the new proposal groups them', () async {
+      // Le programme en cours, tel que l'ancien générateur l'écrivait : le premier exercice coupé en deux fois 1 série.
+      final item = (await (db.select(db.templateItems)..orderBy([(i) => OrderingTerm(expression: i.position)])).get())
+          .firstWhere((i) => i.format == ExerciseFormat.series);
+      final used = {for (final i in await db.select(db.templateItems).get()) i.exerciseId};
+      final muscle = catalogue.exercises.firstWhere((e) => e.id == item.exerciseId).muscle;
+      final other = catalogue.exercises.firstWhere((e) => e.muscle == muscle && !used.contains(e.id));
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.equals(item.id))).write(const TemplateItemsCompanion(sets: Value(1)));
+      await db
+          .into(db.templateItems)
+          .insert(
+            item
+                .toCompanion(true)
+                .copyWith(
+                  id: const Value('scattered'),
+                  exerciseId: Value(other.id),
+                  sets: const Value(1),
+                  position: const Value(99),
+                ),
+          );
+      final before = await snapshot(db);
+      final vm = await regenerating();
+      vm.propose();
+      for (final formats in vm.formatStyles) {
+        vm.chooseFormats(formats);
+        for (final s in vm.proposal!.sessions) {
+          expect(s.items.length, lessThan(20), reason: '${formats.key} : plus de séance à 20 exercices');
+        }
+      }
+      vm.refuse();
+      expect(await snapshot(db), before);
+    });
+
     test('E01-REQ-08 the chosen type is kept when a setting changes, if the week allows it', () async {
       final vm = await regenerating();
       vm.propose();
