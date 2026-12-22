@@ -1,4 +1,4 @@
-// Feuille Remplacer (maquette A‴ 393:36125, vide 393:36259) : la seule feuille de choix de l'écran de séance
+// Feuille Remplacer (maquettes 2.9 et 2.10) : la seule feuille de choix de l'écran de séance
 // (E02-REQ-02.1). Deux temps : l'exercice (même mouvement avec un autre matériel, puis les autres exercices du muscle),
 // puis la raison ; rien ne change avant la raison (E02-REQ-15.1). Vignettes lues dans les assets (INV-5).
 
@@ -7,18 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
 import '../../l10n/en.dart';
+import '../core/fluide_components.dart';
+import '../core/fluide_icon.dart';
 import '../core/formatters.dart';
 import 'workout_view_model.dart';
 
 /// Ouvre la feuille ; renvoie l'exercice et la raison choisis, ou null si elle est fermée sans choix.
 Future<ReplaceChoice?> showReplaceSheet(BuildContext context, ReplacementChoices choices) =>
-    showModalBottomSheet<ReplaceChoice>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => ReplaceSheet(choices: choices),
-    );
+    showFluideSheet<ReplaceChoice>(context, builder: (context) => ReplaceSheet(choices: choices));
 
 class ReplaceSheet extends StatefulWidget {
   const ReplaceSheet({super.key, required this.choices});
@@ -35,90 +31,43 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
   ReplacementChoices get choices => widget.choices;
 
   @override
-  Widget build(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: height * 0.85),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: switch (_picked) {
-          null => _list(context),
-          final picked => _reason(context, picked),
-        },
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context, String title, String subtitle) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-        Text(subtitle, style: theme.textTheme.bodyMedium),
-        const SizedBox(height: 16),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => switch (_picked) {
+    null => _list(context),
+    final picked => _reason(context, picked),
+  };
 
   // ——— Premier temps : l'exercice
 
   Widget _list(BuildContext context) {
-    final theme = Theme.of(context);
-    final wait = TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(En.waitForMachine));
-    if (choices.isEmpty) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _header(context, En.replaceExerciseTitle, En.replaceSubtitle(choices.exerciseName)),
-          Text(En.nothingElseTitle, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(En.nothingElseBody(choices.muscle), style: theme.textTheme.bodyMedium),
-          const SizedBox(height: 24),
-          wait,
-        ],
-      );
-    }
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 8),
-      child: Text(title, style: theme.textTheme.titleSmall),
-    );
-    final rows = <Widget>[
-      if (choices.sameMovement.isNotEmpty) ...[
-        section(En.sameMovementTitle),
-        for (final r in choices.sameMovement) _row(context, r),
-      ],
-      if (choices.sameMuscle.isNotEmpty) ...[
-        section(En.otherExercisesFor(choices.muscle)),
-        for (final r in choices.sameMuscle) _row(context, r),
-      ],
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    Widget section(String title, List<Replacement> rows) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _header(context, En.replaceExerciseTitle, En.replaceSubtitle(choices.exerciseName)),
-        Flexible(
-          child: ListView(key: const ValueKey('replacements'), shrinkWrap: true, children: rows),
-        ),
-        const SizedBox(height: 8),
-        wait,
+        const SizedBox(height: 16),
+        DisplayText(title, size: 20, lineHeight: 24, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        for (final r in rows) ...[const SizedBox(height: 8), _row(context, r)],
+      ],
+    );
+    return FluideSheet(
+      key: const ValueKey('replace-list'),
+      title: En.replaceExerciseTitle,
+      listKey: const ValueKey('replacements'),
+      actions: [FlatActionButton(label: En.waitForMachine, onPressed: () => Navigator.of(context).pop())],
+      children: [
+        NoteText(En.replaceSubtitle(choices.exerciseName)),
+        if (choices.isEmpty) ...[
+          const SizedBox(height: 16),
+          Text(En.nothingElseTitle, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          NoteText(En.nothingElseBody(choices.muscle)),
+        ],
+        if (choices.sameMovement.isNotEmpty) section(En.sameMovementTitle, choices.sameMovement),
+        if (choices.sameMuscle.isNotEmpty) section(En.otherExercisesFor(choices.muscle), choices.sameMuscle),
       ],
     );
   }
 
   Widget _row(BuildContext context, Replacement r) {
-    final theme = Theme.of(context);
+    final theme = Theme.of(context), scheme = theme.colorScheme;
     final detail = [
       En.equipmentName(r.equipment),
       if (r.isFavorite)
@@ -128,30 +77,47 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
       else
         En.neverDone,
     ].join(' · ');
-    return Card(
+    return FluideTile(
       key: ValueKey('replacement:${r.exerciseId}'),
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        minTileHeight: 64,
-        leading: r.photoAssets.isEmpty ? null : _Thumbnail(path: r.photoAssets.first),
-        title: Text.rich(
-          TextSpan(
-            children: [
-              if (r.isFavorite) ...[
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Icon(Icons.star, size: 16, color: theme.colorScheme.primary, semanticLabel: En.favorite),
-                ),
-                const TextSpan(text: ' '),
-              ],
-              TextSpan(text: r.name),
-            ],
-          ),
+      color: scheme.surfaceContainerHighest,
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+      onTap: () => setState(() => _picked = r),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            if (r.photoAssets.firstOrNull case final path?) ...[
+              _Thumbnail(path: path),
+              const SizedBox(width: 12),
+            ] else
+              const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: r.name),
+                        if (r.isFavorite) ...[
+                          const TextSpan(text: ' '),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: FluideIcon(FluideIcons.star, size: 16, color: scheme.primary, filled: true),
+                          ),
+                        ],
+                      ],
+                    ),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  NoteText(detail),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FluideIcon(FluideIcons.caretRight, color: scheme.onSurfaceVariant),
+          ],
         ),
-        subtitle: Text(detail),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => setState(() => _picked = r),
       ),
     );
   }
@@ -165,44 +131,54 @@ class _ReplaceSheetState extends State<ReplaceSheet> {
     void choose(SwapReason reason) => Navigator.of(context).pop(
       ReplaceChoice(exerciseId: picked.exerciseId, name: picked.name, reason: reason, originName: choices.originName),
     );
-    Widget card(Key key, String title, String body, SwapReason reason) => Card(
+    final scheme = Theme.of(context).colorScheme;
+    Widget card(Key key, String title, String body, SwapReason reason) => FluideTile(
       key: key,
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        minTileHeight: 64,
-        title: Text(title),
-        subtitle: Text(body),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => choose(reason),
-      ),
-    );
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      color: scheme.surfaceContainerHighest,
+      onTap: () => choose(reason),
+      child: Row(
         children: [
-          _header(context, En.whyTitle, En.whySubtitle(picked.name)),
-          card(
-            const ValueKey('reason:machine_taken'),
-            En.reasonMachineTaken,
-            alreadyPreferred
-                ? En.reasonPreferredBody(choices.originName, choices.templateName)
-                : En.reasonMachineTakenBody,
-            SwapReason.machineTaken,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
+                NoteText(body),
+              ],
+            ),
           ),
-          card(
-            const ValueKey('reason:preferred'),
-            En.reasonPreferred,
-            backToOrigin
-                ? En.reasonPreferredBackBody(choices.templateName)
-                : En.reasonPreferredBody(choices.originName, choices.templateName),
-            SwapReason.preferred,
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: () => setState(() => _picked = null), child: const Text(En.back)),
+          const SizedBox(width: 8),
+          FluideIcon(FluideIcons.caretRight, color: scheme.onSurfaceVariant),
         ],
       ),
+    );
+    return FluideSheet(
+      key: const ValueKey('replace-reason'),
+      title: En.whyTitle,
+      actions: [
+        FlatActionButton(label: En.back, icon: FluideIcons.caretLeft, onPressed: () => setState(() => _picked = null)),
+      ],
+      children: [
+        NoteText(En.whySubtitle(picked.name)),
+        const SizedBox(height: 16),
+        card(
+          const ValueKey('reason:machine_taken'),
+          En.reasonMachineTaken,
+          alreadyPreferred
+              ? En.reasonPreferredBody(choices.originName, choices.templateName)
+              : En.reasonMachineTakenBody,
+          SwapReason.machineTaken,
+        ),
+        const SizedBox(height: 8),
+        card(
+          const ValueKey('reason:preferred'),
+          En.reasonPreferred,
+          backToOrigin
+              ? En.reasonPreferredBackBody(choices.templateName)
+              : En.reasonPreferredBody(choices.originName, choices.templateName),
+          SwapReason.preferred,
+        ),
+      ],
     );
   }
 }
