@@ -209,7 +209,12 @@ void main() {
       expect(_balanced(_up(60, from: 55), MuscleGroup.legs, loads).hint, ProgressionHint.ratio);
     });
 
-    test('the chest always goes up, even when it leaves another group behind (decision of 2026-12-22)', () {
+    test('E03-REQ-11.4 legs at 0.7 for a target of 0.9: the bench increase is accepted', () {
+      final next = _up(62.5);
+      expect(_balanced(next, MuscleGroup.chest, {MuscleGroup.chest: 80, MuscleGroup.legs: 56}), same(next));
+    });
+
+    test('E03-REQ-11.4 the chest always goes up, whatever the physique, even when it leaves every group behind', () {
       // 65 × 4/3 = 86,7 kg aux pecs : dos 73,6 / 86,7 = 0,85 pour 1,0, bras et jambes aussi sous leur cible.
       final loads = {MuscleGroup.chest: 80.0, MuscleGroup.arms: 30.0, MuscleGroup.back: 73.6, MuscleGroup.legs: 50.0};
       for (final p in PhysiqueTarget.values) {

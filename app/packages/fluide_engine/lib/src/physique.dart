@@ -2,7 +2,7 @@
 // 1RM estimé de ses mouvements de référence sur 8 semaines, ramené à la barre ; chaque groupe se compare aux pecs.
 // Bras, dos et jambes trop forts attendent : une montée qui laisse leur rapport au-dessus de sa cible (+ 10 %), sans
 // l'en rapprocher, est refusée et l'ancienne charge reste. Les pecs, eux, montent toujours : un groupe trop faible ne
-// les retient pas (décision d'Alexis, 2026-12-22).
+// les retient pas (E03-REQ-11.4, décision d'Alexis, 2026-12-22).
 //
 // Cibles validées par Alexis le 2026-12-21 (fiche de l'epic), en multiple du développé couché (pecs = 1).
 // Mouvements de référence : port de `PATTERNS` (js/athletic.js), sur l'id du catalogue ; le facteur d'un matériel vaut
