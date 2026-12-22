@@ -201,35 +201,41 @@ class RoundBand extends StatelessWidget {
       RoundTileState.finished => (Icons.check_circle, '${Fr.roundFinished} · ${Fr.summarySets(entry.sets.length)}'),
     };
     final color = isNow ? scheme.onPrimaryContainer : scheme.onSurface;
-    return Material(
+    final onTap = switch (tile.state) {
+      RoundTileState.now => null,
+      RoundTileState.done || RoundTileState.finished => () => onCorrect(entry.lastSet!.id),
+      RoundTileState.upcoming => () => onOpen(entry.id),
+    };
+    // Une case, un élément pour le lecteur d'écran : l'exercice, son état et sa charge, puis ce que fait un tap.
+    return Semantics(
       key: ValueKey('round:${tile.state.name}:${entry.id}'),
-      color: isNow ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: switch (tile.state) {
-          RoundTileState.now => null,
-          RoundTileState.done || RoundTileState.finished => () => onCorrect(entry.lastSet!.id),
-          RoundTileState.upcoming => () => onOpen(entry.id),
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(entry.name, style: theme.textTheme.bodyMedium?.copyWith(color: color)),
-                    Text(value, style: theme.textTheme.titleSmall?.copyWith(color: color)),
-                  ],
+      container: true,
+      button: onTap != null,
+      child: Material(
+        color: isNow ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, color: color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(entry.name, style: theme.textTheme.bodyMedium?.copyWith(color: color)),
+                      Text(value, style: theme.textTheme.titleSmall?.copyWith(color: color)),
+                    ],
+                  ),
                 ),
-              ),
-              if (tile.state == RoundTileState.done || tile.state == RoundTileState.finished)
-                Icon(Icons.edit_outlined, color: color, semanticLabel: Fr.roundTileCorrect(entry.name)),
-            ],
+                if (tile.state == RoundTileState.done || tile.state == RoundTileState.finished)
+                  Icon(Icons.edit_outlined, color: color, semanticLabel: Fr.roundTileCorrect(entry.name)),
+              ],
+            ),
           ),
         ),
       ),
@@ -252,7 +258,7 @@ class SupersetNextLine extends StatelessWidget {
       NothingNext() => Fr.lastSetOfWorkout,
     },
     key: const ValueKey('superset-next'),
-    style: Theme.of(context).textTheme.bodyLarge,
+    style: Theme.of(context).textTheme.bodyMedium,
   );
 }
 

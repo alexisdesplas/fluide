@@ -133,7 +133,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final entry = vm.entry!;
     final draft = vm.draft!;
     final superset = vm.superset;
-    return ListView(
+    final noteButton = SizedBox(
+      height: 64,
+      child: FilledButton(
+        key: const ValueKey('note-set'),
+        onPressed: vm.noteSet.execute,
+        child: const Text(Fr.setDone),
+      ),
+    );
+    final content = ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (superset != null) _roundBand(superset),
@@ -163,20 +171,30 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         ),
         const SizedBox(height: 16),
         RpeChips(selected: draft.rpe, onToggle: vm.toggleRpe),
-        const SizedBox(height: 24),
-        if (superset != null) ...[SupersetNextLine(superset: superset), const SizedBox(height: 8)],
-        SizedBox(
-          height: 64,
-          child: FilledButton(
-            key: const ValueKey('note-set'),
-            onPressed: vm.noteSet.execute,
-            child: const Text(Fr.setDone),
-          ),
-        ),
+        if (superset == null) ...[const SizedBox(height: 24), noteButton],
         const SizedBox(height: 16),
         _arrows(),
         DoneSets(entry: entry, onTap: vm.startCorrection),
         ..._endButtons(),
+      ],
+    );
+    if (superset == null) return content;
+    // La bande du tour allonge l'écran : la suite et « Série faite » restent sous le pouce, sans défiler.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: content),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SupersetNextLine(superset: superset),
+              const SizedBox(height: 8),
+              noteButton,
+            ],
+          ),
+        ),
       ],
     );
   }

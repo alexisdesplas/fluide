@@ -505,4 +505,14 @@ void main() {
     await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
     expect(find.text(Fr.allSetsDone), findsOneWidget);
   });
+
+  testWidgets('E07-REQ-16 on a phone-sized screen, « Série faite » and what follows show without scrolling', (
+    tester,
+  ) async {
+    await pumpApp(tester, template: supersetId);
+    tester.view.physicalSize = const Size(1170, 2532);
+    await settle(tester);
+    expect(tester.getBottomLeft(find.byKey(const ValueKey('note-set'))).dy, lessThanOrEqualTo(844));
+    expect(find.text(Fr.chainWith('Rowing assis à la poulie')).hitTestable(), findsOneWidget);
+  });
 }
