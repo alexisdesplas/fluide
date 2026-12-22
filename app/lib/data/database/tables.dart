@@ -261,8 +261,8 @@ class WorkoutSets extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// Séance en cours (INV-3) : une seule ligne, qui marque la séance pas encore terminée, l'exercice à faire
-/// et le repos en cours, ancré sur son heure de fin (AD-10). Les séances importées n'en ont pas.
+/// Séance en cours (INV-3) : une seule ligne, qui marque la séance pas encore terminée, l'exercice à faire,
+/// le repos en cours et le chrono d'un format, ancrés sur leur heure de fin (AD-10). Les séances importées n'en ont pas.
 @DataClassName('ActiveWorkoutRow')
 class ActiveWorkouts extends Table {
   IntColumn get id => integer()();
@@ -272,6 +272,12 @@ class ActiveWorkouts extends Table {
 
   /// Durée du repos lancé, en secondes : la barre de progression s'y rapporte.
   IntColumn get restSeconds => integer().nullable()();
+
+  /// Chrono d'un EMOM ou d'un Tabata (E07, AD-10) : l'entrée qui le porte, pour que changer d'exercice ne l'arrête
+  /// pas, et son heure de fin. `null` sans chrono ; effacés avec la séance.
+  @ReferenceName('clockWorkouts')
+  TextColumn get clockEntryId => text().nullable().references(SessionEntries, #id, onDelete: KeyAction.setNull)();
+  IntColumn get clockEndsAt => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

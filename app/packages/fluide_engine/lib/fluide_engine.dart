@@ -2,6 +2,7 @@
 library;
 
 export 'src/enums.dart';
+export 'src/intervals.dart';
 export 'src/load_measures.dart';
 export 'src/loads.dart';
 export 'src/place.dart';
