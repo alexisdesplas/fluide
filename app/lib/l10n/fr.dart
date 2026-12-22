@@ -28,7 +28,7 @@ abstract final class Fr {
   static String replaceExerciseIntro(String current, Muscle muscle) =>
       'À la place de « $current ». Les exercices ${muscleName(muscle)} du catalogue, les plus courants d\'abord.';
   static const searchCatalogue = 'Rechercher dans tout le catalogue';
-  static const noExerciseFound = 'Aucun exercice du catalogue ne porte ce nom.';
+  static const noCatalogueMatch = 'Aucun exercice du catalogue ne porte ce nom.';
   static const noOtherSameMuscle =
       'Le catalogue n\'a pas d\'autre exercice pour ce muscle. La recherche couvre tout le catalogue.';
   static const replaceConfirmTitle = 'Remplacer cet exercice ?';
