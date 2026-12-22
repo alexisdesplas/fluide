@@ -1,8 +1,8 @@
 // La séance au lieu du jour (E05-REQ-07 à 16) : chaque exercice qui ne s'y fait pas devient le même mouvement avec un
 // autre matériel, sinon un autre exercice du muscle, sinon il sort de la séance. Porté de la PWA (`needsOf`,
 // `needsMet`, `placeLoads`, `loadFit`, `NOT_AUTO`, `setWorkoutGear` dans js/store.js), sans le tempo lent ni les
-// formats en densité. Appliqué à la copie du jour, après la semaine (AD-3, INV-2). Les règles se lisent sur le nom français de la
-// PWA, jamais sur le nom affiché.
+// formats en densité. Appliqué à la copie du jour, après la semaine (AD-3, INV-2). Les règles se lisent sur le nom
+// français de la PWA, jamais sur le nom affiché.
 
 import 'dart:math' as math;
 

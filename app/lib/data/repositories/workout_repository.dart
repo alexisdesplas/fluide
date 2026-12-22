@@ -1120,8 +1120,8 @@ class WorkoutRepository {
   /// mouvements aussi (E03-REQ-11, INV-8). Une séance adaptée se juge sur les séries de la séance type : d'un exercice
   /// allongé, seules les premières comptent, pour la charge, les reps et le RPE. Une séance de deload ne fait rien
   /// progresser : seuls ses remplaçants gardés sont écrits (E06-REQ-07). Hors de la salle, un exercice ou
-  /// une charge changés par le lieu ne baisse aucune charge de référence et ne fait progresser ni les rounds ni les tours
-  /// (E05-REQ-17.1). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
+  /// une charge changés par le lieu ne baisse aucune charge de référence et ne fait progresser ni les rounds ni les
+  /// tours (E05-REQ-17.1). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
       final active = await _requireActive();
