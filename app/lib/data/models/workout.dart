@@ -242,7 +242,14 @@ class CurrentWorkout {
       !(currentEntryId == null && clockEntry != null);
 
   /// Quelque chose restera à enregistrer : un tour d'AMRAP commencé et pas fini ne compte pas.
-  bool get hasSets => entries.any((e) => (amrapOf(e)?.roundsDone ?? e.sets.length) > 0);
+  bool get hasSets => notStarted.length < entries.length;
+
+  /// Exercices dont rien ne sera enregistré : aucune série, ou un AMRAP sans tour fini (E02-REQ-72.1). Compté par
+  /// entrée : un remplaçant vide est un autre exercice, pas commencé.
+  List<WorkoutEntry> get notStarted => [
+    for (final e in entries)
+      if ((amrapOf(e)?.roundsDone ?? e.sets.length) == 0) e,
+  ];
 
   /// Le circuit AMRAP de [entry] ; null dans un autre format.
   Amrap? amrapOf(WorkoutEntry entry) => amrapIn(entries, entry);
@@ -434,6 +441,7 @@ class FinishedWorkout {
     required this.startedAt,
     required this.endedAt,
     required this.entries,
+    this.notStarted = const [],
     this.nextLoads = const {},
     this.nextRoundReps = const {},
     this.nextAmraps = const {},
@@ -445,6 +453,10 @@ class FinishedWorkout {
 
   /// Exercices qui ont au moins une série notée.
   final List<WorkoutEntry> entries;
+
+  /// Exercices de la séance sans aucune série enregistrée, dans l'ordre de la séance : le bilan les liste en gris
+  /// (E02-REQ-73.1). Ils restent dans la séance enregistrée (INV-3) et ne comptent dans aucun chiffre du bilan.
+  final List<WorkoutEntry> notStarted;
 
   /// Charge et reps de la prochaine fois de chaque exercice fait en séries, par id d'entrée (E03-REQ-15).
   final Map<String, NextLoad> nextLoads;

@@ -496,6 +496,45 @@ void main() {
       expect(finished.entries.map((e) => e.exerciseId), [bench]);
     });
 
+    test('E02-REQ-72.1, 73.1 the exercises without sets come back as not started, still saved (INV-3)', () async {
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      okValue(await repository.noteSet(entryId: entries[1].id, weightKg: lbsToKg(80), pulleyRatio: 0.5, reps: 12));
+      final live = await active(repository);
+      expect(live.notStarted.map((e) => e.id), [entries[0].id, entries[2].id]);
+      expect(live.hasSets, isTrue);
+
+      final finished = okValue(await repository.finish());
+      expect(finished.entries.map((e) => e.exerciseId), [cableCrunch]);
+      expect(finished.notStarted.map((e) => e.exerciseId), [bench, pullUp], reason: 'in the order of the workout');
+      expect(finished.notStarted.every((e) => e.sets.isEmpty), isTrue);
+      // Rien ne change de ce qui est écrit : les entrées vides restent dans la séance.
+      expect(await db.select(db.sessionEntries).get(), hasLength(3));
+    });
+
+    test('E02-REQ-73.1 replaced after a set: the original keeps it, the empty replacement is not started', () async {
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      okValue(await repository.noteSet(entryId: first.id, weightKg: 60, reps: 10));
+      final replacement = okValue(
+        await repository.replaceExercise(first.id, 'developpe-couche-avec-halteres', SwapReason.machineTaken),
+      );
+      final finished = okValue(await repository.finish());
+      expect(finished.entries.map((e) => e.id), [first.id]);
+      expect(finished.notStarted.map((e) => e.id).take(1), [replacement], reason: 'the replacement, right after it');
+      expect(finished.notStarted.map((e) => e.exerciseId), ['developpe-couche-avec-halteres', cableCrunch, pullUp]);
+    });
+
+    test('E02-REQ-72.1 every exercise with a set: nothing not started', () async {
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      for (final e in entries) {
+        okValue(await repository.noteSet(entryId: e.id, weightKg: 60, reps: 8));
+      }
+      expect((await active(repository)).notStarted, isEmpty, reason: 'started, even if short');
+      expect(okValue(await repository.finish()).notStarted, isEmpty);
+    });
+
     test('a cut write rolls back: still running, loads unchanged', () async {
       final before = await templateLoads();
       okValue(await repository.launch(upperId));
@@ -2399,8 +2438,12 @@ void main() {
       await doExercises(2);
       okValue(await repository.stopClock());
       okValue(await repository.noteSet(entryId: w.entries[3].id, weightKg: 0, reps: 8));
+      // E02-REQ-72.1 : sans tour fini, rien du circuit n'est enregistré : ses exercices ne sont pas commencés.
+      final live = await active(repository);
+      expect(live.notStarted.map((e) => e.id), [for (final e in w.entries.take(3)) e.id]);
       final finished = okValue(await repository.finish());
       expect(finished.entries.map((e) => e.exerciseId), [pullUp]);
+      expect(finished.notStarted.map((e) => e.exerciseId), amrapCircuit);
       expect(finished.nextAmraps, isEmpty);
       expect((await db.select(db.templateItems).get()).map((i) => i.rounds).nonNulls, [8], reason: 'the Tabata only');
     });
