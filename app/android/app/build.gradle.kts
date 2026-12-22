@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.alexisdesplas.fluide"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications demande le SDK 37 ; Flutter compile encore avec le 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

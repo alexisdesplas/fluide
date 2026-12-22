@@ -146,12 +146,7 @@ class IntervalPanel extends StatelessWidget {
         key: const ValueKey('interval-phase'),
         style: theme.textTheme.titleMedium?.copyWith(color: color),
       ),
-      Text(
-        formatClock(st.secondsLeft),
-        key: const ValueKey('interval-clock'),
-        style: theme.textTheme.displayLarge?.copyWith(color: color),
-        textAlign: TextAlign.center,
-      ),
+      BigClock(formatClock(st.secondsLeft), textKey: const ValueKey('interval-clock'), color: color),
       const SizedBox(height: 8),
       LinearProgressIndicator(value: vm.phaseProgress, minHeight: 8, color: color),
       if (moveLabel != null) ...[
