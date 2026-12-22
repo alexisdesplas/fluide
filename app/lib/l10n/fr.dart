@@ -18,6 +18,70 @@ abstract final class Fr {
   static const homeLoadError = 'Tes séances types n\'ont pas pu être lues.';
   static String otherPrograms(int n) => n == 1 ? '1 autre programme enregistré' : '$n autres programmes enregistrés';
 
+  // ——— Réglages
+  static const settingsTitle = 'Réglages';
+  static const myPlaces = 'Mes lieux';
+  static const myPlacesSubtitle = 'Le matériel de la salle, de chez toi et du street';
+
+  // ——— Mes lieux (E05)
+  static const placesIntro = 'La séance s\'adapte à ce que tu as sur place.';
+  static const placesGymNote = 'La salle a tout le matériel : ton programme s\'y fait tel quel.';
+  static const placesLoadError = 'Tes lieux n\'ont pas pu être lus.';
+  static const placeAllEquipment = 'Tout le matériel';
+  static const placeToDescribe = 'À décrire';
+  static String placeName(PlaceKind kind) => switch (kind) {
+    PlaceKind.gym => 'Salle',
+    PlaceKind.home => 'Chez moi',
+    PlaceKind.street => 'Street',
+  };
+
+  // ——— Écran d'un lieu
+  static const placeEquipment = 'Matériel';
+  static const placeEquipmentCaption = 'Ce que tu as sur place : la séance ne propose que ça.';
+  static const placeDumbbells = 'Tes haltères, par paire';
+  static const placeDumbbellsCaption = 'Les charges que tu as, en kg par haltère.';
+  static const placeKettlebells = 'Tes kettlebells';
+  static const placeKettlebellsCaption = 'Les charges que tu as, en kg.';
+  static const allLoads = 'Toutes';
+  static const barbellMax = 'Barre chargée jusqu\'à';
+  static const noLimit = 'Sans limite';
+  static const placeAround = 'Autour';
+  static const placeAroundCaption =
+      'Un développé couché demande un banc, une traction une barre : sans eux, l\'exercice n\'est pas proposé.';
+  static const placeReadError = 'Ce lieu n\'a pas pu être lu.';
+  static const placeWriteError = 'Le lieu n\'a pas pu être enregistré. Réessaie.';
+  static String placeProblem(PlaceProblem p) => switch (p) {
+    PlaceProblem.noEquipment => 'Garde au moins un matériel',
+    PlaceProblem.noDumbbellLoad => 'Coche au moins une charge d\'haltères',
+    PlaceProblem.noKettlebellLoad => 'Coche au moins une charge de kettlebell',
+  };
+  static String familyName(EquipmentFamily f) => switch (f) {
+    EquipmentFamily.machines => 'Machines et poulies',
+    EquipmentFamily.barbell => 'Barres',
+    EquipmentFamily.dumbbell => 'Haltères',
+    EquipmentFamily.kettlebell => 'Kettlebells',
+    EquipmentFamily.band => 'Élastiques',
+    EquipmentFamily.bodyweight => 'Poids du corps',
+  };
+  static String extraName(PlaceExtra x) => switch (x) {
+    PlaceExtra.bench => 'Banc plat',
+    PlaceExtra.incline => 'Banc inclinable',
+    PlaceExtra.pullup => 'Barre de traction',
+    PlaceExtra.dips => 'Barres à dips',
+    PlaceExtra.rings => 'Anneaux ou sangles',
+    PlaceExtra.chair => 'Chaise solide',
+  };
+
+  // ——— Résumé d'un lieu : « Haltères de 5 et 10 kg, poids du corps, banc plat »
+  static String pairOfDumbbells(String kg) => '2 haltères de $kg kg';
+  static String dumbbellLoads(String loads) => 'Haltères de $loads kg';
+  static String oneKettlebell(String kg) => 'Kettlebell de $kg kg';
+  static String kettlebellLoads(String loads) => 'Kettlebells de $loads kg';
+  static String barbellUpTo(String kg) => 'Barre jusqu\'à $kg kg';
+  static String loadRange(String from, String to) => '$from à $to';
+  static String loadList(List<String> loads) =>
+      loads.length < 2 ? loads.join() : '${loads.sublist(0, loads.length - 1).join(', ')} et ${loads.last}';
+
   // ——— Bienvenue (E01-REQ-01.1, 01.4)
   static const welcomeTitle = 'Bienvenue dans Fluide';
   static const welcomeBody =
@@ -323,6 +387,38 @@ abstract final class Fr {
       'Le remplacement n\'a pas pu être enregistré. L\'exercice d\'origine est gardé, réessaie.';
   static const replacementsError = 'Les exercices de remplacement n\'ont pas pu être lus. Réessaie.';
 
+  // ——— Réglages : mouvements à faire progresser
+  static const focusSettingsRow = 'Mouvements à faire progresser';
+  static String focusCount(int n, int max) => '$n sur $max';
+
+  // ——— Réglages › À faire progresser (E03, story 3.3)
+  static const focusTitle = 'À faire progresser';
+  static String focusHelp(int max) =>
+      'Jusqu\'à $max mouvements. Ils passent en tête de leur séance, frais, et leur charge monte dès qu\'une série '
+      'touche le haut de la fourchette. Pour tous les exercices, une série au-delà de la fourchette fait monter la '
+      'charge à la séance suivante, recalée d\'après ce que tu as fait.';
+  static const focusEmpty = 'Aucun mouvement prioritaire pour l\'instant.';
+  static const focusLoadError = 'Tes mouvements à faire progresser n\'ont pas pu être lus.';
+  static String inTemplate(String template) => 'dans $template';
+  static const inNoTemplate = 'dans aucune séance type';
+  static String focusNext(String load, int reps) => 'Prochaine : $load × $reps';
+  static const focusRemove = 'Retirer';
+  static String focusRemoveLabel(String name) => 'Retirer $name';
+  static String focusRemoved(String name) => '$name retiré';
+  static const focusRemoveError = 'Le mouvement n\'a pas pu être retiré. Réessaie.';
+  static const focusPick = 'Choisir un mouvement';
+  static String focusWillLeave(String name) => '$name sera retiré';
+
+  // ——— Réglages › À faire progresser › Choisir un mouvement
+  static const focusPickSubtitle = 'Pas au programme : il entre en tête de la séance qui travaille le plus ce muscle.';
+  static const searchExercise = 'Chercher un exercice';
+  static const noExerciseFound = 'Aucun exercice ne correspond.';
+  static const alreadyChosen = 'déjà choisi';
+  static const inProgram = 'au programme';
+  static String focusAddedTo(String name, String template) => '$name ajouté en tête de $template';
+  static String focusChosen(String name) => '$name à faire progresser';
+  static const focusChooseError = 'Le choix n\'a pas pu être enregistré. Rien n\'a changé, réessaie.';
+
   // ——— Matériel et muscles
   static String equipmentName(Equipment e) => switch (e) {
     Equipment.barbell => 'Barre',
@@ -484,9 +580,7 @@ abstract final class Fr {
   }
 
   static String _placeName(String key) => switch (PlaceKind.fromKey(key)) {
-    PlaceKind.gym => 'Salle',
-    PlaceKind.home => 'Chez moi',
-    PlaceKind.street => 'Street',
+    final kind? => placeName(kind),
     null => key,
   };
 

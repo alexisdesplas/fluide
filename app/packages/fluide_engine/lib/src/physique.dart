@@ -1,6 +1,8 @@
 // Rapports du physique visé (E03-REQ-10 à 12, INV-8) : la charge d'un groupe (bras, dos, pecs, jambes) est le meilleur
 // 1RM estimé de ses mouvements de référence sur 8 semaines, ramené à la barre ; chaque groupe se compare aux pecs.
-// Une montée qui sort un rapport de sa cible (± 10 %) en l'éloignant de la cible est refusée : la charge faite reste.
+// Une montée pousse un rapport dans un sens : le groupe vers le haut, les pecs font baisser les trois autres. Si le
+// rapport est sorti de sa cible (± 10 %) de ce côté, sans s'en rapprocher, la montée est refusée : la charge faite
+// reste. Un groupe déjà trop fort ne monte donc plus tant que les autres ne l'ont pas rattrapé.
 //
 // Cibles validées par Alexis le 2026-12-21 (fiche de l'epic), en multiple du développé couché (pecs = 1).
 // Mouvements de référence : port de `PATTERNS` (js/athletic.js), sur l'id du catalogue ; le facteur d'un matériel vaut
@@ -145,16 +147,25 @@ Map<MuscleGroup, double> groupRatios(Map<MuscleGroup, double> loads) {
 bool isWithinTolerance(double ratio, double target) =>
     ratio >= target * (1 - ratioTolerance) - _epsilon && ratio <= target * (1 + ratioTolerance) + _epsilon;
 
-/// Le premier rapport (bras, dos, jambes) que le passage des charges [before] aux charges [after] sort de sa cible en
-/// l'éloignant d'elle ; null si aucun. Un rapport sans valeur avant ne se juge pas.
-MuscleGroup? brokenRatio(PhysiqueTarget physique, Map<MuscleGroup, double> before, Map<MuscleGroup, double> after) {
+/// Le premier rapport (bras, dos, jambes) que la montée du groupe [raised], des charges [before] aux charges [after],
+/// laisse sorti de sa cible du côté où elle le pousse (trop haut pour le groupe monté, trop bas quand les pecs montent)
+/// sans l'en rapprocher ; null si aucun. Un rapport sorti de l'autre côté se rattrape : la montée est permise
+/// (E03-REQ-11.2). Un rapport sans valeur avant ne se juge pas.
+MuscleGroup? brokenRatio(
+  PhysiqueTarget physique, {
+  required MuscleGroup raised,
+  required Map<MuscleGroup, double> before,
+  required Map<MuscleGroup, double> after,
+}) {
   final ratiosBefore = groupRatios(before), ratiosAfter = groupRatios(after);
+  final chestRaised = raised == MuscleGroup.chest;
   for (final g in comparedGroups) {
+    if (!chestRaised && g != raised) continue;
     final ratio = ratiosAfter[g], previous = ratiosBefore[g];
     if (ratio == null || previous == null) continue;
     final target = targetRatio(physique, g);
-    if (isWithinTolerance(ratio, target)) continue;
-    if ((ratio - target).abs() > (previous - target).abs() + _epsilon) return g;
+    if (isWithinTolerance(ratio, target) || (chestRaised ? ratio > target : ratio < target)) continue;
+    if ((ratio - target).abs() >= (previous - target).abs() - _epsilon) return g;
   }
   return null;
 }
@@ -181,7 +192,7 @@ NextLoad balancedNextLoad(
   final demanded = next.weightKg * pulleyRatio * reference.factor * (1 + (repsMin + 2) / 30);
   final current = groupLoads[reference.group];
   final after = {...groupLoads, reference.group: current != null && current > demanded ? current : demanded};
-  final group = brokenRatio(physique, groupLoads, after);
+  final group = brokenRatio(physique, raised: reference.group, before: groupLoads, after: after);
   if (group == null) return next;
   return NextLoad(
     weightKg: nearestWeight(equipment, next.fromWeightKg / pulleyRatio, stack: stack),
