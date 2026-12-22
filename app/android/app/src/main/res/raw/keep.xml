@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les sons des notifications ne sont cités que par leur nom, depuis Dart : sans cela, R8 les retirerait de l'app. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/*" />

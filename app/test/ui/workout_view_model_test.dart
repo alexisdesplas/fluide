@@ -247,6 +247,29 @@ void main() {
       expect(alarm.pending, t0.add(const Duration(seconds: 105)));
     });
 
+    test('E02-REQ-57.2 app relaunched during a rest: the alarm gets its end back, on the first read only', () async {
+      final vm = await open();
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      final endsAt = vm.workout!.restEndsAt!;
+      clock.advance(const Duration(seconds: 87));
+      final relaunched = FakeRestAlarm();
+      final again = WorkoutViewModel(workoutRepository: repository, restAlarm: relaunched, now: clock.now);
+      addTearDown(again.dispose);
+      await pumpEventQueue();
+      expect(relaunched.scheduled, [endsAt]);
+      await again.goToEntry.execute(1);
+      await pumpEventQueue();
+      expect(relaunched.scheduled, hasLength(1));
+
+      clock.advance(const Duration(seconds: 3));
+      final late = FakeRestAlarm();
+      final after = WorkoutViewModel(workoutRepository: repository, restAlarm: late, now: clock.now);
+      addTearDown(after.dispose);
+      await pumpEventQueue();
+      expect(late.scheduled, isEmpty, reason: 'the rest is over');
+    });
+
     test('notifications refused: the rest shows anyway', () async {
       alarm.failing = true;
       final vm = await open();
@@ -688,6 +711,7 @@ void main() {
           (alarm.pendingBeeps.last.at, alarm.pendingBeeps.last.title),
           (start.add(const Duration(seconds: 230)), En.clockOverTitle),
         );
+        expect(alarm.pendingBeeps.map((b) => b.isEnd), [...List.filled(14, false), true], reason: 'E02-REQ-56.1');
         clock.current = start.add(const Duration(seconds: 47));
         final st = vm.intervalState!;
         expect((st.round, st.phase, st.secondsLeft), (2, IntervalPhase.effort, 3));
@@ -815,6 +839,18 @@ void main() {
       vm.moreReps();
       await pumpEventQueue();
       expect(alarm.scheduledBeeps, hasLength(1));
+    });
+
+    test('app relaunched during an EMOM: the last beep left is still the end', () async {
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 200));
+      final relaunched = FakeRestAlarm();
+      final again = WorkoutViewModel(workoutRepository: repository, restAlarm: relaunched, now: clock.now);
+      addTearDown(again.dispose);
+      await pumpEventQueue();
+      expect(relaunched.pendingBeeps.where((b) => b.isEnd), [relaunched.pendingBeeps.last]);
     });
 
     test('E07-REQ-10.1 stop during round 6: 5 rounds kept, clock cleared, beeps cancelled; relaunch refused', () async {
@@ -1043,7 +1079,7 @@ void main() {
         final at = clock.current;
         final endsAt = await start(vm);
         expect(endsAt, at.add(const Duration(minutes: 12)));
-        expect(alarm.pendingBeeps.map((b) => (b.at, b.title)), [(endsAt, En.amrapOverTitle)]);
+        expect(alarm.pendingBeeps.map((b) => (b.at, b.title, b.isEnd)), [(endsAt, En.amrapOverTitle, true)]);
         expect((vm.intervalStage, vm.amrapRemaining), (IntervalStage.running, 719));
         final seen = <String?>[];
         for (var i = 0; i < 4; i++) {

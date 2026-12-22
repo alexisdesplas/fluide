@@ -46,6 +46,7 @@ dependencies:
   uuid: ^4.7.0
   flutter_local_notifications: 23.2.0
   timezone: ^0.11.2
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -58,6 +59,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.17.2
+  fake_async: ^1.3.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -74,6 +76,10 @@ flutter:
     - assets/catalogue/
     - assets/photos/
     - assets/fonts/OFL.txt
+    # Les sons que l'app joue ; les autres fichiers du dossier servent aux notifications.
+    - assets/sounds/raw/click.wav
+    - assets/sounds/raw/phase_change.wav
+    - assets/sounds/raw/timer_end.wav
 
   # Barlow, licence OFL (assets/fonts/OFL.txt).
   fonts:
