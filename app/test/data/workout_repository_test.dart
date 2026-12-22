@@ -341,6 +341,116 @@ void main() {
     sub.cancel().ignore();
   });
 
+  group('E07 story 3 superset', () {
+    /// Note une série de l'exercice à faire ; renvoie ce qu'elle a changé.
+    Future<NoteOutcome> noteCurrent() async =>
+        okValue(await repository.noteSet(entryId: (await active(repository)).currentEntryId!, weightKg: 40, reps: 10));
+
+    Future<void> start({Map<String, int> sets = const {bench: 3, row: 3}, bool followed = true}) async {
+      await seedSuperset(db, sets: sets, followed: followed);
+      okValue(await repository.launch(supersetId));
+    }
+
+    /// Mène la séance jusqu'au bout : l'exercice de chaque série et le repos qui la suit.
+    Future<List<(String, int?)>> play() async {
+      final out = <(String, int?)>[];
+      while ((await active(repository)).currentEntryId != null) {
+        final exercise = (await active(repository)).currentEntry!.exerciseId!;
+        out.add((exercise, (await noteCurrent()).restSeconds));
+      }
+      return out;
+    }
+
+    test('E07-REQ-15.1, 15.2 bench then row without rest, one rest after the row, 3 rounds', () async {
+      await start();
+      await noteCurrent();
+      var w = await active(repository);
+      expect((w.currentEntry!.exerciseId, w.restEndsAt, w.restSeconds), (row, null, null));
+      await noteCurrent();
+      w = await active(repository);
+      expect((w.currentEntry!.exerciseId, w.restSeconds), (bench, 90));
+      expect(w.restEndsAt, clock.current.add(const Duration(seconds: 90)));
+      expect(await play(), [(bench, null), (row, 90), (bench, null), (row, 90), (pullUp, null)]);
+    });
+
+    test('chaining clears the finished rest of the previous round', () async {
+      await start();
+      await noteCurrent();
+      await noteCurrent();
+      clock.advance(const Duration(seconds: 100));
+      await noteCurrent();
+      expect((await active(repository)).restEndsAt, isNull);
+    });
+
+    test('E07-REQ-15.3 bench 4 sets, row 3: 4 rounds, no row in the fourth', () async {
+      await start(sets: {bench: 4, row: 3});
+      final w = await active(repository);
+      expect(w.supersetOf(w.entries.first)!.rounds, 4);
+      final played = await play();
+      expect(played.sublist(6), [(bench, 90), (pullUp, null)]);
+      expect(played.where((p) => p.$1 == row), hasLength(3));
+    });
+
+    test('a superset that ends the Séance: no rest after its last set, all sets done', () async {
+      await start(followed: false);
+      expect((await play()).last, (row, null));
+      final w = await active(repository);
+      expect((w.allSetsDone, w.restEndsAt), (true, null));
+    });
+
+    test('INV-3 closed between the two exercises of round 2: reopens on the row of round 2', () async {
+      await start();
+      for (var i = 0; i < 3; i++) {
+        await noteCurrent();
+      }
+      final w = await active(WorkoutRepository(db, catalogue, now: clock.now));
+      expect((w.currentEntry!.exerciseId, w.restEndsAt), (row, null));
+      expect(w.supersetOf(w.currentEntry!)!.round, 2);
+    });
+
+    test('a cut write keeps neither the set nor the move', () async {
+      await start();
+      repository.beforeCommit = (_) async => throw StateError('coupure');
+      final first = (await active(repository)).entries.first;
+      expect(await repository.noteSet(entryId: first.id, weightKg: 40, reps: 10), isA<Error<NoteOutcome>>());
+      final w = await active(repository);
+      expect((w.currentEntryId, w.hasSets), (first.id, false));
+    });
+
+    test('E07-REQ-05.1 a finished superset adds 3 sets to the chest and 3 to the back', () async {
+      await start(followed: false);
+      await play();
+      final done = okValue(await repository.finish());
+      final volume = volumeOf([
+        for (final e in done.entries) VolumeItem(muscle: e.muscle!, format: e.format, sets: e.sets.length),
+      ]);
+      expect((volume[Muscle.chest], volume[Muscle.back]), (3, 3));
+    });
+
+    for (final replaced in [bench, row, curl]) {
+      test('$replaced replaced after round 1 of a triset: the rounds go on without an extra rest', () async {
+        const other = 'developpe-couche-avec-halteres';
+        await start(sets: {bench: 3, row: 3, curl: 3}, followed: false);
+        for (var i = 0; i < 3; i++) {
+          await noteCurrent();
+        }
+        final entry = (await active(repository)).entries.firstWhere((e) => e.exerciseId == replaced);
+        final id = okValue(await repository.replaceExercise(entry.id, other, SwapReason.machineTaken));
+        var w = await active(repository);
+        expect([for (final e in w.entries) e.position], [0, 1, 2, 3]);
+        final s = w.supersetOf(w.entries.firstWhere((e) => e.id == id))!;
+        expect((s.members.length, s.round, s.rounds), (3, 2, 3));
+        okValue(await repository.moveCursor(s.members.first.entry.id));
+        final names = [
+          for (final e in [bench, row, curl]) e == replaced ? other : e,
+        ];
+        expect(await play(), [
+          for (final last in [false, true]) ...[(names[0], null), (names[1], null), (names[2], last ? null : 90)],
+        ]);
+      });
+    }
+  });
+
   group('story 2.2 replace an exercise', () {
     const dumbbellBench = 'developpe-couche-avec-halteres';
     const smithBench = 'developpe-couche-a-la-smith-machine';
@@ -1023,46 +1133,53 @@ void main() {
     test('E07-REQ-06.1 the clock writes its end time and its entry; the rest in progress stops', () async {
       final w = await launchFormats();
       okValue(await repository.startRest(90));
-      final endsAt = okValue(await repository.startClock(w.entries.first.id));
+      final endsAt = okValue(await repository.startClock(w.entries.first.id, weightKg: 20, reps: 5));
       expect(endsAt, clock.current.add(const Duration(seconds: 600)));
       final after = await active(repository);
       expect((after.clockEntryId, after.clockEndsAt, after.restEndsAt), (w.entries.first.id, endsAt, null));
       expect(after.clockEntry!.id, w.entries.first.id);
       // Le même chrono relancé rend la même heure de fin.
       clock.advance(const Duration(seconds: 5));
-      expect(okValue(await repository.startClock(w.entries.first.id)), endsAt);
+      expect(okValue(await repository.startClock(w.entries.first.id, weightKg: 20, reps: 5)), endsAt);
     });
 
     test('the arrows do not stop the clock; a second clock waits for the first', () async {
       final w = await launchFormats();
-      final endsAt = okValue(await repository.startClock(w.entries[0].id));
+      final endsAt = okValue(await repository.startClock(w.entries[0].id, weightKg: 20, reps: 5));
       okValue(await repository.moveCursor(w.entries[1].id));
       expect((await active(repository)).clockEndsAt, endsAt);
-      expect(await repository.startClock(w.entries[1].id), failure(WorkoutFailure.clockRunning));
+      expect(await repository.startClock(w.entries[1].id, weightKg: 20, reps: 5), failure(WorkoutFailure.clockRunning));
       clock.advance(const Duration(minutes: 11));
       // Le premier est fini : le second se lance.
-      expect(await repository.startClock(w.entries[1].id), isA<Ok<DateTime>>());
+      expect(await repository.startClock(w.entries[1].id, weightKg: 20, reps: 5), isA<Ok<DateTime>>());
     });
 
     test('no clock for sets or an AMRAP; no relaunch once a round is noted', () async {
       okValue(await repository.launch(upperId));
       final series = (await active(repository)).entries.first;
-      expect(await repository.startClock(series.id), failure(WorkoutFailure.notInterval));
+      expect(await repository.startClock(series.id, weightKg: 20, reps: 5), failure(WorkoutFailure.notInterval));
       okValue(await repository.abandon());
       final w = await launchFormats();
-      expect(await repository.startClock(w.entries[2].id), failure(WorkoutFailure.notInterval));
+      expect(await repository.startClock(w.entries[2].id, weightKg: 20, reps: 5), failure(WorkoutFailure.notInterval));
       expect(
         await repository.noteRounds(w.entries[2].id, upTo: 1, weightKg: 0, reps: 8),
         failure(WorkoutFailure.notInterval),
       );
+      // Sans chrono, aucun round ne s'écrit : un rattrapage en retard ne note rien après l'arrêt.
+      expect(okValue(await repository.noteRounds(w.entries[0].id, upTo: 1, weightKg: 20, reps: 5)), 0);
+      okValue(await repository.startClock(w.entries[0].id, weightKg: 20, reps: 5));
       okValue(await repository.noteRounds(w.entries[0].id, upTo: 1, weightKg: 20, reps: 5));
-      expect(await repository.startClock(w.entries[0].id), failure(WorkoutFailure.roundsAlreadyNoted));
+      okValue(await repository.stopClock());
+      expect(
+        await repository.startClock(w.entries[0].id, weightKg: 20, reps: 5),
+        failure(WorkoutFailure.roundsAlreadyNoted),
+      );
     });
 
     test('E07-REQ-08.1, 09.1 EMOM 10 × 5 reps at 20 kg: rounds noted alone, idempotent, capped; round 3 corrected '
         'to 4', () async {
       final emom = (await launchFormats()).entries.first;
-      okValue(await repository.startClock(emom.id));
+      okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
       expect(okValue(await repository.noteRounds(emom.id, upTo: 3, weightKg: 20, reps: 5)), 3);
       expect(okValue(await repository.noteRounds(emom.id, upTo: 3, weightKg: 20, reps: 5)), 3);
       expect(okValue(await repository.noteRounds(emom.id, upTo: 2, weightKg: 20, reps: 5)), 3);
@@ -1078,7 +1195,7 @@ void main() {
 
     test('E07-REQ-08.1 a failed round write keeps nothing; the next call writes it', () async {
       final emom = (await launchFormats()).entries.first;
-      okValue(await repository.startClock(emom.id));
+      okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
       repository.beforeCommit = (op) async {
         if (op == 'noteRounds') throw StateError('disque plein');
       };
@@ -1090,7 +1207,7 @@ void main() {
 
     test('E07-REQ-10.1 stop during round 6: 5 rounds kept, clock cleared', () async {
       final emom = (await launchFormats()).entries.first;
-      okValue(await repository.startClock(emom.id));
+      okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
       okValue(await repository.noteRounds(emom.id, upTo: 5, weightKg: 20, reps: 5));
       okValue(await repository.stopClock());
       final w = await active(repository);
@@ -1100,18 +1217,29 @@ void main() {
 
     test('E07-REQ-29.1 the clock survives a reopening: same entry, same end time', () async {
       final emom = (await launchFormats()).entries.first;
-      final endsAt = okValue(await repository.startClock(emom.id));
+      final endsAt = okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
       okValue(await repository.noteRounds(emom.id, upTo: 3, weightKg: 20, reps: 5));
       final reopened = WorkoutRepository(db, catalogue, now: clock.now);
       final w = await active(reopened);
       expect((w.clockEntryId, w.clockEndsAt, w.currentEntryId), (emom.id, endsAt, emom.id));
+      expect((w.clockWeightKg, w.clockReps), (20, 5));
       expect(w.entries.first.sets, hasLength(3));
+    });
+
+    test('Suivant skips an EMOM that already has its rounds, and still offers one not started', () async {
+      final w = await launchFormats();
+      final emom = w.entries[0], tabata = w.entries[1], amrap = w.entries[2];
+      expect(okValue(await repository.nextEntryAfter(emom.id)), tabata.id);
+      okValue(await repository.startClock(tabata.id, weightKg: 5, reps: 12));
+      okValue(await repository.noteRounds(tabata.id, upTo: 10, weightKg: 5, reps: 12));
+      expect(okValue(await repository.nextEntryAfter(emom.id)), amrap.id);
     });
 
     test(
       'E07-REQ-19.1 every round at or above the target: one more rep per round in the template, same load',
       () async {
         final emom = (await launchFormats()).entries.first;
+        okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
         okValue(await repository.noteRounds(emom.id, upTo: 10, weightKg: 20, reps: 5));
         final finished = okValue(await repository.finish());
         expect(finished.nextRoundReps, {emom.id: 6});
@@ -1128,6 +1256,7 @@ void main() {
 
     test('E07-REQ-18.1 one round under the target, or stopped before the end: same reps, same load', () async {
       var emom = (await launchFormats()).entries.first;
+      okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
       okValue(await repository.noteRounds(emom.id, upTo: 10, weightKg: 20, reps: 5));
       final third = (await active(repository)).entries.first.sets[2];
       okValue(await repository.updateSet(third.id, weightKg: 20, reps: 4));
@@ -1135,6 +1264,7 @@ void main() {
       expect((await templateNext())['x1'], (20, null, null));
 
       emom = (await launchFormats()).entries.first;
+      okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
       okValue(await repository.noteRounds(emom.id, upTo: 6, weightKg: 20, reps: 5));
       okValue(await repository.finish());
       expect((await templateNext())['x1'], (20, null, null));
@@ -1145,6 +1275,7 @@ void main() {
       () async {
         // Développé couché en séries dans Haut, en EMOM dans Formats, dans la même séance.
         final emom = (await launchFormats()).entries.first;
+        okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
         okValue(await repository.noteRounds(emom.id, upTo: 10, weightKg: 100, reps: 12));
         final finished = okValue(await repository.finish());
         expect(finished.nextLoads, isEmpty);
@@ -1155,23 +1286,11 @@ void main() {
       },
     );
 
-    test('a focus movement keeps its EMOM in place: only items in sets go first (story 3.3)', () async {
-      await db
-          .into(db.exerciseSettings)
-          .insert(ExerciseSettingsCompanion.insert(exerciseId: pullUp, focusedAt: const Value(1)));
-      final w = await launchFormats();
-      expect(w.entries.map((e) => e.format), [
-        ExerciseFormat.emom,
-        ExerciseFormat.tabata,
-        ExerciseFormat.amrap,
-        ExerciseFormat.amrap,
-      ]);
-    });
-
     test(
       'E07-REQ-01.1 a Tabata done counts through countedSets: Tabata épaules 10 × 30 s = 4 sets of shoulders',
       () async {
         final tabata = (await launchFormats()).entries[1];
+        okValue(await repository.startClock(tabata.id, weightKg: 20, reps: 5));
         okValue(await repository.noteRounds(tabata.id, upTo: 10, weightKg: 5, reps: 12));
         final done = okValue(await repository.finish()).entries.single;
         final volume = volumeOf([

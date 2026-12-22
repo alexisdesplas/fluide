@@ -83,4 +83,16 @@ void main() {
     expect(weeklyVolume(items, DateTime(2026, 12, 21))[Muscle.abs], 1);
     expect(weeklyVolume(items, DateTime(2026, 12, 28))[Muscle.abs], 0);
   });
+
+  test('E07-REQ-05.1 a superset bench + row, 3 rounds: chest 3 and back 3, as classic sets', () {
+    // Un superset ne convertit rien : chaque série de chaque membre compte une série (AD-4).
+    final day = DateTime(2026, 12, 21, 18, 30);
+    final items = [
+      VolumeItem(muscle: Muscle.chest, format: ExerciseFormat.series, sets: 3, at: day),
+      VolumeItem(muscle: Muscle.back, format: ExerciseFormat.series, sets: 3, at: day),
+    ];
+    final volume = weeklyVolume(items, day);
+    expect(volume[Muscle.chest], 3);
+    expect(volume[Muscle.back], 3);
+  });
 }

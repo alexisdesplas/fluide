@@ -6842,6 +6842,28 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _clockWeightKgMeta = const VerificationMeta(
+    'clockWeightKg',
+  );
+  @override
+  late final GeneratedColumn<double> clockWeightKg = GeneratedColumn<double>(
+    'clock_weight_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _clockRepsMeta = const VerificationMeta(
+    'clockReps',
+  );
+  @override
+  late final GeneratedColumn<int> clockReps = GeneratedColumn<int>(
+    'clock_reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6851,6 +6873,8 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
     restSeconds,
     clockEntryId,
     clockEndsAt,
+    clockWeightKg,
+    clockReps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6920,6 +6944,21 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
         ),
       );
     }
+    if (data.containsKey('clock_weight_kg')) {
+      context.handle(
+        _clockWeightKgMeta,
+        clockWeightKg.isAcceptableOrUnknown(
+          data['clock_weight_kg']!,
+          _clockWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('clock_reps')) {
+      context.handle(
+        _clockRepsMeta,
+        clockReps.isAcceptableOrUnknown(data['clock_reps']!, _clockRepsMeta),
+      );
+    }
     return context;
   }
 
@@ -6957,6 +6996,14 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
         DriftSqlType.int,
         data['${effectivePrefix}clock_ends_at'],
       ),
+      clockWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}clock_weight_kg'],
+      ),
+      clockReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}clock_reps'],
+      ),
     );
   }
 
@@ -6980,6 +7027,10 @@ class ActiveWorkoutRow extends DataClass
   /// pas, et son heure de fin. `null` sans chrono ; effacés avec la séance.
   final String? clockEntryId;
   final int? clockEndsAt;
+
+  /// Charge affichée (kg) et reps réglées pour les prochains rounds : gardées si l'app se ferme pendant le chrono (INV-3).
+  final double? clockWeightKg;
+  final int? clockReps;
   const ActiveWorkoutRow({
     required this.id,
     required this.sessionId,
@@ -6988,6 +7039,8 @@ class ActiveWorkoutRow extends DataClass
     this.restSeconds,
     this.clockEntryId,
     this.clockEndsAt,
+    this.clockWeightKg,
+    this.clockReps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7008,6 +7061,12 @@ class ActiveWorkoutRow extends DataClass
     }
     if (!nullToAbsent || clockEndsAt != null) {
       map['clock_ends_at'] = Variable<int>(clockEndsAt);
+    }
+    if (!nullToAbsent || clockWeightKg != null) {
+      map['clock_weight_kg'] = Variable<double>(clockWeightKg);
+    }
+    if (!nullToAbsent || clockReps != null) {
+      map['clock_reps'] = Variable<int>(clockReps);
     }
     return map;
   }
@@ -7031,6 +7090,12 @@ class ActiveWorkoutRow extends DataClass
       clockEndsAt: clockEndsAt == null && nullToAbsent
           ? const Value.absent()
           : Value(clockEndsAt),
+      clockWeightKg: clockWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clockWeightKg),
+      clockReps: clockReps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clockReps),
     );
   }
 
@@ -7047,6 +7112,8 @@ class ActiveWorkoutRow extends DataClass
       restSeconds: serializer.fromJson<int?>(json['restSeconds']),
       clockEntryId: serializer.fromJson<String?>(json['clockEntryId']),
       clockEndsAt: serializer.fromJson<int?>(json['clockEndsAt']),
+      clockWeightKg: serializer.fromJson<double?>(json['clockWeightKg']),
+      clockReps: serializer.fromJson<int?>(json['clockReps']),
     );
   }
   @override
@@ -7060,6 +7127,8 @@ class ActiveWorkoutRow extends DataClass
       'restSeconds': serializer.toJson<int?>(restSeconds),
       'clockEntryId': serializer.toJson<String?>(clockEntryId),
       'clockEndsAt': serializer.toJson<int?>(clockEndsAt),
+      'clockWeightKg': serializer.toJson<double?>(clockWeightKg),
+      'clockReps': serializer.toJson<int?>(clockReps),
     };
   }
 
@@ -7071,6 +7140,8 @@ class ActiveWorkoutRow extends DataClass
     Value<int?> restSeconds = const Value.absent(),
     Value<String?> clockEntryId = const Value.absent(),
     Value<int?> clockEndsAt = const Value.absent(),
+    Value<double?> clockWeightKg = const Value.absent(),
+    Value<int?> clockReps = const Value.absent(),
   }) => ActiveWorkoutRow(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -7081,6 +7152,10 @@ class ActiveWorkoutRow extends DataClass
     restSeconds: restSeconds.present ? restSeconds.value : this.restSeconds,
     clockEntryId: clockEntryId.present ? clockEntryId.value : this.clockEntryId,
     clockEndsAt: clockEndsAt.present ? clockEndsAt.value : this.clockEndsAt,
+    clockWeightKg: clockWeightKg.present
+        ? clockWeightKg.value
+        : this.clockWeightKg,
+    clockReps: clockReps.present ? clockReps.value : this.clockReps,
   );
   ActiveWorkoutRow copyWithCompanion(ActiveWorkoutsCompanion data) {
     return ActiveWorkoutRow(
@@ -7101,6 +7176,10 @@ class ActiveWorkoutRow extends DataClass
       clockEndsAt: data.clockEndsAt.present
           ? data.clockEndsAt.value
           : this.clockEndsAt,
+      clockWeightKg: data.clockWeightKg.present
+          ? data.clockWeightKg.value
+          : this.clockWeightKg,
+      clockReps: data.clockReps.present ? data.clockReps.value : this.clockReps,
     );
   }
 
@@ -7113,7 +7192,9 @@ class ActiveWorkoutRow extends DataClass
           ..write('restEndsAt: $restEndsAt, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('clockEntryId: $clockEntryId, ')
-          ..write('clockEndsAt: $clockEndsAt')
+          ..write('clockEndsAt: $clockEndsAt, ')
+          ..write('clockWeightKg: $clockWeightKg, ')
+          ..write('clockReps: $clockReps')
           ..write(')'))
         .toString();
   }
@@ -7127,6 +7208,8 @@ class ActiveWorkoutRow extends DataClass
     restSeconds,
     clockEntryId,
     clockEndsAt,
+    clockWeightKg,
+    clockReps,
   );
   @override
   bool operator ==(Object other) =>
@@ -7138,7 +7221,9 @@ class ActiveWorkoutRow extends DataClass
           other.restEndsAt == this.restEndsAt &&
           other.restSeconds == this.restSeconds &&
           other.clockEntryId == this.clockEntryId &&
-          other.clockEndsAt == this.clockEndsAt);
+          other.clockEndsAt == this.clockEndsAt &&
+          other.clockWeightKg == this.clockWeightKg &&
+          other.clockReps == this.clockReps);
 }
 
 class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
@@ -7149,6 +7234,8 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
   final Value<int?> restSeconds;
   final Value<String?> clockEntryId;
   final Value<int?> clockEndsAt;
+  final Value<double?> clockWeightKg;
+  final Value<int?> clockReps;
   const ActiveWorkoutsCompanion({
     this.id = const Value.absent(),
     this.sessionId = const Value.absent(),
@@ -7157,6 +7244,8 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     this.restSeconds = const Value.absent(),
     this.clockEntryId = const Value.absent(),
     this.clockEndsAt = const Value.absent(),
+    this.clockWeightKg = const Value.absent(),
+    this.clockReps = const Value.absent(),
   });
   ActiveWorkoutsCompanion.insert({
     this.id = const Value.absent(),
@@ -7166,6 +7255,8 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     this.restSeconds = const Value.absent(),
     this.clockEntryId = const Value.absent(),
     this.clockEndsAt = const Value.absent(),
+    this.clockWeightKg = const Value.absent(),
+    this.clockReps = const Value.absent(),
   }) : sessionId = Value(sessionId);
   static Insertable<ActiveWorkoutRow> custom({
     Expression<int>? id,
@@ -7175,6 +7266,8 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     Expression<int>? restSeconds,
     Expression<String>? clockEntryId,
     Expression<int>? clockEndsAt,
+    Expression<double>? clockWeightKg,
+    Expression<int>? clockReps,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -7184,6 +7277,8 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
       if (restSeconds != null) 'rest_seconds': restSeconds,
       if (clockEntryId != null) 'clock_entry_id': clockEntryId,
       if (clockEndsAt != null) 'clock_ends_at': clockEndsAt,
+      if (clockWeightKg != null) 'clock_weight_kg': clockWeightKg,
+      if (clockReps != null) 'clock_reps': clockReps,
     });
   }
 
@@ -7195,6 +7290,8 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     Value<int?>? restSeconds,
     Value<String?>? clockEntryId,
     Value<int?>? clockEndsAt,
+    Value<double?>? clockWeightKg,
+    Value<int?>? clockReps,
   }) {
     return ActiveWorkoutsCompanion(
       id: id ?? this.id,
@@ -7204,6 +7301,8 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
       restSeconds: restSeconds ?? this.restSeconds,
       clockEntryId: clockEntryId ?? this.clockEntryId,
       clockEndsAt: clockEndsAt ?? this.clockEndsAt,
+      clockWeightKg: clockWeightKg ?? this.clockWeightKg,
+      clockReps: clockReps ?? this.clockReps,
     );
   }
 
@@ -7231,6 +7330,12 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     if (clockEndsAt.present) {
       map['clock_ends_at'] = Variable<int>(clockEndsAt.value);
     }
+    if (clockWeightKg.present) {
+      map['clock_weight_kg'] = Variable<double>(clockWeightKg.value);
+    }
+    if (clockReps.present) {
+      map['clock_reps'] = Variable<int>(clockReps.value);
+    }
     return map;
   }
 
@@ -7243,7 +7348,9 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
           ..write('restEndsAt: $restEndsAt, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('clockEntryId: $clockEntryId, ')
-          ..write('clockEndsAt: $clockEndsAt')
+          ..write('clockEndsAt: $clockEndsAt, ')
+          ..write('clockWeightKg: $clockWeightKg, ')
+          ..write('clockReps: $clockReps')
           ..write(')'))
         .toString();
   }
@@ -13978,6 +14085,8 @@ typedef $$ActiveWorkoutsTableCreateCompanionBuilder =
       Value<int?> restSeconds,
       Value<String?> clockEntryId,
       Value<int?> clockEndsAt,
+      Value<double?> clockWeightKg,
+      Value<int?> clockReps,
     });
 typedef $$ActiveWorkoutsTableUpdateCompanionBuilder =
     ActiveWorkoutsCompanion Function({
@@ -13988,6 +14097,8 @@ typedef $$ActiveWorkoutsTableUpdateCompanionBuilder =
       Value<int?> restSeconds,
       Value<String?> clockEntryId,
       Value<int?> clockEndsAt,
+      Value<double?> clockWeightKg,
+      Value<int?> clockReps,
     });
 
 final class $$ActiveWorkoutsTableReferences
@@ -14079,6 +14190,16 @@ class $$ActiveWorkoutsTableFilterComposer
 
   ColumnFilters<int> get clockEndsAt => $composableBuilder(
     column: $table.clockEndsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get clockWeightKg => $composableBuilder(
+    column: $table.clockWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get clockReps => $composableBuilder(
+    column: $table.clockReps,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14181,6 +14302,16 @@ class $$ActiveWorkoutsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get clockWeightKg => $composableBuilder(
+    column: $table.clockWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get clockReps => $composableBuilder(
+    column: $table.clockReps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionsTableOrderingComposer get sessionId {
     final $$SessionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -14277,6 +14408,14 @@ class $$ActiveWorkoutsTableAnnotationComposer
     column: $table.clockEndsAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get clockWeightKg => $composableBuilder(
+    column: $table.clockWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get clockReps =>
+      $composableBuilder(column: $table.clockReps, builder: (column) => column);
 
   $$SessionsTableAnnotationComposer get sessionId {
     final $$SessionsTableAnnotationComposer composer = $composerBuilder(
@@ -14389,6 +14528,8 @@ class $$ActiveWorkoutsTableTableManager
                 Value<int?> restSeconds = const Value.absent(),
                 Value<String?> clockEntryId = const Value.absent(),
                 Value<int?> clockEndsAt = const Value.absent(),
+                Value<double?> clockWeightKg = const Value.absent(),
+                Value<int?> clockReps = const Value.absent(),
               }) => ActiveWorkoutsCompanion(
                 id: id,
                 sessionId: sessionId,
@@ -14397,6 +14538,8 @@ class $$ActiveWorkoutsTableTableManager
                 restSeconds: restSeconds,
                 clockEntryId: clockEntryId,
                 clockEndsAt: clockEndsAt,
+                clockWeightKg: clockWeightKg,
+                clockReps: clockReps,
               ),
           createCompanionCallback:
               ({
@@ -14407,6 +14550,8 @@ class $$ActiveWorkoutsTableTableManager
                 Value<int?> restSeconds = const Value.absent(),
                 Value<String?> clockEntryId = const Value.absent(),
                 Value<int?> clockEndsAt = const Value.absent(),
+                Value<double?> clockWeightKg = const Value.absent(),
+                Value<int?> clockReps = const Value.absent(),
               }) => ActiveWorkoutsCompanion.insert(
                 id: id,
                 sessionId: sessionId,
@@ -14415,6 +14560,8 @@ class $$ActiveWorkoutsTableTableManager
                 restSeconds: restSeconds,
                 clockEntryId: clockEntryId,
                 clockEndsAt: clockEndsAt,
+                clockWeightKg: clockWeightKg,
+                clockReps: clockReps,
               ),
           withReferenceMapper: (p0) => p0
               .map(

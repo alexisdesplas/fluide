@@ -1,7 +1,7 @@
 // ViewModel de séance : charge proposée et pas du matériel, bip programmé, ±15 s, Passer, enchaînement,
 // double tap, correction, fin et abandon ; remplacer et favori (story 2.2) ; EMOM et Tabata (story 7.1).
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -728,6 +728,95 @@ void main() {
       expect(alarm.pendingBeeps.map((b) => b.at), [for (var m = 5; m <= 10; m++) start.add(Duration(seconds: 60 * m))]);
     });
 
+    test(
+      'E07-REQ-08.1, 29.1 app killed before the first round: the rounds take the load and reps that were set',
+      () async {
+        okValue(await repository.launch(formatsId));
+        final first = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+        await pumpEventQueue();
+        first.heavier();
+        await first.startClock.execute();
+        await pumpEventQueue();
+        first.moreReps();
+        await pumpEventQueue();
+        first.dispose();
+
+        clock.advance(const Duration(seconds: 130));
+        final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+        addTearDown(vm.dispose);
+        await pumpEventQueue();
+        expect(vm.entry!.sets.map((s) => (s.weightKg, s.reps)), [(22.5, 6), (22.5, 6)]);
+        expect((vm.draft!.weightKg, vm.draft!.reps), (22.5, 6));
+      },
+    );
+
+    test('finishing the Séance while the clock runs keeps the rounds done so far', () async {
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      // App en arrière-plan : aucun tick depuis le lancement.
+      clock.advance(const Duration(seconds: 200));
+      await vm.finish.execute();
+      expect(vm.summary!.entries.single.sets, hasLength(3));
+      expect(alarm.pendingBeeps, isEmpty);
+    });
+
+    /// Remplace l'exercice qui suit le superset par un Tabata 8 × 20/10, suivi de tractions en séries.
+    Future<WorkoutViewModel> openSupersetThenTabata() async {
+      await seedSuperset(db, sets: {bench: 1, row: 1});
+      await (db.update(db.templateItems)..where((i) => i.id.equals('s2'))).write(
+        const TemplateItemsCompanion(format: Value(ExerciseFormat.tabata), rounds: Value(8)),
+      );
+      final last = await (db.select(db.templateItems)..where((i) => i.id.equals('u3'))).getSingle();
+      await db.into(db.templateItems).insert(last.copyWith(id: 's3', templateId: supersetId, position: 3));
+      return open(template: supersetId);
+    }
+
+    test('superset, then its rest, then the Tabata, then sets: each follows the other', () async {
+      final vm = await openSupersetThenTabata();
+      await note(vm);
+      expect((vm.mode, vm.entry!.exerciseId), (WorkoutMode.toDo, row));
+      final at = clock.current;
+      await note(vm);
+      // Le repos du superset se lance avant le Tabata.
+      expect((vm.mode, vm.entry!.format), (WorkoutMode.rest, ExerciseFormat.tabata));
+      expect(alarm.pending, at.add(const Duration(seconds: 90)));
+      expect(vm.superset, isNull);
+      expect(vm.roundTiles, isEmpty);
+      await skip(vm);
+      expect((vm.mode, vm.intervalStage), (WorkoutMode.interval, IntervalStage.before));
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      expect((alarm.pending, vm.workout!.restEndsAt), (null, null));
+      await tick(vm, const Duration(seconds: 230));
+      expect((vm.intervalStage, vm.entry!.sets.length), (IntervalStage.after, 8));
+      await vm.passTimed.execute();
+      await pumpEventQueue();
+      expect((vm.mode, vm.entry!.exerciseId, vm.entry!.format), (WorkoutMode.toDo, pullUp, ExerciseFormat.series));
+      clock.advance(const Duration(seconds: 1));
+      await note(vm);
+      expect(vm.mode, WorkoutMode.rest);
+    });
+
+    test('Tabata first, then the superset: Suivant goes back to it and its chaining is kept', () async {
+      final vm = await openSupersetThenTabata();
+      await vm.openEntry.execute(vm.workout!.entries[2].id);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      await tick(vm, const Duration(seconds: 230));
+      await vm.openEntry.execute(vm.workout!.entries[0].id);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await note(vm);
+      expect((vm.mode, vm.entry!.exerciseId), (WorkoutMode.toDo, row));
+      expect(vm.superset!.next, isA<ExerciseNext>().having((n) => n.entry.format, 'format', ExerciseFormat.series));
+      await note(vm);
+      // Le Tabata déjà fait n'est pas reproposé.
+      expect((vm.mode, vm.entry!.exerciseId, vm.entry!.format), (WorkoutMode.rest, pullUp, ExerciseFormat.series));
+    });
+
     test('ending a rest does not cancel the beeps of a running clock', () async {
       final vm = await open(template: fullBodyId);
       await vm.goToEntry.execute(1);
@@ -777,6 +866,73 @@ void main() {
       await vm.finish.execute();
       final entryId = vm.summary!.entries.single.id;
       expect(vm.summary!.nextRoundReps, {entryId: 6});
+    });
+  });
+
+  group('E07 story 3 superset', () {
+    Future<WorkoutViewModel> openSuperset({Map<String, int> sets = const {bench: 3, row: 3}}) async {
+      await seedSuperset(db, sets: sets);
+      return open(template: supersetId);
+    }
+
+    List<RoundTileState> states(WorkoutViewModel vm) => [for (final t in vm.roundTiles) t.state];
+
+    test('15.1, 15.2 no rest and no bip between the two; one bip after the row', () async {
+      final vm = await openSuperset();
+      await note(vm);
+      expect((vm.mode, vm.entry!.exerciseId), (WorkoutMode.toDo, row));
+      expect(alarm.scheduled, isEmpty);
+      final at = clock.current;
+      await note(vm);
+      expect((vm.mode, vm.entry!.exerciseId), (WorkoutMode.rest, bench));
+      expect(alarm.scheduled, [at.add(const Duration(seconds: 90))]);
+    });
+
+    test('16.1 the band: now, done, upcoming with its load, finished', () async {
+      final vm = await openSuperset(sets: {bench: 2, row: 1});
+      expect(states(vm), [RoundTileState.now, RoundTileState.upcoming]);
+      expect(vm.roundTiles.last.weightKg, closeTo(40, 2));
+      vm.heavier();
+      expect(vm.roundTiles.first.weightKg, vm.draft!.weightKg);
+      await note(vm);
+      expect(states(vm), [RoundTileState.done, RoundTileState.now]);
+      expect(vm.roundTiles.first.weightKg, vm.workout!.entries.first.lastSet!.weightKg);
+      await note(vm);
+      expect(states(vm), [RoundTileState.upcoming, RoundTileState.finished]);
+    });
+
+    test('16.2 what follows: row, rest and next round, then the next exercise', () async {
+      final vm = await openSuperset(sets: {bench: 2, row: 2});
+      expect(vm.superset!.next, isA<ChainNext>().having((n) => n.entry.exerciseId, 'exercise', row));
+      await note(vm);
+      expect(vm.superset!.next, isA<RoundNext>().having((n) => (n.restSeconds, n.round), 'rest, round', (90, 2)));
+      await note(vm);
+      await skip(vm);
+      await note(vm);
+      expect(vm.superset!.isLastRound, isTrue);
+      expect(
+        vm.superset!.next,
+        isA<ExerciseNext>().having((n) => (n.restSeconds, n.entry.exerciseId), 'rest, exercise', (90, pullUp)),
+      );
+      await note(vm);
+      expect((vm.entry!.exerciseId, vm.superset), (pullUp, null));
+    });
+
+    test('E02-REQ-07 a second tap right after the last set of the round does not move the cursor', () async {
+      final vm = await openSuperset();
+      await note(vm);
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      await vm.openEntry.execute(vm.roundTiles.last.entry.id);
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, bench);
+    });
+
+    test('a tile opens its exercise', () async {
+      final vm = await openSuperset();
+      await vm.openEntry.execute(vm.roundTiles.last.entry.id);
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, row);
     });
   });
 }

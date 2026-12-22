@@ -350,7 +350,7 @@ void main() {
     expect(version.read<int>('user_version'), 7);
     final active = await db.select(db.activeWorkouts).getSingle();
     expect([active.sessionId, active.currentEntryId, active.restEndsAt, active.restSeconds], ['s1', 'e1', 5000, 90]);
-    expect([active.clockEntryId, active.clockEndsAt], [null, null]);
+    expect([active.clockEntryId, active.clockEndsAt, active.clockWeightKg, active.clockReps], [null, null, null, null]);
     expect((await db.select(db.exerciseSettings).getSingle()).focusedAt, 2000);
     final entry = await db.select(db.sessionEntries).getSingle();
     expect(
@@ -361,10 +361,15 @@ void main() {
     expect((await db.select(db.templateItems).getSingle()).referenceReps, 10);
 
     await (db.update(db.activeWorkouts)..where((a) => a.id.equals(1))).write(
-      const ActiveWorkoutsCompanion(clockEntryId: Value('e1'), clockEndsAt: Value(9000)),
+      const ActiveWorkoutsCompanion(
+        clockEntryId: Value('e1'),
+        clockEndsAt: Value(9000),
+        clockWeightKg: Value(5),
+        clockReps: Value(10),
+      ),
     );
     final clocked = await db.select(db.activeWorkouts).getSingle();
-    expect([clocked.clockEntryId, clocked.clockEndsAt], ['e1', 9000]);
+    expect([clocked.clockEntryId, clocked.clockEndsAt, clocked.clockWeightKg, clocked.clockReps], ['e1', 9000, 5, 10]);
     // La clé étrangère tient : l'entrée retirée efface le chrono, pas la séance en cours.
     await db.delete(db.workoutSets).go();
     await db.delete(db.sessionEntries).go();

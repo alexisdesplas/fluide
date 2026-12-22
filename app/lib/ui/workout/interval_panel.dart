@@ -125,7 +125,7 @@ class IntervalPanel extends StatelessWidget {
     final resting = st.phase == IntervalPhase.rest;
     final phase = plan.isEmom
         ? Fr.minuteOf(st.round, plan.rounds)
-        : '${resting ? Fr.restPhase : Fr.effortPhase} · ${Fr.roundOf(st.round, plan.rounds)}';
+        : '${resting ? Fr.restPhase : Fr.effortPhase} · ${Fr.intervalRoundOf(st.round, plan.rounds)}';
     final color = resting ? theme.colorScheme.tertiary : theme.colorScheme.primary;
     // Tabata à mouvements variés : pendant l'effort, le mouvement du round ; pendant le repos, le suivant.
     final last = st.round >= plan.rounds;

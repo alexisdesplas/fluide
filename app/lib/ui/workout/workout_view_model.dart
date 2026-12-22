@@ -65,6 +65,32 @@ enum IntervalStage {
   after,
 }
 
+/// Où en est un exercice du superset dans le tour en cours (E07-REQ-16.1).
+enum RoundTileState {
+  /// Fait ce tour-ci : la case se touche pour corriger sa série.
+  done,
+
+  /// La série à faire.
+  now,
+
+  /// À venir, avec la charge proposée.
+  upcoming,
+
+  /// Toutes ses séries sont faites : la case corrige la dernière.
+  finished,
+}
+
+/// Une case de la bande du tour.
+class RoundTile {
+  const RoundTile({required this.entry, required this.state, required this.weightKg, required this.reps});
+  final WorkoutEntry entry;
+  final RoundTileState state;
+
+  /// Charge et reps notées (fait, fini) ou proposées (à faire, à venir).
+  final double weightKg;
+  final int reps;
+}
+
 /// RPE proposés en puces.
 const rpeChoices = [6, 7, 8, 9, 10];
 
@@ -93,6 +119,7 @@ class WorkoutViewModel extends ChangeNotifier {
     skipRest = Command0(_skipRest)..addListener(notifyListeners);
     adjustRest = Command1(_adjustRest)..addListener(notifyListeners);
     goToEntry = Command1(_goToEntry)..addListener(notifyListeners);
+    openEntry = Command1(_openTile)..addListener(notifyListeners);
     passTimed = Command0(_passTimed)..addListener(notifyListeners);
     saveCorrection = Command0(_saveCorrection)..addListener(notifyListeners);
     removeCorrectedSet = Command0(_removeCorrectedSet)..addListener(notifyListeners);
@@ -148,6 +175,9 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Flèches ‹ › : −1 ou +1.
   late final Command1<void, int> goToEntry;
+
+  /// Case de la bande du tour : va à l'exercice touché, par son id.
+  late final Command1<void, String> openEntry;
   late final Command0<void> passTimed;
   late final Command0<void> saveCorrection;
   late final Command0<void> removeCorrectedSet;
@@ -228,21 +258,19 @@ class WorkoutViewModel extends ChangeNotifier {
         '${e.id}:${e.exerciseId}:${e.plannedWeightKg}:${e.plannedReps}:${e.sets.length}:${last?.weightKg}:${last?.reps}';
     if (key != _draftKey || _draft == null) {
       _draftKey = key;
-      final planned = e.plannedWeightKg;
-      _draft = SetDraft(
-        weightKg: last?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
-        reps: last?.reps ?? e.plannedReps ?? e.repsMax ?? e.repsMin ?? defaultReps,
-      );
+      _draft = _proposed(e);
     }
     return _draft;
   }
 
   // ——— EMOM et Tabata (E07)
 
-  /// Brouillon de l'EMOM ou du Tabata [e] : créé une fois, depuis le dernier round noté (reprise après fermeture),
-  /// sinon la charge prévue calée sur le matériel et les reps visées par round.
+  /// Brouillon de l'EMOM ou du Tabata [e] : créé une fois, depuis les réglages gardés avec son chrono (reprise après
+  /// fermeture), sinon le dernier round noté, sinon la charge prévue calée sur le matériel et les reps visées par round.
   SetDraft _intervalDraftOf(WorkoutEntry e) => _intervalDrafts.putIfAbsent(e.id, () {
-    final last = e.lastSet, planned = e.plannedWeightKg;
+    final w = _workout, last = e.lastSet, planned = e.plannedWeightKg;
+    final weightKg = w?.clockWeightKg, reps = w?.clockReps;
+    if (w?.clockEntryId == e.id && weightKg != null && reps != null) return SetDraft(weightKg: weightKg, reps: reps);
     return SetDraft(
       weightKg: last?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
       reps: last?.reps ?? e.roundReps,
@@ -291,7 +319,8 @@ class WorkoutViewModel extends ChangeNotifier {
   Future<Result<void>> _startClock() async {
     final e = entry;
     if (_locked || e == null || !e.isInterval) return const Result.ok(null);
-    final result = await _repository.startClock(e.id);
+    final d = _intervalDraftOf(e);
+    final result = await _repository.startClock(e.id, weightKg: d.weightKg, reps: d.reps);
     switch (result) {
       case Ok(value: final endsAt):
         _lock();
@@ -323,6 +352,18 @@ class WorkoutViewModel extends ChangeNotifier {
       _message = Fr.saveError;
     }
     return result;
+  }
+
+  /// Réglage changé pendant le chrono : gardé tout de suite, pour les rounds finis pendant que l'app est fermée (INV-3).
+  void _keepClockDraft(SetDraft d) {
+    if (mode != WorkoutMode.interval || !clockRunsHere) return;
+    unawaited(
+      _repository.updateClockDraft(weightKg: d.weightKg, reps: d.reps).then((result) {
+        if (result is! Error || _disposed) return;
+        _message = Fr.saveError;
+        notifyListeners();
+      }),
+    );
   }
 
   /// Note les rounds finis du chrono en cours (idempotent). Une écriture ratée laisse un message ; la seconde suivante
@@ -401,6 +442,43 @@ class WorkoutViewModel extends ChangeNotifier {
     }
   }
 
+  SetDraft _proposed(WorkoutEntry e) {
+    final last = e.lastSet, planned = e.plannedWeightKg;
+    return SetDraft(
+      weightKg: last?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
+      reps: last?.reps ?? e.plannedReps ?? e.repsMax ?? e.repsMin ?? defaultReps,
+    );
+  }
+
+  // ——— Superset (E07-REQ-15, 16)
+
+  /// Le superset de la série à faire ; null hors superset, ou quand cet exercice a déjà toutes ses séries.
+  Superset? get superset {
+    final e = entry;
+    return e == null || e.isComplete ? null : _workout!.supersetOf(e);
+  }
+
+  /// La bande du tour : une case par exercice du superset. Pendant le repos, le tour suivant est à venir.
+  List<RoundTile> get roundTiles {
+    final s = superset, e = entry, d = draft;
+    if (s == null || e == null || d == null) return const [];
+    final resting = mode == WorkoutMode.rest;
+    return [
+      for (final SupersetMember(entry: member, :doneRounds) in s.members)
+        () {
+          final state = member.id == e.id
+              ? (resting ? RoundTileState.upcoming : RoundTileState.now)
+              : doneRounds >= s.round && member.lastSet != null
+              ? RoundTileState.done
+              : member.isComplete
+              ? RoundTileState.finished
+              : RoundTileState.upcoming;
+          final value = member.id == e.id ? d : _proposed(member);
+          return RoundTile(entry: member, state: state, weightKg: value.weightKg, reps: value.reps);
+        }(),
+    ];
+  }
+
   // ——— Brouillon : charge, reps, RPE (série à faire ou correction)
 
   SetDraft? get _editing => mode == WorkoutMode.correct ? _correction : draft;
@@ -414,6 +492,7 @@ class WorkoutViewModel extends ChangeNotifier {
     final d = _editing, e = _editingEntry;
     if (d == null || e == null) return;
     d.weightKg = step(e.equipment, d.weightKg, stack: e.stack);
+    _keepClockDraft(d);
     notifyListeners();
   }
 
@@ -426,6 +505,7 @@ class WorkoutViewModel extends ChangeNotifier {
     final reps = d.reps + delta;
     if (reps < 0) return;
     d.reps = reps;
+    _keepClockDraft(d);
     notifyListeners();
   }
 
@@ -464,7 +544,10 @@ class WorkoutViewModel extends ChangeNotifier {
         _lock();
         _message = null;
         _lastNotedEntryId = e.id;
-        if (value.restSeconds case final seconds?) {
+        if (value.restEndsAt case final endsAt?) {
+          // Superset : le dépôt a écrit le repos avec la série (INV-3), il reste à programmer le bip.
+          await _quietly(() => _alarm.schedule(endsAt));
+        } else if (value.restSeconds case final seconds?) {
           if (await _repository.startRest(seconds) case Ok(value: final endsAt)) {
             await _quietly(() => _alarm.schedule(endsAt));
           }
@@ -552,8 +635,19 @@ class WorkoutViewModel extends ChangeNotifier {
     if (w == null || i == null) return const Result.ok(null);
     final target = i + delta;
     if (target < 0 || target >= w.entries.length) return const Result.ok(null);
-    final result = await _repository.moveCursor(w.entries[target].id);
-    if (result is Ok) _lock();
+    return _moveTo(w.entries[target].id);
+  }
+
+  // Les cases du repos tombent sous le doigt juste après « Série faite » : ignorées pendant le verrou (E02-REQ-07).
+  Future<Result<void>> _openTile(String entryId) async => _locked ? const Result.ok(null) : _moveTo(entryId);
+
+  Future<Result<void>> _moveTo(String entryId) async {
+    final result = await _repository.moveCursor(entryId);
+    if (result is Ok) {
+      _lock();
+    } else {
+      _message = Fr.saveError;
+    }
     return result;
   }
 
@@ -697,6 +791,8 @@ class WorkoutViewModel extends ChangeNotifier {
   // ——— Fin (E02-REQ-21 à 24)
 
   Future<Result<void>> _finish() async {
+    // Terminer pendant un chrono : les rounds finis jusqu'ici comptent, sans attendre la seconde suivante.
+    await _catchUp(force: true);
     final result = await _repository.finish();
     switch (result) {
       case Ok(:final value):
@@ -768,6 +864,7 @@ class WorkoutViewModel extends ChangeNotifier {
       skipRest,
       adjustRest,
       goToEntry,
+      openEntry,
       passTimed,
       saveCorrection,
       removeCorrectedSet,

@@ -79,6 +79,8 @@ class AppDatabase extends _$AppDatabase {
         // vient d'être créée plus haut avec toutes ses colonnes.
         await m.addColumn(activeWorkouts, activeWorkouts.clockEntryId);
         await m.addColumn(activeWorkouts, activeWorkouts.clockEndsAt);
+        await m.addColumn(activeWorkouts, activeWorkouts.clockWeightKg);
+        await m.addColumn(activeWorkouts, activeWorkouts.clockReps);
       }
     },
     beforeOpen: (details) async {

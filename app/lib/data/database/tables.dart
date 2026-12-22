@@ -283,6 +283,10 @@ class ActiveWorkouts extends Table {
   TextColumn get clockEntryId => text().nullable().references(SessionEntries, #id, onDelete: KeyAction.setNull)();
   IntColumn get clockEndsAt => integer().nullable()();
 
+  /// Charge affichée (kg) et reps réglées pour les prochains rounds : gardées si l'app se ferme pendant le chrono (INV-3).
+  RealColumn get clockWeightKg => real().nullable()();
+  IntColumn get clockReps => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
