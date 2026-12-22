@@ -52,6 +52,14 @@ class PlannedWeeks extends Table {
   TextColumn get weekStart => text()();
   IntColumn get plannedSessions => integer()();
 
+  // Mesure de la semaine (E04-REQ-19, OKR-2), gardée telle quelle quand les cibles changent ensuite ; `null` : pas
+  // encore mesurée.
+  /// Objectif Fluide de la semaine, de 0 à 1, chaque muscle plafonné à sa cible.
+  RealColumn get fluideGoal => real().nullable()();
+
+  /// Toutes les séances prévues sont faites.
+  BoolColumn get isComplete => boolean().nullable()();
+
   @override
   Set<Column> get primaryKey => {weekStart};
 }

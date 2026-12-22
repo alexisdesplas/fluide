@@ -1,6 +1,8 @@
 // Accueil : séances types du programme en cours, ou état vide « Importer mes données ». « Mes données » et
 // Réglages en barre.
 // Un exercice se touche pour le changer (E01-REQ-13) ; « Modifier mon programme » lance une regénération (E01-REQ-14).
+// La séance type qui comble le plus de retard vient en tête des séances, avec sa raison ; les autres se lancent dessous
+// (E04). L'en-tête du programme reste au-dessus : la liste d'une séance Full body le repousserait loin sous l'écran.
 // Tant qu'aucun nouveau programme n'est validé, l'accueil montre celui en base. Pendant une séance, le programme
 // ne se modifie pas : la séance en cours s'appuie sur ses séances types.
 
@@ -8,13 +10,37 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
+import '../../data/models/program_overview.dart';
 import '../../l10n/fr.dart';
 import '../core/template_list.dart';
 import 'home_view_model.dart';
+import 'late_reasons.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.viewModel});
   final HomeViewModel viewModel;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  HomeViewModel get viewModel => widget.viewModel;
+
+  // L'app reste ouverte d'un jour à l'autre : au retour, la séance du jour est relue à la bonne date.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => viewModel.refresh());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   void _import(BuildContext context) => context.push(Routes.pwaImportAndPick);
 
@@ -55,6 +81,15 @@ class HomeScreen extends StatelessWidget {
         } else {
           final active = viewModel.activeWorkout;
           final canLaunch = active == null && !viewModel.launch.running;
+          final proposed = viewModel.proposedTemplate;
+          final others = viewModel.otherTemplates;
+          TemplateCard card(TemplateOverview t, {({String overline, Widget reason})? highlight}) => TemplateCard(
+            template: t,
+            highlight: highlight,
+            onLaunch: canLaunch && t.items.isNotEmpty ? () => _launch(context, t.id) : null,
+            showLaunch: true,
+            onItemTap: active == null ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
+          );
           body = ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -78,13 +113,19 @@ class HomeScreen extends StatelessWidget {
                 Text(Fr.tapExerciseHint, style: theme.textTheme.bodySmall),
                 const SizedBox(height: 8),
               ],
-              for (final t in program.templates)
-                TemplateCard(
-                  template: t,
-                  onLaunch: canLaunch && t.items.isNotEmpty ? () => _launch(context, t.id) : null,
-                  showLaunch: true,
-                  onItemTap: active == null ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
+              if (proposed != null)
+                card(
+                  proposed,
+                  highlight: (
+                    overline: viewModel.isDoneToday ? Fr.nextSession : Fr.todaySession,
+                    reason: LateReasons(lateMuscles: viewModel.lateMuscles),
+                  ),
                 ),
+              if (proposed != null && others.isNotEmpty) ...[
+                Text(Fr.otherSessions, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+              ],
+              for (final t in others) card(t),
             ],
           );
         }

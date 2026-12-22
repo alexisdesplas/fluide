@@ -1,0 +1,121 @@
+// Aujourd'hui (E04, story 1) : la séance du jour en tête avec sa raison, une phrase qui explique le choix, les autres
+// séances types toujours à lancer.
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:fluide/app/app.dart';
+import 'package:fluide/data/catalogue/catalogue.dart';
+import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/ui/core/template_list.dart';
+import 'package:fluide/ui/home/late_reasons.dart';
+import 'package:fluide/ui/workout/workout_screen.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../fixtures/fakes.dart';
+import '../fixtures/week_fixtures.dart';
+import '../fixtures/workout_fixtures.dart';
+
+void main() {
+  late Catalogue catalogue;
+  late AppDatabase db;
+  late TestClock clock;
+
+  setUpAll(() {
+    catalogue = loadWorkoutCatalogue();
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    clock = TestClock(december(23));
+  });
+  tearDown(() => db.close());
+
+  Future<void> done(int day, List<String> exercises) => insertDone(db, december(day), [
+    for (final e in exercises) (exercise: e, circuit: null, format: ExerciseFormat.series, sets: 6),
+  ]);
+
+  Future<void> pumpHome(WidgetTester tester, {Future<void> Function()? seed, double width = 390, double text = 1}) async {
+    tester.view.physicalSize = Size(width * 3, 2400 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.runAsync(() async {
+      await seedWeek(db);
+      await db
+          .into(db.profiles)
+          .insert(
+            ProfilesCompanion.insert(
+              id: const Value(1),
+              globalGoal: GlobalGoal.muscleGain,
+              physiqueTarget: PhysiqueTarget.gymnast,
+              updatedAt: 0,
+            ),
+          );
+      await seed?.call();
+    });
+    await tester.pumpWidget(
+      FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  TemplateCard cardAt(WidgetTester tester, int i) => tester.widgetList<TemplateCard>(find.byType(TemplateCard)).elementAt(i);
+
+  testWidgets('E04-REQ-06.1, 07.1, 20.1 Jambes first, its reason, one sentence on the choice', (tester) async {
+    await pumpHome(tester, seed: () => done(21, [bench, pullUp]));
+    expect(find.text(Fr.todaySession), findsOneWidget);
+    expect(cardAt(tester, 0).template.name, 'Jambes');
+    expect(find.text('Jambes : 12 séries manquent cette semaine'), findsOneWidget);
+    expect(find.text('Quadris 6 · Ischios 6'), findsOneWidget);
+    expect(find.text(Fr.proposalExplained), findsOneWidget);
+    expect(find.text(Fr.otherSessions), findsOneWidget);
+    expect([for (var i = 1; i < 3; i++) cardAt(tester, i).template.name], ['Haut', 'Vide']);
+  });
+
+  testWidgets('another template still launches, and no proposal shows during the session', (tester) async {
+    await pumpHome(tester, seed: () => done(21, [bench, pullUp]));
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: find.text('Haut'), matching: find.byType(TemplateCard)),
+        matching: find.text(Fr.launch),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+    await tester.tap(find.byTooltip(Fr.workoutClose));
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.workoutInProgress), findsOneWidget);
+    expect(find.text(Fr.todaySession), findsNothing);
+    expect(find.byType(LateReasons), findsNothing);
+  });
+
+  testWidgets('a session done today: the proposal is the next one', (tester) async {
+    await pumpHome(tester, seed: () => done(23, [bench, pullUp]));
+    expect(find.text(Fr.nextSession), findsOneWidget);
+    expect(find.text(Fr.todaySession), findsNothing);
+  });
+
+  testWidgets('every target reached: no reason made up', (tester) async {
+    await pumpHome(tester, seed: () => done(22, [bench, pullUp, squat, legCurl]));
+    expect(find.text(Fr.nothingToCatchUp), findsOneWidget);
+    expect(find.text(Fr.proposalExplained), findsNothing);
+  });
+
+  testWidgets('back to the foreground the next day: the title follows the date', (tester) async {
+    await pumpHome(tester, seed: () => done(23, [bench, pullUp]));
+    clock.current = december(24);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.todaySession), findsOneWidget);
+  });
+
+  testWidgets('narrow screen with large text: nothing overflows', (tester) async {
+    await pumpHome(tester, width: 320, text: 1.3);
+    expect(tester.takeException(), isNull);
+  });
+}

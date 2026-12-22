@@ -13,6 +13,7 @@ import '../catalogue/catalogue.dart';
 import '../catalogue/replacements.dart';
 import '../database/app_database.dart';
 import '../models/workout.dart';
+import 'week_repository.dart';
 
 /// Ce qui empêche une action de séance, hors panne d'écriture.
 enum WorkoutFailure {
@@ -907,6 +908,8 @@ class WorkoutRepository {
           TemplateItemsCompanion(referenceReps: Value(next)),
         );
       }
+      // La semaine de la séance est mesurée avec elle, même terminée après minuit le dimanche (E04-REQ-19).
+      await recordWeekMeasure(_db, _catalogue, DateTime.fromMillisecondsSinceEpoch(session.startedAt));
       await _commitPoint('finish');
       // Le bilan montre exactement ce qui est écrit : l'élément copié au lancement s'il fait (désormais) cet exercice,
       // sinon le premier élément de l'exercice ; rien pour un exercice qu'aucune séance type ne fait en séries.

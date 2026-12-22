@@ -1,0 +1,236 @@
+// La semaine lue pour proposer la séance du jour, et sa mesure (E04, story 1 ; OKR-2). Lit les séances, les Réglages
+// Fluide et le programme en cours, sans réseau (INV-5, INV-6) ; n'écrit que la mesure dans `planned_weeks`.
+//
+// - Séance faite : elle n'est pas en cours et a au moins une série. `ended_at` ne suffit pas : une séance importée de
+//   la PWA peut ne pas en avoir.
+// - Une séance et ses séries comptent dans la semaine où la séance a commencé (AD-5).
+
+import 'package:drift/drift.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+
+import '../../utils/clock.dart';
+import '../../utils/result.dart';
+import '../catalogue/catalogue.dart';
+import '../database/app_database.dart';
+import '../models/week_overview.dart';
+import '../models/workout.dart';
+import 'settings_repository.dart';
+
+class WeekRepository {
+  WeekRepository(this._db, this._catalogue, {Now? now}) : _now = now ?? DateTime.now;
+  final AppDatabase _db;
+  final Catalogue _catalogue;
+  final Now _now;
+
+  /// La semaine d'aujourd'hui et la séance type proposée.
+  Future<Result<WeekOverview>> load() async {
+    try {
+      return Result.ok(await _db.transaction(() => _read(_now())));
+    } on Object catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  /// La semaine d'aujourd'hui, relue à chaque changement des tables qui la composent (AD-1).
+  Stream<Result<WeekOverview>> watch() async* {
+    yield await load();
+    final updates = _db.tableUpdates(
+      TableUpdateQuery.onAllTables([
+        _db.sessions,
+        _db.sessionEntries,
+        _db.workoutSets,
+        _db.activeWorkouts,
+        _db.muscleSettings,
+        _db.weekSettings,
+        _db.plannedWeeks,
+        _db.programs,
+        _db.sessionTemplates,
+        _db.templateItems,
+        _db.circuits,
+      ]),
+    );
+    await for (final _ in updates) {
+      yield await load();
+    }
+  }
+
+  /// À l'ouverture : mesure la semaine en cours et les semaines prévues jamais mesurées (E04-REQ-19). Une semaine
+  /// passée déjà mesurée ne change plus : ses cibles étaient celles d'alors.
+  Future<Result<void>> recordMeasures() async {
+    try {
+      await _db.transaction(() => recordDueMeasures(_db, _catalogue, _now()));
+      return const Result.ok(null);
+    } on Object catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  Future<WeekOverview> _read(DateTime day) async {
+    final progress = await _readProgress(_db, _catalogue, day);
+    final planned =
+        await _plannedSessions(_db, day) ?? (await _db.select(_db.weekSettings).getSingleOrNull())?.sessionsPerWeek;
+    return WeekOverview(
+      gaps: progress.gaps,
+      plannedSessions: planned,
+      doneSessions: progress.sessions.length,
+      remainingSessions: remainingSessions(planned: planned ?? 0, sessions: progress.sessions, day: day),
+      isDoneToday: progress.sessions.any((s) => isSameDay(s, day)),
+      // Dimanche, séance faite : la prochaine est pour lundi, où tout repart de zéro. Le retard de cette semaine ne la
+      // choisit pas.
+      proposal: trainingDaysLeft(sessions: progress.sessions, day: day) == 0
+          ? null
+          : proposeSession(await _templateVolumes(), progress.gaps),
+    );
+  }
+
+  /// Séries prévues et dernière fois de chaque séance type du programme en cours qui a au moins un exercice, dans
+  /// l'ordre du programme.
+  Future<List<TemplateVolume>> _templateVolumes() async {
+    final templates =
+        await (_db.select(_db.sessionTemplates).join([
+                innerJoin(_db.programs, _db.programs.id.equalsExp(_db.sessionTemplates.programId)),
+              ])
+              ..where(_db.programs.isActive.equals(true))
+              ..orderBy([OrderingTerm(expression: _db.sessionTemplates.position)]))
+            .map((row) => row.readTable(_db.sessionTemplates))
+            .get();
+    final items = await (_db.select(
+      _db.templateItems,
+    )..where((i) => i.templateId.isIn([for (final t in templates) t.id]))).get();
+    final circuits = await _circuits(_db);
+    final lastDone = <String, DateTime>{};
+    for (final s in await _doneSessions(_db)) {
+      final id = s.templateId;
+      if (id == null) continue;
+      final at = DateTime.fromMillisecondsSinceEpoch(s.startedAt);
+      if (lastDone[id]?.isBefore(at) ?? true) lastDone[id] = at;
+    }
+    return [
+      for (final t in templates)
+        if (items.any((i) => i.templateId == t.id))
+          TemplateVolume(
+            id: t.id,
+            lastDoneAt: lastDone[t.id],
+            sets: volumeOf([
+              for (final i in items)
+                if (i.templateId == t.id) ?_plannedItem(i, circuits[i.circuitId]),
+            ]),
+          ),
+    ];
+  }
+
+  /// Ce qu'un élément de séance type prévoit : ses séries, ou les rounds de son format (réglages absents : ceux du
+  /// circuit, puis les défauts du format). null : exercice inconnu.
+  VolumeItem? _plannedItem(TemplateItem item, Circuit? circuit) {
+    final muscle = _muscleOf(_catalogue, item.exerciseId, circuit);
+    if (muscle == null) return null;
+    final plan = IntervalPlan.of(
+      item.format,
+      rounds: item.rounds ?? circuit?.rounds,
+      everySeconds: item.everySeconds,
+      workSeconds: item.workSeconds ?? circuit?.workSeconds,
+      offSeconds: item.offSeconds ?? circuit?.restSeconds,
+    );
+    return VolumeItem(
+      muscle: muscle,
+      format: item.format,
+      sets: plan?.rounds ?? item.sets ?? defaultPlannedSets,
+      workSeconds: plan?.workSeconds,
+    );
+  }
+}
+
+/// Mesure la semaine de [now] et les semaines prévues jamais mesurées, aux cibles en place. À appeler aussi avant de
+/// changer les cibles : une semaine reprise d'une sauvegarde sans mesure garde ainsi celles d'alors.
+Future<void> recordDueMeasures(AppDatabase db, Catalogue catalogue, DateTime now) async {
+  final current = plannedWeekKey(now);
+  for (final week in await db.select(db.plannedWeeks).get()) {
+    if (week.weekStart != current && week.isComplete != null) continue;
+    await recordWeekMeasure(db, catalogue, DateTime.parse(week.weekStart));
+  }
+}
+
+/// Écrit la mesure de la semaine de [day] (E04-REQ-19, OKR-2) : objectif Fluide aux cibles en place, et si toutes ses
+/// séances prévues sont faites. Une semaine sans séances prévues enregistrées n'est pas mesurée. À appeler dans la
+/// transaction qui change la semaine : fin de séance, nouveau programme.
+Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day) async {
+  final planned = await _plannedSessions(db, day);
+  if (planned == null) return;
+  final progress = await _readProgress(db, catalogue, day);
+  await (db.update(db.plannedWeeks)..where((w) => w.weekStart.equals(plannedWeekKey(day)))).write(
+    PlannedWeeksCompanion(
+      fluideGoal: Value(fluideGoal(progress.gaps)),
+      isComplete: Value(isWeekComplete(planned: planned, done: progress.sessions.length)),
+    ),
+  );
+}
+
+/// Séances prévues enregistrées pour la semaine de [day] ; null si elles ne le sont pas.
+Future<int?> _plannedSessions(AppDatabase db, DateTime day) async => (await (db.select(
+  db.plannedWeeks,
+)..where((w) => w.weekStart.equals(plannedWeekKey(day)))).getSingleOrNull())?.plannedSessions;
+
+/// Les muscles face à leur cible et l'heure des séances faites, dans la semaine de [day].
+Future<({List<MuscleGap> gaps, List<DateTime> sessions})> _readProgress(
+  AppDatabase db,
+  Catalogue catalogue,
+  DateTime day,
+) async {
+  final sessions = {
+    for (final s in await _doneSessions(db, week: day)) s.id: DateTime.fromMillisecondsSinceEpoch(s.startedAt),
+  };
+  final entries = await (db.select(db.sessionEntries)..where((e) => e.sessionId.isIn(sessions.keys))).get();
+  final count = db.workoutSets.id.count();
+  final counts = {
+    for (final row
+        in await (db.selectOnly(db.workoutSets)
+              ..addColumns([db.workoutSets.entryId, count])
+              ..where(db.workoutSets.entryId.isIn([for (final e in entries) e.id]))
+              ..groupBy([db.workoutSets.entryId]))
+            .get())
+      row.read(db.workoutSets.entryId)!: row.read(count)!,
+  };
+  final circuits = await _circuits(db);
+  final items = [
+    for (final e in entries)
+      if (_muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]) case final muscle?)
+        VolumeItem(
+          muscle: muscle,
+          format: e.format,
+          sets: counts[e.id] ?? 0,
+          at: sessions[e.sessionId],
+          workSeconds: e.workSeconds ?? circuits[e.circuitId]?.workSeconds,
+        ),
+  ];
+  final targets = {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m.targetSets};
+  return (gaps: muscleGaps(targets: targets, done: weeklyVolume(items, day)), sessions: sessions.values.toList());
+}
+
+/// Séances faites : pas celle en cours, et au moins une série notée. [week] : celles de la semaine de ce jour.
+Future<List<Session>> _doneSessions(AppDatabase db, {DateTime? week}) {
+  final hasSets = existsQuery(
+    db.select(db.workoutSets).join([
+      innerJoin(db.sessionEntries, db.sessionEntries.id.equalsExp(db.workoutSets.entryId), useColumns: false),
+    ])..where(db.sessionEntries.sessionId.equalsExp(db.sessions.id)),
+  );
+  final running = db.selectOnly(db.activeWorkouts)..addColumns([db.activeWorkouts.sessionId]);
+  final query = db.select(db.sessions)..where((s) => s.id.isNotInQuery(running) & hasSets);
+  if (week != null) {
+    final from = weekStart(week);
+    final to = DateTime(from.year, from.month, from.day + 7);
+    query.where(
+      (s) =>
+          s.startedAt.isBiggerOrEqualValue(from.millisecondsSinceEpoch) &
+          s.startedAt.isSmallerThanValue(to.millisecondsSinceEpoch),
+    );
+  }
+  return query.get();
+}
+
+Future<Map<String?, Circuit>> _circuits(AppDatabase db) async => {
+  for (final c in await db.select(db.circuits).get()) c.id: c,
+};
+
+/// Le muscle travaillé : celui de l'exercice au catalogue, ou celui du circuit ; null pour un exercice inconnu.
+Muscle? _muscleOf(Catalogue catalogue, String? exerciseId, Circuit? circuit) =>
+    exerciseId == null ? circuit?.muscle : catalogue.byId(exerciseId)?.muscle;

@@ -10,3 +10,9 @@ DateTime weekStart(DateTime day) {
 
 /// [a] et [b] tombent-ils dans la même semaine, heure locale ?
 bool isSameWeek(DateTime a, DateTime b) => weekStart(a) == weekStart(b);
+
+/// [a] et [b] tombent-ils le même jour, heure locale ?
+bool isSameDay(DateTime a, DateTime b) {
+  final x = a.toLocal(), y = b.toLocal();
+  return x.year == y.year && x.month == y.month && x.day == y.day;
+}
