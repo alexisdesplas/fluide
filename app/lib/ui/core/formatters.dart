@@ -31,15 +31,13 @@ String formatSeconds(int seconds) {
   return s == 0 ? En.minutes(m) : En.minutesSeconds(m, s.toString().padLeft(2, '0'));
 }
 
-/// Prescription d'un exercice de séance type : séries × reps, ou réglages du format. Sans [showsUnit], des séries
-/// s'écrivent « 3 × 6–10 », sans « reps ».
-String formatPrescription(TemplateItemOverview item, {bool showsUnit = true}) {
-  String withUnit(String reps) => showsUnit || item.format != ExerciseFormat.series ? En.reps(reps) : reps;
+/// Prescription d'un exercice de séance type : séries × reps, ou réglages du format.
+String formatPrescription(TemplateItemOverview item) {
   String reps() {
     final lo = item.repsMin, hi = item.repsMax;
     if (lo == null && hi == null) return '';
-    if (lo == null || hi == null || lo == hi) return withUnit('${lo ?? hi}');
-    return withUnit('$lo–$hi');
+    if (lo == null || hi == null || lo == hi) return En.reps('${lo ?? hi}');
+    return En.reps('$lo–$hi');
   }
 
   // EMOM et Tabata : les reps visées par round la prochaine fois, si elles ont monté.
@@ -83,6 +81,10 @@ String formatItemLoad(TemplateItemOverview item) {
   if (kg == null) return item.id == null && item.equipment != Equipment.bodyweight ? '' : En.noLoad;
   return formatLoadWithPulley(kg, item.equipment, item.pulleyRatio);
 }
+
+/// Charge de référence d'une ligne dans une liste d'exercices : « bodyweight » sans lest connu.
+String formatListedLoad(TemplateItemOverview item) =>
+    item.referenceWeightKg == null && item.equipment.isBodyweight ? En.bodyweight : formatItemLoad(item);
 
 /// Charge affichée, suivie du rapport de la poulie s'il y en a un (« 80 lbs · poulie ½ »).
 String formatLoadWithPulley(double kg, Equipment equipment, double? pulleyRatio) {

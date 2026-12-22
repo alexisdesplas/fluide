@@ -70,6 +70,9 @@ enum FluideIcons {
         'C 4.869 8.75 3.75 7.631 3.75 6.25 C 3.75 4.869 4.869 3.75 6.25 3.75 C 7.631 3.75 8.75 4.869 8.75 6.25 Z',
   ),
 
+  /// Progress, dans la barre d'onglets : une courbe et ses axes.
+  chart(box: 24, offset: Offset(3, 4.5), stroke: 2, path: 'M 18 15 L 0 15 L 0 0 M 18 4.5 L 12 9.75 L 6 5.25 L 0 10.5'),
+
   /// Avancer le deload à cette semaine.
   calendar(
     box: 20,
@@ -79,6 +82,8 @@ enum FluideIcons {
         'M 13.75 1.875 L 13.75 5.625 M 6.25 1.875 L 6.25 5.625 M 3.125 6.875 L 16.875 6.875 '
         'M 3.125 3.75 L 16.875 3.75 L 16.875 16.875 L 3.125 16.875 L 3.125 3.75 Z',
   ),
+
+  /// Un échec à lire : triangle et point d'exclamation.
   warning(
     box: 20,
     offset: Offset.zero,

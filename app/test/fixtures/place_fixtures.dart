@@ -5,6 +5,8 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/place_adaptation_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
+import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/data/repositories/session_plan_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/utils/clock.dart';
 import 'package:fluide/utils/result.dart';
@@ -47,6 +49,19 @@ Future<void> forbidReplacements(AppDatabase db, Catalogue catalogue, Muscle musc
     }
   }
 });
+
+/// La séance à lancer, face à la semaine et au lieu, comme l'app la construit.
+SessionPlanRepository sessionPlans(
+  AppDatabase db,
+  Catalogue catalogue,
+  Now now, {
+  PlaceAdaptationRepository? adaptations,
+}) => SessionPlanRepository(
+  ProgramRepository(db, catalogue),
+  WeekRepository(db, catalogue, now: now),
+  PlacesRepository(db, now: now),
+  adaptations ?? placeAdaptations(db, catalogue, now),
+);
 
 /// Le dépôt des adaptations sur [db], comme l'app le construit.
 PlaceAdaptationRepository placeAdaptations(AppDatabase db, Catalogue catalogue, Now now) => PlaceAdaptationRepository(

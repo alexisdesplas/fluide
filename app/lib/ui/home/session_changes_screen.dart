@@ -1,26 +1,48 @@
-// Ce qui change avant de lancer la séance (E05-REQ-06.2, maquettes 7.3 et 7.4) : le lieu dans le titre, les chiffres
-// d'avant et d'après, un changement par tuile avec sa raison, et un seul « Start ». Le retour ne crée rien.
-// Écran minimal : la story 4.2 apporte le définitif, où les changements de la semaine s'ajoutent.
+// « Ce qui change » (E04, maquettes 8.2 à 8.6 ; E05, 7.3 et 7.4) : écran complet, sans barre d'onglets, entre « Start » et
+// la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi ; « As planned » montre la
+// séance type, avec ce que le lieu change : le matériel qui manque manque aux deux versions.
+// Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui, sans séance.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
-import '../../data/models/place_adaptation.dart';
+import '../../data/models/program_overview.dart';
+import '../../data/models/session_plan.dart';
 import '../../l10n/en.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
-import 'place_changes_section.dart';
-import 'place_picker.dart' show IconNote;
+import '../core/template_list.dart';
+import 'plan_failure.dart';
+import 'session_changes.dart';
 import 'session_changes_view_model.dart';
 
-class SessionChangesScreen extends StatelessWidget {
-  const SessionChangesScreen({super.key, required this.viewModel, required this.backLabel});
+class SessionChangesScreen extends StatefulWidget {
+  const SessionChangesScreen({super.key, required this.viewModel});
   final SessionChangesViewModel viewModel;
 
-  /// L'écran d'où l'on vient, à côté du retour.
-  final String backLabel;
+  @override
+  State<SessionChangesScreen> createState() => _SessionChangesScreenState();
+}
+
+class _SessionChangesScreenState extends State<SessionChangesScreen> {
+  SessionChangesViewModel get viewModel => widget.viewModel;
+
+  // L'app reste ouverte d'un jour à l'autre : au retour, l'adaptation est refaite pour la bonne semaine.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => viewModel.busy ? null : viewModel.load.execute());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   Future<void> _launch(BuildContext context) async {
     await viewModel.launch.execute();
@@ -31,10 +53,18 @@ class SessionChangesScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: viewModel,
     builder: (context, _) {
-      final adaptation = viewModel.adaptation;
+      final plan = viewModel.plan;
       // La phrase n'est marquée vue que si l'écran se voit (E05-REQ-24.1).
-      if (adaptation != null && viewModel.showExplanation && (ModalRoute.isCurrentOf(context) ?? false)) {
+      if (viewModel.showExplanation && (ModalRoute.isCurrentOf(context) ?? false)) {
         WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.explanationShown());
+      }
+      final Widget content;
+      if (plan != null) {
+        content = _list(_children(context, plan));
+      } else if (viewModel.failed) {
+        content = _list(const [PlanFailureTile()]);
+      } else {
+        content = const Center(child: CircularProgressIndicator());
       }
       return Scaffold(
         body: SafeArea(
@@ -53,113 +83,206 @@ class SessionChangesScreen extends StatelessWidget {
                       size: roundButtonSmall,
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(backLabel, style: Theme.of(context).textTheme.bodySmall)),
+                    Expanded(child: Text(En.today, style: Theme.of(context).textTheme.bodySmall)),
                   ],
                 ),
               ),
-              Expanded(
-                child: switch (adaptation) {
-                  _ when viewModel.loading => const Center(child: CircularProgressIndicator()),
-                  final adaptation? => _Changes(adaptation: adaptation, explain: viewModel.showExplanation),
-                  null => const SizedBox.shrink(),
-                },
-              ),
+              Expanded(child: content),
             ],
           ),
         ),
-        bottomNavigationBar: viewModel.loading
-            ? null
-            : SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (viewModel.message case final message?) ...[
-                        ErrorTile(
-                          message,
-                          key: const ValueKey('launch-error'),
-                          onClose: adaptation == null ? null : viewModel.clearMessage,
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      PrimaryButton(
-                        key: const ValueKey('start-adapted'),
-                        label: En.launch,
-                        onPressed: adaptation == null || viewModel.launch.running ? null : () => _launch(context),
-                      ),
-                    ],
-                  ),
-                ),
+        bottomNavigationBar: BottomActions(
+          children: [
+            // L'échec d'un lancement reste en vue, juste au-dessus de « Start ».
+            if (viewModel.message case final message?) ...[
+              ErrorTile(message, key: const ValueKey('launch-error'), onClose: viewModel.clearMessage),
+              const SizedBox(height: 8),
+            ],
+            if (viewModel.failed)
+              PlanFailureActions(
+                onAsPlanned: viewModel.busy ? null : () => _launch(context),
+                onTryAgain: viewModel.busy ? null : viewModel.load.execute,
+              )
+            else
+              PrimaryButton(
+                key: const ValueKey('start-version'),
+                label: En.launch,
+                onPressed: plan == null || plan.isNothingFeasible || viewModel.busy ? null : () => _launch(context),
               ),
+          ],
+        ),
       );
     },
   );
-}
 
-class _Changes extends StatelessWidget {
-  const _Changes({required this.adaptation, required this.explain});
-  final PlaceAdaptation adaptation;
-  final bool explain;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    key: const ValueKey('session-changes'),
+  Widget _list(List<Widget> children) => ListView(
+    key: const ValueKey('changes-list'),
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-    children: [
-      DisplayTitle(En.templateAt(adaptation.planned.name, adaptation.place), size: 40),
-      const SizedBox(height: 16),
-      _Facts(adaptation),
-      if (explain) ...[
+    children: children,
+  );
+
+  List<Widget> _children(BuildContext context, SessionPlan plan) {
+    final name = plan.planned.name, planned = plan.asLaunched(plan.planned);
+    final isSuggested = viewModel.version == SessionVersion.suggested, isChangedByPlace = viewModel.isChangedByPlace;
+    return [
+      DisplayTitle(switch (isSuggested) {
+        _ when isChangedByPlace => En.templateAt(name, plan.place),
+        false => En.asPlannedTitle(name),
+        true when plan.isLastSession => En.lastOfWeekTitle(name),
+        true => En.catchUpTitle(name),
+      }, size: 40),
+      const SizedBox(height: 12),
+      if (viewModel.hasSuggestion) ...[
+        _VersionPicker(version: viewModel.version, onPick: viewModel.show),
         const SizedBox(height: 16),
+      ],
+      _Facts(planned: planned, shown: viewModel.shown!),
+      const SizedBox(height: 16),
+      if (viewModel.showExplanation) ...[
         FluideTile(
           key: const ValueKey('place-explained'),
           color: Theme.of(context).colorScheme.tertiaryContainer,
           child: const NoteText(En.placeExplained),
         ),
-      ],
-      const SizedBox(height: 16),
-      PlaceChangesSection(rows: placeChangeRows(adaptation)),
-      if (adaptation.unchangedCount > 0) ...[
         const SizedBox(height: 16),
-        IconNote(
-          icon: FluideIcons.check,
-          color: FluideAccents.of(context).done,
-          text: En.unchangedExercises(adaptation.unchangedCount),
-        ),
       ],
-    ],
+      if (isSuggested || isChangedByPlace)
+        ..._changes(context, plan, isSuggested: isSuggested)
+      else
+        ExerciseList(template: planned),
+    ];
+  }
+
+  List<Widget> _changes(BuildContext context, SessionPlan plan, {required bool isSuggested}) {
+    final accents = FluideAccents.of(context);
+    final sections = changeSectionsOf(plan, Theme.of(context).colorScheme, accents, isSuggested: isSuggested);
+    // Face à l'autre version, la section du lieu porte son nom même seule (maquette 8.6).
+    final showsTitles = sections.length > 1 || (viewModel.hasSuggestion && !isSuggested);
+    final minutes = plan.minutesPerSession, unchanged = plan.unchangedCount(isSuggested: isSuggested);
+    final footer = [
+      if (unchanged > 0) En.unchangedExercises(unchanged),
+      if (isSuggested && minutes != null && !plan.hasRemovedSets) En.withinTime(minutes),
+    ].join(' ');
+    return [
+      for (final section in sections) ...[
+        if (showsTitles) ...[
+          Semantics(header: true, child: DisplayText(section.title, size: 20, color: section.color)),
+          const SizedBox(height: 8),
+        ],
+        for (final change in section.changes) ...[_ChangeTile(change), const SizedBox(height: 8)],
+      ],
+      if (footer.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            children: [
+              FluideIcon(FluideIcons.check, size: 20, color: accents.done),
+              const SizedBox(width: 8),
+              Expanded(child: NoteText(footer)),
+            ],
+          ),
+        ),
+    ];
+  }
+}
+
+/// « Suggested » ou « As planned » : la version montrée, que « Start » lance (E04-REQ-13.2).
+class _VersionPicker extends StatelessWidget {
+  const _VersionPicker({required this.version, required this.onPick});
+  final SessionVersion version;
+  final void Function(SessionVersion version) onPick;
+
+  @override
+  Widget build(BuildContext context) => FluideTile(
+    padding: const EdgeInsets.all(4),
+    child: Row(
+      children: [
+        for (final (v, label) in const [
+          (SessionVersion.suggested, En.suggested),
+          (SessionVersion.asPlanned, En.asPlanned),
+        ])
+          Expanded(
+            child: _VersionButton(
+              key: ValueKey('version:${v.name}'),
+              label: label,
+              isSelected: v == version,
+              onTap: () => onPick(v),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
-/// Séries, exercices et minutes : « 52 › 49 » si le lieu les change. Texte agrandi : une tuile par ligne.
-class _Facts extends StatelessWidget {
-  const _Facts(this.adaptation);
-  final PlaceAdaptation adaptation;
+class _VersionButton extends StatelessWidget {
+  const _VersionButton({super.key, required this.label, required this.isSelected, required this.onTap});
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final PlaceAdaptation(:planned, :adapted) = adaptation;
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: isSelected ? scheme.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: DisplayText(
+                    label,
+                    size: 20,
+                    maxLines: 1,
+                    color: isSelected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Séries, exercices et durée de la version montrée, avec ceux de la séance type devant s'ils changent. Texte agrandi :
+/// une tuile par ligne.
+class _Facts extends StatelessWidget {
+  const _Facts({required this.planned, required this.shown});
+  final TemplateOverview planned, shown;
+
+  @override
+  Widget build(BuildContext context) {
     final isLarge = usesLargeText(context);
     final facts = [
-      _ChangedFact(
-        key: const ValueKey('fact-sets'),
+      _ChangingFact(
+        key: const ValueKey('change-sets'),
         before: planned.plannedSets,
-        after: adapted.plannedSets,
+        after: shown.plannedSets,
         unitOf: En.setsUnit,
       ),
-      _ChangedFact(
-        key: const ValueKey('fact-exercises'),
+      _ChangingFact(
+        key: const ValueKey('change-exercises'),
         before: planned.items.length,
-        after: adapted.items.length,
+        after: shown.items.length,
         unitOf: En.exercisesUnit,
       ),
-      _ChangedFact(
-        key: const ValueKey('fact-minutes'),
+      _ChangingFact(
+        key: const ValueKey('change-minutes'),
         before: planned.estimatedMinutes,
-        after: adapted.estimatedMinutes,
+        after: shown.estimatedMinutes,
         unitOf: En.minutesUnit,
       ),
     ];
@@ -177,19 +300,19 @@ class _Facts extends StatelessWidget {
   }
 }
 
-/// Un chiffre, l'ancien en gris devant s'il a changé.
-class _ChangedFact extends StatelessWidget {
-  const _ChangedFact({super.key, required this.before, required this.after, required this.unitOf});
-  final int before;
-  final int after;
+/// « 15 › 19 sets » ; une seule valeur si elle ne change pas.
+class _ChangingFact extends StatelessWidget {
+  const _ChangingFact({super.key, required this.before, required this.after, required this.unitOf});
+  final int before, after;
   final String Function(int n) unitOf;
 
   @override
   Widget build(BuildContext context) {
     final muted = FluideAccents.of(context).textMuted;
+    final unit = unitOf(after), changes = before != after;
     return Semantics(
       container: true,
-      label: before == after ? '$after ${unitOf(after)}' : En.changedFact(before, after, unitOf(after)),
+      label: changes ? En.factChange(before, after, unit) : '$after $unit',
       excludeSemantics: true,
       child: FluideTile(
         child: Column(
@@ -200,7 +323,7 @@ class _ChangedFact extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (before != after) ...[
+                  if (changes) ...[
                     DisplayText('$before', size: 24, color: muted, maxLines: 1),
                     const SizedBox(width: 4),
                     FluideIcon(FluideIcons.caretRight, size: 16, color: muted),
@@ -210,10 +333,61 @@ class _ChangedFact extends StatelessWidget {
                 ],
               ),
             ),
-            FittedBox(fit: BoxFit.scaleDown, child: NoteText(unitOf(after))),
+            FittedBox(fit: BoxFit.scaleDown, child: NoteText(unit)),
           ],
         ),
       ),
     );
   }
+}
+
+/// Un exercice changé. Texte agrandi : ses étiquettes passent sous son nom.
+class _ChangeTile extends StatelessWidget {
+  _ChangeTile(this.change) : super(key: ValueKey('change:${change.id}'));
+  final ExerciseChange change;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = Text(change.name, style: theme.textTheme.titleMedium);
+    final tags = Wrap(spacing: 4, runSpacing: 4, children: [for (final tag in change.tags) _Tag(tag)]);
+    return FluideTile(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (usesLargeText(context)) ...[
+            name,
+            const SizedBox(height: 4),
+            tags,
+            const SizedBox(height: 4),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: name),
+                const SizedBox(width: 8),
+                tags,
+              ],
+            ),
+          NoteText(change.detail),
+          for (final reason in change.reasons)
+            Text(reason.text, style: theme.textTheme.bodySmall?.copyWith(color: reason.color)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag(this.tag);
+  final ChangeTag tag;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 24),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(color: tag.background, borderRadius: BorderRadius.circular(8)),
+    child: DisplayText(tag.label, size: 16, color: tag.color, maxLines: 1),
+  );
 }

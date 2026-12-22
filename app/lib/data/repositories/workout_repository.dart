@@ -1,6 +1,8 @@
 // Séance en cours et séries (propriétaire : E02). Chaque série est écrite dès qu'elle est notée (INV-3) ;
 // la ligne `active_workouts` marque la séance pas encore terminée, son exercice à faire et son repos (AD-10).
 
+import 'dart:math' show min;
+
 import 'package:drift/drift.dart';
 import 'package:fluide_engine/fluide_engine.dart' hide adjustRest;
 import 'package:fluide_engine/fluide_engine.dart' as engine show adjustRest;
@@ -99,8 +101,9 @@ class WorkoutRepository {
   /// la copie a la moitié des séries et des formats, aux mêmes charges (E06-REQ-05, 06). Renvoie l'id de la Séance.
   ///
   /// [place] : où la séance se fait. [adapted] : la séance adaptée du jour (INV-2), entière : le deload la divise ici,
-  /// une seule fois. Seule la copie prend ses exercices, leurs séries, charges, repos et durée ; le reste est relu dans
-  /// la ligne de séance type de chacun. Un exercice changé garde celui de la séance type dans
+  /// une seule fois. Seule la copie prend ses exercices, leur ordre, leurs séries, leur superset, leurs charges, repos et
+  /// durée ; le reste est relu dans la ligne de séance type de chacun, celle d'une autre séance type pour un exercice
+  /// ajouté. Un exercice changé garde celui de la séance type dans
   /// `swapped_from_exercise_id`, pour la raison « lieu » (E05-REQ-17). Une ligne disparue : rien n'est créé.
   Future<Result<String>> launch(String templateId, {TemplateOverview? adapted, PlaceKind place = PlaceKind.gym}) =>
       _guard(
@@ -196,8 +199,8 @@ class WorkoutRepository {
         }),
       );
 
-  /// Les lignes de séance type d'une séance adaptée, avec ses séries, charges, repos et durées (INV-2 : rien n'est
-  /// écrit). L'exercice reste celui de la séance type : le lancement lit son remplaçant dans [adapted].
+  /// Les lignes de séance type d'une séance adaptée, avec ses séries, supersets, charges, repos et durées (INV-2 :
+  /// rien n'est écrit). L'exercice reste celui de la séance type : le lancement lit son remplaçant dans [adapted].
   Future<List<TemplateItem>> _adaptedItems(TemplateOverview adapted) async {
     final rows = {
       for (final row in await (_db.select(
@@ -209,6 +212,7 @@ class WorkoutRepository {
       for (final item in adapted.items)
         (rows[item.id] ?? (throw const WorkoutException(WorkoutFailure.templateNotFound))).copyWith(
           sets: Value(item.sets),
+          groupKey: Value(item.groupKey),
           referenceWeightKg: Value(item.referenceWeightKg),
           restSeconds: Value(item.restSeconds),
           timeSeconds: Value(item.timeSeconds),
@@ -331,9 +335,16 @@ class WorkoutRepository {
     final circuits = {for (final c in await _db.select(_db.circuits).get()) c.id: c};
     final settings = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s};
     final itemIds = {for (final e in entries) ?e.templateItemId};
-    final origins = {
-      for (final i in await (_db.select(_db.templateItems)..where((i) => i.id.isIn(itemIds))).get()) i.id: i.exerciseId,
+    final templateItems = await (_db.select(_db.templateItems)..where((i) => i.id.isIn(itemIds))).get();
+    final origins = {for (final i in templateItems) i.id: i.exerciseId};
+    final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(sessionId))).getSingleOrNull();
+    final otherTemplates = {
+      for (final t in await (_db.select(
+        _db.sessionTemplates,
+      )..where((t) => t.id.isIn([for (final i in templateItems) i.templateId]))).get())
+        if (t.id != session?.templateId) t.id: t.name,
     };
+    final originTemplates = {for (final i in templateItems) i.id: otherTemplates[i.templateId]};
     final doneBefore = await _doneElsewhere(sessionId, {for (final e in entries) ?e.exerciseId});
 
     final isAtGym = await _placeKindOf(sessionId) == PlaceKind.gym;
@@ -366,6 +377,7 @@ class WorkoutRepository {
         photoAssets: exercise?.photoAssets ?? const [],
         muscle: exercise?.muscle ?? circuit?.muscle,
         templateItemId: e.templateItemId,
+        originTemplateName: originTemplates[e.templateItemId],
         originExerciseId: origins[e.templateItemId] ?? e.swappedFromExerciseId ?? e.exerciseId,
         swappedFromExerciseId: e.swappedFromExerciseId,
         swapReason: e.swapReason,
@@ -880,7 +892,7 @@ class WorkoutRepository {
       originExerciseId: originId,
       originName: _catalogue.byId(originId)?.name ?? originId,
       preferredExerciseId: preferredReplacementOf(entries, entry),
-      templateName: session.name,
+      templateName: entry.originTemplateName ?? session.name,
       muscle: muscle,
       sameMovement: [for (final e in lists.sameMovement) toReplacement(e)],
       sameMuscle: [for (final e in lists.sameMuscle) toReplacement(e)],
@@ -972,7 +984,12 @@ class WorkoutRepository {
         final members = supersetMembers(supersetSlotsOf(entries), entries.indexOf(entry));
         final first = members == null ? row.position : entries[members.first].position;
         await (_db.update(_db.sessionEntries)..where((e) => e.id.equals(entryId))).write(
-          SessionEntriesCompanion(plannedSets: Value(done), groupKey: const Value(null), position: Value(first)),
+          // Jamais plus que prévu : une série de plus faite par l'utilisateur n'est pas une série de l'adaptation.
+          SessionEntriesCompanion(
+            plannedSets: Value(min(done, entry.targetSets)),
+            groupKey: const Value(null),
+            position: Value(first),
+          ),
         );
         for (final e in entries.where((e) => e.position >= first && e.id != entryId)) {
           await (_db.update(
@@ -1100,10 +1117,11 @@ class WorkoutRepository {
   /// type qui le fait en séries, et écrites sans rien demander (E03-REQ-01, 13, 14, INV-7). Le RPE de la dernière série
   /// est retenu avec elles (E02-REQ-22). La charge d'un mouvement à faire progresser monte dès qu'une série touche le
   /// haut de la fourchette (E03-REQ-18) ; une charge qui casse un rapport du physique visé laisse l'ancienne, pour ces
-  /// mouvements aussi (E03-REQ-11, INV-8). Une séance de deload ne fait rien progresser : seuls ses remplaçants gardés
-  /// sont écrits (E06-REQ-07). Hors de la salle, un exercice remplacé ou allégé par le lieu ne baisse aucune charge de
-  /// référence et ne fait progresser ni les rounds ni les tours (E05-REQ-17.1). Une écriture coupée ne change rien : la
-  /// séance reste en cours (E03-REQ-13.1).
+  /// mouvements aussi (E03-REQ-11, INV-8). Une séance adaptée se juge sur les séries de la séance type : d'un exercice
+  /// allongé, seules les premières comptent, pour la charge, les reps et le RPE. Une séance de deload ne fait rien
+  /// progresser : seuls ses remplaçants gardés sont écrits (E06-REQ-07). Hors de la salle, un exercice remplacé ou allégé
+  /// par le lieu ne baisse aucune charge de référence et ne fait progresser ni les rounds ni les tours (E05-REQ-17.1). Une
+  /// écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
       final active = await _requireActive();
@@ -1158,10 +1176,18 @@ class WorkoutRepository {
       final firstWritten = <String, NextLoad>{};
       final itemExercise = <String, String>{};
       final focus = await _focusIds();
+      final templateSets = {
+        for (final i in await (_db.select(_db.templateItems)..where((i) => i.id.isIn(elements.keys))).get())
+          i.id: i.sets ?? defaultPlannedSets,
+      };
       for (final e in entries) {
         final exerciseId = e.exerciseId;
         if (exerciseId == null || e.sets.isEmpty || !progresses(e)) continue;
-        done.putIfAbsent(exerciseId, () => []).addAll(e.sets);
+        final template = templateSets[e.templateItemId];
+        // Seule l'adaptation prévoit plus de séries que la séance type : celles de rattrapage ne jugent pas la charge.
+        // Les séries que l'utilisateur ajoute de lui-même, elles, comptent toutes.
+        final isExtended = template != null && e.targetSets > template;
+        done.putIfAbsent(exerciseId, () => []).addAll(isExtended ? e.sets.take(template) : e.sets);
         lastEntry[exerciseId] = e;
         entriesOf.putIfAbsent(exerciseId, () => []).add(e);
       }

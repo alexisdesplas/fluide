@@ -31,7 +31,9 @@ class MuscleGap {
 }
 
 /// Chaque muscle suivi qui a une cible, le plus en retard d'abord, en part de sa cible (E04-REQ-01, 04).
-/// À retard égal : le plus de séries manquantes, puis l'ordre de la matrice. [done] : les séries comptées de la semaine.
+/// À retard égal : le plus de séries manquantes, puis l'ordre de la matrice. Les muscles qui ont atteint leur cible
+/// finissent par celui qui l'a le plus dépassée, en part de sa cible (E06-REQ-12). [done] : les séries comptées de la
+/// semaine.
 List<MuscleGap> muscleGaps({required Map<Muscle, int> targets, required Map<Muscle, int> done}) {
   final gaps = [
     for (final m in Muscle.tracked)
@@ -42,7 +44,9 @@ List<MuscleGap> muscleGaps({required Map<Muscle, int> targets, required Map<Musc
     final byLag = (b.missing * a.target).compareTo(a.missing * b.target);
     if (byLag != 0) return byLag;
     final byMissing = b.missing.compareTo(a.missing);
-    return byMissing != 0 ? byMissing : a.muscle.index.compareTo(b.muscle.index);
+    if (byMissing != 0) return byMissing;
+    final byExtra = a.isLate ? 0 : (a.done * b.target).compareTo(b.done * a.target);
+    return byExtra != 0 ? byExtra : a.muscle.index.compareTo(b.muscle.index);
   });
 }
 
@@ -125,13 +129,22 @@ SessionProposal? proposeSession(List<TemplateVolume> templates, List<MuscleGap> 
 /// qu'un muscle en trop ne compense pas un muscle en retard (E04-REQ-19, `weeklyGoal` de js/store.js).
 /// null sans aucune cible.
 double? fluideGoal(Iterable<MuscleGap> gaps) {
-  var filled = 0, total = 0;
-  for (final g in gaps) {
-    filled += g.target - g.missing;
-    total += g.target;
-  }
-  return total == 0 ? null : filled / total;
+  final sets = fluideGoalSets(gaps);
+  return sets.target == 0 ? null : sets.done / sets.target;
 }
+
+/// Séries de l'objectif Fluide (E06-REQ-11) : faites, chaque muscle plafonné à sa cible, et cibles.
+({int done, int target}) fluideGoalSets(Iterable<MuscleGap> gaps) {
+  var done = 0, target = 0;
+  for (final g in gaps) {
+    done += g.target - g.missing;
+    target += g.target;
+  }
+  return (done: done, target: target);
+}
+
+/// Un objectif de 0 à 1 en pour cent entier. 100 seulement s'il est atteint : une série qui manque se voit.
+int goalPercent(double goal) => goal >= 1 ? 100 : math.min(99, (goal * 100).round());
 
 /// Toutes les séances prévues de la semaine sont-elles faites ? (E04-REQ-19, OKR-2)
 bool isWeekComplete({required int planned, required int done}) => done >= planned;

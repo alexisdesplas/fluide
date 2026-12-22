@@ -10,7 +10,7 @@ class PlaceAdaptation {
     required this.planned,
     required this.adapted,
     required this.changes,
-    required this.changedCount,
+    required this.changedIds,
   });
 
   /// Rien ne change : à la salle.
@@ -18,24 +18,23 @@ class PlaceAdaptation {
     : planned = template,
       adapted = template,
       changes = const [],
-      changedCount = 0;
+      changedIds = const {};
 
   final PlaceKind place;
 
-  /// La séance telle que prévue.
+  /// La séance avant le lieu, entière même pendant un deload.
   final TemplateOverview planned;
 
-  /// La copie à lancer au lieu.
+  /// La copie à lancer au lieu, entière elle aussi : le lancement la divise (E06-REQ-09).
   final TemplateOverview adapted;
 
-  /// Ce qui change, dans l'ordre où ça se lit : les muscles retirés d'abord, puis l'ordre de la séance (E05-REQ-18).
+  /// Ce qui change, avec les séries que la séance fera, dans l'ordre où ça se lit : les muscles retirés d'abord, puis l'ordre de la séance (E05-REQ-18).
   final List<PlaceChange> changes;
 
-  /// Exercices remplacés, retirés ou à une autre charge.
-  final int changedCount;
+  /// Les lignes de [planned] remplacées, retirées ou à une autre charge.
+  final Set<String?> changedIds;
 
-  /// Exercices qui se font comme prévu.
-  int get unchangedCount => planned.items.length - changedCount;
+  int get changedCount => changedIds.length;
 
   bool get isChanged => changes.isNotEmpty;
 

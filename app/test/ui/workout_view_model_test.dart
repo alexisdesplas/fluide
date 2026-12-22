@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
@@ -569,6 +570,34 @@ void main() {
       expect(vm.message, isNull);
     });
 
+    test('INV-1 an exercise added from another workout: the names are of the template it changes', () async {
+      final program = okValue<ProgramOverview?>(await ProgramRepository(db, catalogue).loadActiveProgram())!;
+      final upper = program.templates.firstWhere((t) => t.id == upperId);
+      final full = program.templates.firstWhere((t) => t.id == fullBodyId);
+      final added = full.items.first.withSets(2, isAdded: true);
+      okValue(
+        await repository.launch(
+          upperId,
+          adapted: TemplateOverview(id: upperId, name: upper.name, weekdays: const [], items: [added, upper.items[1]]),
+        ),
+      );
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      expect(vm.workout!.entries.map((e) => e.originTemplateName), ['Full body', null]);
+      await vm.loadReplacements.execute();
+      expect((vm.loadReplacements.result! as Ok<ReplacementChoices?>).value!.templateName, 'Full body');
+      await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.preferred));
+      await pumpEventQueue();
+      expect(vm.confirmation, En.replacedInTemplate('Dumbbell bench press', 'Barbell bench press', 'Full body'));
+      okValue(await repository.finish());
+      final items = await db.select(db.templateItems).get();
+      expect(
+        (items.firstWhere((i) => i.id == added.id).exerciseId, items.firstWhere((i) => i.id == 'u1').exerciseId),
+        (dumbbellBench, bench),
+      );
+    });
+
     test('« je préfère », then back to the original: the confirmations say so', () async {
       final vm = await open();
       await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.preferred));
@@ -676,12 +705,13 @@ void main() {
         explanationRepository: ExplanationRepository(db),
         placesRepository: PlacesRepository(db, now: clock.now),
         adaptationRepository: placeAdaptations(db, catalogue, clock.now),
+        sessionPlanRepository: sessionPlans(db, catalogue, clock.now),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);
       await pumpEventQueue();
       expect(home.activeWorkout, isNull);
-      await home.launch.execute(home.program!.templates.firstWhere((t) => t.id == upperId));
+      await home.launch.execute(upperId);
       await pumpEventQueue();
       expect(home.launch.completed, isTrue);
       expect(alarm.permissionRequests, 1);
@@ -698,11 +728,12 @@ void main() {
         explanationRepository: ExplanationRepository(db),
         placesRepository: PlacesRepository(db, now: clock.now),
         adaptationRepository: placeAdaptations(db, catalogue, clock.now),
+        sessionPlanRepository: sessionPlans(db, catalogue, clock.now),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);
       await pumpEventQueue();
-      await home.launch.execute(home.program!.templates.firstWhere((t) => t.id == emptyId));
+      await home.launch.execute(emptyId);
       expect(home.launch.error, isTrue);
       expect(home.message, En.launchEmptyTemplate);
       expect(alarm.permissionRequests, 0);

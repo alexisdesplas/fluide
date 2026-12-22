@@ -53,6 +53,7 @@ class WorkoutEntry {
     this.photoAssets = const [],
     this.muscle,
     this.templateItemId,
+    this.originTemplateName,
     this.originExerciseId,
     this.swappedFromExerciseId,
     this.swapReason,
@@ -105,6 +106,10 @@ class WorkoutEntry {
 
   /// L'élément de séance type copié au lancement ; null pour une séance importée.
   final String? templateItemId;
+
+  /// La séance type de cet élément quand ce n'est pas celle de la séance : un exercice ajouté par l'adaptation à la
+  /// semaine (E04-REQ-10.1). C'est elle qu'un remplaçant gardé change, et qu'il faut nommer (INV-1) ; null sinon.
+  final String? originTemplateName;
 
   /// L'exercice de la séance type, qu'il soit remplacé ou non ; null pour un circuit.
   final String? originExerciseId;

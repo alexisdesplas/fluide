@@ -7,6 +7,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/place_adaptation.dart';
 import 'package:fluide/data/models/program_overview.dart';
+import 'package:fluide/data/models/week_overview.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/place_adaptation_repository.dart';
@@ -15,7 +16,6 @@ import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
-import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/home/home_view_model.dart';
 import 'package:fluide/ui/home/late_reasons.dart';
 import 'package:fluide/ui/home/session_changes_view_model.dart';
@@ -35,8 +35,8 @@ class _FailingAdaptations extends PlaceAdaptationRepository {
   _FailingAdaptations(super.db, super.catalogue, {required super.placesRepository, required super.weekRepository});
 
   @override
-  Future<Result<PlaceAdaptation>> adapt(TemplateOverview template, PlaceKind kind) async =>
-      kind == PlaceKind.gym ? super.adapt(template, kind) : Result.error(StateError('illisible'));
+  Future<Result<PlaceAdaptation>> adapt(TemplateOverview template, PlaceKind kind, {WeekOverview? week}) async =>
+      kind == PlaceKind.gym ? super.adapt(template, kind, week: week) : Result.error(StateError('illisible'));
 }
 
 void main() {
@@ -64,6 +64,7 @@ void main() {
       explanationRepository: ExplanationRepository(db),
       placesRepository: PlacesRepository(db, now: clock.now),
       adaptationRepository: adaptations ?? placeAdaptations(db, catalogue, clock.now),
+      sessionPlanRepository: sessionPlans(db, catalogue, clock.now, adaptations: adaptations),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );
@@ -109,7 +110,7 @@ void main() {
       expect(before, isNotNull);
       final proposed = <String?>{};
       vm.addListener(() => proposed.add(vm.proposedTemplate?.name));
-      await vm.launch.execute(vm.proposedTemplate!);
+      await vm.launch.execute(vm.proposedTemplate!.id);
       await pumpEventQueue();
       expect(vm.launch.completed, isTrue);
       expect(vm.activeWorkout, isNotNull);
@@ -117,8 +118,8 @@ void main() {
     },
   );
 
-  test('E05 the adaptation can\'t be computed: Start and the changes screen launch nothing and say so; the gym still '
-      'launches', () async {
+  test('E05 the adaptation can\'t be computed: Start and the changes screen launch nothing and say so; « As planned » '
+      'launches, at the place of the day', () async {
     await seedWeek(db);
     await describePlace(db, streetPark, chosen: true);
     final places = PlacesRepository(db, now: clock.now);
@@ -127,27 +128,26 @@ void main() {
     final vm = open(adaptations: failing);
     await pumpEventQueue();
     expect((vm.loading, vm.place, vm.adaptation), (false, PlaceKind.street, null));
-    await vm.launch.execute(vm.proposedTemplate!);
-    expect((vm.launch.error, vm.message), (true, En.adaptationError));
+    await vm.start.execute(weekLegsId);
+    expect((vm.start.error, vm.failedTemplateId, vm.message), (true, weekLegsId, null));
 
     final changes = SessionChangesViewModel(
       templateId: weekLegsId,
-      programRepository: ProgramRepository(db, catalogue),
-      placesRepository: places,
-      adaptationRepository: failing,
+      sessionPlanRepository: sessionPlans(db, catalogue, clock.now, adaptations: failing),
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
       restAlarm: FakeRestAlarm(),
     );
     addTearDown(changes.dispose);
     await pumpEventQueue();
-    expect((changes.loading, changes.adaptation, changes.message), (false, null, En.adaptationError));
+    expect((changes.busy, changes.plan, changes.failed), (false, null, true));
     expect(await db.select(db.sessions).get(), isEmpty);
 
-    await vm.choosePlace(PlaceKind.gym);
-    await pumpEventQueue();
-    await vm.launch.execute(vm.proposedTemplate!);
-    expect((vm.launch.completed, vm.message), (true, null));
+    await changes.launch.execute();
+    expect((changes.launch.completed, changes.message), (true, null));
+    final session = await db.select(db.sessions).getSingle();
+    final place = await (db.select(db.places)..where((p) => p.id.equals(session.placeId))).getSingle();
+    expect(place.kind, PlaceKind.street, reason: 'le lieu où elle se fait vraiment');
   });
 
   test('E05-REQ-06.1 the first switch from Gym to another place never replaces Today with a loader', () async {
@@ -229,6 +229,7 @@ void main() {
       explanationRepository: ExplanationRepository(db),
       placesRepository: PlacesRepository(db, now: clock.now),
       adaptationRepository: placeAdaptations(db, catalogue, clock.now),
+      sessionPlanRepository: sessionPlans(db, catalogue, clock.now),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );

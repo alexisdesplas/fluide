@@ -5,6 +5,7 @@
 import 'package:fluide_engine/fluide_engine.dart';
 
 import '../data/models/program_overview.dart';
+import '../data/models/progress_overview.dart' show BlockWeekStage;
 import '../pwa_import/import_issue.dart';
 
 abstract final class En {
@@ -83,6 +84,65 @@ abstract final class En {
   static const tryAgain = 'Try again';
   static String advanceDeloadError(int week) =>
       'The deload couldn\'t be saved. You\'re still in week $week, try again.';
+
+  // ——— Progress (E06, story 2)
+  static const progressTitle = 'Progress';
+  static String percent(int value) => '$value%';
+  static const ofYourWeek = 'of your week';
+  static String setsOfTarget(int done, int target) => '$done of $target sets';
+  static const yourLifts = 'Your lifts';
+  static String focusLiftsGoingUp(int n) => n == 1 ? '1 focus lift going up' : '$n focus lifts going up';
+  static const liftsWeekByWeek = 'Every exercise, week by week';
+  static const liftsNotYet = 'They show up after your first workout.';
+  static const byMuscle = 'By muscle';
+  static const thisBlock = 'This block';
+  static String shortWeek(int week) => 'W$week';
+
+  /// Une semaine du bloc pour le lecteur d'écran : « Week 2, 91%, done ».
+  static String blockWeekStatus(String week, int? percent, BlockWeekStage stage) => [
+    week,
+    if (percent != null) En.percent(percent),
+    switch (stage) {
+      BlockWeekStage.done => 'done',
+      BlockWeekStage.current => thisWeek,
+      BlockWeekStage.upcoming => 'to come',
+      BlockWeekStage.skipped => 'skipped',
+    },
+  ].join(', ');
+  static String weekNumber(int week) => 'Week $week';
+  static const cappedByMuscle = 'A muscle counts up to its target: extra sets don\'t raise the total.';
+  static const progressReadError = 'Your progress couldn\'t be read. Your workouts are still on this phone.';
+
+  // « Your lifts » et l'écran d'un exercice
+  static const otherExercises = 'Other exercises';
+  static const liftUp = 'Up';
+  static const liftGoingUp = 'Going up';
+  static const liftNotLogged = 'Not logged yet';
+  static String sinceWeek1(String set, String week1) => '$set · week 1: $week1';
+  static String sameAsWeek1(String set) => '$set · same as week 1';
+  static String firstWeek1(String set) => '$set · week 1';
+  static String firstTimeThisBlock(String set) => '$set · first time this block';
+  static String notDoneInWeek1(String set) => '$set · not done in week 1';
+  static String notDoneThisBlock(String set) => '$set · not done this block';
+  static String equipmentAndMuscle(Equipment e, Muscle m) => '${equipmentName(e)} · ${musclePhrase(m)}';
+  static const thisWeek = 'this week';
+  static const lastWeek = 'last week';
+  static String weekOf(String monday) => 'week of $monday';
+  static const notDoneInSixWeeks = 'Not done in the last 6 weeks.';
+  static const curveStartsLater = 'The curve starts with your second week on this exercise.';
+  static const blockStart = 'Block start';
+  static const weekByWeek = 'Week by week';
+  static String withDeload(String what) => '$what · deload';
+  static const bestSetNote = 'Best set of each week. Slow tempo, EMOM, Tabata and AMRAP sets aren\'t included.';
+
+  /// La courbe pour le lecteur d'écran ; ses valeurs sont dans la liste en dessous.
+  static String liftCurveLabel(DateTime from, DateTime to, {required bool isInReps, DateTime? blockStart}) =>
+      '${isInReps ? 'Reps' : 'Weight'} from ${dayOfMonth(from)} to ${dayOfMonth(to)}'
+      '${blockStart == null ? '' : ', block started ${dayOfMonth(blockStart)}'}';
+
+  /// « October 26 », « Oct 26 ».
+  static String dayOfMonth(DateTime d) => '${months[d.month - 1]} ${d.day}';
+  static String shortDate(DateTime d) => '${months[d.month - 1].substring(0, 3)} ${d.day}';
 
   // Dimanche, séance faite
   static const weekDone = 'Week done';
@@ -186,8 +246,6 @@ abstract final class En {
   static String placesUnreadable(String? template) =>
       'Your places couldn\'t be read. ${template ?? 'Your workout'} will start as planned, with all the equipment.';
   static const placeChooseError = 'Your place couldn\'t be saved. Nothing has changed, try again.';
-  static const adaptationError =
-      'The workout couldn\'t be adapted. Nothing was created. Try again, or pick Gym to start it as planned.';
   static String setUpPlaceFirst(PlaceKind place) => 'Set up ${placeName(place)} first';
   static const setUpPlaceBody = 'Tell Fluide what you have there, and your workout will adapt. It takes a minute.';
   static String setUpPlace(PlaceKind place) => 'Set up ${placeName(place)}';
@@ -197,10 +255,8 @@ abstract final class En {
   static String templateAt(String template, PlaceKind place) => '$template at ${placeName(place)}';
   static const placeExplained =
       'Fluide adapts today\'s workout to the equipment you have here. Your template doesn\'t change.';
-  static String unchangedExercises(int n) => n == 1 ? '1 exercise doesn\'t change.' : '$n exercises don\'t change.';
 
-  /// Lu à la place de « 52 › 49 ».
-  static String changedFact(int before, int after, String unit) => '$after $unit, $before planned';
+  static String atPlace(PlaceKind place) => 'At ${placeName(place)}';
   static const tagSwapped = 'Swapped';
   static const tagRemoved = 'Removed';
   static const tagLighter = 'Lighter';
@@ -593,6 +649,33 @@ abstract final class En {
   static const launchError = 'The workout couldn\'t be started. Nothing was created, try again.';
   static const launchEmptyTemplate = 'This workout template has no exercises.';
 
+  // ——— Séance adaptée à la semaine (E04, story 2)
+  static const suggested = 'Suggested';
+  static const asPlanned = 'As planned';
+  static const planError = 'The workout couldn\'t be adapted. Nothing was created. Try again, or start it as planned.';
+  static const planChanged = 'Your week changed, so did this workout. Nothing was created. Check it, then start.';
+  static String catchUpTitle(String name) => '$name, to catch up';
+  static String lastOfWeekTitle(String name) => '$name, last of the week';
+  static String asPlannedTitle(String name) => '$name, as planned';
+  static const catchUpSection = 'To catch up';
+
+  /// Séries en plus ou en moins : « +2 sets », « −1 set ».
+  static String setsDelta(int n) => '${n < 0 ? '−' : '+'}${_count(n.abs(), 'set', 'sets')}';
+  static const newExercise = 'New';
+  static String setsPlanned(int n) => '${_count(n, 'set', 'sets')} planned';
+  static String setsMissing(Muscle m, int n) => '${muscleName(m)}: ${_count(n, 'set', 'sets')} missing this week.';
+  static String fromTemplate(String template) => 'From your $template workout.';
+
+  /// Pourquoi un exercice perd des séries (maquette 8.4).
+  static String setsRemoved(Muscle m, int n, int minutes) =>
+      'Your week no longer needs ${n == 1 ? 'this' : 'these $n'} ${_muscleOfSets(m)} ${n == 1 ? 'set' : 'sets'}. '
+      'Removed to fit your $minutes min.';
+  static String unchangedExercises(int n) => n == 1 ? '1 exercise doesn\'t change.' : '$n exercises don\'t change.';
+  static String withinTime(int minutes) => 'Within your $minutes min.';
+
+  /// Lu par le lecteur d'écran sur un chiffre qui change : « 19 sets instead of 15 ».
+  static String factChange(int before, int after, String unit) => '$after $unit instead of $before';
+
   // ——— Séance : série à faire
   static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';
   static String exercisesOf(String workout, int first, int last, int total) => first + 1 == last
@@ -774,6 +857,18 @@ abstract final class En {
     Muscle.forearms => 'Forearms',
     Muscle.warmup => 'Warm-up',
     Muscle.mobility => 'Mobility',
+  };
+
+  /// Le muscle devant « sets » : « 2 shoulder sets ».
+  static String _muscleOfSets(Muscle m) => switch (m) {
+    Muscle.shoulders => 'shoulder',
+    Muscle.quads => 'quad',
+    Muscle.hamstrings => 'hamstring',
+    Muscle.glutes => 'glute',
+    Muscle.calves => 'calf',
+    Muscle.abs => 'ab',
+    Muscle.forearms => 'forearm',
+    _ => musclePhrase(m),
   };
 
   /// Le muscle dans une phrase : « chest », « back », « warm-up ».

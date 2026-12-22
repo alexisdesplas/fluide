@@ -192,16 +192,19 @@ void main() {
     expect(display('Jambes at Street'), findsOneWidget);
     expect(find.text(En.today), findsOneWidget);
     expect(await running(tester), isEmpty);
-    String inTile(int i, Finder what) =>
-        tester.widget<Text>(find.descendant(of: key('change:$i'), matching: what).first).data!;
-    expect(inTile(0, find.byType(Text)), 'Hamstrings', reason: 'le muscle retiré d\'abord');
+    expect(find.descendant(of: key('change:muscle:hamstrings'), matching: find.text('Hamstrings')), findsOneWidget);
+    expect(
+      tester.getTopLeft(key('change:muscle:hamstrings')).dy,
+      lessThan(tester.getTopLeft(key('change:$weekLegsId-0')).dy),
+      reason: 'le muscle retiré d\'abord',
+    );
     expect(
       find.text('Nothing at Street trains them. Their 6 sets stay in your missing sets this week.'),
       findsOneWidget,
     );
-    expect(find.descendant(of: key('change:1'), matching: display(En.tagSwapped)), findsOneWidget);
+    expect(find.descendant(of: key('change:$weekLegsId-0'), matching: display(En.tagSwapped)), findsOneWidget);
     expect(find.textContaining('Instead of Barbell squat.'), findsOneWidget);
-    final sets = find.descendant(of: key('fact-sets'), matching: find.byType(Text));
+    final sets = find.descendant(of: key('change-sets'), matching: find.byType(Text));
     expect([for (final t in tester.widgetList<Text>(sets)) t.data], ['12', '6', 'sets']);
 
     await back(tester);
@@ -209,7 +212,7 @@ void main() {
     expect(await running(tester), isEmpty);
 
     await tap(tester, key('start-today'));
-    await tap(tester, key('start-adapted'));
+    await tap(tester, key('start-version'));
     expect(find.byType(WorkoutScreen), findsOneWidget);
     final session = (await running(tester)).single;
     expect(await placeOf(tester, session), PlaceKind.street);
@@ -226,7 +229,7 @@ void main() {
       () =>
           db.customStatement("CREATE TRIGGER no_session BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'x'); END"),
     );
-    await tap(tester, key('start-adapted'));
+    await tap(tester, key('start-version'));
     expect(find.byType(SessionChangesScreen), findsOneWidget);
     expect(find.text(En.launchError).hitTestable(), findsOneWidget);
     expect(await running(tester), isEmpty);
@@ -250,16 +253,17 @@ void main() {
     expect(find.text(En.placeExplained), findsNothing);
   });
 
-  placeTest('« Change » follows the place: its Start shows what changes too, and says where back leads', (
-    tester,
-  ) async {
+  placeTest('« Change » follows the place: its Start shows what changes too, and back leads to Today', (tester) async {
     await pumpToday(tester, seed: atStreet);
     await tap(tester, key('change'));
     await tap(tester, key('start:$weekUpperId'));
     expect(display('Haut at Street'), findsOneWidget);
     expect(find.text(En.unchangedExercises(1)), findsOneWidget, reason: 'la traction se fait au street');
-    expect(find.text(En.changeTitle), findsOneWidget);
-    await tap(tester, key('start-adapted'));
+    await back(tester);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tap(tester, key('change'));
+    await tap(tester, key('start:$weekUpperId'));
+    await tap(tester, key('start-version'));
     expect(find.byType(WorkoutScreen), findsOneWidget);
     expect((await running(tester)).single.templateId, weekUpperId);
   });
@@ -379,7 +383,7 @@ void main() {
       isSemantics(isSelected: true, isButton: true, isInMutuallyExclusiveGroup: true),
     );
     await tap(tester, key('start-today'));
-    expect(find.bySemanticsLabel(En.changedFact(12, 6, 'sets')), findsOneWidget);
+    expect(find.bySemanticsLabel(En.factChange(12, 6, 'sets')), findsOneWidget);
     semantics.dispose();
   });
 
@@ -399,8 +403,8 @@ void main() {
       await tap(tester, key(action));
       expect(tester.takeException(), isNull);
       if (action == 'start-today') {
-        expect(key('start-adapted').hitTestable(), findsOneWidget);
-        await tester.drag(key('session-changes'), const Offset(0, -2000));
+        expect(key('start-version').hitTestable(), findsOneWidget);
+        await tester.drag(key('changes-list'), const Offset(0, -2000));
         await tester.pumpAndSettle();
       }
       if (action == 'place:home') expect(key('set-up-place').hitTestable(), findsOneWidget);

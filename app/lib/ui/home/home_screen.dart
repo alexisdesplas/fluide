@@ -9,13 +9,14 @@
 // lancement copiera (E06-REQ-04).
 // La séance proposée suit les règles d'E04 story 1 : séance déjà faite, dimanche, aucun retard, phrase la première fois.
 
-import 'package:fluide_engine/fluide_engine.dart' show PlaceKind, blockTrainingWeeks;
+import 'package:fluide_engine/fluide_engine.dart' show PlaceKind;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../data/models/program_overview.dart';
 import '../../l10n/en.dart';
+import '../../utils/result.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
@@ -25,8 +26,9 @@ import '../workout/workout_widgets.dart' show FactTile;
 import 'block_sheets.dart';
 import 'home_view_model.dart';
 import 'late_reasons.dart';
-import 'open_started.dart';
 import 'place_picker.dart';
+import 'plan_failure.dart';
+import 'session_start.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.viewModel});
@@ -51,12 +53,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _scroll.dispose();
     super.dispose();
-  }
-
-  Future<void> _launch(TemplateOverview template) async {
-    await viewModel.launch.execute(template);
-    if (mounted) openStarted(context, viewModel.launch.result);
   }
 
   /// Un lieu jamais décrit se décrit d'abord ; sans « Save », celui d'avant reste (maquette 7.6).
@@ -69,6 +67,59 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!await ensurePlaceDescribed(context, kind)) return;
     }
     await viewModel.choosePlace(kind);
+  }
+
+  final _scroll = ScrollController();
+  final _planFailure = GlobalKey();
+
+  /// « Start » et « Try again » (E04-REQ-13.1).
+  Future<void> _start(String templateId) async {
+    await viewModel.start.execute(templateId);
+    if (!mounted) return;
+    switch (viewModel.start.result) {
+      case Ok(value: StartStep.launched):
+        context.go(Routes.workout);
+      case Ok(value: StartStep.showChanges):
+        context.push(Routes.sessionChanges(templateId));
+      case _:
+        if (viewModel.failedTemplateId == templateId) await _revealPlanFailure();
+    }
+  }
+
+  /// Calcul impossible : la liste revient en haut, puis descend juste assez si l'erreur dépasse encore (petit écran,
+  /// texte agrandi).
+  Future<void> _revealPlanFailure() async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_scroll.hasClients) return;
+    const duration = Duration(milliseconds: 200);
+    await _scroll.animateTo(0, duration: duration, curve: Curves.easeOut);
+    // La liste ne construit que ce qui est proche de l'écran : on descend jusqu'à ce que l'erreur existe.
+    while (mounted &&
+        viewModel.failedTemplateId != null &&
+        _planFailure.currentContext == null &&
+        _scroll.hasClients &&
+        _scroll.position.extentAfter > 0) {
+      final next = _scroll.offset + _scroll.position.viewportDimension;
+      await _scroll.animateTo(
+        next.clamp(0, _scroll.position.maxScrollExtent),
+        duration: duration,
+        curve: Curves.easeOut,
+      );
+    }
+    final tile = _planFailure.currentContext;
+    if (tile == null || !tile.mounted) return;
+    await Scrollable.ensureVisible(
+      tile,
+      duration: duration,
+      curve: Curves.easeOut,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
+
+  /// « As planned », quand l'adaptation n'a pas pu être calculée.
+  Future<void> _launchAsPlanned(String templateId) async {
+    await viewModel.launch.execute(templateId);
+    if (viewModel.launch.completed && mounted) context.go(Routes.workout);
   }
 
   void _change() => context.push(Routes.change);
@@ -102,6 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
           bottom: false,
           child: ListView(
             key: const ValueKey('today-list'),
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
             children: page.children,
           ),
@@ -158,6 +210,9 @@ class _HomeScreenState extends State<HomeScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.explanationShown());
     }
     final accents = FluideAccents.of(context);
+    // Rien de faisable au lieu : l'adaptation est connue, il n'y a rien à réessayer.
+    final isNothingFeasible = viewModel.adaptation?.isNothingFeasible ?? false;
+    final planFailed = !isNothingFeasible && viewModel.failedTemplateId == proposed.id;
     return (
       children: [
         if (viewModel.isDoneToday) ...[
@@ -192,6 +247,10 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 4),
         LateReasons(lateMuscles: viewModel.lateMuscles, explain: explain),
         const SizedBox(height: 16),
+        if (planFailed) ...[
+          KeyedSubtree(key: _planFailure, child: const PlanFailureTile()),
+          const SizedBox(height: 16),
+        ],
         ..._place(proposed: proposed),
         const SizedBox(height: 16),
         if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
@@ -212,9 +271,9 @@ class _HomeScreenState extends State<HomeScreen> {
           onItemTap: viewModel.editing ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
         ),
       ],
-      action: switch (viewModel.adaptation) {
+      action: switch (planFailed) {
         // Rien ne se fait au lieu : une autre séance type, s'il y en a une (maquette 7.5).
-        final adaptation? when adaptation.isNothingFeasible =>
+        _ when isNothingFeasible =>
           viewModel.canChange
               ? FlatActionButton(
                   key: const ValueKey('choose-another'),
@@ -223,10 +282,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: _change,
                 )
               : null,
-        _ => PrimaryButton(
+        true => PlanFailureActions(
+          onAsPlanned: viewModel.starting ? null : () => _launchAsPlanned(proposed.id),
+          onTryAgain: viewModel.starting ? null : () => _start(proposed.id),
+        ),
+        false => PrimaryButton(
           key: const ValueKey('start-today'),
           label: En.launchTemplate(proposed.name),
-          onPressed: viewModel.launch.running || proposed.items.isEmpty ? null : () => _launch(proposed),
+          onPressed: viewModel.starting || proposed.items.isEmpty ? null : () => _start(proposed.id),
         ),
       },
     );
@@ -324,10 +387,7 @@ class _DayLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = _Date(viewModel.today), block = viewModel.block;
     if (block == null) return date;
-    final badge = _BlockBadge(
-      label: block.isDeload ? En.deload : En.blockWeek(block.week, blockTrainingWeeks),
-      onPressed: () => showBlockSheet(context, viewModel),
-    );
+    final badge = BlockBadge(controller: viewModel, block: block);
     if (usesLargeText(context)) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [date, badge]);
     }
@@ -337,47 +397,6 @@ class _DayLine extends StatelessWidget {
         const SizedBox(width: 8),
         badge,
       ],
-    );
-  }
-}
-
-/// « Week 3 / 4 » ou « Deload », en violet : 44 de haut, 48 au toucher.
-class _BlockBadge extends StatelessWidget {
-  const _BlockBadge({required this.label, required this.onPressed});
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final accents = FluideAccents.of(context);
-    return Semantics(
-      hint: En.openBlock,
-      child: FilledButton(
-        key: const ValueKey('block'),
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
-          backgroundColor: accents.blockSoft,
-          foregroundColor: accents.block,
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          visualDensity: VisualDensity.standard,
-        ),
-        onPressed: onPressed,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: DisplayText(label, size: 20, color: accents.block, maxLines: 1),
-              ),
-            ),
-            const SizedBox(width: 4),
-            FluideIcon(FluideIcons.caretRight, size: 16, color: accents.block),
-          ],
-        ),
-      ),
     );
   }
 }

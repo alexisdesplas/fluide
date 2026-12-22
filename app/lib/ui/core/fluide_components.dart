@@ -154,17 +154,18 @@ class SecondaryButton extends StatelessWidget {
 
 /// Action secondaire d'une feuille, sur toute la largeur.
 class FlatActionButton extends StatelessWidget {
-  const FlatActionButton({super.key, required this.label, required this.onPressed, this.icon});
+  const FlatActionButton({super.key, required this.label, required this.onPressed, this.icon, this.height = 48});
   final String label;
   final FluideIcons? icon;
   final VoidCallback? onPressed;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return FilledButton(
       style: _buttonStyle(
-        minimumSize: const Size(0, 48),
+        minimumSize: Size(0, height),
         textSize: 20,
         shape: _rounded(12),
         background: scheme.surfaceContainerHighest,

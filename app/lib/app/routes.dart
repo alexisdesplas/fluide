@@ -1,16 +1,20 @@
 import 'package:fluide_engine/fluide_engine.dart';
 
 abstract final class Routes {
-  /// Aujourd'hui, premier onglet ; une séance en cours s'ouvre à sa place (E02-REQ-52.2).
+  /// Aujourd'hui, onglet du centre ; une séance en cours s'ouvre à sa place (E02-REQ-52.2).
   static const home = '/';
+
+  /// Progress, onglet de gauche ; ses exercices et la courbe de chacun s'ouvrent en plein écran (E06, story 2).
+  static const progress = '/progress';
+  static const progressLifts = '/progress/lifts';
+  static String progressLift(String exerciseId) => '$progressLifts/${Uri.encodeComponent(exerciseId)}';
 
   /// Les autres séances types, en plein écran (E02-REQ-51).
   static const change = '/change';
 
-  /// Ce que le lieu change avant de lancer une séance type (E05-REQ-06.2), depuis Aujourd'hui ou « Change ».
-  static const sessionChangesPattern = '/session-changes/:templateId';
-  static String sessionChanges(String templateId, {bool fromChange = false}) =>
-      '/session-changes/${Uri.encodeComponent(templateId)}${fromChange ? '?from=change' : ''}';
+  /// « Ce qui change » dans une séance type avant de la lancer (E04-REQ-13).
+  static const sessionChangesPattern = '/templates/:templateId/changes';
+  static String sessionChanges(String templateId) => '/templates/${Uri.encodeComponent(templateId)}/changes';
   static const pwaImport = '/import';
 
   /// Mes données : exporter, importer un fichier.
@@ -26,7 +30,7 @@ abstract final class Routes {
   /// L'import, avec le sélecteur de fichiers ouvert d'entrée.
   static const pwaImportAndPick = '/import?pick=1';
 
-  /// Réglages, second onglet : Mon programme, À faire progresser, Mes lieux et Mes données (E02-REQ-52.3).
+  /// Réglages, onglet de droite : Mon programme, À faire progresser, Mes lieux et Mes données (E02-REQ-52.3).
   static const settings = '/settings';
   static const places = '/settings/places';
 

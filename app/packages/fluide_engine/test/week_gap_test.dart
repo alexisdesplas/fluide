@@ -49,6 +49,32 @@ void main() {
     });
   });
 
+  group('E06 the week on Progress', () {
+    final gaps = muscleGaps(targets: {Muscle.chest: 12, Muscle.back: 12}, done: {Muscle.chest: 14, Muscle.back: 6});
+
+    test('E06-REQ-11.1 Pecs 14/12, Dos 6/12 : 75 %, les pecs plafonnés à 12', () {
+      expect(fluideGoal(gaps), 0.75);
+      expect(goalPercent(fluideGoal(gaps)!), 75);
+      expect(fluideGoalSets(gaps), (done: 18, target: 24));
+    });
+
+    test('E06-REQ-12.1 same week: back before chest', () {
+      expect([for (final g in gaps) g.muscle], [Muscle.back, Muscle.chest]);
+    });
+
+    test('E06-REQ-12.1 among reached targets, the one that went furthest past is last', () {
+      final reached = muscleGaps(
+        targets: {Muscle.chest: 10, Muscle.back: 10, Muscle.abs: 4},
+        done: {Muscle.chest: 14, Muscle.back: 10, Muscle.abs: 5},
+      );
+      expect([for (final g in reached) g.muscle], [Muscle.back, Muscle.abs, Muscle.chest]);
+    });
+
+    test('a missing set never reads 100 %', () {
+      expect([goalPercent(1), goalPercent(299 / 300), goalPercent(0.555), goalPercent(0)], [100, 99, 56, 0]);
+    });
+  });
+
   group('E04-REQ-03.1 remaining sessions', () {
     test('Thursday, 4 planned, 1 done: 3; Saturday, 2 done: 2', () {
       expect(remainingSessions(planned: 4, sessions: [at(21)], day: at(24)), 3);

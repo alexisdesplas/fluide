@@ -4,7 +4,7 @@
 import 'package:fluide/data/models/place_adaptation.dart';
 import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/l10n/en.dart';
-import 'package:fluide/ui/home/place_changes_section.dart';
+import 'package:fluide/ui/home/place_change_rows.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,7 +34,7 @@ void main() {
   PlaceChangeRow row(PlaceChange change, [PlaceKind place = PlaceKind.home]) {
     const template = TemplateOverview(id: 't', name: 'Legs', weekdays: [], items: []);
     return placeChangeRows(
-      PlaceAdaptation(place: place, planned: template, adapted: template, changes: [change], changedCount: 1),
+      PlaceAdaptation(place: place, planned: template, adapted: template, changes: [change], changedIds: const {'i'}),
     ).single;
   }
 
@@ -61,7 +61,7 @@ void main() {
     place,
   ).reason;
 
-  test('same movement with other equipment: name, tag, sets and load without « reps »', () {
+  test('same movement with other equipment: name, tag, sets and load', () {
     final swapped = row(
       ExerciseSwapped(
         planned: squat,
@@ -73,9 +73,10 @@ void main() {
     );
     expect(
       (swapped.name, swapped.tag, swapped.detail, swapped.isRemoved),
-      ('Dumbbell squat', En.tagSwapped, '3 × 6–10 · 24 kg', false),
+      ('Dumbbell squat', En.tagSwapped, '3 × 6–10 reps · 24 kg', false),
     );
     expect(swapped.reason, 'Instead of Barbell squat. No barbell at Home: same movement with dumbbells.');
+    expect(swapped.shortReason, 'Instead of Barbell squat. No barbell at Home.', reason: 'maquette 8.5');
   });
 
   test('another exercise of the muscle, with or without loaded equipment there', () {
@@ -152,7 +153,7 @@ void main() {
 
   test('only the load changes: lighter or heavier, and why', () {
     final lighter = row(LoadChanged(item: _item('Lateral raise', Equipment.dumbbell, kg: 5), plannedKg: 5.5));
-    expect((lighter.tag, lighter.detail), (En.tagLighter, '3 × 6–10 · 5 kg'));
+    expect((lighter.tag, lighter.detail), (En.tagLighter, '3 × 6–10 reps · 5 kg'));
     expect(lighter.reason, 'Instead of 5.5 kg: the closest weight you have at Home.');
     expect(row(LoadChanged(item: _item('Lateral raise', Equipment.dumbbell, kg: 7), plannedKg: 6)).tag, En.tagHeavier);
   });
@@ -165,7 +166,7 @@ void main() {
       isSameMovement: false,
       hasLoads: true,
     );
-    expect(row(swap(splitSquat)).detail, '3 × 6–10 · bodyweight');
+    expect(row(swap(splitSquat)).detail, '3 × 6–10 reps · bodyweight');
     expect(
       row(swap(_item('Goblet squat', Equipment.dumbbell, kg: 10, format: ExerciseFormat.emom))).detail,
       'EMOM · 8 rounds · every 1 min · 6–10 reps · 10 kg',

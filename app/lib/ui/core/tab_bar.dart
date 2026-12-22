@@ -1,5 +1,5 @@
-// Barre d'onglets (E02-REQ-52.1) : Aujourd'hui au centre dans un rond blanc, Réglages à droite, la place de gauche
-// laissée vide pour Progrès (E06 story 2). Un point sous l'onglet ouvert. 48 de haut, posée sur la barre d'accueil de
+// Barre d'onglets (E02-REQ-52.1) : Progress à gauche (E06, story 2), Aujourd'hui au centre dans un rond blanc, Réglages à
+// droite. L'icône de l'onglet ouvert est blanche, avec un point dessous ; les autres sont grises. 48 de haut, posée sur la barre d'accueil de
 // l'iPhone (8 au moins sous elle). Absente pendant la Séance : l'écran de séance est hors des onglets.
 
 import 'dart:math';
@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/en.dart';
 import 'fluide_icon.dart';
+import 'fluide_theme.dart';
 
 /// Hauteur de la barre, sans la marge du bas.
 const tabBarHeight = 48.0;
@@ -33,7 +34,7 @@ class TabShell extends StatelessWidget {
 class FluideTabBar extends StatelessWidget {
   const FluideTabBar({super.key, required this.index, required this.onSelect});
 
-  /// 0 : Aujourd'hui ; 1 : Réglages.
+  /// Le rang des branches du routeur : 0, Progress ; 1, Aujourd'hui ; 2, Réglages.
   final int index;
   final ValueChanged<int> onSelect;
 
@@ -52,14 +53,21 @@ class FluideTabBar extends StatelessWidget {
             container: true,
             child: Row(
               children: [
-                // Progrès viendra ici (E06 story 2).
-                const Expanded(child: SizedBox()),
+                Expanded(
+                  child: _Tab(
+                    key: const ValueKey('tab-progress'),
+                    label: En.progressTitle,
+                    isActive: index == 0,
+                    onTap: () => onSelect(0),
+                    child: _SideIcon(FluideIcons.chart, isActive: index == 0),
+                  ),
+                ),
                 Expanded(
                   child: _Tab(
                     key: const ValueKey('tab-today'),
                     label: En.today,
-                    isActive: index == 0,
-                    onTap: () => onSelect(0),
+                    isActive: index == 1,
+                    onTap: () => onSelect(1),
                     child: Container(
                       width: 40,
                       height: 40,
@@ -73,12 +81,9 @@ class FluideTabBar extends StatelessWidget {
                   child: _Tab(
                     key: const ValueKey('tab-settings'),
                     label: En.settingsTitle,
-                    isActive: index == 1,
-                    onTap: () => onSelect(1),
-                    child: SizedBox.square(
-                      dimension: 40,
-                      child: Center(child: FluideIcon(FluideIcons.sliders, size: 24, color: scheme.onSurface)),
-                    ),
+                    isActive: index == 2,
+                    onTap: () => onSelect(2),
+                    child: _SideIcon(FluideIcons.sliders, isActive: index == 2),
                   ),
                 ),
               ],
@@ -88,6 +93,25 @@ class FluideTabBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// L'icône d'un onglet de côté, dans sa place de 40.
+class _SideIcon extends StatelessWidget {
+  const _SideIcon(this.icon, {required this.isActive});
+  final FluideIcons icon;
+  final bool isActive;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 40,
+    child: Center(
+      child: FluideIcon(
+        icon,
+        size: 24,
+        color: isActive ? Theme.of(context).colorScheme.onSurface : FluideAccents.of(context).textMuted,
+      ),
+    ),
+  );
 }
 
 /// Un onglet : son icône de 40, puis un point de 4 s'il est ouvert. Toute la case se touche.

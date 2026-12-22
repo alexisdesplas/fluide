@@ -8,20 +8,38 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/routes.dart';
 import '../../data/models/program_overview.dart';
 import '../../l10n/en.dart';
+import '../../utils/result.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../core/template_list.dart';
 import 'change_view_model.dart';
-import 'open_started.dart';
+import 'plan_failure.dart';
+import 'session_start.dart';
 
 class ChangeScreen extends StatelessWidget {
   const ChangeScreen({super.key, required this.viewModel});
   final ChangeViewModel viewModel;
 
-  Future<void> _launch(BuildContext context, TemplateOverview template) async {
-    await viewModel.launch.execute(template);
-    if (context.mounted) openStarted(context, viewModel.launch.result, fromChange: true);
+  /// « Start » et « Try again » : la même règle que sur Aujourd'hui (E04-REQ-13.1). « Ce qui change » prend la place de
+  /// cet écran : son retour mène à Aujourd'hui.
+  Future<void> _start(BuildContext context, String templateId) async {
+    await viewModel.start.execute(templateId);
+    if (!context.mounted) return;
+    switch (viewModel.start.result) {
+      case Ok(value: StartStep.launched):
+        context.go(Routes.workout);
+      case Ok(value: StartStep.showChanges):
+        context.pushReplacement(Routes.sessionChanges(templateId));
+      case _:
+        break;
+    }
+  }
+
+  /// « As planned », quand l'adaptation n'a pas pu être calculée.
+  Future<void> _launchAsPlanned(BuildContext context, String templateId) async {
+    await viewModel.launch.execute(templateId);
+    if (viewModel.launch.completed && context.mounted) context.go(Routes.workout);
   }
 
   @override
@@ -30,6 +48,7 @@ class ChangeScreen extends StatelessWidget {
     builder: (context, _) {
       final theme = Theme.of(context);
       final proposed = viewModel.proposed;
+      final failed = viewModel.templates.where((t) => t.id == viewModel.failedTemplateId).firstOrNull;
       final Widget content;
       if (viewModel.loading) {
         content = const Center(child: CircularProgressIndicator());
@@ -46,7 +65,7 @@ class ChangeScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _TemplateTile(
                 template: t,
-                onLaunch: viewModel.launch.running || t.items.isEmpty ? null : () => _launch(context, t),
+                onLaunch: viewModel.starting || t.items.isEmpty ? null : () => _start(context, t.id),
                 onItemTap: viewModel.editing ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
               ),
             ],
@@ -88,6 +107,21 @@ class ChangeScreen extends StatelessWidget {
             ],
           ),
         ),
+        // Calcul impossible : la séance en cause est nommée, la liste en montre plusieurs.
+        bottomNavigationBar: failed == null
+            ? null
+            : BottomActions(
+                children: [
+                  DisplayText(failed.name, size: 20),
+                  const SizedBox(height: 8),
+                  const PlanFailureTile(),
+                  const SizedBox(height: 8),
+                  PlanFailureActions(
+                    onAsPlanned: viewModel.starting ? null : () => _launchAsPlanned(context, failed.id),
+                    onTryAgain: viewModel.starting ? null : () => _start(context, failed.id),
+                  ),
+                ],
+              ),
       );
     },
   );

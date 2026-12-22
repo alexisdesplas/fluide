@@ -19,6 +19,7 @@ import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/place_adaptation_repository.dart';
 import '../../data/repositories/places_repository.dart';
 import '../../data/repositories/program_repository.dart';
+import '../../data/repositories/session_plan_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/week_repository.dart';
 import '../../data/repositories/workout_repository.dart';
@@ -27,9 +28,10 @@ import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/clock.dart';
 import '../../utils/result.dart';
-import 'start_workout.dart';
+import 'block_controller.dart';
+import 'session_start.dart';
 
-class HomeViewModel extends ChangeNotifier {
+class HomeViewModel extends ChangeNotifier implements BlockController {
   HomeViewModel({
     required ProgramRepository programRepository,
     required this._settingsRepository,
@@ -39,12 +41,16 @@ class HomeViewModel extends ChangeNotifier {
     required this._explanationRepository,
     required this._placesRepository,
     required this._adaptationRepository,
+    required SessionPlanRepository sessionPlanRepository,
     required RestAlarm restAlarm,
     Now? now,
   }) : _now = now ?? DateTime.now,
-       _workoutRepository = workoutRepository,
-       _alarm = restAlarm {
-    launch = Command1(_launch)..addListener(notifyListeners);
+       _starter = SessionStarter(
+         sessionPlanRepository: sessionPlanRepository,
+         workoutRepository: workoutRepository,
+         restAlarm: restAlarm,
+       ) {
+    _starter.addListener(notifyListeners);
     advanceDeload = Command0(_blockRepository.advanceDeload);
     _recorded = _recordWeeks();
     _subscription = programRepository.watchActiveProgram().listen((result) {
@@ -81,8 +87,7 @@ class HomeViewModel extends ChangeNotifier {
   final PlacesRepository _placesRepository;
   final PlaceAdaptationRepository _adaptationRepository;
   final Now _now;
-  final WorkoutRepository _workoutRepository;
-  final RestAlarm _alarm;
+  final SessionStarter _starter;
   late final StreamSubscription<Result<ProgramOverview?>> _subscription;
   late final StreamSubscription<Result<CurrentWorkout?>> _workoutSubscription;
   late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
@@ -124,7 +129,8 @@ class HomeViewModel extends ChangeNotifier {
   /// Ce que le lieu change à la séance proposée, recalculé à chaque changement de l'une ou de l'autre. En échec : rien
   /// n'est annoncé, « Start » le dira.
   Future<void> _adapt() async {
-    final template = proposedTemplate, place = _place, run = ++_adaptRun;
+    // Entière, même pendant un deload : c'est la copie du lancement qui se divise.
+    final template = _wholeProposal, place = _place, run = ++_adaptRun;
     if (template == null || place == null || place == PlaceKind.gym) {
       _adapting = false;
       // Accueil déjà lu à la salle : le premier passage à un autre lieu ne le remplace pas par un chargement.
@@ -132,7 +138,7 @@ class HomeViewModel extends ChangeNotifier {
       return;
     }
     _adapting = true;
-    final result = await _adaptationRepository.adapt(template, place);
+    final result = await _adaptationRepository.adapt(template, place, week: _week);
     if (_disposed || run != _adaptRun) return;
     _adapting = false;
     _hasAdapted = true;
@@ -166,12 +172,12 @@ class HomeViewModel extends ChangeNotifier {
   int _adaptRun = 0;
   PlaceKind? _place;
   PlaceAdaptation? _adaptation;
+  String? _message;
   bool? _explanationSeen;
   DateTime? _explainedAt;
   ProgramOverview? _program;
   CurrentWorkout? _activeWorkout;
   WeekOverview? _week;
-  String? _message;
 
   /// La semaine, la séance en cours, la phrase déjà vue ou non, le lieu et ce qu'il change sont attendus aussi : une
   /// séance n'est jamais proposée pendant une autre, et rien ne se déplace sous le doigt.
@@ -190,20 +196,22 @@ class HomeViewModel extends ChangeNotifier {
   /// La séance type qui comble le plus de retard (E04-REQ-06) ; null sans séance à proposer. Une séance en cours, elle,
   /// passe par la redirection du routeur : l'accueil ne change pas pendant un lancement. Pendant un deload, avec les
   /// séries que le lancement copiera (E06-REQ-04).
-  TemplateOverview? get proposedTemplate {
+  TemplateOverview? get proposedTemplate => isDeload ? _wholeProposal?.inDeload() : _wholeProposal;
+
+  TemplateOverview? get _wholeProposal {
     final id = _week?.proposal?.templateId;
-    if (id == null) return null;
-    final template = _program?.templates.where((t) => t.id == id).firstOrNull;
-    return isDeload ? template?.inDeload() : template;
+    return id == null ? null : _program?.templates.where((t) => t.id == id).firstOrNull;
   }
 
   /// La semaine dans son bloc ; null avant tout bloc, ou semaine illisible.
+  @override
   BlockPosition? get block => _week?.block;
 
   /// Semaine de deload (E06-REQ-04).
   bool get isDeload => _week?.isDeload ?? false;
 
   /// Séances faites cette semaine : avancer le deload ne les change pas (E06-REQ-30.3).
+  @override
   int get doneSessions => _week?.doneSessions ?? 0;
 
   /// Les séances types à montrer sous la proposition : toutes les autres, qui se lancent aussi.
@@ -228,6 +236,7 @@ class HomeViewModel extends ChangeNotifier {
   DateTime get today => _now();
 
   /// Dimanche, séance faite : la semaine est finie, rien n'est proposé avant lundi (E04-REQ-06.3).
+  @override
   bool get isWeekFinished => _week?.isWeekOver ?? false;
 
   /// « Change » mène à d'autres séances types : il y en a au moins une à part la proposée (E02-REQ-51.3).
@@ -271,31 +280,29 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Message d'échec du lancement, tiré de `en.dart`.
-  String? get message => _message;
+  /// « Start » : lance la séance type, ou laisse voir ce qui change (E04-REQ-13.1).
+  Command1<StartStep, String> get start => _starter.start;
+
+  /// Lance la séance type dont l'id est passé telle quelle (« As planned ») ; renvoie l'id de la Séance créée.
+  Command1<String, String> get launch => _starter.launch;
+
+  /// Un lancement ou son calcul est en cours.
+  bool get starting => _starter.running;
+
+  /// La séance type dont l'adaptation n'a pas pu être calculée (maquette 8.7) ; null sinon.
+  String? get failedTemplateId => _starter.failedTemplateId;
+
+  /// Message d'échec du lancement ou du lieu, tiré de `en.dart`.
+  String? get message => _message ?? _starter.message;
 
   void clearMessage() {
     _message = null;
-    notifyListeners();
+    _starter.clearMessage();
   }
-
-  /// Lance une séance type au lieu du jour, ou dit que ses changements sont à voir avant.
-  late final Command1<StartOutcome, TemplateOverview> launch;
 
   /// Fait de cette semaine le deload du bloc (E06-REQ-30) ; la semaine et la proposition sont relues avec la base.
+  @override
   late final Command0<void> advanceDeload;
-
-  Future<Result<StartOutcome>> _launch(TemplateOverview template) async {
-    final result = await startWorkout(
-      adaptations: _adaptationRepository,
-      workouts: _workoutRepository,
-      alarm: _alarm,
-      template: template,
-      place: _place ?? PlaceKind.gym,
-    );
-    _message = launchMessageOf(result);
-    return result;
-  }
 
   @override
   void dispose() {
@@ -304,7 +311,9 @@ class HomeViewModel extends ChangeNotifier {
     _workoutSubscription.cancel();
     _weekSubscription.cancel();
     _placeSubscription.cancel();
-    launch.removeListener(notifyListeners);
+    _starter
+      ..removeListener(notifyListeners)
+      ..dispose();
     super.dispose();
   }
 }

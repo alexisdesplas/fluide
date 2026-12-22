@@ -113,7 +113,7 @@ void main() {
     final planned = await template(weekLegsId);
     final result = okValue(await repository.adapt(planned, PlaceKind.gym));
     expect(result.adapted, same(planned));
-    expect((result.isChanged, result.changedCount, result.unchangedCount), (false, 0, 2));
+    expect((result.isChanged, result.changedCount), (false, 0));
   });
 
   test('a place never described is an error, never a bodyweight session made up', () async {
@@ -210,7 +210,7 @@ void main() {
       await insertDone(db, december(21), [(exercise: legCurl, circuit: null, format: ExerciseFormat.series, sets: 3)]);
       final result = await adapt(weekLegsId, PlaceKind.street);
       expect(result.adapted.items, hasLength(1));
-      expect((result.changedCount, result.unchangedCount, result.isNothingFeasible), (2, 0, false));
+      expect((result.changedCount, result.isNothingFeasible), (2, false));
       final removed = result.changes.first as MuscleRemoved;
       expect((removed.muscle, removed.sets, removed.missingSets), (Muscle.hamstrings, 6, 3));
       expect(result.changes.last, isA<ExerciseSwapped>());

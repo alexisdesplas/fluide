@@ -49,17 +49,18 @@ WeightAcceptance weightAcceptance(Iterable<({double? proposedKg, double doneKg})
 }
 
 /// Meilleure série de chaque semaine (lundi 00:00 local) : la charge réelle la plus lourde, puis le plus de reps.
-Map<DateTime, DatedSet> bestSetByWeek(Iterable<DatedSet> sets) {
-  final best = <DateTime, DatedSet>{};
+Map<DateTime, T> bestSetByWeek<T extends DatedSet>(Iterable<T> sets) {
+  final best = <DateTime, T>{};
   for (final s in sets) {
     final week = weekStart(s.performedAt);
     final known = best[week];
-    if (known == null || _isBetter(s.set, known.set)) best[week] = s;
+    if (known == null || isBetterSet(s.set, known.set)) best[week] = s;
   }
   return best;
 }
 
-bool _isBetter(DoneSet a, DoneSet b) {
+/// [a] vaut-elle mieux que [b] : une charge réelle plus lourde, ou la même et plus de reps ?
+bool isBetterSet(DoneSet a, DoneSet b) {
   final diff = a.realWeightKg - b.realWeightKg;
   if (diff.abs() >= 0.01) return diff > 0;
   return a.reps > b.reps;

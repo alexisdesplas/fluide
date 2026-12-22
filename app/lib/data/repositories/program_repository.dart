@@ -277,6 +277,8 @@ class ProgramRepository {
         offSeconds: item.offSeconds ?? circuit?.restSeconds,
         timeSeconds: item.timeSeconds,
         restSeconds: item.restSeconds,
+        isFocus: setting?.focusedAt != null,
+        isDiscarded: setting != null && (setting.preference == Preference.pain || setting.isAbsentAtGym),
       );
     }
 
