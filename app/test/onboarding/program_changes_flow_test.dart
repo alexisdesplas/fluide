@@ -58,6 +58,16 @@ void main() {
     ].single;
   }
 
+  /// Ouvre les alertes repliées du programme proposé, s'il en a (E02-REQ-82.2).
+  Future<void> openAlerts(WidgetTester tester) async {
+    final alerts = find.byKey(const ValueKey('program-alerts'));
+    if (alerts.evaluate().isEmpty) return;
+    await tester.ensureVisible(alerts);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: alerts, matching: find.byIcon(Icons.warning_amber_rounded)));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> scrollTo(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(finder, 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -204,7 +214,10 @@ void main() {
   });
 
   for (final (name, withFormats) in [
-    ('a program with a superset and an EMOM: both named above the session templates, before « Valider »', true),
+    (
+      'a program with a superset and an EMOM: both named in the alerts under the session templates, before « Valider »',
+      true,
+    ),
     ('a program all in sets: no message', false),
   ]) {
     testWidgets('E01-REQ-14.15 $name', (tester) async {
@@ -233,6 +246,7 @@ void main() {
         // Full body en séries seules : le superset et l'EMOM partent.
         await tapText(tester, En.programName(SplitKind.fullBody));
         await tapText(tester, En.formatStyleName(FormatStyle.sets));
+        await openAlerts(tester);
         expect(
           find.text(
             'Your new program doesn\'t have all your current formats. Removed from the current one: superset and EMOM.',
@@ -242,14 +256,18 @@ void main() {
         // Les puces des formats allongent l'aperçu : un écran plus haut garde l'avertissement et la séance construits.
         tester.view.physicalSize = const Size(1170, 6000);
         await tester.pumpAndSettle();
-        expect(tester.getTopLeft(warning).dy, lessThan(tester.getTopLeft(find.text('Full body A')).dy));
-        // Un autre type retire les mêmes formats.
+        // E02-REQ-82.1 : le programme d'abord, ses alertes après.
+        expect(tester.getTopLeft(find.text('Full body A')).dy, lessThan(tester.getTopLeft(warning).dy));
+        // Un autre type retire les mêmes formats. Les puces sont remontées : l'aperçu a défilé jusqu'aux alertes.
+        await tester.ensureVisible(find.text(En.programName(SplitKind.upperLower)));
         await tapText(tester, En.programName(SplitKind.upperLower));
         expect(warning, findsOneWidget);
         // E08-REQ-05.17 : en supersets, seul l'EMOM part (E01-REQ-14.15 modifiée le 2026-12-22).
+        await tester.ensureVisible(find.text(En.formatStyleName(FormatStyle.supersets)));
         await tapText(tester, En.formatStyleName(FormatStyle.supersets));
         expect(find.textContaining('Removed from the current one: EMOM.'), findsOneWidget);
       } else {
+        await openAlerts(tester);
         expect(warning, findsNothing);
       }
       expect(await dbSnapshot(tester), before, reason: 'INV-1');
@@ -269,6 +287,7 @@ void main() {
     }
 
     await openPreview();
+    await openAlerts(tester);
     expect(find.textContaining('Another cause'), findsNothing);
     await tapText(tester, En.cancel);
 
@@ -280,6 +299,7 @@ void main() {
       }
     });
     await openPreview();
+    await openAlerts(tester);
     expect(
       find.textContaining('Another cause, exercises marked as painful or missing from your gym: Calves.'),
       findsOneWidget,
