@@ -50,6 +50,26 @@ class TemplateOverview {
       SupersetSlot(groupKey: i.groupKey, isTimed: i.isCircuit || i.format != ExerciseFormat.series),
   ], index);
 
+  /// La séance telle que son lancement la copierait pendant un deload (E06-REQ-04, 05).
+  TemplateOverview inDeload() {
+    final deload = deloadExercises([
+      for (final i in items)
+        plannedExercise(
+          format: i.format,
+          sets: i.sets,
+          rounds: i.rounds,
+          timeSeconds: i.timeSeconds,
+          groupKey: i.groupKey,
+        ),
+    ]);
+    return TemplateOverview(
+      id: id,
+      name: name,
+      weekdays: weekdays,
+      items: [for (final (index, i) in items.indexed) i._withVolume(deload[index])],
+    );
+  }
+
   /// Séries prévues de la séance : les séries, ou les rounds d'un EMOM ou d'un Tabata (E02-REQ-48).
   int get plannedSets => items.fold(0, (sum, i) => sum + i.plannedSets);
 
@@ -113,12 +133,53 @@ class TemplateItemOverview {
 
   bool get isTimed => format == ExerciseFormat.emom || format == ExerciseFormat.tabata;
 
+  TemplateItemOverview _withVolume(PlannedExercise volume) => TemplateItemOverview(
+    id: id,
+    exerciseId: exerciseId,
+    name: name,
+    equipment: equipment,
+    format: format,
+    isCircuit: isCircuit,
+    sets: volume.sets,
+    repsMin: repsMin,
+    repsMax: repsMax,
+    referenceReps: referenceReps,
+    referenceWeightKg: referenceWeightKg,
+    pulleyRatio: pulleyRatio,
+    groupKey: groupKey,
+    rounds: volume.rounds,
+    everySeconds: everySeconds,
+    workSeconds: workSeconds,
+    offSeconds: offSeconds,
+    timeSeconds: volume.timeSeconds,
+    restSeconds: restSeconds,
+  );
+
   /// Repos joué en séance : celui de la séance type, sinon le repos par défaut.
   int get rest => restSeconds ?? defaultRestSeconds;
 
   /// Ses séries prévues : les rounds d'un EMOM ou d'un Tabata (absents : ceux du format, comme la séance les joue ; ses
   /// séries n'y comptent pas), sinon ses séries.
   int get plannedSets => isTimed ? IntervalPlan.of(format, rounds: rounds)!.rounds : sets ?? defaultPlannedSets;
+}
+
+/// Un exercice de séance type, prêt pour `deloadExercises` : les séries et les rounds absents sont ceux que la séance
+/// prendrait. [rounds] : celui de l'élément, sinon celui de son circuit.
+PlannedExercise plannedExercise({
+  required ExerciseFormat format,
+  required int? sets,
+  required int? rounds,
+  required int? timeSeconds,
+  required String? groupKey,
+}) {
+  final plan = IntervalPlan.of(format, rounds: rounds);
+  return PlannedExercise(
+    format: format,
+    sets: plan == null ? sets ?? defaultPlannedSets : sets,
+    rounds: plan?.rounds ?? ((rounds ?? 0) > 0 ? rounds : null),
+    timeSeconds: timeSeconds,
+    groupKey: groupKey,
+  );
 }
 
 /// Une ligne de séance type, vue par l'estimation de durée : réglages absents, ceux que la séance prend au lancement.

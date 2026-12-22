@@ -549,6 +549,7 @@ class _Translator {
         endedAt: _int(s['endedAt']),
         feeling: feeling,
         note: _string(s['note'])?.trim() ?? '',
+        isDeload: false,
       );
       sessions.add(session);
       var position = 0;

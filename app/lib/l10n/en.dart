@@ -43,6 +43,47 @@ abstract final class En {
       'Your workouts have nothing left to catch up this week. Here is the one you did longest ago.';
   static const tapExerciseHint = 'Tap an exercise to change it.';
 
+  // Le bloc (E06, story 1) : 4 semaines, puis un deload
+  static const deload = 'Deload';
+  static const deloadWeek = 'Deload week';
+  static String blockWeek(int week, int weeks) => 'Week $week / $weeks';
+
+  /// Lecteur d'écran : la pastille du bloc, puis la barre de ses semaines.
+  static const openBlock = 'Show the block';
+  static String blockWeeksDone(int done, int weeks) => '$done of $weeks training weeks done, then a deload week';
+  static const deloadNote = 'Deload week: half the sets, same weights.';
+
+  /// « October 26 to November 1 ».
+  static String weekDates(DateTime from, DateTime to) =>
+      '${months[from.month - 1]} ${from.day} to ${months[to.month - 1]} ${to.day}';
+  static String blockExplained(DateTime deloadStart) =>
+      'Four weeks of training, then one deload week: half the sets, same weights. '
+      'The next deload starts ${todayDate(deloadStart)}.';
+  static const deloadInstead = 'Deload this week instead';
+  static String deloadExplained(DateTime nextBlock, {required bool isAdvanced}) =>
+      'Half the sets and rounds, same weights: you recover, then you push again. '
+      '${isAdvanced ? 'You started it early: a' : 'A'} new block starts ${todayDate(nextBlock)}.';
+
+  // Avancer le deload : confirmation, échec
+  static const advanceDeloadTitle = 'Deload this week?';
+  static const advanceDeloadBody =
+      'From your next workout: half the sets and rounds, same weights, half the weekly targets.';
+
+  /// [done] : séances déjà faites cette semaine.
+  static String advanceDeloadEffect(int done, DateTime nextBlock) {
+    final kept = switch (done) {
+      0 => '',
+      1 => 'Your workout of the week stays as it is. ',
+      _ => 'Your $done workouts of the week stay as they are. ',
+    };
+    return '${kept}A new block starts ${todayDate(nextBlock)}.';
+  }
+
+  static const startDeload = 'Start the deload';
+  static const tryAgain = 'Try again';
+  static String advanceDeloadError(int week) =>
+      'The deload couldn\'t be saved. You\'re still in week $week, try again.';
+
   // Dimanche, séance faite
   static const weekDone = 'Week done';
   static const restDay = 'Rest';
@@ -934,7 +975,7 @@ abstract final class En {
     NotImportedCategory.dailyHabits => 'Daily steps and habits: not in v1 yet.',
     NotImportedCategory.ropePlan => 'Jump rope plan: not in v1 yet.',
     NotImportedCategory.blocks =>
-      'Blocks (past, current, block week and deload of each workout): they return with block tracking.',
+      'Blocks (past, current, block week and deload of each workout): Fluide starts a new block this week.',
     NotImportedCategory.returnAfterBreak => 'Return after a break: it comes back with the adaptive week.',
     NotImportedCategory.activeWorkout => 'Unfinished workout in progress: only finished workouts are imported.',
     NotImportedCategory.recentExercises => 'Recent exercises: the list rebuilds as you train.',
