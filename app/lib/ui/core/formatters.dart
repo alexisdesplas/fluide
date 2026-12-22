@@ -82,6 +82,10 @@ String formatItemLoad(TemplateItemOverview item) {
   return formatLoadWithPulley(kg, item.equipment, item.pulleyRatio);
 }
 
+/// Charge de référence d'une ligne dans une liste d'exercices : « bodyweight » sans lest connu.
+String formatListedLoad(TemplateItemOverview item) =>
+    item.referenceWeightKg == null && item.equipment.isBodyweight ? En.bodyweight : formatItemLoad(item);
+
 /// Charge affichée, suivie du rapport de la poulie s'il y en a un (« 80 lbs · poulie ½ »).
 String formatLoadWithPulley(double kg, Equipment equipment, double? pulleyRatio) {
   final load = formatLoad(kg, equipment);
