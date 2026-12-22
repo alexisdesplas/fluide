@@ -2,12 +2,11 @@
 // chiffres, ses exercices numérotés, et « Start » fixé au-dessus de la barre d'onglets, sous le pouce (E02-REQ-47 à 50,
 // 75). Les autres séances types attendent derrière « Change » (E02-REQ-51). Les lignes d'exercice ne réagissent qu'en
 // mode « Edit » : un défilement fini sur l'une d'elles n'ouvre rien (E02-REQ-76). Rien de ce que l'app ne sait pas
-// encore faire n'y est montré : ni lieu, ni Progrès, ni échauffement (E02-REQ-53).
+// encore faire n'y est montré : ni lieu, ni échauffement (E02-REQ-53).
 // Face à la date, la pastille du bloc ouvre sa feuille ; pendant un deload, les séries montrées sont celles que le
 // lancement copiera (E06-REQ-04).
 // La séance proposée suit les règles d'E04 story 1 : séance déjà faite, dimanche, aucun retard, phrase la première fois.
 
-import 'package:fluide_engine/fluide_engine.dart' show blockTrainingWeeks;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -269,10 +268,7 @@ class _DayLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = _Date(viewModel.today), block = viewModel.block;
     if (block == null) return date;
-    final badge = _BlockBadge(
-      label: block.isDeload ? En.deload : En.blockWeek(block.week, blockTrainingWeeks),
-      onPressed: () => showBlockSheet(context, viewModel),
-    );
+    final badge = BlockBadge(controller: viewModel, block: block);
     if (usesLargeText(context)) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [date, badge]);
     }
@@ -282,47 +278,6 @@ class _DayLine extends StatelessWidget {
         const SizedBox(width: 8),
         badge,
       ],
-    );
-  }
-}
-
-/// « Week 3 / 4 » ou « Deload », en violet : 44 de haut, 48 au toucher.
-class _BlockBadge extends StatelessWidget {
-  const _BlockBadge({required this.label, required this.onPressed});
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final accents = FluideAccents.of(context);
-    return Semantics(
-      hint: En.openBlock,
-      child: FilledButton(
-        key: const ValueKey('block'),
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
-          backgroundColor: accents.blockSoft,
-          foregroundColor: accents.block,
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          visualDensity: VisualDensity.standard,
-        ),
-        onPressed: onPressed,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: DisplayText(label, size: 20, color: accents.block, maxLines: 1),
-              ),
-            ),
-            const SizedBox(width: 4),
-            FluideIcon(FluideIcons.caretRight, size: 16, color: accents.block),
-          ],
-        ),
-      ),
     );
   }
 }
