@@ -517,7 +517,7 @@ class WorkoutViewModel extends ChangeNotifier {
     final now = _now();
     final beeps = [
       if (plan == null)
-        Beep(at: endsAt, title: Fr.amrapOverTitle, body: Fr.amrapOverBody)
+        Beep(at: endsAt, title: Fr.amrapOverTitle, body: Fr.amrapOverBody, isEnd: true)
       else
         for (final p in plan.phaseEnds(endsAt))
           if (p.at.isAfter(now)) _beepOf(e, plan, p),
@@ -526,7 +526,7 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   Beep _beepOf(WorkoutEntry e, IntervalPlan plan, PhaseEnd p) => switch (p.next) {
-    null => Beep(at: p.at, title: Fr.clockOverTitle, body: Fr.clockOverBody(e.name, plan.rounds)),
+    null => Beep(at: p.at, title: Fr.clockOverTitle, body: Fr.clockOverBody(e.name, plan.rounds), isEnd: true),
     IntervalPhase.rest => Beep(
       at: p.at,
       title: Fr.restPhase,
@@ -942,6 +942,7 @@ class WorkoutViewModel extends ChangeNotifier {
   // ——— Lecture
 
   void _onWorkout(Result<CurrentWorkout?> result) {
+    final isFirst = _loading;
     _loading = false;
     switch (result) {
       case Ok(:final value):
@@ -953,6 +954,10 @@ class WorkoutViewModel extends ChangeNotifier {
     notifyListeners();
     // Reprise (app rouverte, séance relue) : les rounds écoulés sont notés, les bips qui restent reprogrammés.
     unawaited(_resumeClock());
+    // App relancée : l'alarme ne connaît plus le repos en cours.
+    if (_workout?.restEndsAt case final endsAt? when isFirst && endsAt.isAfter(_now())) {
+      unawaited(_quietly(() => _alarm.schedule(endsAt)));
+    }
   }
 
   /// Une seconde du ticker : l'écran se redessine et les rounds finis sont notés. Les tests l'appellent à la main.

@@ -545,10 +545,24 @@ abstract final class Fr {
   static const extendRest = 'Allonger le repos de 15 secondes';
   static const skipRest = 'Passer';
   static const startSet = 'Lancer la série';
-  static const restChannelName = 'Fin du repos';
-  static const restChannelDescription = 'Le bip qui annonce la fin du repos pendant une séance.';
   static const restOverTitle = 'Repos terminé';
   static const restOverBody = 'À toi : série suivante.';
+
+  // ——— Séance : sons des chronos (E02-REQ-54 à 57)
+  /// Titre d'une notification qui part avec les clics, 5 s avant la fin qu'annonce [title].
+  static String inFiveSeconds(String title) => '$title dans 5 s';
+
+  /// Canaux de notification, visibles dans les réglages d'Android : un par son.
+  static const timerEndCountdownChannelName = 'Fin de chrono, avec les clics';
+  static const timerEndCountdownChannelDescription = 'Cinq clics puis le son de fin d\'un repos ou d\'un chrono.';
+  static const timerEndChannelName = 'Fin de chrono';
+  static const timerEndChannelDescription = 'Le son de fin d\'un repos ou d\'un chrono, sans les clics.';
+  static const phaseChangeCountdownChannelName = 'Changement de phase, avec les clics';
+  static const phaseChangeCountdownChannelDescription =
+      'Cinq clics puis le son court d\'un changement de phase, en EMOM et en Tabata.';
+  static const phaseChangeChannelName = 'Changement de phase';
+  static const phaseChangeChannelDescription =
+      'Le son court d\'un changement de phase, en EMOM et en Tabata, sans les clics.';
 
   // ——— Séance : EMOM et Tabata (E07)
   /// Ce qu'est le format, avant « Lancer le chrono » (E07-REQ-30).

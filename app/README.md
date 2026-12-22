@@ -49,25 +49,44 @@ node tool/build_catalogue.mjs      # écrit le dossier dans le champ « photo »
 - `build_catalogue.mjs` ne cite une photo que si ses deux fichiers sont là : le catalogue ne pointe jamais vers une
   photo absente (`test/data/catalogue_test.dart` le vérifie). Un exercice sans photo s'affiche sans cadre.
 
-## Bip de fin de repos
+## Sons de fin des chronos
 
-Le repos est ancré sur son heure de fin, et le bip est une notification locale programmée à cette heure
-(`lib/data/services/rest_alarm.dart`, flutter_local_notifications) : le téléphone le sonne lui-même, app fermée et
-écran verrouillé. La permission est demandée au lancement de la première séance ; refusée, le repos s'affiche quand même.
+Repos, EMOM, Tabata et AMRAP sont ancrés sur leur heure de fin. Chaque fin s'annonce par cinq clics, un par seconde,
+puis un son : court pour un changement de phase, plus long pour la vraie fin. Un seul des deux sonne
+(`lib/data/services/rest_alarm.dart`) :
 
-- iOS : `AppDelegate.swift` pose le délégué des notifications (le bip s'affiche aussi app ouverte).
+- **App à l'écran** : l'app joue les sons (`lib/data/services/sound_player.dart`, audioplayers), même en mode silencieux
+  et par-dessus la musique, sans la baisser. Elle annule la notification d'une fin une seconde avant son départ.
+- **App cachée ou fermée, écran verrouillé** : une notification locale (flutter_local_notifications) part cinq secondes
+  avant la fin et joue un seul fichier, clics et son. Trop tard pour les clics, elle part à la fin avec le son seul.
+
+La permission est demandée au lancement de la première séance ; refusée, le chrono marche quand même et l'app à l'écran
+sonne toujours. Au plus 60 notifications sont programmées à la fois, la fin comprise.
+
+- Les horaires (clics, départ des notifications) sont dans `packages/fluide_engine/lib/src/timer_sounds.dart`.
+- Les fichiers sont dans `assets/sounds/raw/`, en un seul exemplaire ; leur origine et la façon de les changer sont dans
+  `tool/SOUNDS_SOURCE.md`. `test/data/sound_files_test.dart` vérifie qu'ils tiennent dans les horaires et que chaque
+  plateforme les trouve.
+- iOS : les sons des notifications sont des ressources de la cible Runner, par référence à ce dossier. `AppDelegate.swift`
+  pose le délégué des notifications.
+- Android : ce dossier est un dossier de ressources (`android/app/build.gradle.kts`), gardé en release par
+  `res/raw/keep.xml`. Un canal par son, car Android fige le son d'un canal : pour changer un son déjà publié, changer
+  aussi l'id de son canal (`AlarmSound`) et supprimer l'ancien.
 - Android : `AndroidManifest.xml` déclare `RECEIVE_BOOT_COMPLETED`, `USE_EXACT_ALARM` (Android 13 et plus, accordée
   à l'installation, aucun réglage à ouvrir), `SCHEDULE_EXACT_ALARM` jusqu'à Android 12 et les récepteurs du plugin ;
-  le desugaring est activé dans `android/app/build.gradle.kts`. Si l'heure exacte n'est pas permise, le bip passe
-  en alarme inexacte et peut arriver un peu en retard. `USE_EXACT_ALARM` est contrôlée par Google Play à la publication.
+  le desugaring est activé dans `android/app/build.gradle.kts`. Si l'heure exacte n'est pas permise, la notification
+  passe en alarme inexacte et peut arriver un peu en retard. `USE_EXACT_ALARM` est contrôlée par Google Play à la
+  publication.
 
 ## Essais sur iPhone
 
 À faire avant de fusionner la séance : mode avion, puis en salle.
 
 1. `flutter run --release` sur l'iPhone branché (ou `flutter install`), accepter les notifications au lancement d'une séance.
-2. Lancer une séance type, noter une série, verrouiller l'écran : le bip doit sonner à la fin du repos, y compris
-   **bouton silencieux activé** (non vérifié : une notification ordinaire peut rester muette en silencieux).
+2. Lancer une séance type et noter une série. App à l'écran, bouton silencieux activé et musique en cours : cinq clics
+   puis le son de fin, musique au même volume. Écran verrouillé, puis app fermée : les mêmes sons, calés sur la fin
+   (**bouton silencieux activé** : non vérifié, une notification ordinaire peut rester muette). Rouvrir l'app pendant les
+   clics : aucun son en double.
 3. Fermer l'app depuis le sélecteur pendant la séance, la rouvrir : elle reprend sur l'écran de séance, à la série à faire.
 4. Mener une séance complète, la terminer, relire le bilan puis les charges des séances types sur l'accueil.
 

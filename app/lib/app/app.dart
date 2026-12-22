@@ -40,7 +40,7 @@ class FluideApp extends StatefulWidget {
   final JsonFilePicker filePicker;
   final FileSharer fileSharer;
 
-  /// Bip de fin de repos ; par défaut une notification locale.
+  /// Sons de fin des chronos ; par défaut ceux du téléphone.
   final RestAlarm? restAlarm;
   final Now now;
 
@@ -57,10 +57,20 @@ class _FluideAppState extends State<FluideApp> {
     settingsRepository: _settingsRepository,
     initialLocation: widget.initialLocation,
   );
-  late final RestAlarm _restAlarm = widget.restAlarm ?? LocalNotificationRestAlarm();
+  late final RestAlarm _restAlarm = widget.restAlarm ?? DeviceRestAlarm(now: widget.now);
+
+  /// Dit à l'alarme qui doit sonner. Ici plutôt que sur l'écran de séance, qui peut être fermé pendant un repos.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onHide: _restAlarm.appHidden, onShow: _restAlarm.appShown);
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _router.dispose();
     super.dispose();
   }

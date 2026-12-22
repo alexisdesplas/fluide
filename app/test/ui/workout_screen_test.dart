@@ -142,6 +142,25 @@ void main() {
     expect(find.byType(HomeScreen), findsNothing);
   }
 
+  testWidgets('E02-REQ-57.2 the alarm hears when the app leaves the screen and comes back, wherever it is open', (
+    tester,
+  ) async {
+    await pumpApp(tester, running: false);
+    void go(AppLifecycleState state) => tester.binding.handleAppLifecycleStateChanged(state);
+    // Centre de contrôle, appel : l'app reste à l'écran.
+    go(AppLifecycleState.inactive);
+    go(AppLifecycleState.resumed);
+    expect(alarm.screenChanges, isEmpty);
+    go(AppLifecycleState.inactive);
+    go(AppLifecycleState.hidden);
+    go(AppLifecycleState.paused);
+    expect(alarm.screenChanges, [false]);
+    go(AppLifecycleState.hidden);
+    go(AppLifecycleState.inactive);
+    go(AppLifecycleState.resumed);
+    expect(alarm.screenChanges, [false, true]);
+  });
+
   testWidgets('E02-REQ-03.1, 27 the set to do shows the photos from the assets, set 1 / 3, load and reps', (
     tester,
   ) async {

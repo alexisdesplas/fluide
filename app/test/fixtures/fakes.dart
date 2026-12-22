@@ -64,6 +64,9 @@ class FakeRestAlarm implements RestAlarm {
   /// Chaque suite de bips programmée.
   final scheduledBeeps = <List<Beep>>[];
 
+  /// Passages de l'app hors écran (false) et à l'écran (true), dans l'ordre.
+  final screenChanges = <bool>[];
+
   @override
   Future<bool> requestPermission() async {
     permissionRequests++;
@@ -92,4 +95,10 @@ class FakeRestAlarm implements RestAlarm {
     pending = null;
     pendingBeeps = const [];
   }
+
+  @override
+  Future<void> appHidden() async => screenChanges.add(false);
+
+  @override
+  Future<void> appShown() async => screenChanges.add(true);
 }
