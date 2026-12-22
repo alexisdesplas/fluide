@@ -2,6 +2,8 @@
 library;
 
 export 'src/amrap.dart';
+export 'src/block.dart';
+export 'src/deload.dart';
 export 'src/enums.dart';
 export 'src/focus.dart';
 export 'src/intervals.dart';

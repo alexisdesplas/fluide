@@ -11,6 +11,7 @@ import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/program_adoption.dart';
 import '../models/program_overview.dart';
+import 'block_repository.dart';
 import 'focus_repository.dart';
 import 'settings_repository.dart';
 import 'week_repository.dart';
@@ -153,6 +154,8 @@ class ProgramRepository {
                 plannedSessions: adoption.sessionsPerWeek,
               ),
             );
+        // Le premier programme commence le premier bloc ; une regénération garde le bloc en cours (E06-REQ-02).
+        await ensureBlockStarted(_db, adoption.now);
         // Nouvelles cibles, nouvelles séances prévues : la mesure de la semaine suit (E04-REQ-19).
         await recordWeekMeasure(_db, _catalogue, adoption.now);
       });

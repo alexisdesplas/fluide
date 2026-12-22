@@ -118,7 +118,7 @@ class PlaceAlert extends StatelessWidget {
       child: FluideTile(
         color: isError ? accents.dangerSoft : scheme.tertiaryContainer,
         padding: const EdgeInsets.all(12),
-        child: IconNote(icon: FluideIcons.alert, color: isError ? accents.danger : scheme.tertiary, text: message),
+        child: IconNote(icon: FluideIcons.warning, color: isError ? accents.danger : scheme.tertiary, text: message),
       ),
     );
   }

@@ -7,6 +7,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/place_adaptation.dart';
 import 'package:fluide/data/models/program_overview.dart';
+import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/place_adaptation_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
@@ -59,6 +60,7 @@ void main() {
       settingsRepository: SettingsRepository(db),
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
+      blockRepository: BlockRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
       placesRepository: PlacesRepository(db, now: clock.now),
       adaptationRepository: adaptations ?? placeAdaptations(db, catalogue, clock.now),
@@ -223,6 +225,7 @@ void main() {
       settingsRepository: SettingsRepository(db),
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
+      blockRepository: BlockRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
       placesRepository: PlacesRepository(db, now: clock.now),
       adaptationRepository: placeAdaptations(db, catalogue, clock.now),

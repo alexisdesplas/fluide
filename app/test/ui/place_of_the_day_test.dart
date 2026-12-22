@@ -393,6 +393,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final list = find.descendant(of: key('today-list'), matching: find.byType(Scrollable)).first;
       await tester.scrollUntilVisible(key('place:home'), 100, scrollable: list);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(key(action).hitTestable(), findsOneWidget);
       await tap(tester, key(action));

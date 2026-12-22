@@ -32,13 +32,14 @@ part 'app_database.g.dart';
     PlannedWeeks,
     SeenExplanations,
     OriginalMuscleTargets,
+    Blocks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -111,9 +112,26 @@ class AppDatabase extends _$AppDatabase {
         ''');
       }
       if (from < 10) {
-        // v10 (E05, story 2) : le dernier lieu choisi, et ce qui est remplacé à la main pendant la séance.
-        await m.addColumn(places, places.lastChosenAt);
-        await m.addColumn(sessionEntries, sessionEntries.isReplacedByHand);
+        // v10 (E06, story 1) : les blocs, et les séances de deload. Le premier bloc d'un programme déjà là commence à
+        // l'ouverture de l'app, qui connaît la date (`ensureBlockStarted`).
+        await m.createTable(blocks);
+        // Comme en v9, une étape rejouée après une coupure n'échoue pas : ALTER TABLE n'a pas de IF NOT EXISTS.
+        final added = await customSelect("SELECT 1 FROM pragma_table_info('sessions') WHERE name = 'is_deload'").get();
+        if (added.isEmpty) await m.addColumn(sessions, sessions.isDeload);
+      }
+      if (from < 11) {
+        // v11 (E05, story 2) : le dernier lieu choisi, et ce qui est remplacé à la main pendant la séance. Rejouée après
+        // une coupure, l'étape n'échoue pas non plus.
+        Future<void> addOnce(TableInfo table, GeneratedColumn column) async {
+          final added = await customSelect(
+            'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+            variables: [Variable(table.actualTableName), Variable(column.name)],
+          ).get();
+          if (added.isEmpty) await m.addColumn(table, column);
+        }
+
+        await addOnce(places, places.lastChosenAt);
+        await addOnce(sessionEntries, sessionEntries.isReplacedByHand);
       }
     },
     beforeOpen: (details) async {
@@ -139,6 +157,7 @@ class AppDatabase extends _$AppDatabase {
     weekSettings,
     profiles,
     plannedWeeks,
+    blocks,
     seenExplanations,
   ];
 

@@ -79,6 +79,19 @@ class PlannedWeeks extends Table {
   Set<Column> get primaryKey => {weekStart};
 }
 
+/// Départ d'un bloc de 4 semaines suivies d'un deload (E06-REQ-01). Les blocs qui le suivent se calculent (`blockAt`) :
+/// une ligne s'ajoute seulement à la mise en place du programme et quand un deload est avancé.
+/// Une semaine est désignée par son lundi, comme dans [PlannedWeeks].
+class Blocks extends Table {
+  TextColumn get startWeek => text()();
+
+  /// Semaine du deload avancé (E06-REQ-30) ; `null` : 4 semaines après [startWeek].
+  TextColumn get deloadWeek => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {startWeek};
+}
+
 /// Lieu d'entraînement : matériel par famille et charges disponibles (`null` : sans limite).
 class Places extends Table {
   TextColumn get id => text()();
@@ -219,6 +232,9 @@ class Sessions extends Table {
   IntColumn get endedAt => integer().nullable()();
   TextColumn get feeling => text().nullable().map(const EnumKeyConverter(Feeling.values))();
   TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// Lancée pendant un deload (E06-REQ-05) : sa copie est divisée, et sa fin ne fait rien progresser (E06-REQ-07).
+  BoolColumn get isDeload => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};

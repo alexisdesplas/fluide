@@ -43,7 +43,9 @@ class ChangeViewModel extends ChangeNotifier {
     _weekSubscription = weekRepository.watch().listen((result) {
       _weekRead = true;
       // Semaine illisible : aucune proposition, toutes les séances types sont là.
-      _proposedId = result is Ok<WeekOverview> ? result.value.proposal?.templateId : null;
+      final week = result is Ok<WeekOverview> ? result.value : null;
+      _proposedId = week?.proposal?.templateId;
+      _isDeload = week?.isDeload ?? false;
       notifyListeners();
     });
   }
@@ -61,6 +63,7 @@ class ChangeViewModel extends ChangeNotifier {
   bool _editing = false;
   ProgramOverview? _program;
   String? _proposedId;
+  bool _isDeload = false;
   String? _message;
 
   bool get loading => !_programRead || !_weekRead;
@@ -69,10 +72,11 @@ class ChangeViewModel extends ChangeNotifier {
   /// La séance type proposée sur Aujourd'hui ; null sans proposition.
   TemplateOverview? get proposed => _program?.templates.where((t) => t.id == _proposedId).firstOrNull;
 
-  /// Les séances types à lancer à la place de la proposée, dans l'ordre du programme.
+  /// Les séances types à lancer à la place de la proposée, dans l'ordre du programme ; pendant un deload, avec les
+  /// séries que le lancement copiera (E06-REQ-04).
   List<TemplateOverview> get templates => [
     for (final t in _program?.templates ?? const <TemplateOverview>[])
-      if (t.id != proposed?.id) t,
+      if (t.id != proposed?.id) _isDeload ? t.inDeload() : t,
   ];
 
   /// Mode « Edit » : les exercices se touchent pour être changés.

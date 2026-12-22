@@ -43,6 +43,47 @@ abstract final class En {
       'Your workouts have nothing left to catch up this week. Here is the one you did longest ago.';
   static const tapExerciseHint = 'Tap an exercise to change it.';
 
+  // Le bloc (E06, story 1) : 4 semaines, puis un deload
+  static const deload = 'Deload';
+  static const deloadWeek = 'Deload week';
+  static String blockWeek(int week, int weeks) => 'Week $week / $weeks';
+
+  /// Lecteur d'écran : la pastille du bloc, puis la barre de ses semaines.
+  static const openBlock = 'Show the block';
+  static String blockWeeksDone(int done, int weeks) => '$done of $weeks training weeks done, then a deload week';
+  static const deloadNote = 'Deload week: half the sets, same weights.';
+
+  /// « October 26 to November 1 ».
+  static String weekDates(DateTime from, DateTime to) =>
+      '${months[from.month - 1]} ${from.day} to ${months[to.month - 1]} ${to.day}';
+  static String blockExplained(DateTime deloadStart) =>
+      'Four weeks of training, then one deload week: half the sets, same weights. '
+      'The next deload starts ${todayDate(deloadStart)}.';
+  static const deloadInstead = 'Deload this week instead';
+  static String deloadExplained(DateTime nextBlock, {required bool isAdvanced}) =>
+      'Half the sets and rounds, same weights: you recover, then you push again. '
+      '${isAdvanced ? 'You started it early: a' : 'A'} new block starts ${todayDate(nextBlock)}.';
+
+  // Avancer le deload : confirmation, échec
+  static const advanceDeloadTitle = 'Deload this week?';
+  static const advanceDeloadBody =
+      'From your next workout: half the sets and rounds, same weights, half the weekly targets.';
+
+  /// [done] : séances déjà faites cette semaine.
+  static String advanceDeloadEffect(int done, DateTime nextBlock) {
+    final kept = switch (done) {
+      0 => '',
+      1 => 'Your workout of the week stays as it is. ',
+      _ => 'Your $done workouts of the week stay as they are. ',
+    };
+    return '${kept}A new block starts ${todayDate(nextBlock)}.';
+  }
+
+  static const startDeload = 'Start the deload';
+  static const tryAgain = 'Try again';
+  static String advanceDeloadError(int week) =>
+      'The deload couldn\'t be saved. You\'re still in week $week, try again.';
+
   // Dimanche, séance faite
   static const weekDone = 'Week done';
   static const restDay = 'Rest';
@@ -564,6 +605,18 @@ abstract final class En {
   /// Lu par le lecteur d'écran à la place des segments d'avancement.
   static String progress(int done, int total) => '$done of ${_count(total, 'exercise', 'exercises')} done';
   static String setOf(int n, int total) => 'Set $n / $total';
+
+  /// Le rang de l'exercice dans l'en-tête de la série : « Exercise 2 / 5 », « Exercises 1–2 / 5 » pour un superset.
+  static String exerciseRank(int n, int total) => 'Exercise $n / $total';
+  static String exercisesRank(int first, int last, int total) => 'Exercises $first–$last / $total';
+
+  /// « Exercise 2 / 5 · Set 1 / 3 · 6–10 reps ».
+  static String rankLine(List<String> parts) => parts.join(' · ');
+
+  /// Le bouton « ⋯ » de la série : favori et Remplacer (E02-REQ-45.2).
+  static const moreActions = 'More actions';
+  static const showTheMove = 'Show the move';
+  static const hideTheMove = 'Hide the move';
   static String restAfterSet(String clock) => 'rest $clock';
   static String restAfterRound(String clock) => 'rest $clock after the round';
   static const movement = 'Movement';
@@ -586,7 +639,18 @@ abstract final class En {
   /// « 8: 2 reps left in the tank ».
   static String effortLeft(double rpe) =>
       '${_rpe(rpe)}: ${rpe >= 10 ? 'nothing left' : reps(_rpe(10 - rpe))}${rpe >= 10 ? '' : ' left in the tank'}';
+
+  /// L'indication courte sous « Effort », sur une ligne : « optional », « 2 reps left », « nothing left ».
+  static String effortHint(double? rpe) => rpe == null
+      ? optional
+      : rpe >= 10
+      ? 'nothing left'
+      : '${reps(_rpe(10 - rpe))} left';
   static String rpeChip(int rpe) => 'RPE $rpe';
+
+  /// Le choix rapide des charges proches, au tap sur la charge (E02-REQ-70.1) : « Pick a weight · kg ».
+  static String pickWeight(String unit) => 'Pick a weight · $unit';
+  static const nearbyWeightsHint = 'Tap for nearby weights';
   static const lighter = 'Lighter';
   static const heavier = 'Heavier';
   static const fewerReps = 'One rep fewer';
@@ -1006,7 +1070,7 @@ abstract final class En {
     NotImportedCategory.dailyHabits => 'Daily steps and habits: not in v1 yet.',
     NotImportedCategory.ropePlan => 'Jump rope plan: not in v1 yet.',
     NotImportedCategory.blocks =>
-      'Blocks (past, current, block week and deload of each workout): they return with block tracking.',
+      'Blocks (past, current, block week and deload of each workout): Fluide starts a new block this week.',
     NotImportedCategory.returnAfterBreak => 'Return after a break: it comes back with the adaptive week.',
     NotImportedCategory.activeWorkout => 'Unfinished workout in progress: only finished workouts are imported.',
     NotImportedCategory.recentExercises => 'Recent exercises: the list rebuilds as you train.',

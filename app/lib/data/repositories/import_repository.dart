@@ -13,6 +13,7 @@ import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/import_summary.dart';
 import '../models/imported_data.dart';
+import 'block_repository.dart';
 import 'week_repository.dart';
 
 /// Fichier lu en entier et validé, prêt à remplacer les données de l'app.
@@ -220,6 +221,8 @@ class ImportRepository {
     b.insertAll(_db.workoutSets, data.sets);
   }, then: () => recordDueMeasures(_db, _catalogue, _now()));
 
+  /// [insert] écrit les données, [then] les mesure. Un programme repris sans bloc en commence un entre les deux
+  /// (E06-REQ-02) : la PWA, une sauvegarde d'avant le schéma 10.
   Future<Result<void>> _replaceInTransaction(void Function(Batch batch) insert, {Future<void> Function()? then}) async {
     try {
       await _db.transaction(() async {
@@ -229,6 +232,7 @@ class ImportRepository {
           await _db.delete(table).go();
         }
         await _db.batch(insert);
+        await ensureBlockStarted(_db, _now());
         await then?.call();
       });
       return const Result.ok(null);

@@ -651,6 +651,27 @@ class WorkoutViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Les charges proches de celle en cours, sur l'échelle du matériel : dix pas en dessous, la plus proche, dix pas
+  /// au-dessus, coupées aux bouts de l'échelle ; rien d'inventé, rien de lu ailleurs (E02-REQ-70.1, INV-5).
+  List<double> get nearbyWeights {
+    final d = _editing, e = _editingEntry;
+    if (d == null || e == null) return const [];
+    final scale = weightScale(e.equipment, stack: e.stack);
+    final i = scale.indexOf(nearestWeight(e.equipment, d.weightKg, stack: e.stack));
+    return scale.sublist(max(0, i - 10), min(scale.length, i + 11));
+  }
+
+  /// Une charge choisie parmi les proches, calée sur le matériel ; vibre si elle change (E02-REQ-61.1, 70.1).
+  void setWeight(double kg) {
+    final d = _editing, e = _editingEntry;
+    if (d == null || e == null) return;
+    final before = d.weightKg;
+    d.weightKg = nearestWeight(e.equipment, kg, stack: e.stack);
+    if (d.weightKg != before) _vibrate(_haptics.light);
+    _keepClockDraft(d);
+    notifyListeners();
+  }
+
   void moreReps() => _changeReps(1);
   void fewerReps() => _changeReps(-1);
 

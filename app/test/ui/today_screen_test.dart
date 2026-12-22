@@ -279,6 +279,8 @@ void main() {
     expect(fact('fact-exercises'), '4');
     // 300 + superset 6 × 45 + 3 × 60 + EMOM 8 × 60 + 60 + crunch 3 × (45 + 75) = 1650 s ≈ 28 min.
     expect(fact('fact-minutes'), '28');
+    await tester.drag(find.byKey(const ValueKey('today-list')), const Offset(0, -240));
+    await tester.pumpAndSettle();
     expect(find.text(En.supersetLine(2)), findsOneWidget);
     expect(find.text('3 × 6–10 reps · 80 kg · ${En.chained}'), findsOneWidget);
     expect(find.text('3 × 10 reps · bodyweight · rest 1:00'), findsOneWidget);
@@ -545,7 +547,7 @@ void main() {
 
   todayTest('E02-REQ-53.1 the full home shows nothing the app can\'t do yet', (tester) async {
     await pumpHome(tester, seed: legsLate);
-    for (final word in ['block', 'progress', 'rope', 'warm-up', 'ago']) {
+    for (final word in ['progress', 'rope', 'warm-up', 'ago']) {
       expect(
         find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase().contains(word)),
         findsNothing,

@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/pwa_export.dart';
 import '../fixtures/schema_seeds.dart';
+import '../fixtures/schema_v10.dart';
 import '../fixtures/schema_v9.dart';
 
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
@@ -330,13 +332,17 @@ void main() {
       final raw = _RawSeed(seed);
       final migrated = AppDatabase(NativeDatabase.memory(setup: raw.call));
       addTearDown(migrated.close);
+      // La migration ne connaît pas la date : le premier bloc d'une base d'avant le schéma 10 commence à l'ouverture de
+      // l'app, celui d'une sauvegarde à sa restauration (E06-REQ-02).
+      final now = DateTime(2026, 12, 23, 18);
+      await ensureBlockStarted(migrated, now);
       final expected = await _dump(migrated);
       expect(raw.version, schema);
       expect(raw.tables.values.expand((rows) => rows), isNotEmpty);
 
       final restored = AppDatabase(NativeDatabase.memory());
       addTearDown(restored.close);
-      final repository = ImportRepository(restored, loadTestCatalogue());
+      final repository = ImportRepository(restored, loadTestCatalogue(), now: () => now);
       final file = repository.readFile(
         encodeBackup(schema: schema, exportedAt: DateTime.utc(2026), tables: raw.tables),
       );
@@ -416,9 +422,9 @@ void main() {
   );
 
   test(
-    'v9 → v10 (E05-REQ-06, 23): no place chosen yet, nothing replaced by hand; both columns can be written',
+    'v10 → v11 (E05-REQ-06, 23): no place chosen yet, nothing replaced by hand; both columns can be written',
     () async {
-      final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[9]));
+      final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[10]));
       addTearDown(db.close);
       final place = await db.select(db.places).getSingle();
       expect([place.kind, place.extras, place.lastChosenAt], [PlaceKind.gym, isEmpty, null]);
@@ -433,6 +439,47 @@ void main() {
       expect([changed.isReplacedByHand, changed.swapReason], [true, SwapReason.place]);
     },
   );
+
+  test(
+    'INV-1, INV-6 v9 → current keeps the program and the finished Séance; its first block starts at the opening',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[9]));
+      addTearDown(db.close);
+      final session = await db.select(db.sessions).getSingle();
+      expect([session.name, session.endedAt, session.isDeload], ['Haut A', 2000, false]);
+      expect(await db.select(db.workoutSets).get(), hasLength(1));
+      expect(await db.select(db.blocks).get(), isEmpty);
+
+      await ensureBlockStarted(db, DateTime(2026, 12, 23, 18));
+      final block = await db.select(db.blocks).getSingle();
+      expect([block.startWeek, block.deloadWeek], ['2026-12-21', null]);
+    },
+  );
+
+  test('v9 cut in the middle of the step: the next opening runs it again and opens', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          schemaSeeds[9]!(raw);
+          raw.execute(schemaV10.singleWhere((sql) => sql.startsWith('CREATE TABLE "blocks"')));
+          raw.execute(
+            'ALTER TABLE sessions ADD COLUMN is_deload INTEGER NOT NULL DEFAULT 0 CHECK (is_deload IN (0, 1))',
+          );
+        },
+      ),
+    );
+    addTearDown(db.close);
+    expect((await db.select(db.sessions).getSingle()).isDeload, isFalse);
+  });
+
+  test('v10 keeps its block, its advanced deload and its deload Séance', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV10));
+    addTearDown(db.close);
+    final block = await db.select(db.blocks).getSingle();
+    expect([block.startWeek, block.deloadWeek], ['2026-12-07', '2026-12-21']);
+    expect({for (final s in await db.select(db.sessions).get()) s.id: s.isDeload}, {'s1': false, 's2': true});
+    expect((await readBlock(db, DateTime(2026, 12, 23)))!.isDeload, isTrue);
+  });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[1]));
