@@ -5,6 +5,7 @@
 import 'package:fluide_engine/fluide_engine.dart';
 
 import '../data/models/program_overview.dart';
+import '../data/models/progress_overview.dart' show BlockWeekStage;
 import '../pwa_import/import_issue.dart';
 
 abstract final class En {
@@ -83,6 +84,65 @@ abstract final class En {
   static const tryAgain = 'Try again';
   static String advanceDeloadError(int week) =>
       'The deload couldn\'t be saved. You\'re still in week $week, try again.';
+
+  // ——— Progress (E06, story 2)
+  static const progressTitle = 'Progress';
+  static String percent(int value) => '$value%';
+  static const ofYourWeek = 'of your week';
+  static String setsOfTarget(int done, int target) => '$done of $target sets';
+  static const yourLifts = 'Your lifts';
+  static String focusLiftsGoingUp(int n) => n == 1 ? '1 focus lift going up' : '$n focus lifts going up';
+  static const liftsWeekByWeek = 'Every exercise, week by week';
+  static const liftsNotYet = 'They show up after your first workout.';
+  static const byMuscle = 'By muscle';
+  static const thisBlock = 'This block';
+  static String shortWeek(int week) => 'W$week';
+
+  /// Une semaine du bloc pour le lecteur d'écran : « Week 2, 91%, done ».
+  static String blockWeekStatus(String week, int? percent, BlockWeekStage stage) => [
+    week,
+    if (percent != null) En.percent(percent),
+    switch (stage) {
+      BlockWeekStage.done => 'done',
+      BlockWeekStage.current => thisWeek,
+      BlockWeekStage.upcoming => 'to come',
+      BlockWeekStage.skipped => 'skipped',
+    },
+  ].join(', ');
+  static String weekNumber(int week) => 'Week $week';
+  static const cappedByMuscle = 'A muscle counts up to its target: extra sets don\'t raise the total.';
+  static const progressReadError = 'Your progress couldn\'t be read. Your workouts are still on this phone.';
+
+  // « Your lifts » et l'écran d'un exercice
+  static const otherExercises = 'Other exercises';
+  static const liftUp = 'Up';
+  static const liftGoingUp = 'Going up';
+  static const liftNotLogged = 'Not logged yet';
+  static String sinceWeek1(String set, String week1) => '$set · week 1: $week1';
+  static String sameAsWeek1(String set) => '$set · same as week 1';
+  static String firstWeek1(String set) => '$set · week 1';
+  static String firstTimeThisBlock(String set) => '$set · first time this block';
+  static String notDoneInWeek1(String set) => '$set · not done in week 1';
+  static String notDoneThisBlock(String set) => '$set · not done this block';
+  static String equipmentAndMuscle(Equipment e, Muscle m) => '${equipmentName(e)} · ${musclePhrase(m)}';
+  static const thisWeek = 'this week';
+  static const lastWeek = 'last week';
+  static String weekOf(String monday) => 'week of $monday';
+  static const notDoneInSixWeeks = 'Not done in the last 6 weeks.';
+  static const curveStartsLater = 'The curve starts with your second week on this exercise.';
+  static const blockStart = 'Block start';
+  static const weekByWeek = 'Week by week';
+  static String withDeload(String what) => '$what · deload';
+  static const bestSetNote = 'Best set of each week. Slow tempo, EMOM, Tabata and AMRAP sets aren\'t included.';
+
+  /// La courbe pour le lecteur d'écran ; ses valeurs sont dans la liste en dessous.
+  static String liftCurveLabel(DateTime from, DateTime to, {required bool isInReps, DateTime? blockStart}) =>
+      '${isInReps ? 'Reps' : 'Weight'} from ${dayOfMonth(from)} to ${dayOfMonth(to)}'
+      '${blockStart == null ? '' : ', block started ${dayOfMonth(blockStart)}'}';
+
+  /// « October 26 », « Oct 26 ».
+  static String dayOfMonth(DateTime d) => '${months[d.month - 1]} ${d.day}';
+  static String shortDate(DateTime d) => '${months[d.month - 1].substring(0, 3)} ${d.day}';
 
   // Dimanche, séance faite
   static const weekDone = 'Week done';
