@@ -66,10 +66,10 @@ void main() {
     final w = await week();
     expect(w.proposal!.templateId, weekLegsId);
     expect(w.proposal!.coveredSets, 12);
-    expect([for (final g in w.proposal!.lateMuscles) (g.muscle, g.missing)], [
-      (Muscle.quads, 6),
-      (Muscle.hamstrings, 6),
-    ]);
+    expect(
+      [for (final g in w.proposal!.lateMuscles) (g.muscle, g.missing)],
+      [(Muscle.quads, 6), (Muscle.hamstrings, 6)],
+    );
     expect((w.plannedSessions, w.doneSessions, w.remainingSessions, w.isDoneToday), (4, 1, 3, false));
     expect(w.setsPerSessionOf(gapOf(w, Muscle.quads)), 2);
     expect(gapOf(w, Muscle.chest).missing, 0);
@@ -83,6 +83,14 @@ void main() {
     await train(weekLegsId, december(21));
     final w = await week();
     expect((w.proposal!.templateId, w.isDoneToday, w.remainingSessions), (weekUpperId, true, 3));
+  });
+
+  test('E04-REQ-18.1 the last time each template was done, any week; never done: absent', () async {
+    await train(weekUpperId, december(15));
+    await train(weekLegsId, december(17));
+    await train(weekUpperId, december(21));
+    clock.current = december(23);
+    expect((await week()).lastDoneAt, {weekUpperId: december(21), weekLegsId: december(17)});
   });
 
   test('E04-REQ-01.2 a session started Sunday 23:30 counts on Sunday, finished after midnight or not', () async {
@@ -115,9 +123,9 @@ void main() {
     await train(weekUpperId, december(23, 8));
     await train(weekLegsId, december(23, 10));
     clock.current = december(24);
-    await (db.update(db.muscleSettings)..where((m) => m.muscle.equalsValue(Muscle.shoulders))).write(
-      const MuscleSettingsCompanion(targetSets: Value(9)),
-    );
+    await (db.update(
+      db.muscleSettings,
+    )..where((m) => m.muscle.equalsValue(Muscle.shoulders))).write(const MuscleSettingsCompanion(targetSets: Value(9)));
     final after = await week();
     expect((after.proposal!.templateId, after.proposal!.coveredSets), (weekFormatsId, 4));
   });
@@ -297,11 +305,10 @@ void main() {
         okValue(await weeks.recordMeasures());
         expect(await measured(), assumed);
         okValue(await settings.recordPlannedWeeks(december(23)));
-        expect([for (final w in okValue(await settings.plannedWeeks())) w.weekStart], [
-          '2026-11-23',
-          '2026-12-07',
-          '2026-12-21',
-        ]);
+        expect(
+          [for (final w in okValue(await settings.plannedWeeks())) w.weekStart],
+          ['2026-11-23', '2026-12-07', '2026-12-21'],
+        );
       });
 
       test('without Ta semaine, nothing is assumed', () async {
