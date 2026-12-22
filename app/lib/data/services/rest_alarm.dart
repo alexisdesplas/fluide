@@ -85,18 +85,20 @@ class LocalNotificationRestAlarm implements RestAlarm {
 
   Future<bool> _initialize() => _initialized ??= () async {
     try {
-      return await _plugin.initialize(
-            settings: const InitializationSettings(
-              android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-              // La permission se demande au lancement d'une séance, pas à l'ouverture de l'app.
-              iOS: DarwinInitializationSettings(
-                requestAlertPermission: false,
-                requestBadgePermission: false,
-                requestSoundPermission: false,
-              ),
-            ),
-          ) ??
-          false;
+      // Le retour ne dit pas si le plugin est prêt : sur iOS, il vaut false dès qu'aucune permission n'est demandée ici.
+      // Seule une erreur compte.
+      await _plugin.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          // La permission se demande au lancement d'une séance, pas à l'ouverture de l'app.
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+        ),
+      );
+      return true;
     } on Object catch (e) {
       debugPrint('RestAlarm: initialisation impossible ($e)');
       return false;

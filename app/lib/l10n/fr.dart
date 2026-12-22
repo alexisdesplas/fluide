@@ -555,7 +555,7 @@ abstract final class Fr {
 
   /// Reps par round de la prochaine fois sous un EMOM ou un Tabata du bilan (E07-REQ-19).
   static String nextRoundReps(int reps, String? load) =>
-      'Prochaine fois : $reps reps par round${load == null ? '' : ', à $load'}';
+      'Prochaine fois : $reps reps par round${load == null ? '' : ' · $load'}';
 
   // ——— Séance : superset (E07-REQ-15, 16)
   static const triset = 'Triset';

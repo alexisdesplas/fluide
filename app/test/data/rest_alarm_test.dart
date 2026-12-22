@@ -2,7 +2,8 @@ import 'package:fluide/data/services/rest_alarm.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Plugin dont chaque appel prend un tour de boucle, comme un vrai canal de plateforme.
+/// Plugin dont chaque appel prend un tour de boucle, comme un vrai canal de plateforme. Comme sur iOS, `initialize`
+/// répond false quand aucune permission n'y est demandée.
 class _SlowPlugin implements FlutterLocalNotificationsPlugin {
   final pending = <int>{};
 
@@ -13,7 +14,7 @@ class _SlowPlugin implements FlutterLocalNotificationsPlugin {
   dynamic noSuchMethod(Invocation call) {
     final id = call.namedArguments[#id] as int?;
     return switch (call.memberName) {
-      #initialize => Future<bool?>.value(true),
+      #initialize => Future<bool?>.value(false),
       #zonedSchedule => Future<void>(() => pending.add(id!)),
       #cancel => Future<void>(() => pending.remove(id)),
       #cancelAll => Future<void>(pending.clear),
@@ -40,6 +41,12 @@ void main() {
     await alarm.cancel();
     await scheduling;
     expect(plugin.pending, isEmpty);
+  });
+
+  test('iOS answers false to initialize without a permission request: the beeps are scheduled anyway', () async {
+    final plugin = _SlowPlugin();
+    await LocalNotificationRestAlarm(plugin).schedule(start);
+    expect(plugin.pending, {1});
   });
 
   test('the beeps leave the rest alone, and the last one is always kept', () async {
