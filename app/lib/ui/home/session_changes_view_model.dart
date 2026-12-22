@@ -8,6 +8,7 @@ import '../../data/models/session_plan.dart';
 import '../../data/repositories/session_plan_repository.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
+import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
 import 'session_start.dart';
@@ -87,11 +88,28 @@ class SessionChangesViewModel extends ChangeNotifier {
   }
 
   Future<Result<String>> _launch() async {
+    // La semaine ou le deload ont pu changer écran allumé, à minuit : la séance montrée est refaite juste avant d'être
+    // copiée. Si elle n'est plus la même, la nouvelle s'affiche et rien n'est créé.
+    if (_setsShown() case final before?) {
+      _message = null;
+      final result = await _load();
+      if (result is Error<SessionPlan>) return Result.error(result.error);
+      if (!listEquals(before, _setsShown())) {
+        _message = En.planChanged;
+        return Result.error(StateError('séance changée depuis son affichage'));
+      }
+    }
     final adapted = version == SessionVersion.suggested ? _plan?.adapted : null;
     final result = await launchTemplate(_workoutRepository, _alarm, templateId, adapted: adapted);
     _message = launchMessageOf(result);
     return result;
   }
+
+  /// Les séries que « Start » copierait, dans l'ordre ; null sans séance montrée.
+  List<(String?, int, int?)>? _setsShown() => switch (shown) {
+    final shown? => [for (final i in shown.items) (i.id, i.plannedSets, i.timeSeconds)],
+    null => null,
+  };
 
   @override
   void dispose() {

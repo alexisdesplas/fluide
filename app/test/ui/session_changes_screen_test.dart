@@ -302,6 +302,29 @@ void main() {
     expect(await runningSets(tester), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
   });
 
+  for (final version in ['suggested', 'asPlanned']) {
+    changesTest('midnight with the screen on, out of a deload: Start on $version shows the new week first', (
+      tester,
+    ) async {
+      await pumpApp(tester, backTarget: 24, seed: () => seedDeload(db));
+      GoRouter.of(tester.element(find.byType(HomeScreen))).push(Routes.sessionChanges(upperTemplate));
+      await tester.pumpAndSettle();
+      await tap(tester, key('version:$version'));
+      clock.current = december(28, 0);
+      await tap(tester, key('start-version'));
+      expect(find.byType(SessionChangesScreen), findsOneWidget);
+      expect(find.text(En.planChanged).hitTestable(), findsOneWidget);
+      await expectNothingCreated(tester);
+
+      await tap(tester, key('start-version'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(await runningSets(tester), switch (version) {
+        'suggested' => [(benchItem, 3), (rowItem, 5), (raiseItem, 3), (cableRowItem, 1)],
+        _ => [(benchItem, 3), (rowItem, 3), (raiseItem, 3)],
+      });
+    });
+  }
+
   changesTest('the launch fails: a message above Start, no workout', (tester) async {
     await pumpApp(tester);
     await tap(tester, key('start-today'));

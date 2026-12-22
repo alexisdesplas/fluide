@@ -245,6 +245,91 @@ void main() {
     });
   });
 
+  group('INV-7 the load after an adapted workout is judged on the sets of the template', () {
+    /// « Haut » avec [sets] séries de développé couché, 3 dans la séance type ; tel que prévu sans [sets].
+    Future<String> launchBench({int? sets}) async {
+      final program = okValue<ProgramOverview?>(await ProgramRepository(db, catalogue).loadActiveProgram())!;
+      final upper = program.templates.first;
+      final adapted = sets == null
+          ? null
+          : TemplateOverview(
+              id: upper.id,
+              name: upper.name,
+              weekdays: const [],
+              items: [upper.items[0].withSets(sets), ...upper.items.skip(1)],
+            );
+      okValue(await repository.launch(upperId, adapted: adapted));
+      return (await active(repository)).entries.firstWhere((e) => e.exerciseId == bench).id;
+    }
+
+    Future<void> noteReps(String entryId, List<(int, double)> sets) async {
+      for (final (reps, rpe) in sets) {
+        okValue(await repository.noteSet(entryId: entryId, weightKg: 60, reps: reps, rpe: rpe));
+      }
+    }
+
+    const goodThree = [(10, 8.0), (10, 8.0), (10, 8.5)];
+    const weakTwo = [(7, 9.5), (6, 10.0)];
+
+    test('5 sets instead of 3: the 3 first ones raise the load, with their reps and RPE', () async {
+      await noteReps(await launchBench(), goodThree);
+      okValue(await repository.finish());
+      final asPlanned = (await templateNext())['u1']!;
+      expect(asPlanned.$1, greaterThan(60));
+
+      await (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
+        const TemplateItemsCompanion(
+          referenceWeightKg: Value(60),
+          referenceReps: Value(null),
+          referenceRpe: Value(null),
+        ),
+      );
+      final entry = await launchBench(sets: 5);
+      await noteReps(entry, [...goodThree, ...weakTwo]);
+      final finished = okValue(await repository.finish());
+      expect((await templateNext())['u1'], asPlanned, reason: 'comme les 3 séries de la séance type');
+      expect(asPlanned.$3, 8.5, reason: 'le RPE de la troisième série');
+      expect(finished.nextLoads[entry]!.weightKg, asPlanned.$1);
+      expect(finished.entries.first.sets, hasLength(5), reason: 'toutes les séries restent notées');
+    });
+
+    test('3 weak sets, then 2 better ones: the load does not go up', () async {
+      await noteReps(await launchBench(sets: 5), const [(8, 9), (8, 9), (8, 9), (11, 7), (11, 7)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 9));
+    });
+
+    test('1 set instead of 3, at the top of the range: the load stays; above the range, it goes up', () async {
+      await noteReps(await launchBench(sets: 1), const [(10, 8)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 8));
+      await noteReps(await launchBench(sets: 1), const [(11, 8)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1']!.$1, greaterThan(60));
+    });
+
+    test('E03-REQ-18 a focus lift still goes up on a single set', () async {
+      await db
+          .into(db.exerciseSettings)
+          .insert(ExerciseSettingsCompanion.insert(exerciseId: bench, focusedAt: const Value(1)));
+      await noteReps(await launchBench(sets: 1), const [(10, 8)]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1']!.$1, greaterThan(60));
+    });
+
+    test('not adapted: every set the user adds still counts, a replacement in between included', () async {
+      await noteReps(await launchBench(), [...goodThree, ...weakTwo]);
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 10));
+
+      final entry = await launchBench();
+      await noteReps(entry, [...goodThree, (7, 9)]);
+      okValue(await repository.replaceExercise(entry, 'developpe-couche-avec-halteres', SwapReason.machineTaken));
+      okValue(await repository.finish());
+      expect((await templateLoads())['u1'], (60, 9), reason: 'la quatrième série, à 7 reps, retient la charge');
+    });
+  });
+
   group('E02-REQ-05, 06 note a set (AD-6, INV-3)', () {
     test('displayed load, pulley ratio, reps and RPE are written at once; RPE stays optional', () async {
       okValue(await repository.launch(upperId));

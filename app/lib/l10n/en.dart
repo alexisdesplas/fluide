@@ -503,6 +503,7 @@ abstract final class En {
   static const suggested = 'Suggested';
   static const asPlanned = 'As planned';
   static const planError = 'The workout couldn\'t be adapted. Nothing was created. Try again, or start it as planned.';
+  static const planChanged = 'Your week changed, so did this workout. Nothing was created. Check it, then start.';
   static String catchUpTitle(String name) => '$name, to catch up';
   static String lastOfWeekTitle(String name) => '$name, last of the week';
   static String asPlannedTitle(String name) => '$name, as planned';
