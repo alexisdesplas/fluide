@@ -6817,6 +6817,53 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _clockEntryIdMeta = const VerificationMeta(
+    'clockEntryId',
+  );
+  @override
+  late final GeneratedColumn<String> clockEntryId = GeneratedColumn<String>(
+    'clock_entry_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES session_entries (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _clockEndsAtMeta = const VerificationMeta(
+    'clockEndsAt',
+  );
+  @override
+  late final GeneratedColumn<int> clockEndsAt = GeneratedColumn<int>(
+    'clock_ends_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _clockWeightKgMeta = const VerificationMeta(
+    'clockWeightKg',
+  );
+  @override
+  late final GeneratedColumn<double> clockWeightKg = GeneratedColumn<double>(
+    'clock_weight_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _clockRepsMeta = const VerificationMeta(
+    'clockReps',
+  );
+  @override
+  late final GeneratedColumn<int> clockReps = GeneratedColumn<int>(
+    'clock_reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6824,6 +6871,10 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
     currentEntryId,
     restEndsAt,
     restSeconds,
+    clockEntryId,
+    clockEndsAt,
+    clockWeightKg,
+    clockReps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6875,6 +6926,39 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
         ),
       );
     }
+    if (data.containsKey('clock_entry_id')) {
+      context.handle(
+        _clockEntryIdMeta,
+        clockEntryId.isAcceptableOrUnknown(
+          data['clock_entry_id']!,
+          _clockEntryIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('clock_ends_at')) {
+      context.handle(
+        _clockEndsAtMeta,
+        clockEndsAt.isAcceptableOrUnknown(
+          data['clock_ends_at']!,
+          _clockEndsAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('clock_weight_kg')) {
+      context.handle(
+        _clockWeightKgMeta,
+        clockWeightKg.isAcceptableOrUnknown(
+          data['clock_weight_kg']!,
+          _clockWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('clock_reps')) {
+      context.handle(
+        _clockRepsMeta,
+        clockReps.isAcceptableOrUnknown(data['clock_reps']!, _clockRepsMeta),
+      );
+    }
     return context;
   }
 
@@ -6904,6 +6988,22 @@ class $ActiveWorkoutsTable extends ActiveWorkouts
         DriftSqlType.int,
         data['${effectivePrefix}rest_seconds'],
       ),
+      clockEntryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}clock_entry_id'],
+      ),
+      clockEndsAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}clock_ends_at'],
+      ),
+      clockWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}clock_weight_kg'],
+      ),
+      clockReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}clock_reps'],
+      ),
     );
   }
 
@@ -6922,12 +7022,25 @@ class ActiveWorkoutRow extends DataClass
 
   /// Durée du repos lancé, en secondes : la barre de progression s'y rapporte.
   final int? restSeconds;
+
+  /// Chrono d'un EMOM ou d'un Tabata (E07, AD-10) : l'entrée qui le porte, pour que changer d'exercice ne l'arrête
+  /// pas, et son heure de fin. `null` sans chrono ; effacés avec la séance.
+  final String? clockEntryId;
+  final int? clockEndsAt;
+
+  /// Charge affichée (kg) et reps réglées pour les prochains rounds : gardées si l'app se ferme pendant le chrono (INV-3).
+  final double? clockWeightKg;
+  final int? clockReps;
   const ActiveWorkoutRow({
     required this.id,
     required this.sessionId,
     this.currentEntryId,
     this.restEndsAt,
     this.restSeconds,
+    this.clockEntryId,
+    this.clockEndsAt,
+    this.clockWeightKg,
+    this.clockReps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6942,6 +7055,18 @@ class ActiveWorkoutRow extends DataClass
     }
     if (!nullToAbsent || restSeconds != null) {
       map['rest_seconds'] = Variable<int>(restSeconds);
+    }
+    if (!nullToAbsent || clockEntryId != null) {
+      map['clock_entry_id'] = Variable<String>(clockEntryId);
+    }
+    if (!nullToAbsent || clockEndsAt != null) {
+      map['clock_ends_at'] = Variable<int>(clockEndsAt);
+    }
+    if (!nullToAbsent || clockWeightKg != null) {
+      map['clock_weight_kg'] = Variable<double>(clockWeightKg);
+    }
+    if (!nullToAbsent || clockReps != null) {
+      map['clock_reps'] = Variable<int>(clockReps);
     }
     return map;
   }
@@ -6959,6 +7084,18 @@ class ActiveWorkoutRow extends DataClass
       restSeconds: restSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(restSeconds),
+      clockEntryId: clockEntryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clockEntryId),
+      clockEndsAt: clockEndsAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clockEndsAt),
+      clockWeightKg: clockWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clockWeightKg),
+      clockReps: clockReps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clockReps),
     );
   }
 
@@ -6973,6 +7110,10 @@ class ActiveWorkoutRow extends DataClass
       currentEntryId: serializer.fromJson<String?>(json['currentEntryId']),
       restEndsAt: serializer.fromJson<int?>(json['restEndsAt']),
       restSeconds: serializer.fromJson<int?>(json['restSeconds']),
+      clockEntryId: serializer.fromJson<String?>(json['clockEntryId']),
+      clockEndsAt: serializer.fromJson<int?>(json['clockEndsAt']),
+      clockWeightKg: serializer.fromJson<double?>(json['clockWeightKg']),
+      clockReps: serializer.fromJson<int?>(json['clockReps']),
     );
   }
   @override
@@ -6984,6 +7125,10 @@ class ActiveWorkoutRow extends DataClass
       'currentEntryId': serializer.toJson<String?>(currentEntryId),
       'restEndsAt': serializer.toJson<int?>(restEndsAt),
       'restSeconds': serializer.toJson<int?>(restSeconds),
+      'clockEntryId': serializer.toJson<String?>(clockEntryId),
+      'clockEndsAt': serializer.toJson<int?>(clockEndsAt),
+      'clockWeightKg': serializer.toJson<double?>(clockWeightKg),
+      'clockReps': serializer.toJson<int?>(clockReps),
     };
   }
 
@@ -6993,6 +7138,10 @@ class ActiveWorkoutRow extends DataClass
     Value<String?> currentEntryId = const Value.absent(),
     Value<int?> restEndsAt = const Value.absent(),
     Value<int?> restSeconds = const Value.absent(),
+    Value<String?> clockEntryId = const Value.absent(),
+    Value<int?> clockEndsAt = const Value.absent(),
+    Value<double?> clockWeightKg = const Value.absent(),
+    Value<int?> clockReps = const Value.absent(),
   }) => ActiveWorkoutRow(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -7001,6 +7150,12 @@ class ActiveWorkoutRow extends DataClass
         : this.currentEntryId,
     restEndsAt: restEndsAt.present ? restEndsAt.value : this.restEndsAt,
     restSeconds: restSeconds.present ? restSeconds.value : this.restSeconds,
+    clockEntryId: clockEntryId.present ? clockEntryId.value : this.clockEntryId,
+    clockEndsAt: clockEndsAt.present ? clockEndsAt.value : this.clockEndsAt,
+    clockWeightKg: clockWeightKg.present
+        ? clockWeightKg.value
+        : this.clockWeightKg,
+    clockReps: clockReps.present ? clockReps.value : this.clockReps,
   );
   ActiveWorkoutRow copyWithCompanion(ActiveWorkoutsCompanion data) {
     return ActiveWorkoutRow(
@@ -7015,6 +7170,16 @@ class ActiveWorkoutRow extends DataClass
       restSeconds: data.restSeconds.present
           ? data.restSeconds.value
           : this.restSeconds,
+      clockEntryId: data.clockEntryId.present
+          ? data.clockEntryId.value
+          : this.clockEntryId,
+      clockEndsAt: data.clockEndsAt.present
+          ? data.clockEndsAt.value
+          : this.clockEndsAt,
+      clockWeightKg: data.clockWeightKg.present
+          ? data.clockWeightKg.value
+          : this.clockWeightKg,
+      clockReps: data.clockReps.present ? data.clockReps.value : this.clockReps,
     );
   }
 
@@ -7025,14 +7190,27 @@ class ActiveWorkoutRow extends DataClass
           ..write('sessionId: $sessionId, ')
           ..write('currentEntryId: $currentEntryId, ')
           ..write('restEndsAt: $restEndsAt, ')
-          ..write('restSeconds: $restSeconds')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('clockEntryId: $clockEntryId, ')
+          ..write('clockEndsAt: $clockEndsAt, ')
+          ..write('clockWeightKg: $clockWeightKg, ')
+          ..write('clockReps: $clockReps')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, sessionId, currentEntryId, restEndsAt, restSeconds);
+  int get hashCode => Object.hash(
+    id,
+    sessionId,
+    currentEntryId,
+    restEndsAt,
+    restSeconds,
+    clockEntryId,
+    clockEndsAt,
+    clockWeightKg,
+    clockReps,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -7041,7 +7219,11 @@ class ActiveWorkoutRow extends DataClass
           other.sessionId == this.sessionId &&
           other.currentEntryId == this.currentEntryId &&
           other.restEndsAt == this.restEndsAt &&
-          other.restSeconds == this.restSeconds);
+          other.restSeconds == this.restSeconds &&
+          other.clockEntryId == this.clockEntryId &&
+          other.clockEndsAt == this.clockEndsAt &&
+          other.clockWeightKg == this.clockWeightKg &&
+          other.clockReps == this.clockReps);
 }
 
 class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
@@ -7050,12 +7232,20 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
   final Value<String?> currentEntryId;
   final Value<int?> restEndsAt;
   final Value<int?> restSeconds;
+  final Value<String?> clockEntryId;
+  final Value<int?> clockEndsAt;
+  final Value<double?> clockWeightKg;
+  final Value<int?> clockReps;
   const ActiveWorkoutsCompanion({
     this.id = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.currentEntryId = const Value.absent(),
     this.restEndsAt = const Value.absent(),
     this.restSeconds = const Value.absent(),
+    this.clockEntryId = const Value.absent(),
+    this.clockEndsAt = const Value.absent(),
+    this.clockWeightKg = const Value.absent(),
+    this.clockReps = const Value.absent(),
   });
   ActiveWorkoutsCompanion.insert({
     this.id = const Value.absent(),
@@ -7063,6 +7253,10 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     this.currentEntryId = const Value.absent(),
     this.restEndsAt = const Value.absent(),
     this.restSeconds = const Value.absent(),
+    this.clockEntryId = const Value.absent(),
+    this.clockEndsAt = const Value.absent(),
+    this.clockWeightKg = const Value.absent(),
+    this.clockReps = const Value.absent(),
   }) : sessionId = Value(sessionId);
   static Insertable<ActiveWorkoutRow> custom({
     Expression<int>? id,
@@ -7070,6 +7264,10 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     Expression<String>? currentEntryId,
     Expression<int>? restEndsAt,
     Expression<int>? restSeconds,
+    Expression<String>? clockEntryId,
+    Expression<int>? clockEndsAt,
+    Expression<double>? clockWeightKg,
+    Expression<int>? clockReps,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -7077,6 +7275,10 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
       if (currentEntryId != null) 'current_entry_id': currentEntryId,
       if (restEndsAt != null) 'rest_ends_at': restEndsAt,
       if (restSeconds != null) 'rest_seconds': restSeconds,
+      if (clockEntryId != null) 'clock_entry_id': clockEntryId,
+      if (clockEndsAt != null) 'clock_ends_at': clockEndsAt,
+      if (clockWeightKg != null) 'clock_weight_kg': clockWeightKg,
+      if (clockReps != null) 'clock_reps': clockReps,
     });
   }
 
@@ -7086,6 +7288,10 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     Value<String?>? currentEntryId,
     Value<int?>? restEndsAt,
     Value<int?>? restSeconds,
+    Value<String?>? clockEntryId,
+    Value<int?>? clockEndsAt,
+    Value<double?>? clockWeightKg,
+    Value<int?>? clockReps,
   }) {
     return ActiveWorkoutsCompanion(
       id: id ?? this.id,
@@ -7093,6 +7299,10 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
       currentEntryId: currentEntryId ?? this.currentEntryId,
       restEndsAt: restEndsAt ?? this.restEndsAt,
       restSeconds: restSeconds ?? this.restSeconds,
+      clockEntryId: clockEntryId ?? this.clockEntryId,
+      clockEndsAt: clockEndsAt ?? this.clockEndsAt,
+      clockWeightKg: clockWeightKg ?? this.clockWeightKg,
+      clockReps: clockReps ?? this.clockReps,
     );
   }
 
@@ -7114,6 +7324,18 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
     if (restSeconds.present) {
       map['rest_seconds'] = Variable<int>(restSeconds.value);
     }
+    if (clockEntryId.present) {
+      map['clock_entry_id'] = Variable<String>(clockEntryId.value);
+    }
+    if (clockEndsAt.present) {
+      map['clock_ends_at'] = Variable<int>(clockEndsAt.value);
+    }
+    if (clockWeightKg.present) {
+      map['clock_weight_kg'] = Variable<double>(clockWeightKg.value);
+    }
+    if (clockReps.present) {
+      map['clock_reps'] = Variable<int>(clockReps.value);
+    }
     return map;
   }
 
@@ -7124,7 +7346,11 @@ class ActiveWorkoutsCompanion extends UpdateCompanion<ActiveWorkoutRow> {
           ..write('sessionId: $sessionId, ')
           ..write('currentEntryId: $currentEntryId, ')
           ..write('restEndsAt: $restEndsAt, ')
-          ..write('restSeconds: $restSeconds')
+          ..write('restSeconds: $restSeconds, ')
+          ..write('clockEntryId: $clockEntryId, ')
+          ..write('clockEndsAt: $clockEndsAt, ')
+          ..write('clockWeightKg: $clockWeightKg, ')
+          ..write('clockReps: $clockReps')
           ..write(')'))
         .toString();
   }
@@ -7769,6 +7995,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('active_workouts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'session_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('active_workouts', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -12450,6 +12683,24 @@ final class $$SessionEntriesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$ActiveWorkoutsTable, List<ActiveWorkoutRow>>
+  _clockWorkoutsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.activeWorkouts,
+    aliasName: 'session_entries__id__active_workouts__clock_entry_id',
+  );
+
+  $$ActiveWorkoutsTableProcessedTableManager get clockWorkouts {
+    final manager = $$ActiveWorkoutsTableTableManager(
+      $_db,
+      $_db.activeWorkouts,
+    ).filter((f) => f.clockEntryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_clockWorkoutsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SessionEntriesTableFilterComposer
@@ -12676,6 +12927,31 @@ class $$SessionEntriesTableFilterComposer
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.activeWorkouts,
       getReferencedColumn: (t) => t.currentEntryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActiveWorkoutsTableFilterComposer(
+            $db: $db,
+            $table: $db.activeWorkouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> clockWorkouts(
+    Expression<bool> Function($$ActiveWorkoutsTableFilterComposer f) f,
+  ) {
+    final $$ActiveWorkoutsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activeWorkouts,
+      getReferencedColumn: (t) => t.clockEntryId,
       builder:
           (
             joinBuilder, {
@@ -13104,6 +13380,31 @@ class $$SessionEntriesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> clockWorkouts<T extends Object>(
+    Expression<T> Function($$ActiveWorkoutsTableAnnotationComposer a) f,
+  ) {
+    final $$ActiveWorkoutsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activeWorkouts,
+      getReferencedColumn: (t) => t.clockEntryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActiveWorkoutsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.activeWorkouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SessionEntriesTableTableManager
@@ -13125,6 +13426,7 @@ class $$SessionEntriesTableTableManager
             bool templateItemId,
             bool workoutSetsRefs,
             bool activeWorkoutsRefs,
+            bool clockWorkouts,
           })
         > {
   $$SessionEntriesTableTableManager(
@@ -13267,12 +13569,14 @@ class $$SessionEntriesTableTableManager
                 templateItemId = false,
                 workoutSetsRefs = false,
                 activeWorkoutsRefs = false,
+                clockWorkouts = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (workoutSetsRefs) db.workoutSets,
                     if (activeWorkoutsRefs) db.activeWorkouts,
+                    if (clockWorkouts) db.activeWorkouts,
                   ],
                   addJoins:
                       <
@@ -13368,6 +13672,26 @@ class $$SessionEntriesTableTableManager
                           referencedColumn: 'current_entry_id',
                           typedResults: items,
                         ),
+                      if (clockWorkouts)
+                        await $_getPrefetchedDataByColumns<
+                          SessionEntry,
+                          $SessionEntriesTable,
+                          ActiveWorkoutRow,
+                          $ActiveWorkoutsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SessionEntriesTableReferences
+                              ._clockWorkoutsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SessionEntriesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).clockWorkouts,
+                          currentColumn: 'id',
+                          referencedColumn: 'clock_entry_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -13394,6 +13718,7 @@ typedef $$SessionEntriesTableProcessedTableManager =
         bool templateItemId,
         bool workoutSetsRefs,
         bool activeWorkoutsRefs,
+        bool clockWorkouts,
       })
     >;
 typedef $$WorkoutSetsTableCreateCompanionBuilder =
@@ -13758,6 +14083,10 @@ typedef $$ActiveWorkoutsTableCreateCompanionBuilder =
       Value<String?> currentEntryId,
       Value<int?> restEndsAt,
       Value<int?> restSeconds,
+      Value<String?> clockEntryId,
+      Value<int?> clockEndsAt,
+      Value<double?> clockWeightKg,
+      Value<int?> clockReps,
     });
 typedef $$ActiveWorkoutsTableUpdateCompanionBuilder =
     ActiveWorkoutsCompanion Function({
@@ -13766,6 +14095,10 @@ typedef $$ActiveWorkoutsTableUpdateCompanionBuilder =
       Value<String?> currentEntryId,
       Value<int?> restEndsAt,
       Value<int?> restSeconds,
+      Value<String?> clockEntryId,
+      Value<int?> clockEndsAt,
+      Value<double?> clockWeightKg,
+      Value<int?> clockReps,
     });
 
 final class $$ActiveWorkoutsTableReferences
@@ -13811,6 +14144,24 @@ final class $$ActiveWorkoutsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static $SessionEntriesTable _clockEntryIdTable(_$AppDatabase db) => db
+      .sessionEntries
+      .createAlias('active_workouts__clock_entry_id__session_entries__id');
+
+  $$SessionEntriesTableProcessedTableManager? get clockEntryId {
+    final $_column = $_itemColumn<String>('clock_entry_id');
+    if ($_column == null) return null;
+    final manager = $$SessionEntriesTableTableManager(
+      $_db,
+      $_db.sessionEntries,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_clockEntryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 }
 
 class $$ActiveWorkoutsTableFilterComposer
@@ -13834,6 +14185,21 @@ class $$ActiveWorkoutsTableFilterComposer
 
   ColumnFilters<int> get restSeconds => $composableBuilder(
     column: $table.restSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get clockEndsAt => $composableBuilder(
+    column: $table.clockEndsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get clockWeightKg => $composableBuilder(
+    column: $table.clockWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get clockReps => $composableBuilder(
+    column: $table.clockReps,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13882,6 +14248,29 @@ class $$ActiveWorkoutsTableFilterComposer
     );
     return composer;
   }
+
+  $$SessionEntriesTableFilterComposer get clockEntryId {
+    final $$SessionEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clockEntryId,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$ActiveWorkoutsTableOrderingComposer
@@ -13905,6 +14294,21 @@ class $$ActiveWorkoutsTableOrderingComposer
 
   ColumnOrderings<int> get restSeconds => $composableBuilder(
     column: $table.restSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get clockEndsAt => $composableBuilder(
+    column: $table.clockEndsAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get clockWeightKg => $composableBuilder(
+    column: $table.clockWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get clockReps => $composableBuilder(
+    column: $table.clockReps,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -13953,6 +14357,29 @@ class $$ActiveWorkoutsTableOrderingComposer
     );
     return composer;
   }
+
+  $$SessionEntriesTableOrderingComposer get clockEntryId {
+    final $$SessionEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clockEntryId,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$ActiveWorkoutsTableAnnotationComposer
@@ -13976,6 +14403,19 @@ class $$ActiveWorkoutsTableAnnotationComposer
     column: $table.restSeconds,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get clockEndsAt => $composableBuilder(
+    column: $table.clockEndsAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get clockWeightKg => $composableBuilder(
+    column: $table.clockWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get clockReps =>
+      $composableBuilder(column: $table.clockReps, builder: (column) => column);
 
   $$SessionsTableAnnotationComposer get sessionId {
     final $$SessionsTableAnnotationComposer composer = $composerBuilder(
@@ -14022,6 +14462,29 @@ class $$ActiveWorkoutsTableAnnotationComposer
     );
     return composer;
   }
+
+  $$SessionEntriesTableAnnotationComposer get clockEntryId {
+    final $$SessionEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.clockEntryId,
+      referencedTable: $db.sessionEntries,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$ActiveWorkoutsTableTableManager
@@ -14037,7 +14500,11 @@ class $$ActiveWorkoutsTableTableManager
           $$ActiveWorkoutsTableUpdateCompanionBuilder,
           (ActiveWorkoutRow, $$ActiveWorkoutsTableReferences),
           ActiveWorkoutRow,
-          PrefetchHooks Function({bool sessionId, bool currentEntryId})
+          PrefetchHooks Function({
+            bool sessionId,
+            bool currentEntryId,
+            bool clockEntryId,
+          })
         > {
   $$ActiveWorkoutsTableTableManager(
     _$AppDatabase db,
@@ -14059,12 +14526,20 @@ class $$ActiveWorkoutsTableTableManager
                 Value<String?> currentEntryId = const Value.absent(),
                 Value<int?> restEndsAt = const Value.absent(),
                 Value<int?> restSeconds = const Value.absent(),
+                Value<String?> clockEntryId = const Value.absent(),
+                Value<int?> clockEndsAt = const Value.absent(),
+                Value<double?> clockWeightKg = const Value.absent(),
+                Value<int?> clockReps = const Value.absent(),
               }) => ActiveWorkoutsCompanion(
                 id: id,
                 sessionId: sessionId,
                 currentEntryId: currentEntryId,
                 restEndsAt: restEndsAt,
                 restSeconds: restSeconds,
+                clockEntryId: clockEntryId,
+                clockEndsAt: clockEndsAt,
+                clockWeightKg: clockWeightKg,
+                clockReps: clockReps,
               ),
           createCompanionCallback:
               ({
@@ -14073,12 +14548,20 @@ class $$ActiveWorkoutsTableTableManager
                 Value<String?> currentEntryId = const Value.absent(),
                 Value<int?> restEndsAt = const Value.absent(),
                 Value<int?> restSeconds = const Value.absent(),
+                Value<String?> clockEntryId = const Value.absent(),
+                Value<int?> clockEndsAt = const Value.absent(),
+                Value<double?> clockWeightKg = const Value.absent(),
+                Value<int?> clockReps = const Value.absent(),
               }) => ActiveWorkoutsCompanion.insert(
                 id: id,
                 sessionId: sessionId,
                 currentEntryId: currentEntryId,
                 restEndsAt: restEndsAt,
                 restSeconds: restSeconds,
+                clockEntryId: clockEntryId,
+                clockEndsAt: clockEndsAt,
+                clockWeightKg: clockWeightKg,
+                clockReps: clockReps,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -14088,56 +14571,72 @@ class $$ActiveWorkoutsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({sessionId = false, currentEntryId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (sessionId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.sessionId,
-                        referencedTable: $$ActiveWorkoutsTableReferences
-                            ._sessionIdTable(db),
-                        referencedColumn: $$ActiveWorkoutsTableReferences
-                            ._sessionIdTable(db)
-                            .id,
-                      ) as T;
-                    }
-                    if (currentEntryId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.currentEntryId,
-                        referencedTable: $$ActiveWorkoutsTableReferences
-                            ._currentEntryIdTable(db),
-                        referencedColumn: $$ActiveWorkoutsTableReferences
-                            ._currentEntryIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                sessionId = false,
+                currentEntryId = false,
+                clockEntryId = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (sessionId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.sessionId,
+                            referencedTable: $$ActiveWorkoutsTableReferences
+                                ._sessionIdTable(db),
+                            referencedColumn: $$ActiveWorkoutsTableReferences
+                                ._sessionIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (currentEntryId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.currentEntryId,
+                            referencedTable: $$ActiveWorkoutsTableReferences
+                                ._currentEntryIdTable(db),
+                            referencedColumn: $$ActiveWorkoutsTableReferences
+                                ._currentEntryIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (clockEntryId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.clockEntryId,
+                            referencedTable: $$ActiveWorkoutsTableReferences
+                                ._clockEntryIdTable(db),
+                            referencedColumn: $$ActiveWorkoutsTableReferences
+                                ._clockEntryIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -14154,7 +14653,11 @@ typedef $$ActiveWorkoutsTableProcessedTableManager =
       $$ActiveWorkoutsTableUpdateCompanionBuilder,
       (ActiveWorkoutRow, $$ActiveWorkoutsTableReferences),
       ActiveWorkoutRow,
-      PrefetchHooks Function({bool sessionId, bool currentEntryId})
+      PrefetchHooks Function({
+        bool sessionId,
+        bool currentEntryId,
+        bool clockEntryId,
+      })
     >;
 typedef $$ProfilesTableCreateCompanionBuilder = ProfilesCompanion Function({
   Value<int> id,

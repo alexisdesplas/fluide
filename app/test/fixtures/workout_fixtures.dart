@@ -167,3 +167,101 @@ Future<CurrentWorkout> active(WorkoutRepository repository) async {
   final CurrentWorkout? workout = okValue<CurrentWorkout?>(await repository.loadActive());
   return workout!;
 }
+
+/// Séance type « Formats » (E07) : développé couché en EMOM 10 × 60 s, 5 reps à 20 kg ; Tabata épaules (circuit de
+/// 10 mouvements, 10 × 30 s / 30 s, 12 reps à 5 kg) ; tractions en AMRAP ; le circuit en AMRAP.
+const formatsId = 't-formats';
+const shoulderCircuitId = 'c-epaules';
+const shoulderMoves = [
+  'Élévations latérales',
+  'Développé militaire',
+  'Oiseau',
+  'Élévations frontales',
+  'Rowing menton',
+  'Arnold press',
+  'Y raises',
+  'Rotations externes',
+  'Face pull',
+  'Shrugs',
+];
+
+Future<void> seedFormats(AppDatabase db) async {
+  await db
+      .into(db.sessionTemplates)
+      .insert(SessionTemplatesCompanion.insert(id: formatsId, programId: 'prog', name: 'Formats', position: 3));
+  await db
+      .into(db.circuits)
+      .insert(
+        CircuitsCompanion.insert(
+          id: shoulderCircuitId,
+          name: 'Tabata épaules',
+          muscle: Muscle.shoulders,
+          equipment: Equipment.dumbbell,
+          moves: shoulderMoves,
+          rounds: const Value(10),
+          workSeconds: const Value(30),
+          restSeconds: const Value(30),
+          reps: const Value(12),
+          weightKg: const Value(5),
+        ),
+      );
+  await db
+      .into(db.templateItems)
+      .insert(
+        TemplateItemsCompanion.insert(
+          id: 'x1',
+          templateId: formatsId,
+          position: 0,
+          exerciseId: const Value(bench),
+          format: ExerciseFormat.emom,
+          repsMin: const Value(5),
+          repsMax: const Value(5),
+          referenceWeightKg: const Value(20),
+          rounds: const Value(10),
+          everySeconds: const Value(60),
+        ),
+      );
+  await db
+      .into(db.templateItems)
+      .insert(
+        TemplateItemsCompanion.insert(
+          id: 'x2',
+          templateId: formatsId,
+          position: 1,
+          circuitId: const Value(shoulderCircuitId),
+          format: ExerciseFormat.tabata,
+          repsMin: const Value(12),
+          repsMax: const Value(12),
+          referenceWeightKg: const Value(5),
+          rounds: const Value(10),
+          workSeconds: const Value(30),
+          offSeconds: const Value(30),
+        ),
+      );
+  await db
+      .into(db.templateItems)
+      .insert(
+        TemplateItemsCompanion.insert(
+          id: 'x3',
+          templateId: formatsId,
+          position: 2,
+          exerciseId: const Value(pullUp),
+          format: ExerciseFormat.amrap,
+          sets: const Value(3),
+          repsMin: const Value(8),
+          timeSeconds: const Value(600),
+        ),
+      );
+  await db
+      .into(db.templateItems)
+      .insert(
+        TemplateItemsCompanion.insert(
+          id: 'x4',
+          templateId: formatsId,
+          position: 3,
+          circuitId: const Value(shoulderCircuitId),
+          format: ExerciseFormat.amrap,
+          timeSeconds: const Value(600),
+        ),
+      );
+}

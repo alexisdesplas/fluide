@@ -34,6 +34,7 @@ class TemplateItemOverview {
     this.sets,
     this.repsMin,
     this.repsMax,
+    this.referenceReps,
     this.referenceWeightKg,
     this.pulleyRatio,
     this.groupKey,
@@ -58,6 +59,9 @@ class TemplateItemOverview {
   final int? sets;
   final int? repsMin;
   final int? repsMax;
+
+  /// Reps visées la prochaine fois ; pour un EMOM ou un Tabata, elles montent d'une par round (E07-REQ-19).
+  final int? referenceReps;
 
   /// Charge affichée en kg (valeur de la pile pour une poulie).
   final double? referenceWeightKg;

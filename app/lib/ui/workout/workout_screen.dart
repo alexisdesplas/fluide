@@ -11,6 +11,7 @@ import '../../data/models/workout.dart';
 import '../../l10n/fr.dart';
 import '../../utils/result.dart';
 import '../core/formatters.dart';
+import 'interval_panel.dart';
 import 'replace_sheet.dart';
 import 'workout_view_model.dart';
 import 'workout_widgets.dart';
@@ -76,6 +77,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           WorkoutMode.loading || WorkoutMode.gone => const Center(child: CircularProgressIndicator()),
           WorkoutMode.toDo => _toDo(context),
           WorkoutMode.timed => _timed(context),
+          WorkoutMode.interval => IntervalPanel(vm: vm, footer: [_arrows(), ..._endButtons()]),
           WorkoutMode.rest => _rest(context),
           WorkoutMode.correct => _correct(context),
           WorkoutMode.allDone => _allDone(context),
@@ -261,7 +263,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  // ——— Format chronométré : mené plus tard (E07)
+  // ——— Format pas encore mené : AMRAP (story 7.2), circuits hors EMOM et Tabata
 
   Widget _timed(BuildContext context) {
     final theme = Theme.of(context);
@@ -366,7 +368,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         Text(Fr.correctSetTitle, style: theme.textTheme.headlineSmall),
-        Text(Fr.correctSetSubtitle(entry.name, entry.sets.indexOf(set) + 1), style: theme.textTheme.bodyMedium),
+        Text(
+          entry.isInterval
+              ? Fr.correctRoundSubtitle(entry.name, entry.sets.indexOf(set) + 1)
+              : Fr.correctSetSubtitle(entry.name, entry.sets.indexOf(set) + 1),
+          style: theme.textTheme.bodyMedium,
+        ),
         const SizedBox(height: 24),
         ValueStepper(
           label: Fr.load,
@@ -392,12 +399,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           height: 56,
           child: FilledButton(onPressed: vm.saveCorrection.execute, child: const Text(Fr.save)),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
-          onPressed: vm.removeCorrectedSet.execute,
-          child: const Text(Fr.removeSet),
-        ),
+        if (vm.canRemoveCorrectedSet) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
+            onPressed: vm.removeCorrectedSet.execute,
+            child: Text(entry.isInterval ? Fr.removeRound : Fr.removeSet),
+          ),
+        ],
         const SizedBox(height: 8),
         TextButton(onPressed: vm.cancelCorrection, child: const Text(Fr.cancel)),
       ],
@@ -441,7 +450,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         Text(Fr.summaryTitle, style: theme.textTheme.headlineSmall),
         Text(Fr.date(summary.startedAt), style: theme.textTheme.bodyLarge),
         const SizedBox(height: 16),
-        for (final e in summary.entries) SummaryEntry(entry: e, next: summary.nextLoads[e.id]),
+        for (final e in summary.entries)
+          SummaryEntry(entry: e, next: summary.nextLoads[e.id], nextRoundReps: summary.nextRoundReps[e.id]),
         const SizedBox(height: 24),
         SizedBox(
           height: 56,
@@ -456,11 +466,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 /// fois pour un exercice fait en séries (E03-REQ-15), et le rapport du physique visé qui a gardé la charge
 /// (E03-REQ-12.1).
 class SummaryEntry extends StatelessWidget {
-  const SummaryEntry({super.key, required this.entry, this.next});
+  const SummaryEntry({super.key, required this.entry, this.next, this.nextRoundReps});
   final WorkoutEntry entry;
 
-  /// null : circuit ou format chronométré, qui ne progresse pas ici (E07).
+  /// null : circuit ou format chronométré, dont la charge ne progresse pas ici.
   final NextLoad? next;
+
+  /// Reps par round de la prochaine fois d'un EMOM ou d'un Tabata (E07-REQ-19) ; null sinon.
+  final int? nextRoundReps;
 
   @override
   Widget build(BuildContext context) {
@@ -471,7 +484,10 @@ class SummaryEntry extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(entry.name, style: theme.textTheme.titleMedium),
-          Text(Fr.summarySets(entry.sets.length), style: theme.textTheme.bodySmall),
+          Text(
+            entry.isInterval ? Fr.roundsNoted(entry.sets.length) : Fr.summarySets(entry.sets.length),
+            style: theme.textTheme.bodySmall,
+          ),
           for (final s in entry.sets) Text(formatNotedSet(s, entry.equipment), style: theme.textTheme.bodyLarge),
           if (next case final next?)
             Padding(
@@ -482,6 +498,18 @@ class SummaryEntry extends StatelessWidget {
               ),
             ),
           if (next?.ratioGroup case final group?) Text(Fr.ratioKept(group), style: theme.textTheme.bodySmall),
+          if (nextRoundReps case final reps?)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                // La charge de la séance type, qui ne bouge pas (E07-REQ-18), même si les rounds ont été faits plus lourd.
+                Fr.nextRoundReps(reps, switch (entry.plannedWeightKg) {
+                  final kg? => formatLoad(kg, entry.equipment),
+                  null => null,
+                }),
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
+              ),
+            ),
         ],
       ),
     );

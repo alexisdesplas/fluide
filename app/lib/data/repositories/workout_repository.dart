@@ -27,6 +27,15 @@ enum WorkoutFailure {
 
   /// Exercice absent du catalogue.
   exerciseNotFound,
+
+  /// Ni EMOM ni Tabata : pas de chrono d'intervalles (E07).
+  notInterval,
+
+  /// Des rounds sont déjà notés : le chrono ne se relance pas (E07).
+  roundsAlreadyNoted,
+
+  /// Le chrono d'un autre exercice tourne encore (E07).
+  clockRunning,
 }
 
 class WorkoutException implements Exception {
@@ -212,6 +221,10 @@ class WorkoutRepository {
       currentEntryId: active.currentEntryId,
       restEndsAt: active.restEndsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(active.restEndsAt!),
       restSeconds: active.restSeconds,
+      clockEntryId: active.clockEntryId,
+      clockEndsAt: active.clockEndsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(active.clockEndsAt!),
+      clockWeightKg: active.clockWeightKg,
+      clockReps: active.clockReps,
     );
   }
 
@@ -246,22 +259,28 @@ class WorkoutRepository {
         format: e.format,
         isCircuit: e.circuitId != null,
         plannedSets: e.plannedSets,
-        repsMin: e.repsMin,
+        // Un circuit sans réglage copié reprend les siens (Tabata épaules repris de la PWA).
+        repsMin: e.repsMin ?? circuit?.reps,
         repsMax: e.repsMax,
         restSeconds: e.restSeconds,
-        plannedWeightKg: e.plannedWeightKg,
+        plannedWeightKg: e.plannedWeightKg ?? circuit?.weightKg,
         plannedReps: e.plannedReps,
         groupKey: e.groupKey,
         pulleyRatio: setting?.pulleyRatio,
         stack: from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null,
         photoAssets: exercise?.photoAssets ?? const [],
-        muscle: exercise?.muscle,
+        muscle: exercise?.muscle ?? circuit?.muscle,
         templateItemId: e.templateItemId,
         swappedFromExerciseId: e.swappedFromExerciseId,
         swapReason: e.swapReason,
         isKeptInTemplate: e.isKeptInTemplate ?? false,
         isFavorite: setting?.preference == Preference.favorite,
         isTempo: e.isTempo,
+        rounds: e.rounds ?? circuit?.rounds,
+        everySeconds: e.everySeconds,
+        workSeconds: e.workSeconds ?? circuit?.workSeconds,
+        offSeconds: e.offSeconds ?? circuit?.restSeconds,
+        moves: circuit?.moves ?? const [],
         sets: [
           for (final s in sets)
             if (s.entryId == e.id)
@@ -411,6 +430,115 @@ class WorkoutRepository {
   Future<Result<void>> clearRest() => _guard(() async {
     await _requireActive();
     await _updateActive(const ActiveWorkoutsCompanion(restEndsAt: Value(null), restSeconds: Value(null)));
+  });
+
+  // ——— EMOM et Tabata (E07, AD-10)
+
+  /// Lance le chrono de l'EMOM ou du Tabata [entryId] : son heure de fin est écrite tout de suite, avec l'entrée qui
+  /// le porte, et le repos en cours s'arrête. Il ne se relance que sans round noté. Le même chrono déjà lancé rend
+  /// son heure de fin. La charge et les reps réglées sont écrites avec lui : les rounds finis pendant que l'app est
+  /// fermée se notent avec elles (INV-3). Renvoie l'heure de fin.
+  Future<Result<DateTime>> startClock(String entryId, {required double weightKg, required int reps}) => _guard(
+    () => _db.transaction(() async {
+      final active = await _requireActive();
+      final (_, entries) = await _requireEntry(entryId);
+      final entry = entries.firstWhere((e) => e.id == entryId);
+      final plan = entry.intervalPlan;
+      if (plan == null) throw const WorkoutException(WorkoutFailure.notInterval);
+      final now = _now();
+      final running = active.clockEndsAt != null && active.clockEndsAt! > now.millisecondsSinceEpoch;
+      if (running && active.clockEntryId == entryId) {
+        return DateTime.fromMillisecondsSinceEpoch(active.clockEndsAt!);
+      }
+      if (running && active.clockEntryId != null) throw const WorkoutException(WorkoutFailure.clockRunning);
+      if (entry.sets.isNotEmpty) throw const WorkoutException(WorkoutFailure.roundsAlreadyNoted);
+      // Un chrono fini dont les derniers rounds ne sont pas encore écrits : ils le sont avant d'être remplacé (INV-3).
+      final ended = entries.where((e) => e.id == active.clockEntryId).firstOrNull;
+      final endedWeightKg = active.clockWeightKg, endedReps = active.clockReps;
+      if (ended != null && endedWeightKg != null && endedReps != null) {
+        await _writeRounds(ended, ended.intervalPlan?.rounds ?? 0, weightKg: endedWeightKg, reps: endedReps);
+      }
+      // En millisecondes, comme en base : l'heure rendue est celle qui sera relue.
+      final endsAt = DateTime.fromMillisecondsSinceEpoch(
+        now.add(Duration(seconds: plan.totalSeconds)).millisecondsSinceEpoch,
+      );
+      await _updateActive(
+        ActiveWorkoutsCompanion(
+          currentEntryId: Value(entryId),
+          clockEntryId: Value(entryId),
+          clockEndsAt: Value(endsAt.millisecondsSinceEpoch),
+          clockWeightKg: Value(weightKg),
+          clockReps: Value(reps),
+          restEndsAt: const Value(null),
+          restSeconds: const Value(null),
+        ),
+      );
+      await _commitPoint('startClock');
+      return endsAt;
+    }),
+  );
+
+  static const _noClock = ActiveWorkoutsCompanion(
+    clockEntryId: Value(null),
+    clockEndsAt: Value(null),
+    clockWeightKg: Value(null),
+    clockReps: Value(null),
+  );
+
+  /// Change la charge et les reps des prochains rounds du chrono en cours ; sans chrono, ne fait rien.
+  Future<Result<void>> updateClockDraft({required double weightKg, required int reps}) => _guard(() async {
+    await (_db.update(_db.activeWorkouts)..where((a) => a.id.equals(_activeId) & a.clockEntryId.isNotNull())).write(
+      ActiveWorkoutsCompanion(clockWeightKg: Value(weightKg), clockReps: Value(reps)),
+    );
+  });
+
+  /// Note les rounds finis de l'EMOM ou du Tabata [entryId] jusqu'au round [upTo], à [weightKg] et [reps] : seuls
+  /// les rounds qui manquent sont écrits, plafonnés aux rounds prévus. Rappelé avec le même [upTo], il ne change rien.
+  /// Sans chrono sur cet exercice (arrêté entre-temps), rien n'est écrit.
+  /// Quand tous les rounds prévus sont notés, le chrono s'efface dans la même transaction. Renvoie les rounds notés.
+  Future<Result<int>> noteRounds(String entryId, {required int upTo, required double weightKg, required int reps}) =>
+      _guard(
+        () => _db.transaction(() async {
+          final active = await _requireActive();
+          final (_, entries) = await _requireEntry(entryId);
+          final entry = entries.firstWhere((e) => e.id == entryId);
+          final plan = entry.intervalPlan;
+          if (plan == null) throw const WorkoutException(WorkoutFailure.notInterval);
+          if (active.clockEntryId != entryId) return entry.sets.length;
+          final target = upTo < plan.rounds ? upTo : plan.rounds;
+          final noted = await _writeRounds(entry, target, weightKg: weightKg, reps: reps);
+          if (noted >= plan.rounds) await _updateActive(_noClock);
+          await _commitPoint('noteRounds');
+          return noted;
+        }),
+      );
+
+  /// Écrit les rounds qui manquent à [entry] pour en avoir [target] ; renvoie les rounds notés.
+  Future<int> _writeRounds(WorkoutEntry entry, int target, {required double weightKg, required int reps}) async {
+    var noted = entry.sets.length;
+    var position = entry.sets.isEmpty ? 0 : entry.sets.last.position + 1;
+    while (noted < target) {
+      await _db
+          .into(_db.workoutSets)
+          .insert(
+            WorkoutSetsCompanion.insert(
+              id: _uuid.v4(),
+              entryId: entry.id,
+              position: position++,
+              weightKg: weightKg,
+              pulleyRatio: Value(entry.pulleyRatio),
+              reps: reps,
+            ),
+          );
+      noted++;
+    }
+    return noted;
+  }
+
+  /// Arrête le chrono en cours ; les rounds notés restent (E07-REQ-10).
+  Future<Result<void>> stopClock() => _guard(() async {
+    await _requireActive();
+    await _updateActive(_noClock);
   });
 
   // ——— Remplacer (story 2.2 : E02-REQ-13 à 20, INV-2, INV-9)
@@ -764,6 +892,21 @@ class WorkoutRepository {
           );
         }
       }
+      // EMOM et Tabata (E07-REQ-18, 19) : une rep de plus par round dans l'élément copié au lancement, s'il est
+      // toujours dans ce format, quand tous les rounds prévus ont atteint la cible. La charge ne change jamais ici,
+      // et les rounds n'entrent pas dans la progression des séries (E07-REQ-21).
+      final roundReps = <String, int>{};
+      for (final e in entries) {
+        final plan = e.intervalPlan, itemId = e.templateItemId;
+        if (plan == null || e.sets.isEmpty) continue;
+        final target = e.roundReps;
+        final next = nextRoundReps([for (final s in e.sets) s.reps], plan.rounds, target);
+        roundReps[e.id] = next;
+        if (next == target || itemId == null) continue;
+        await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId) & i.format.equalsValue(e.format))).write(
+          TemplateItemsCompanion(referenceReps: Value(next)),
+        );
+      }
       await _commitPoint('finish');
       // Le bilan montre exactement ce qui est écrit : l'élément copié au lancement s'il fait (désormais) cet exercice,
       // sinon le premier élément de l'exercice ; rien pour un exercice qu'aucune séance type ne fait en séries.
@@ -785,6 +928,7 @@ class WorkoutRepository {
           for (final e in entries)
             if (e.sets.isNotEmpty && progresses(e)) e.id: ?writtenFor(e),
         },
+        nextRoundReps: roundReps,
       );
     }),
   );

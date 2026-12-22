@@ -48,5 +48,18 @@ void main() {
       repsMax: 5,
     );
     expect(formatPrescription(emom), 'EMOM · 10 rounds · toutes les 1 min · 5 reps');
+    // E07-REQ-19.1 : tous les rounds réussis, la séance type vise une rep de plus.
+    const next = TemplateItemOverview(
+      name: 'x',
+      equipment: Equipment.bodyweight,
+      format: ExerciseFormat.emom,
+      isCircuit: false, //
+      rounds: 10,
+      everySeconds: 60,
+      repsMin: 5,
+      repsMax: 5,
+      referenceReps: 6,
+    );
+    expect(formatPrescription(next), 'EMOM · 10 rounds · toutes les 1 min · 6 reps');
   });
 }

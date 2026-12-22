@@ -34,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,6 +73,14 @@ class AppDatabase extends _$AppDatabase {
       if (from < 6) {
         // v6 (E03, story 3.3) : mouvements à faire progresser, un réglage d'exercice.
         await m.addColumn(exerciseSettings, exerciseSettings.focusedAt);
+      }
+      if (from < 7 && from >= 2) {
+        // v7 (E07, story 7.1) : chrono d'un EMOM ou d'un Tabata dans la séance en cours. Avant v2, `active_workouts`
+        // vient d'être créée plus haut avec toutes ses colonnes.
+        await m.addColumn(activeWorkouts, activeWorkouts.clockEntryId);
+        await m.addColumn(activeWorkouts, activeWorkouts.clockEndsAt);
+        await m.addColumn(activeWorkouts, activeWorkouts.clockWeightKg);
+        await m.addColumn(activeWorkouts, activeWorkouts.clockReps);
       }
     },
     beforeOpen: (details) async {
