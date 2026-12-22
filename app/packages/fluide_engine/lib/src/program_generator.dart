@@ -3,6 +3,7 @@
 // dans js/store.js), sans corde ni charges de départ (E03), avec une répartition exacte de la cible.
 // Formats au choix (E08-REQ-05, story 5 d'E08) : séries seules, supersets, ou le mélange de Fluide, qui donne à chaque
 // muscle le format de son objectif ; les séries par muscle restent les mêmes, comptées par le compteur de volume.
+// Une fois la séance dans son temps, les séries qui restent à un muscle sont regroupées sur le moins d'exercices.
 
 import 'dart:math' as math;
 
@@ -337,7 +338,10 @@ class GeneratedProgram {
 /// Durée estimée en minutes, plus 5 min d'échauffement (décision 1). Une série : 45 s d'effort et son repos ; dans un
 /// superset, les exercices qui s'enchaînent n'ont pas de repos, celui du dernier tombe une fois par tour (le nombre de
 /// séries de l'exercice qui en a le plus). Un Tabata ou un EMOM : son chrono, puis son repos (E08-REQ-05.9).
-int estimateMinutes(Iterable<GeneratedItem> items) {
+int estimateMinutes(Iterable<GeneratedItem> items) => (_estimateSeconds(items) / 60).round();
+
+/// La même durée, en secondes : elle départage deux séances de la même minute.
+int _estimateSeconds(Iterable<GeneratedItem> items) {
   final list = items.toList();
   var seconds = 300;
   for (final (i, it) in list.indexed) {
@@ -357,7 +361,7 @@ int estimateMinutes(Iterable<GeneratedItem> items) {
         seconds += rounds * it.restSeconds;
     }
   }
-  return (seconds / 60).round();
+  return seconds;
 }
 
 /// Les éléments contigus du groupe de l'élément [i].
@@ -611,6 +615,10 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   for (final i in hosts) {
     _fitTime(sessions[i], input, canCut, focusIds, shortenRests: !shortened.contains(i));
   }
+  // En dernier : les séries ne bougent plus, ni la séance d'accueil des mouvements à faire progresser.
+  for (final items in sessions) {
+    _groupSets(items, input, focusIds);
+  }
 
   final letters = <SessionKind, int>{};
   final weekdays = weekdaysFor(kinds.length);
@@ -680,10 +688,10 @@ bool _fitTime(
     if (estimate() <= minutes) return false;
   }
   if (shortenRests) {
+    int shorter(int rest) => math.max(rest - 30, math.min(rest, 60));
     for (final it in items) {
-      final shorter = it.rest - 30;
-      final floor = it.rest < 60 ? it.rest : 60;
-      it.rest = shorter > floor ? shorter : floor;
+      it.rest = shorter(it.rest);
+      it.ownRest = shorter(it.ownRest);
     }
   }
   const priority = {MuscleStatus.maintain: 0, MuscleStatus.progress: 1, MuscleStatus.weakPoint: 2};
@@ -711,6 +719,138 @@ bool _fitTime(
     if (it.group != null && items.where((o) => o.group == it.group).length < 2) it.group = null;
   }
   return shortenRests;
+}
+
+/// Façon de regrouper. [shortRests] : les séries vont où le repos est le plus court, au lieu d'être réparties
+/// également. [keepPairs] : les supersets encore à deux restent, au lieu d'être tous refaits.
+typedef _GroupingWay = ({bool shortRests, bool keepPairs});
+
+/// Regroupe, sur place, les séries que l'ajustement au temps a dispersées : dans la séance, un muscle qui a N séries en
+/// format séries tient sur ceil(N / [maxSetsPerExercise]) exercices, sans perdre une série. Les Tabata et les EMOM ne
+/// changent pas. La séance ne dépasse jamais son temps : si tous les muscles regroupés la font dépasser, on en laisse
+/// de côté, un par un ; ceux-là gardent ensuite un exercice de plus que nécessaire, puis deux, tant que le temps manque.
+void _groupSets(List<_Item> items, ProgramInput input, Set<String> focus) {
+  const ways = <_GroupingWay>[
+    (shortRests: false, keepPairs: false),
+    (shortRests: false, keepPairs: true),
+    (shortRests: true, keepPairs: false),
+    (shortRests: true, keepPairs: true),
+  ];
+  final options = {for (final e in input.exercises) e.id: e};
+  var extra = 0;
+
+  List<Muscle> scattered() => [
+    for (final m in {for (final it in items) it.muscle})
+      if (_spareExercises(items, m, focus) > extra) m,
+  ];
+
+  List<_Item> grouped(List<Muscle> muscles, _GroupingWay way) {
+    final session = [for (final it in items) it.copy()];
+    for (final m in muscles) {
+      _groupMuscle(session, m, options, focus, extra: extra, shortRests: way.shortRests);
+    }
+    _pairAgain(session, input, focus, keepPairs: way.keepPairs);
+    return session;
+  }
+
+  // La séance qui regroupe le plus de muscles dans son temps ; celui qu'on laisse de côté est à chaque fois celui qui
+  // fait gagner le plus de temps. Null si aucun ne tient.
+  List<_Item>? fitting(_GroupingWay way) {
+    var muscles = scattered();
+    while (muscles.isNotEmpty) {
+      final session = grouped(muscles, way);
+      if (estimateMinutes(_freeze(session)) <= input.minutesPerSession) return session;
+      final without = [
+        for (final m in muscles) [...muscles.where((o) => o != m)],
+      ];
+      final seconds = [for (final rest in without) _estimateSeconds(_freeze(grouped(rest, way)))];
+      muscles = without[seconds.indexOf(seconds.reduce(math.min))];
+    }
+    return null;
+  }
+
+  while (scattered().isNotEmpty) {
+    final sessions = [for (final way in ways) ?fitting(way)];
+    if (sessions.isEmpty) {
+      extra++;
+      continue;
+    }
+    final fewest = sessions.reduce((a, b) => b.length < a.length ? b : a);
+    items
+      ..clear()
+      ..addAll(fewest);
+  }
+}
+
+/// Les exercices de [m] en séries, dans l'ordre de la séance.
+List<_Item> _seriesOf(List<_Item> items, Muscle m) => [
+  for (final it in items)
+    if (it.muscle == m && it.format == ExerciseFormat.series) it,
+];
+
+/// Exercices de [m] en trop pour ses séries ; un mouvement à faire progresser ([focus]) ne part jamais.
+int _spareExercises(List<_Item> items, Muscle m, Set<String> focus) {
+  final series = _seriesOf(items, m);
+  final needed = (series.fold(0, (a, it) => a + it.sets) / maxSetsPerExercise).ceil();
+  return math.min(series.length - needed, series.where((it) => !focus.contains(it.exerciseId)).length);
+}
+
+/// Regroupe les séries de [m] sur ses premiers exercices, un favori avant un neutre, en gardant [extra] exercices de
+/// plus que nécessaire. Les exercices gardés ne perdent rien : ils reçoivent une à une les séries des autres.
+/// [shortRests] : celui qui a le repos le plus court d'abord, au lieu de celui qui a le moins de séries.
+void _groupMuscle(
+  List<_Item> items,
+  Muscle m,
+  Map<String, ExerciseOption> options,
+  Set<String> focus, {
+  required int extra,
+  required bool shortRests,
+}) {
+  final series = _seriesOf(items, m);
+  bool isFocus(_Item it) => focus.contains(it.exerciseId);
+  bool isFavorite(_Item it) => options[it.exerciseId]?.preference == Preference.favorite;
+  final kept = [
+    ...series.where(isFocus),
+    ...series.where((it) => !isFocus(it) && isFavorite(it)),
+    ...series.where((it) => !isFocus(it) && !isFavorite(it)),
+  ].take(series.length - _spareExercises(items, m, focus) + extra).toSet();
+  final gone = series.where((it) => !kept.contains(it)).toList();
+  final receivers = series.where(kept.contains).toList();
+  for (var left = gone.fold(0, (a, it) => a + it.sets); left > 0; left--) {
+    receivers
+        .where((it) => it.sets < maxSetsPerExercise)
+        .reduce((a, b) => (shortRests && a.ownRest != b.ownRest ? b.ownRest < a.ownRest : b.sets < a.sets) ? b : a)
+        .sets++;
+  }
+  // Un favori placé après l'ouverture lourde la remplace : il ouvre à sa place, en lourd sauf si c'est un petit
+  // mouvement (E01-REQ-14.16). Un mouvement à faire progresser garde ses reps et son repos.
+  final opener = gone.where((it) => it.heavy).firstOrNull;
+  final heir = receivers.first;
+  if (opener != null && !isFocus(heir)) {
+    heir.group = null;
+    items.remove(heir);
+    items[items.indexOf(opener)] = options[heir.exerciseId]!.isIsolation ? heir : heir.openingLike(opener);
+  }
+  items.removeWhere(gone.contains);
+}
+
+/// Refait, sur place, les supersets d'une séance regroupée, comme à sa génération. [keepPairs] : ceux qui ont encore
+/// leurs deux exercices restent, et seuls les autres exercices se lient.
+void _pairAgain(List<_Item> items, ProgramInput input, Set<String> focus, {required bool keepPairs}) {
+  for (final it in items) {
+    if (keepPairs && it.group != null && items.where((o) => o.group == it.group).length > 1) continue;
+    it.group = null;
+    it.rest = it.ownRest;
+  }
+  switch (input.formats) {
+    case FormatStyle.sets:
+      break;
+    case FormatStyle.supersets:
+      _pair(items, input, focus, endurance: true);
+    case FormatStyle.mix:
+      final tooLong = estimateMinutes(_freeze(items)) > input.minutesPerSession;
+      if (input.goal == GlobalGoal.weightLoss || tooLong) _pair(items, input, focus);
+  }
 }
 
 /// Lie en supersets, sur place, les exercices de [items] qui le peuvent (E08-REQ-05.4) : en séries, seuls, ni
@@ -769,7 +909,15 @@ class _Item {
     this.rest, {
     this.format = ExerciseFormat.series,
     this.heavy = false,
-  });
+  }) : ownRest = rest;
+
+  _Item copy() => _Item(exerciseId, muscle, sets, repsMin, repsMax, rest, format: format, heavy: heavy)
+    ..ownRest = ownRest
+    ..group = group;
+
+  /// Le même exercice, avec ses séries, à la place de l'ouverture lourde [opener].
+  _Item openingLike(_Item opener) =>
+      _Item(exerciseId, muscle, sets, opener.repsMin, opener.repsMax, opener.ownRest, heavy: true);
 
   final String exerciseId;
   final Muscle muscle;
@@ -779,6 +927,9 @@ class _Item {
   final int repsMin;
   final int repsMax;
   int rest;
+
+  /// Son repos à lui, sans le plus long repos que [_pair] donne au dernier d'un superset.
+  int ownRest;
   final ExerciseFormat format;
 
   /// Premier exercice lourd de la séance : jamais lié ni chronométré (E08-REQ-05.1).

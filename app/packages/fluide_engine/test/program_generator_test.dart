@@ -525,10 +525,12 @@ void main() {
       final model = generateProgram(i).sessions[q.sessions.indexOf(host)].items
           .firstWhere((it) => it.muscle == Muscle.shoulders);
       expect(
-        (host.items.first.sets, host.items.first.restSeconds),
-        (model.sets, model.restSeconds),
+        host.items.first.restSeconds,
+        model.restSeconds,
         reason: 'la prescription du muscle une fois ajustée ; les autres exercices cèdent d\'abord',
       );
+      // Il peut en recevoir de plus : les séries de son muscle se regroupent ensuite sur les premiers exercices.
+      expect(host.items.first.sets, greaterThanOrEqualTo(model.sets));
       expect(host.estimatedMinutes, lessThanOrEqualTo(60));
     });
   });
