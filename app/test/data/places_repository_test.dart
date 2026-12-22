@@ -1,5 +1,7 @@
 // Lieux dans la table `places` d'E01 : app vide, enregistrement, import puis lecture (E05-REQ-01 à 05, INV-6).
 
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -206,5 +208,53 @@ void main() {
     await pumpEventQueue();
     await subscription.cancel();
     expect(seen, [null, homeWithDumbbells]);
+  });
+
+  group('E05-REQ-06 the last place chosen', () {
+    test('06.1 none yet: the gym; choosing it creates its row, once', () async {
+      expect(ok(await repository.loadChosen()), PlaceKind.gym);
+      expect(await db.select(db.places).get(), isEmpty, reason: 'lire ne crée aucune ligne');
+      ok(await repository.choose(PlaceKind.gym));
+      ok(await repository.choose(PlaceKind.gym));
+      expect((await db.select(db.places).getSingle()).kind, PlaceKind.gym);
+    });
+
+    test('06.1 the last one wins, still there when the app starts again, even if the clock went back', () async {
+      var now = DateTime(2026, 12, 22, 18);
+      final places = PlacesRepository(db, now: () => now);
+      ok(await places.save(homeWithDumbbells));
+      ok(await places.choose(PlaceKind.home));
+      expect(ok(await PlacesRepository(db).loadChosen()), PlaceKind.home);
+      now = DateTime(2026, 12, 20);
+      ok(await places.choose(PlaceKind.gym));
+      expect(ok(await PlacesRepository(db).loadChosen()), PlaceKind.gym);
+    });
+
+    test('06.1 a place never described can\'t be chosen: the one before stays', () async {
+      ok(await repository.save(homeWithDumbbells));
+      ok(await repository.choose(PlaceKind.home));
+      final refused = await repository.choose(PlaceKind.street);
+      expect((refused as Error<void>).error, isA<PlaceNotDescribed>());
+      expect(ok(await repository.loadChosen()), PlaceKind.home);
+    });
+
+    test('describing a place again keeps it chosen; the choice is watched', () async {
+      final seen = <PlaceKind>[];
+      final subscription = repository.watchChosen().listen((r) => seen.add(ok(r)));
+      addTearDown(() => unawaited(subscription.cancel()));
+      await pumpEventQueue();
+      ok(await repository.save(homeWithDumbbells));
+      ok(await repository.choose(PlaceKind.home));
+      ok(await repository.save(homeWithDumbbells));
+      await pumpEventQueue();
+      expect((seen.first, seen.last), (PlaceKind.gym, PlaceKind.home));
+    });
+
+    test('a row that can\'t be read: an error, not the gym', () async {
+      ok(await repository.save(homeWithDumbbells));
+      await db.customStatement("UPDATE places SET equipment_families = 'x'");
+      expect(await repository.loadChosen(), isA<Error<PlaceKind>>());
+      expect(await repository.watchChosen().first, isA<Error<PlaceKind>>());
+    });
   });
 }

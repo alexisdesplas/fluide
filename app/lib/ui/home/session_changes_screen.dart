@@ -1,5 +1,6 @@
-// « Ce qui change » (E04, maquettes 8.2 à 8.4) : écran complet, sans barre d'onglets, entre « Start » et la séance.
-// « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi ; « As planned » montre la séance type.
+// « Ce qui change » (E04, maquettes 8.2 à 8.6 ; E05, 7.3 et 7.4) : écran complet, sans barre d'onglets, entre « Start »
+// et la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi ; « As planned » montre
+// la séance type, avec ce que le lieu change : le matériel qui manque manque aux deux versions.
 // Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui, sans séance.
 
 import 'package:go_router/go_router.dart';
@@ -53,6 +54,10 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     listenable: viewModel,
     builder: (context, _) {
       final plan = viewModel.plan;
+      // La phrase n'est marquée vue que si l'écran se voit (E05-REQ-24.1).
+      if (viewModel.showExplanation && (ModalRoute.isCurrentOf(context) ?? false)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.explanationShown());
+      }
       final Widget content;
       if (plan != null) {
         content = _list(_children(context, plan));
@@ -102,7 +107,7 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
               PrimaryButton(
                 key: const ValueKey('start-version'),
                 label: En.launch,
-                onPressed: plan == null || viewModel.busy ? null : () => _launch(context),
+                onPressed: plan == null || plan.isNothingFeasible || viewModel.busy ? null : () => _launch(context),
               ),
           ],
         ),
@@ -118,9 +123,10 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
 
   List<Widget> _children(BuildContext context, SessionPlan plan) {
     final name = plan.planned.name, planned = plan.asLaunched(plan.planned);
-    final isSuggested = viewModel.version == SessionVersion.suggested;
+    final isSuggested = viewModel.version == SessionVersion.suggested, isChangedByPlace = viewModel.isChangedByPlace;
     return [
       DisplayTitle(switch (isSuggested) {
+        _ when isChangedByPlace => En.templateAt(name, plan.place),
         false => En.asPlannedTitle(name),
         true when plan.isLastSession => En.lastOfWeekTitle(name),
         true => En.catchUpTitle(name),
@@ -132,21 +138,34 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
       ],
       _Facts(planned: planned, shown: viewModel.shown!),
       const SizedBox(height: 16),
-      if (isSuggested) ..._changes(context, plan) else ExerciseList(template: planned),
+      if (viewModel.showExplanation) ...[
+        FluideTile(
+          key: const ValueKey('place-explained'),
+          color: Theme.of(context).colorScheme.tertiaryContainer,
+          child: const NoteText(En.placeExplained),
+        ),
+        const SizedBox(height: 16),
+      ],
+      if (isSuggested || isChangedByPlace)
+        ..._changes(context, plan, isSuggested: isSuggested)
+      else
+        ExerciseList(template: planned),
     ];
   }
 
-  List<Widget> _changes(BuildContext context, SessionPlan plan) {
+  List<Widget> _changes(BuildContext context, SessionPlan plan, {required bool isSuggested}) {
     final accents = FluideAccents.of(context);
-    final sections = changeSectionsOf(plan, Theme.of(context).colorScheme, accents);
-    final minutes = plan.minutesPerSession;
+    final sections = changeSectionsOf(plan, Theme.of(context).colorScheme, accents, isSuggested: isSuggested);
+    // Face à l'autre version, la section du lieu porte son nom même seule (maquette 8.6).
+    final showsTitles = sections.length > 1 || (viewModel.hasSuggestion && !isSuggested);
+    final minutes = plan.minutesPerSession, unchanged = plan.unchangedCount(isSuggested: isSuggested);
     final footer = [
-      if (plan.unchangedCount > 0) En.unchangedExercises(plan.unchangedCount),
-      if (minutes != null && !plan.hasRemovedSets) En.withinTime(minutes),
+      if (unchanged > 0) En.unchangedExercises(unchanged),
+      if (isSuggested && minutes != null && !plan.hasRemovedSets) En.withinTime(minutes),
     ].join(' ');
     return [
       for (final section in sections) ...[
-        if (sections.length > 1) ...[
+        if (showsTitles) ...[
           Semantics(header: true, child: DisplayText(section.title, size: 20, color: section.color)),
           const SizedBox(height: 8),
         ],
@@ -292,6 +311,7 @@ class _ChangingFact extends StatelessWidget {
     final muted = FluideAccents.of(context).textMuted;
     final unit = unitOf(after), changes = before != after;
     return Semantics(
+      container: true,
       label: changes ? En.factChange(before, after, unit) : '$after $unit',
       excludeSemantics: true,
       child: FluideTile(

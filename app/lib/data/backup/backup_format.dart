@@ -24,7 +24,7 @@ typedef BackupTables = Map<String, List<Map<String, Object?>>>;
 typedef BackupMigration = BackupTables Function(BackupTables tables);
 
 /// Migrations de production, par schéma de départ. Un schéma absent n'a rien à transformer.
-const Map<int, BackupMigration> backupMigrations = {8: _addOriginalTargets};
+const Map<int, BackupMigration> backupMigrations = {8: _addOriginalTargets, 10: _markReplacedByHand};
 
 /// 8 → 9 : les cibles d'origine de la PWA (E01-REQ-26.3), selon la règle de la migration v9 d'`app_database.dart`. Un
 /// programme actif jamais regénéré : les cibles en usage sont celles d'origine. Une regénération écrit le même instant
@@ -46,6 +46,18 @@ BackupTables _addOriginalTargets(BackupTables tables) {
     ],
   };
 }
+
+/// 10 → 11 : les exercices remplacés à la main (E05-REQ-23), selon la règle de la migration v11 d'`app_database.dart`.
+BackupTables _markReplacedByHand(BackupTables tables) => {
+  ...tables,
+  if (tables['session_entries'] case final entries?)
+    'session_entries': [
+      for (final entry in entries)
+        entry['swapped_from_exercise_id'] == null
+            ? entry
+            : {...entry, 'is_replaced_by_hand': entry['swap_reason'] == null ? null : 1},
+    ],
+};
 
 /// Pourquoi un fichier n'est pas importé.
 enum BackupFailure {

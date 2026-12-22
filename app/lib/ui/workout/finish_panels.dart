@@ -114,6 +114,11 @@ class SummaryPanel extends StatelessWidget {
                   nextAmrap: summary.nextAmraps[e.id],
                 ),
               ],
+              // Les exercices sautés, en gris sous ceux qui sont faits (E02-REQ-73.1).
+              for (final (i, e) in summary.notStarted.indexed) ...[
+                if (i > 0 || summary.entries.isNotEmpty) const SizedBox(height: 12),
+                NotStartedEntry(entry: e),
+              ],
             ],
           ),
         ),
@@ -172,6 +177,30 @@ class SummaryEntry extends StatelessWidget {
   }
 }
 
+/// Exercice du bilan dont rien n'a été enregistré : son nom et « Not started », en gris, sans prochaine fois
+/// (E02-REQ-73.1).
+class NotStartedEntry extends StatelessWidget {
+  const NotStartedEntry({super.key, required this.entry});
+  final WorkoutEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), muted = FluideAccents.of(context).textMuted;
+    return Row(
+      key: ValueKey('not-started:${entry.id}'),
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Expanded(
+          child: Text(entry.name, style: theme.textTheme.titleMedium?.copyWith(color: muted)),
+        ),
+        const SizedBox(width: 12),
+        Text(En.notStartedTag, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+      ],
+    );
+  }
+}
+
 /// « Finish » (5.3, 5.5) : enregistrer, continuer ou abandonner ; sans série, il n'y a rien à enregistrer. Le chrono ou
 /// le repos continue derrière la feuille, et elle suit les rounds qui se notent (E02-REQ-46.2).
 Future<void> showFinishSheet(BuildContext context, WorkoutViewModel vm) async {
@@ -209,7 +238,14 @@ Future<void> showFinishSheet(BuildContext context, WorkoutViewModel vm) async {
                   PrimaryButton(key: const ValueKey('keep-going'), label: En.keepGoing, onPressed: () => choose(null)),
                   discard,
                 ],
-          children: [NoteText(hasSets ? En.finishBody(vm.savedSetCount) : En.finishNoSets)],
+          children: [
+            NoteText(hasSets ? En.finishBody(vm.savedSetCount) : En.finishNoSets),
+            // Sans série, tout est « pas commencé » : la phrase du dessus le dit déjà (E02-REQ-72.1).
+            if (hasSets && vm.notStartedCount > 0) ...[
+              const SizedBox(height: 8),
+              NoteText(En.notStarted(vm.notStartedCount), key: const ValueKey('not-started')),
+            ],
+          ],
         );
       },
     ),

@@ -1,12 +1,15 @@
 // Ce que montre l'écran « ce qui change » : des sections ordonnées, chacune avec ses exercices changés. La semaine (E04,
-// story 2) en remplit une ; une autre adaptation ajoute la sienne et ses étiquettes, sans changer l'écran.
+// story 2) d'abord, puis le lieu (E05, story 2). Un exercice que les deux changent n'est montré qu'une fois, dans la
+// première, avec les deux étiquettes et les deux raisons (maquette 8.5).
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/models/program_overview.dart';
 import '../../data/models/session_plan.dart';
 import '../../l10n/en.dart';
 import '../core/fluide_theme.dart';
 import '../core/formatters.dart';
+import 'place_change_rows.dart';
 
 class ChangeSection {
   const ChangeSection({required this.title, required this.color, required this.changes});
@@ -48,21 +51,67 @@ class ChangeReason {
   final Color color;
 }
 
-/// Les sections de la version proposée ; vide sans adaptation.
-List<ChangeSection> changeSectionsOf(SessionPlan plan, ColorScheme scheme, FluideAccents accents) => [
-  if (plan.changes.isNotEmpty)
-    ChangeSection(
-      title: En.catchUpSection,
-      color: accents.late,
-      changes: [for (final c in plan.changes) _weekChange(c, plan, scheme, accents)],
-    ),
-];
+/// Les sections de la version suggérée, ou de celle prévue, que seul le lieu change (maquette 8.6) ; vide si rien ne
+/// change.
+List<ChangeSection> changeSectionsOf(
+  SessionPlan plan,
+  ColorScheme scheme,
+  FluideAccents accents, {
+  required bool isSuggested,
+}) {
+  final rows = placeChangeRows(isSuggested ? plan.adaptedAtPlace! : plan.plannedAtPlace);
+  // Un exercice que le lieu retire n'a plus de séries à annoncer : il est dit une fois, dans la section du lieu.
+  final adaptation = plan.adaptedAtPlace;
+  final kept = {for (final i in adaptation?.adapted.items ?? const <TemplateItemOverview>[]) i.id};
+  final weekChanges = [
+    if (isSuggested)
+      for (final c in plan.changes)
+        if (kept.contains(c.item.id)) c,
+  ];
+  final byWeek = {for (final c in weekChanges) c.item.id};
+  final byPlace = {for (final r in rows) r.id: r};
+  final onlyPlace = rows.where((r) => !byWeek.contains(r.id));
+  return [
+    if (weekChanges.isNotEmpty)
+      ChangeSection(
+        title: En.catchUpSection,
+        color: accents.late,
+        changes: [for (final c in weekChanges) _weekChange(c, byPlace[c.item.id], plan, scheme, accents)],
+      ),
+    if (onlyPlace.isNotEmpty)
+      ChangeSection(
+        title: En.atPlace(plan.place),
+        color: scheme.tertiary,
+        changes: [
+          for (final r in onlyPlace)
+            ExerciseChange(
+              id: r.id,
+              name: r.name,
+              tags: [_placeTag(r, scheme)],
+              detail: r.detail,
+              reasons: [ChangeReason(r.reason, accents.textMuted)],
+            ),
+        ],
+      ),
+  ];
+}
 
-ExerciseChange _weekChange(SessionChange change, SessionPlan plan, ColorScheme scheme, FluideAccents accents) {
+ChangeTag _placeTag(PlaceChangeRow row, ColorScheme scheme) => row.isRemoved
+    ? ChangeTag(row.tag, color: scheme.onSurfaceVariant, background: scheme.surfaceContainerHighest)
+    : ChangeTag(row.tag, color: scheme.tertiary, background: scheme.tertiaryContainer);
+
+/// [place] : ce que le lieu change au même exercice ; null s'il le laisse tel quel.
+ExerciseChange _weekChange(
+  SessionChange change,
+  PlaceChangeRow? place,
+  SessionPlan plan,
+  ColorScheme scheme,
+  FluideAccents accents,
+) {
   final muscle = change.gap.muscle, delta = change.setsDelta;
   return ExerciseChange(
     id: change.item.id!,
-    name: change.item.name,
+    name: place?.name ?? change.item.name,
     tags: [
       if (delta < 0)
         ChangeTag(En.setsDelta(delta), color: scheme.onSurfaceVariant, background: scheme.surfaceContainerHighest)
@@ -72,10 +121,10 @@ ExerciseChange _weekChange(SessionChange change, SessionPlan plan, ColorScheme s
           color: scheme.primary,
           background: accents.selectionSoft,
         ),
+      if (place != null) _placeTag(place, scheme),
     ],
     detail: [
-      formatPrescription(change.item),
-      formatListedLoad(change.item),
+      if (place != null) place.detail else ...[formatPrescription(change.item), formatListedLoad(change.item)],
       if (!change.isAdded) En.setsPlanned(change.plannedSets),
     ].where((p) => p.isNotEmpty).join(' · '),
     reasons: [
@@ -85,6 +134,7 @@ ExerciseChange _weekChange(SessionChange change, SessionPlan plan, ColorScheme s
       else
         ChangeReason(En.setsMissing(muscle, change.gap.missing), accents.late),
       if (change.originTemplateName case final origin?) ChangeReason(En.fromTemplate(origin), accents.textMuted),
+      if (place != null) ChangeReason(place.shortReason, accents.textMuted),
     ],
   );
 }

@@ -4,6 +4,7 @@
 
 import 'schema_v1.dart';
 import 'schema_v10.dart';
+import 'schema_v11.dart';
 import 'schema_v12.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
@@ -29,6 +30,7 @@ const schemaSeeds = <int, SchemaSeed>{
   8: seedV8,
   9: _seedV9,
   10: seedV10,
+  11: seedV11,
   12: seedV12,
 };
 
@@ -235,7 +237,8 @@ void seedV8(dynamic raw) {
 }
 
 void _fillV8(dynamic raw) {
-  raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
+  raw.execute('''INSERT INTO places (id, kind, equipment_families, dumbbells_kg, kettlebells_kg, barbell_max_kg, extras)
+      VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
   raw.execute("INSERT INTO week_settings VALUES (1, 4, 75)");
   raw.execute("INSERT INTO muscle_settings VALUES ('shoulders', 'weak_point', 14, 'hypertrophy', NULL)");
   raw.execute("INSERT INTO muscle_settings VALUES ('back', 'maintain', 10, 'strength', NULL)");
@@ -325,12 +328,43 @@ void _fillV10(dynamic raw) {
   );
 }
 
-/// Une base v12 : les données de la v10, le bilan de son bloc ouvert, et un ajustement accepté qui attend lundi.
+/// Une base v11 : les données de la v9 et un bloc, une maison choisie en dernier, et une séance faite chez soi avec un
+/// exercice changé par le lieu puis un autre remplacé à la main.
+void seedV11(dynamic raw) {
+  for (final statement in schemaV11) {
+    raw.execute(statement);
+  }
+  _fillV11(raw);
+  raw.execute('PRAGMA user_version = 11');
+}
+
+void _fillV11(dynamic raw) {
+  _fillV9(raw);
+  raw.execute("INSERT INTO blocks VALUES ('2026-12-07', '2026-12-21')");
+  raw.execute(
+    '''INSERT INTO places VALUES ('p2', 'home', '["dumbbell","bodyweight"]', '[5.0]', NULL, NULL, '["chair"]', 6000)''',
+  );
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at) "
+    "VALUES ('s2', 't1', 'Haut A', 'p2', 6000, 7000)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, swapped_from_exercise_id, "
+    "template_item_id, swap_reason, is_replaced_by_hand) "
+    "VALUES ('e2', 's2', 0, 'pompe', 'series', 'traction', 'i1', 'place', 0)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, swapped_from_exercise_id, "
+    "swap_reason, is_replaced_by_hand) VALUES ('e3', 's2', 1, 'crunch', 'series', 'traction', 'machine_taken', 1)",
+  );
+}
+
+/// Une base v12 : les données de la v11, le bilan de son bloc ouvert, et un ajustement accepté qui attend lundi.
 void seedV12(dynamic raw) {
   for (final statement in schemaV12) {
     raw.execute(statement);
   }
-  _fillV10(raw);
+  _fillV11(raw);
   raw.execute("INSERT INTO block_reviews VALUES ('2026-12-07', 6000)");
   raw.execute(
     "INSERT INTO block_adjustments VALUES ('2026-12-07', 'i1', 'traction', 'back', 3, 5, 1, '2026-12-28', NULL)",

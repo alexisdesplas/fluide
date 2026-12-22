@@ -86,6 +86,10 @@ class TemplateOverview {
 
   /// Durée estimée en minutes, comme pour un programme proposé, formats compris (E02-REQ-48).
   int get estimatedMinutes => estimateMinutes([for (final i in items) _EstimatedTemplateItem(i)]);
+
+  /// La même séance avec d'autres exercices : la copie du jour, jamais enregistrée (INV-2).
+  TemplateOverview withItems(List<TemplateItemOverview> items) =>
+      TemplateOverview(id: id, name: name, weekdays: weekdays, items: items);
 }
 
 class TemplateItemOverview {
@@ -96,6 +100,7 @@ class TemplateItemOverview {
     required this.equipment,
     required this.format,
     required this.isCircuit,
+    this.muscle,
     this.sets,
     this.repsMin,
     this.repsMax,
@@ -109,7 +114,6 @@ class TemplateItemOverview {
     this.offSeconds,
     this.timeSeconds,
     this.restSeconds,
-    this.muscle,
     this.isFocus = false,
     this.isDiscarded = false,
   });
@@ -125,6 +129,9 @@ class TemplateItemOverview {
   final Equipment equipment;
   final ExerciseFormat format;
   final bool isCircuit;
+
+  /// Muscle de l'exercice dans le catalogue, ou celui du circuit ; null pour un exercice inconnu.
+  final Muscle? muscle;
   final int? sets;
   final int? repsMin;
   final int? repsMax;
@@ -145,9 +152,6 @@ class TemplateItemOverview {
   /// Repos après chaque série, ou après le format ; null : la séance type n'en dit rien.
   final int? restSeconds;
 
-  /// Muscle travaillé ; null pour un exercice inconnu et dans l'aperçu d'un programme proposé.
-  final Muscle? muscle;
-
   /// Mouvement à faire progresser (E03-REQ-16).
   final bool isFocus;
 
@@ -157,6 +161,10 @@ class TemplateItemOverview {
   /// La même ligne avec [sets] séries (E04-REQ-08) ; [isAdded] : prise dans une autre séance type, hors de son superset.
   TemplateItemOverview withSets(int sets, {bool isAdded = false}) =>
       _copy(sets: sets, rounds: rounds, timeSeconds: timeSeconds, groupKey: isAdded ? null : groupKey);
+
+  /// La même ligne, à qui l'adaptation à la semaine n'ajoute rien : le lieu du jour ne permet pas de la faire.
+  TemplateItemOverview withoutMoreSets() =>
+      _copy(sets: sets, rounds: rounds, timeSeconds: timeSeconds, groupKey: groupKey, isDiscarded: true);
 
   /// Vue par l'adaptation à la semaine ; pour une ligne enregistrée en base seulement ([id]).
   AdaptableItem get adaptable => _EstimatedTemplateItem(this);
@@ -171,6 +179,9 @@ class TemplateItemOverview {
     required int? rounds,
     required int? timeSeconds,
     required String? groupKey,
+    double? referenceWeightKg,
+    int? restSeconds,
+    bool? isDiscarded,
   }) => TemplateItemOverview(
     id: id,
     exerciseId: exerciseId,
@@ -178,11 +189,12 @@ class TemplateItemOverview {
     equipment: equipment,
     format: format,
     isCircuit: isCircuit,
+    muscle: muscle,
     sets: sets,
     repsMin: repsMin,
     repsMax: repsMax,
     referenceReps: referenceReps,
-    referenceWeightKg: referenceWeightKg,
+    referenceWeightKg: referenceWeightKg ?? this.referenceWeightKg,
     pulleyRatio: pulleyRatio,
     groupKey: groupKey,
     rounds: rounds,
@@ -190,10 +202,9 @@ class TemplateItemOverview {
     workSeconds: workSeconds,
     offSeconds: offSeconds,
     timeSeconds: timeSeconds,
-    restSeconds: restSeconds,
-    muscle: muscle,
+    restSeconds: restSeconds ?? this.restSeconds,
     isFocus: isFocus,
-    isDiscarded: isDiscarded,
+    isDiscarded: isDiscarded ?? this.isDiscarded,
   );
 
   /// Repos joué en séance : celui de la séance type, sinon le repos par défaut.
@@ -202,6 +213,58 @@ class TemplateItemOverview {
   /// Ses séries prévues : les rounds d'un EMOM ou d'un Tabata (absents : ceux du format, comme la séance les joue ; ses
   /// séries n'y comptent pas), sinon ses séries.
   int get plannedSets => isTimed ? IntervalPlan.of(format, rounds: rounds)!.rounds : sets ?? defaultPlannedSets;
+
+  /// Ce que la ligne compte pour l'objectif de la semaine (AD-4), comme `WeekRepository` : un format vaut moins de
+  /// séries que de rounds, un AMRAP ses tours visés.
+  int get countedVolume {
+    final item = adaptable;
+    return countedSets(format, item.volumeSets, workSeconds: item.workSeconds);
+  }
+
+  /// La même ligne à une autre charge.
+  TemplateItemOverview withLoad(double weightKg) =>
+      _copy(sets: sets, rounds: rounds, timeSeconds: timeSeconds, groupKey: groupKey, referenceWeightKg: weightKg);
+
+  /// La même ligne avec un autre repos ou une autre durée d'AMRAP, quand son groupe a perdu un exercice.
+  TemplateItemOverview withTimes({required int? restSeconds, required int? timeSeconds}) => _copy(
+    sets: sets,
+    rounds: rounds,
+    timeSeconds: timeSeconds ?? this.timeSeconds,
+    groupKey: groupKey,
+    restSeconds: restSeconds,
+  );
+
+  /// La même ligne avec un autre exercice, à sa charge : séries, reps, repos et format ne changent pas. Les reps visées
+  /// étaient celles de l'exercice prévu.
+  TemplateItemOverview withExercise({
+    required String exerciseId,
+    required String name,
+    required Equipment equipment,
+    required double? weightKg,
+    double? pulleyRatio,
+  }) => TemplateItemOverview(
+    id: id,
+    exerciseId: exerciseId,
+    name: name,
+    equipment: equipment,
+    format: format,
+    isCircuit: isCircuit,
+    muscle: muscle,
+    sets: sets,
+    repsMin: repsMin,
+    repsMax: repsMax,
+    referenceWeightKg: weightKg,
+    pulleyRatio: pulleyRatio,
+    groupKey: groupKey,
+    rounds: rounds,
+    everySeconds: everySeconds,
+    workSeconds: workSeconds,
+    offSeconds: offSeconds,
+    timeSeconds: timeSeconds,
+    restSeconds: restSeconds,
+    isFocus: isFocus,
+    isDiscarded: isDiscarded,
+  );
 }
 
 /// Un exercice de séance type, prêt pour `deloadExercises` : les séries et les rounds absents sont ceux que la séance

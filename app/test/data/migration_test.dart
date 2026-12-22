@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../fixtures/pwa_export.dart';
 import '../fixtures/schema_seeds.dart';
 import '../fixtures/schema_v10.dart';
+import '../fixtures/schema_v12.dart';
 import '../fixtures/schema_v9.dart';
 
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
@@ -292,10 +293,8 @@ void main() {
   test('E01-REQ-27.1 every schema, from 1 to the current one, has its seed base', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    // 11 est réservé par une autre story : aucune base n'a ce numéro.
     expect(schemaSeeds.keys.toList()..sort(), [
-      for (var schema = 1; schema <= db.schemaVersion; schema++)
-        if (schema != 11) schema,
+      for (var schema = 1; schema <= db.schemaVersion; schema++) schema,
     ], reason: 'le schéma a changé : ajoute sa base d\'essai dans test/fixtures/schema_seeds.dart');
   });
 
@@ -424,6 +423,46 @@ void main() {
   );
 
   test(
+    'v10 → v11 (E05-REQ-06, 23): no place chosen yet, nothing replaced by hand; both columns can be written',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[10]));
+      addTearDown(db.close);
+      final place = await db.select(db.places).getSingle();
+      expect([place.kind, place.extras, place.lastChosenAt], [PlaceKind.gym, isEmpty, null]);
+      final entry = await db.select(db.sessionEntries).getSingle();
+      expect([entry.exerciseId, entry.plannedReps, entry.isReplacedByHand], ['traction', 8, false]);
+      await db.update(db.places).write(const PlacesCompanion(lastChosenAt: Value(6000)));
+      await db
+          .update(db.sessionEntries)
+          .write(const SessionEntriesCompanion(isReplacedByHand: Value(true), swapReason: Value(SwapReason.place)));
+      expect((await db.select(db.places).getSingle()).lastChosenAt, 6000);
+      final changed = await db.select(db.sessionEntries).getSingle();
+      expect([changed.isReplacedByHand, changed.swapReason], [true, SwapReason.place]);
+    },
+  );
+
+  test('v10 → v11 (E05-REQ-23): replaced with a reason, by hand; without one, from the PWA, unknown', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          schemaSeeds[10]!(raw);
+          for (final (id, from, reason) in [('h1', "'crunch'", "'machine_taken'"), ('h2', "'crunch'", 'NULL')]) {
+            raw.execute(
+              'INSERT INTO session_entries (id, session_id, position, exercise_id, format, swapped_from_exercise_id, '
+              "swap_reason) VALUES ('$id', 's1', 5, 'traction', 'series', $from, $reason)",
+            );
+          }
+        },
+      ),
+    );
+    addTearDown(db.close);
+    expect(
+      {for (final e in await db.select(db.sessionEntries).get()) e.id: e.isReplacedByHand},
+      {'e1': false, 'h1': true, 'h2': null},
+    );
+  });
+
+  test(
     'INV-1, INV-6 v9 → current keeps the program and the finished Séance; its first block starts at the opening',
     () async {
       final db = AppDatabase(NativeDatabase.memory(setup: schemaSeeds[9]));
@@ -464,12 +503,57 @@ void main() {
     expect((await readBlock(db, DateTime(2026, 12, 23)))!.isDeload, isTrue);
   });
 
-  test('v10 → current: no review opened, nothing decided; v12 keeps both', () async {
-    final before = AppDatabase(NativeDatabase.memory(setup: seedV10));
-    addTearDown(before.close);
-    expect(await before.select(before.blockReviews).get(), isEmpty);
-    expect(await before.select(before.blockAdjustments).get(), isEmpty);
+  test('v11 → v12 (E06, story 3): no review opened, nothing decided; both can be written, the rest is kept', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV11));
+    addTearDown(db.close);
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
+    expect(await db.select(db.blockReviews).get(), isEmpty);
+    expect(await db.select(db.blockAdjustments).get(), isEmpty);
+    expect((await db.select(db.blocks).getSingle()).deloadWeek, '2026-12-21');
+    expect(
+      {for (final p in await db.select(db.places).get()) p.id: p.lastChosenAt},
+      {'p1': null, 'p2': 6000},
+      reason: 'ce que la v11 a ajouté reste',
+    );
+    expect({
+      for (final e in await db.select(db.sessionEntries).get()) e.id: e.isReplacedByHand,
+    }, containsPair('e3', true));
 
+    await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-12-07', openedAt: 1));
+    await db
+        .into(db.blockAdjustments)
+        .insert(
+          BlockAdjustmentsCompanion.insert(
+            startWeek: '2026-12-07',
+            templateItemId: 'i1',
+            exerciseId: 'traction',
+            muscle: Muscle.back,
+            setsFrom: 3,
+            setsTo: 5,
+            isAccepted: true,
+            appliesOn: '2026-12-28',
+          ),
+        );
+    // Le programme supprimé emporte ses ajustements.
+    await db.delete(db.templateItems).go();
+    expect(await db.select(db.blockAdjustments).get(), isEmpty);
+  });
+
+  test('v11 cut in the middle of the step to v12: the next opening runs it again and opens', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          seedV11(raw);
+          raw.execute(schemaV12.singleWhere((sql) => sql.startsWith('CREATE TABLE "block_reviews"')));
+        },
+      ),
+    );
+    addTearDown(db.close);
+    expect(await db.select(db.blockReviews).get(), isEmpty);
+    expect(await db.select(db.blockAdjustments).get(), isEmpty);
+  });
+
+  test('v12 keeps its opened review and the adjustment waiting for Monday', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: seedV12));
     addTearDown(db.close);
     expect((await db.select(db.blockReviews).getSingle()).startWeek, '2026-12-07');

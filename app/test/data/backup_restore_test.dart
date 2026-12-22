@@ -65,9 +65,7 @@ void main() {
   tearDown(() => db.close());
 
   /// Toutes les lignes de la base, table par table, dans l'ordre de leur clé primaire.
-  Future<Map<String, List<Map<String, Object?>>>> dump(
-    AppDatabase database,
-  ) async => {
+  Future<Map<String, List<Map<String, Object?>>>> dump(AppDatabase database) async => {
     for (final table in database.allTables)
       table.actualTableName: [
         for (final row
@@ -81,32 +79,23 @@ void main() {
       ],
   };
 
-  Future<String> exportOf(ImportRepository repo) async =>
-      ((await repo.exportBackup()) as Ok<String>).value;
+  Future<String> exportOf(ImportRepository repo) async => ((await repo.exportBackup()) as Ok<String>).value;
 
-  ImportFile read(ImportRepository repo, String content) =>
-      ((repo.readFile(content)) as Ok<ImportFile>).value;
+  ImportFile read(ImportRepository repo, String content) => ((repo.readFile(content)) as Ok<ImportFile>).value;
 
-  BackupFailure? refusal(String content) =>
-      switch (repository.readFile(content)) {
-        Error(error: final BackupException e) => e.failure,
-        _ => null,
-      };
+  BackupFailure? refusal(String content) => switch (repository.readFile(content)) {
+    Error(error: final BackupException e) => e.failure,
+    _ => null,
+  };
 
-  Future<void> importPwa(String json) async => expect(
-    await repository.replaceAll(translatePwaExport(json, catalogue).data),
-    isA<Ok<void>>(),
-  );
+  Future<void> importPwa(String json) async =>
+      expect(await repository.replaceAll(translatePwaExport(json, catalogue).data), isA<Ok<void>>());
 
   /// Lance une séance sur la première séance type qui a des exercices : remplit la séance en cours (E02) et les
   /// colonnes copiées au lancement (prescription, reps prévues…).
   Future<void> launchWorkout() async {
-    final templateId =
-        (await db.select(db.templateItems).get()).first.templateId;
-    expect(
-      await WorkoutRepository(db, catalogue, now: () => exportedAt).launch(templateId),
-      isA<Ok<String>>(),
-    );
+    final templateId = (await db.select(db.templateItems).get()).first.templateId;
+    expect(await WorkoutRepository(db, catalogue, now: () => exportedAt).launch(templateId), isA<Ok<String>>());
   }
 
   /// Colonnes ajoutées après le schéma 1 (migrations 2 à 7 de la base) : absentes d'une sauvegarde du schéma 1.
@@ -126,7 +115,9 @@ void main() {
       'swap_reason',
       'is_kept_in_template',
       'planned_reps',
+      'is_replaced_by_hand',
     ],
+    'places': ['last_chosen_at'],
     'template_items': ['reference_rpe', 'reference_reps'],
     'exercise_settings': ['focused_at'],
   };
@@ -138,80 +129,66 @@ void main() {
     expect(root['schema'], db.schemaVersion);
     expect(root['exported_at'], exportedAt.millisecondsSinceEpoch);
     // Une table ajoutée à la base sans entrer dans l'export (userTablesLeavesFirst) fait échouer ce test.
-    expect((root['tables'] as Map).keys.toSet(), {
-      for (final t in db.allTables) t.actualTableName,
-    });
+    expect((root['tables'] as Map).keys.toSet(), {for (final t in db.allTables) t.actualTableName});
   });
 
-  test('E01-REQ-20.1, 21.1 round trip: every table, row by row, identical; re-export identical but exported_at', () async {
-    await importPwa(fullExport());
-    await launchWorkout();
-    // Profil, séances prévues (E08) et explications vues (E04) : l'import PWA ne les remplit pas.
-    final settings = SettingsRepository(db);
-    final at = DateTime(2026, 12, 21, 9);
-    expect(
-      await settings.saveProfile(
-        goal: GlobalGoal.muscleGain,
-        physique: PhysiqueTarget.gymnast,
-        now: at,
-      ),
-      isA<Ok<void>>(),
-    );
-    expect(await settings.recordPlannedWeeks(at), isA<Ok<void>>());
-    expect(await ExplanationRepository(db).markSeen(Explanation.sessionProposal), isA<Ok<void>>());
-    // Un bilan de bloc ouvert et un ajustement décidé, qui attend son lundi (E06, story 3).
-    await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-11-23', openedAt: 1));
-    final item = (await db.select(db.templateItems).get()).firstWhere((i) => i.exerciseId != null);
-    await db
-        .into(db.blockAdjustments)
-        .insert(
-          BlockAdjustmentsCompanion.insert(
-            startWeek: '2026-11-23',
-            templateItemId: item.id,
-            exerciseId: item.exerciseId!,
-            muscle: Muscle.shoulders,
-            setsFrom: 3,
-            setsTo: 5,
-            isAccepted: true,
-            appliesOn: '2026-12-28',
-          ),
-        );
-    final before = await dump(db);
-    expect(
-      before['active_workouts'],
-      hasLength(1),
-      reason: 'la séance en cours part aussi dans la sauvegarde',
-    );
-    for (final MapEntry(key: table, value: rows) in before.entries) {
-      expect(rows, isNotEmpty, reason: 'l\'export de test doit remplir $table');
-    }
-    final backup = await exportOf(repository);
+  test(
+    'E01-REQ-20.1, 21.1 round trip: every table, row by row, identical; re-export identical but exported_at',
+    () async {
+      await importPwa(fullExport());
+      await launchWorkout();
+      // Profil, séances prévues (E08) et explications vues (E04) : l'import PWA ne les remplit pas.
+      final settings = SettingsRepository(db);
+      final at = DateTime(2026, 12, 21, 9);
+      expect(
+        await settings.saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.gymnast, now: at),
+        isA<Ok<void>>(),
+      );
+      expect(await settings.recordPlannedWeeks(at), isA<Ok<void>>());
+      expect(await ExplanationRepository(db).markSeen(Explanation.sessionProposal), isA<Ok<void>>());
+      // Un bilan de bloc ouvert et un ajustement décidé, qui attend son lundi (E06, story 3).
+      await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-11-23', openedAt: 1));
+      final item = (await db.select(db.templateItems).get()).firstWhere((i) => i.exerciseId != null);
+      await db
+          .into(db.blockAdjustments)
+          .insert(
+            BlockAdjustmentsCompanion.insert(
+              startWeek: '2026-11-23',
+              templateItemId: item.id,
+              exerciseId: item.exerciseId!,
+              muscle: Muscle.shoulders,
+              setsFrom: 3,
+              setsTo: 5,
+              isAccepted: true,
+              appliesOn: '2026-12-28',
+            ),
+          );
+      final before = await dump(db);
+      expect(before['active_workouts'], hasLength(1), reason: 'la séance en cours part aussi dans la sauvegarde');
+      for (final MapEntry(key: table, value: rows) in before.entries) {
+        expect(rows, isNotEmpty, reason: 'l\'export de test doit remplir $table');
+      }
+      final backup = await exportOf(repository);
 
-    final other = AppDatabase(NativeDatabase.memory());
-    addTearDown(other.close);
-    final restoring = ImportRepository(
-      other,
-      catalogue,
-      now: () => exportedAt.add(const Duration(days: 3)),
-    );
-    final file = read(restoring, backup);
-    expect(file, isA<BackupImportFile>());
-    expect(file.issues, isEmpty);
-    expect(file.summary.programs, 2);
-    expect(file.summary.templates, 2);
-    expect(file.summary.circuits, 1);
-    expect(file.summary.week!.sessionsPerWeek, 4);
-    expect(await restoring.replaceWith(file), isA<Ok<void>>());
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      final restoring = ImportRepository(other, catalogue, now: () => exportedAt.add(const Duration(days: 3)));
+      final file = read(restoring, backup);
+      expect(file, isA<BackupImportFile>());
+      expect(file.issues, isEmpty);
+      expect(file.summary.programs, 2);
+      expect(file.summary.templates, 2);
+      expect(file.summary.circuits, 1);
+      expect(file.summary.week!.sessionsPerWeek, 4);
+      expect(await restoring.replaceWith(file), isA<Ok<void>>());
 
-    expect(await dump(other), before);
-    final again = jsonDecode(await exportOf(restoring)) as Map<String, Object?>;
-    final first = jsonDecode(backup) as Map<String, Object?>;
-    expect(again['exported_at'], isNot(first['exported_at']));
-    expect(
-      {...again}..remove('exported_at'),
-      {...first}..remove('exported_at'),
-    );
-  });
+      expect(await dump(other), before);
+      final again = jsonDecode(await exportOf(restoring)) as Map<String, Object?>;
+      final first = jsonDecode(backup) as Map<String, Object?>;
+      expect(again['exported_at'], isNot(first['exported_at']));
+      expect({...again}..remove('exported_at'), {...first}..remove('exported_at'));
+    },
+  );
 
   test('E05 places described in Mes lieux leave with the backup and come back on restore', () async {
     final places = PlacesRepository(db);
@@ -233,10 +210,7 @@ void main() {
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
-    expect(
-      await restoring.replaceWith(read(restoring, backup)),
-      isA<Ok<void>>(),
-    );
+    expect(await restoring.replaceWith(read(restoring, backup)), isA<Ok<void>>());
 
     final restored = await PlacesRepository(other).loadAll();
     expect(restored, isA<Ok<Map<PlaceKind, PlaceDescription?>>>());
@@ -268,13 +242,8 @@ void main() {
     await importPwa(fullExport());
     final backup = await exportOf(repository);
     await importPwa(sampleExport(templateName: 'Autre'));
-    expect(
-      await repository.replaceWith(read(repository, backup)),
-      isA<Ok<void>>(),
-    );
-    final names = [
-      for (final t in await db.select(db.sessionTemplates).get()) t.name,
-    ];
+    expect(await repository.replaceWith(read(repository, backup)), isA<Ok<void>>());
+    final names = [for (final t in await db.select(db.sessionTemplates).get()) t.name];
     expect(names, unorderedEquals(['Haut A', 'Full body']));
   });
 
@@ -283,102 +252,62 @@ void main() {
     final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
     // Une séance qui cite un lieu absent : la clé étrangère fait échouer l'écriture, en fin de transaction.
     (root['tables']['sessions'] as List).first['place_id'] = 'nulle-part';
-    expect(
-      await repository.replaceWith(read(repository, jsonEncode(root))),
-      isA<Error<void>>(),
-    );
-    expect(
-      [for (final t in await db.select(db.sessionTemplates).get()) t.name],
-      ['Avant'],
-    );
+    expect(await repository.replaceWith(read(repository, jsonEncode(root))), isA<Error<void>>());
+    expect([for (final t in await db.select(db.sessionTemplates).get()) t.name], ['Avant']);
   });
 
-  test(
-    'E01-REQ-22.1 a schema 1 backup is migrated, then restored without loss',
-    () async {
-      final json = File('test/fixtures/backup_schema_1.json')
-          .readAsStringSync();
-      // Schéma 2 fictif : la colonne reference_load_kg du schéma 1 s'appelle reference_weight_kg.
-      BackupTables renameLoad(BackupTables tables) => {
-        ...tables,
-        'template_items': [
-          for (final row
-              in tables['template_items'] ?? const <Map<String, Object?>>[])
-            {
-              for (final MapEntry(:key, :value) in row.entries)
-                if (key == 'reference_load_kg')
-                  'reference_weight_kg': value
-                else
-                  key: value,
-            },
-        ],
-      };
-      final migrating = ImportRepository(
-        db,
-        catalogue,
-        backupSchema: 2,
-        backupMigrations: {1: renameLoad},
-        now: () => exportedAt,
-      );
-      final file = read(migrating, json);
-      expect(await migrating.replaceWith(file), isA<Ok<void>>());
+  test('E01-REQ-22.1 a schema 1 backup is migrated, then restored without loss', () async {
+    final json = File('test/fixtures/backup_schema_1.json').readAsStringSync();
+    // Schéma 2 fictif : la colonne reference_load_kg du schéma 1 s'appelle reference_weight_kg.
+    BackupTables renameLoad(BackupTables tables) => {
+      ...tables,
+      'template_items': [
+        for (final row in tables['template_items'] ?? const <Map<String, Object?>>[])
+          {
+            for (final MapEntry(:key, :value) in row.entries)
+              if (key == 'reference_load_kg') 'reference_weight_kg': value else key: value,
+          },
+      ],
+    };
+    final migrating = ImportRepository(
+      db,
+      catalogue,
+      backupSchema: 2,
+      backupMigrations: {1: renameLoad},
+      now: () => exportedAt,
+    );
+    final file = read(migrating, json);
+    expect(await migrating.replaceWith(file), isA<Ok<void>>());
 
-      // Toute la base, table par table et ligne à ligne, égale au fichier migré ; table absente du fichier : vide.
-      final fixture = renameLoad({
-        for (final MapEntry(:key, :value)
-            in ((jsonDecode(json) as Map)['tables'] as Map<String, Object?>)
-                .entries)
-          key: [
-            for (final row in value as List)
-              Map<String, Object?>.from(row as Map),
-          ],
-      });
-      expect(fixture['template_items']!.map((r) => r['reference_weight_kg']), [
-        62.5,
-        45.4,
-      ]);
-      expect(
-        fixture.containsKey('circuits'),
-        isFalse,
-        reason: 'le fixture laisse une table absente',
-      );
-      final restored = await dump(db);
-      // Aucun bloc dans le fichier : il commence la semaine de la restauration (E06-REQ-02).
-      expect(restored.remove('blocks'), [
-        {'start_week': '2026-12-21', 'deload_week': null},
-      ]);
-      expect(restored.keys.toSet(), containsAll(fixture.keys));
-      for (final MapEntry(key: table, value: rows) in restored.entries) {
-        // Colonnes du fichier : égales ; colonnes ajoutées depuis (vraies migrations de la base) : comparées ailleurs.
-        final columns =
-            fixture[table]?.firstOrNull?.keys.toSet() ?? const <String>{};
-        final projected = [
-          for (final row in rows) {for (final c in columns) c: row[c]},
-        ];
-        expect(
-          projected,
-          unorderedEquals(fixture[table] ?? const []),
-          reason: table,
-        );
-      }
+    // Toute la base, table par table et ligne à ligne, égale au fichier migré ; table absente du fichier : vide.
+    final fixture = renameLoad({
+      for (final MapEntry(:key, :value) in ((jsonDecode(json) as Map)['tables'] as Map<String, Object?>).entries)
+        key: [for (final row in value as List) Map<String, Object?>.from(row as Map)],
+    });
+    expect(fixture['template_items']!.map((r) => r['reference_weight_kg']), [62.5, 45.4]);
+    expect(fixture.containsKey('circuits'), isFalse, reason: 'le fixture laisse une table absente');
+    final restored = await dump(db);
+    // Aucun bloc dans le fichier : il commence la semaine de la restauration (E06-REQ-02).
+    expect(restored.remove('blocks'), [
+      {'start_week': '2026-12-21', 'deload_week': null},
+    ]);
+    expect(restored.keys.toSet(), containsAll(fixture.keys));
+    for (final MapEntry(key: table, value: rows) in restored.entries) {
+      // Colonnes du fichier : égales ; colonnes ajoutées depuis (vraies migrations de la base) : comparées ailleurs.
+      final columns = fixture[table]?.firstOrNull?.keys.toSet() ?? const <String>{};
+      final projected = [
+        for (final row in rows) {for (final c in columns) c: row[c]},
+      ];
+      expect(projected, unorderedEquals(fixture[table] ?? const []), reason: table);
+    }
 
-      // Sans la migration, l'ancienne colonne n'existe plus : le fichier serait refusé. Le test prouve bien la migration.
-      final unmigrated = ImportRepository(
-        db,
-        catalogue,
-        backupSchema: 2,
-        backupMigrations: const {},
-      );
-      expect(
-        unmigrated.readFile(json),
-        isA<Error<ImportFile>>().having(
-          (e) => (e.error as BackupException).failure,
-          'failure',
-          BackupFailure.unreadable,
-        ),
-      );
-    },
-  );
+    // Sans la migration, l'ancienne colonne n'existe plus : le fichier serait refusé. Le test prouve bien la migration.
+    final unmigrated = ImportRepository(db, catalogue, backupSchema: 2, backupMigrations: const {});
+    expect(
+      unmigrated.readFile(json),
+      isA<Error<ImportFile>>().having((e) => (e.error as BackupException).failure, 'failure', BackupFailure.unreadable),
+    );
+  });
 
   test('E01-REQ-22.1 a real schema 1 backup (before E02) is read by the current app without loss', () async {
     expect(db.schemaVersion, greaterThan(1));
@@ -387,12 +316,10 @@ void main() {
     final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
     // Sauvegarde telle que l'écrivait l'app au schéma 1 : sans la séance en cours ni les colonnes ajoutées depuis.
     root['schema'] = 1;
-    final tables = root['tables'] as Map<String, dynamic>
-      ..remove('active_workouts');
+    final tables = root['tables'] as Map<String, dynamic>..remove('active_workouts');
     withoutOriginalTargets(root);
     withoutBlocks(root);
-    for (final MapEntry(key: table, value: columns)
-        in addedAfterSchema1.entries) {
+    for (final MapEntry(key: table, value: columns) in addedAfterSchema1.entries) {
       for (final row in tables[table] as List) {
         (row as Map).removeWhere((key, _) => columns.contains(key));
       }
@@ -401,10 +328,7 @@ void main() {
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
-    expect(
-      await restoring.replaceWith(read(restoring, jsonEncode(root))),
-      isA<Ok<void>>(),
-    );
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     // Colonnes ajoutées : null ou leur défaut, comme après la migration de la base. Rien d'autre ne change.
     expect(await dump(other), before);
   });
@@ -484,9 +408,7 @@ void main() {
     await importPwa(fullExport());
     // Au schéma 7, l'import ne mesurait pas encore les semaines de la PWA.
     await db.delete(db.plannedWeeks).go();
-    await db
-        .into(db.plannedWeeks)
-        .insert(PlannedWeeksCompanion.insert(weekStart: '2026-12-21', plannedSessions: 4));
+    await db.into(db.plannedWeeks).insert(PlannedWeeksCompanion.insert(weekStart: '2026-12-21', plannedSessions: 4));
     final before = await dump(db);
     final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
     root['schema'] = 7;
@@ -670,9 +592,7 @@ void main() {
       before = await dump(db);
     });
 
-    tearDown(
-      () async => expect(await dump(db), before, reason: 'base inchangée'),
-    );
+    tearDown(() async => expect(await dump(db), before, reason: 'base inchangée'));
 
     String edited(void Function(Map<String, dynamic> root) edit) {
       final root = jsonDecode(valid) as Map<String, dynamic>;
@@ -681,79 +601,41 @@ void main() {
     }
 
     test('E01-REQ-23.1 a photo', () {
-      final photo = utf8.decode([
-        0xFF,
-        0xD8,
-        0xFF,
-        0xE0,
-        0x00,
-        0x10,
-        0x4A,
-        0x46,
-        0x49,
-        0x46,
-      ], allowMalformed: true);
+      final photo = utf8.decode([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46], allowMalformed: true);
       expect(refusal(photo), BackupFailure.notFluideFile);
     });
 
     test('E01-REQ-23.1 JSON that is neither a backup nor a PWA export', () {
-      expect(
-        refusal('{"name": "Liste de courses", "items": []}'),
-        BackupFailure.notFluideFile,
-      );
+      expect(refusal('{"name": "Liste de courses", "items": []}'), BackupFailure.notFluideFile);
       expect(refusal('[1, 2, 3]'), BackupFailure.notFluideFile);
       expect(refusal('"texte"'), BackupFailure.notFluideFile);
     });
 
     test('E01-REQ-23.2 a newer schema', () {
-      expect(
-        refusal(edited((r) => r['schema'] = db.schemaVersion + 1)),
-        BackupFailure.newerSchema,
-      );
+      expect(refusal(edited((r) => r['schema'] = db.schemaVersion + 1)), BackupFailure.newerSchema);
     });
 
     test('E01-REQ-23.4 a cut backup', () {
-      expect(
-        refusal(valid.substring(0, valid.length ~/ 2)),
-        BackupFailure.unreadable,
-      );
+      expect(refusal(valid.substring(0, valid.length ~/ 2)), BackupFailure.unreadable);
     });
 
     test('E01-REQ-23.4 an unknown table', () {
-      expect(
-        refusal(edited((r) => r['tables']['habits'] = [])),
-        BackupFailure.unreadable,
-      );
+      expect(refusal(edited((r) => r['tables']['habits'] = [])), BackupFailure.unreadable);
     });
 
     test('E01-REQ-23.4 an unknown enum value', () {
       expect(
-        refusal(
-          edited(
-            (r) => (r['tables']['muscle_settings'] as List).first['status'] =
-                'maintien',
-          ),
-        ),
+        refusal(edited((r) => (r['tables']['muscle_settings'] as List).first['status'] = 'maintien')),
         BackupFailure.unreadable,
       );
     });
 
     test('E01-REQ-23.4 a required column missing', () {
-      expect(
-        refusal(
-          edited((r) => (r['tables']['sets'] as List).first.remove('reps')),
-        ),
-        BackupFailure.unreadable,
-      );
+      expect(refusal(edited((r) => (r['tables']['sets'] as List).first.remove('reps'))), BackupFailure.unreadable);
     });
 
     test('E01-REQ-23.4 a column the table does not have', () {
-      expect(
-        refusal(
-          edited((r) => (r['tables']['sets'] as List).first['load_kg'] = 20),
-        ),
-        BackupFailure.unreadable,
-      );
+      expect(refusal(edited((r) => (r['tables']['sets'] as List).first['load_kg'] = 20)), BackupFailure.unreadable);
     });
 
     test('E01-REQ-26.4 damaged original targets, in a schema 9 backup or in the settings they come from', () {
@@ -780,19 +662,9 @@ void main() {
     });
 
     test('E01-REQ-23.4 a value of the wrong type', () {
+      expect(refusal(edited((r) => (r['tables']['sets'] as List).first['reps'] = 8.5)), BackupFailure.unreadable);
       expect(
-        refusal(
-          edited((r) => (r['tables']['sets'] as List).first['reps'] = 8.5),
-        ),
-        BackupFailure.unreadable,
-      );
-      expect(
-        refusal(
-          edited(
-            (r) => (r['tables']['places'] as List).first['equipment_families'] =
-                'pas du JSON',
-          ),
-        ),
+        refusal(edited((r) => (r['tables']['places'] as List).first['equipment_families'] = 'pas du JSON')),
         BackupFailure.unreadable,
       );
     });

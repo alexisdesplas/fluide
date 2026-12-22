@@ -11,6 +11,7 @@ import '../data/repositories/block_review_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
+import '../data/repositories/place_adaptation_repository.dart';
 import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
 import '../data/repositories/progress_repository.dart';
@@ -105,15 +106,28 @@ class _FluideAppState extends State<FluideApp> {
         Provider.value(value: _settingsRepository),
         Provider(create: (_) => ImportRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider(create: (_) => ProgramRepository(widget.database, widget.catalogue)),
-        Provider(create: (_) => PlacesRepository(widget.database)),
+        Provider(create: (_) => PlacesRepository(widget.database, now: widget.now)),
         Provider.value(value: _workoutRepository),
         Provider(create: (_) => WeekRepository(widget.database, widget.catalogue, now: widget.now)),
+        Provider(
+          create: (context) => PlaceAdaptationRepository(
+            widget.database,
+            widget.catalogue,
+            placesRepository: context.read<PlacesRepository>(),
+            weekRepository: context.read<WeekRepository>(),
+          ),
+        ),
         Provider(
           create: (context) =>
               ProgressRepository(widget.database, widget.catalogue, context.read<WeekRepository>(), now: widget.now),
         ),
         Provider(
-          create: (context) => SessionPlanRepository(context.read<ProgramRepository>(), context.read<WeekRepository>()),
+          create: (context) => SessionPlanRepository(
+            context.read<ProgramRepository>(),
+            context.read<WeekRepository>(),
+            context.read<PlacesRepository>(),
+            context.read<PlaceAdaptationRepository>(),
+          ),
         ),
         Provider(create: (_) => BlockRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider(

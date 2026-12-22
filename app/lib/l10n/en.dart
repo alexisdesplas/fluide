@@ -300,6 +300,96 @@ abstract final class En {
     PlaceKind.street => 'Street',
   };
 
+  // ——— Le lieu du jour (E05-REQ-06, 13)
+  static String placeChanges(int n, PlaceKind place) => n == 1
+      ? '1 exercise changes at ${placeName(place)}. You\'ll see it before you start.'
+      : '$n exercises change at ${placeName(place)}. You\'ll see them before you start.';
+  static String nothingFeasible(String template, PlaceKind place, {bool hasOthers = true}) =>
+      'No exercise in $template can be done at ${placeName(place)}. '
+      'Pick another place${hasOthers ? ' or another workout' : ''}.';
+  static const chooseAnotherWorkout = 'Choose another workout';
+  static String placesUnreadable(String? template) =>
+      'Your places couldn\'t be read. ${template ?? 'Your workout'} will start as planned, with all the equipment.';
+  static const placeChooseError = 'Your place couldn\'t be saved. Nothing has changed, try again.';
+  static String setUpPlaceFirst(PlaceKind place) => 'Set up ${placeName(place)} first';
+  static const setUpPlaceBody = 'Tell Fluide what you have there, and your workout will adapt. It takes a minute.';
+  static String setUpPlace(PlaceKind place) => 'Set up ${placeName(place)}';
+  static String stayAt(PlaceKind place) => 'Stay at ${placeName(place)}';
+
+  // ——— Ce que le lieu change (E05-REQ-18)
+  static String templateAt(String template, PlaceKind place) => '$template at ${placeName(place)}';
+  static const placeExplained =
+      'Fluide adapts today\'s workout to the equipment you have here. Your template doesn\'t change.';
+
+  static String atPlace(PlaceKind place) => 'At ${placeName(place)}';
+  static const tagSwapped = 'Swapped';
+  static const tagRemoved = 'Removed';
+  static const tagLighter = 'Lighter';
+  static const tagHeavier = 'Heavier';
+  static String insteadOf(String name) => 'Instead of $name.';
+
+  /// « No barbell at Home ».
+  static String noneAt(String missing, PlaceKind place) => 'No $missing at ${placeName(place)}';
+  static String noEquipmentForMovement(PlaceKind place) => 'No equipment for this movement at ${placeName(place)}';
+  static String noCloseLoad(String load, PlaceKind place) => 'No weight close to $load at ${placeName(place)}';
+  static String closestWeight(String planned, PlaceKind place) =>
+      'Instead of $planned: the closest weight you have at ${placeName(place)}.';
+  static String missingEquipment(Equipment e) => switch (e) {
+    Equipment.barbell => 'barbell',
+    Equipment.dumbbell => 'dumbbells',
+    Equipment.cable => 'cable',
+    Equipment.machine => 'machine',
+    Equipment.smith => 'Smith machine',
+    Equipment.kettlebell => 'kettlebell',
+    Equipment.band => 'resistance band',
+    Equipment.bodyweight => 'bodyweight exercises',
+  };
+  static String missingNeed(PlaceNeed n) => switch (n) {
+    PlaceNeed.gym => 'gym equipment',
+    PlaceNeed.bench => 'bench',
+    PlaceNeed.incline => 'adjustable bench',
+    PlaceNeed.pullup => 'pull-up bar',
+    PlaceNeed.dips => 'dip bars',
+    PlaceNeed.rings => 'rings or straps',
+    PlaceNeed.seat => 'bench or chair',
+  };
+  static String sameMovementWith(Equipment e) => switch (e) {
+    Equipment.barbell => 'same movement with a barbell.',
+    Equipment.dumbbell => 'same movement with dumbbells.',
+    Equipment.cable => 'same movement on a cable.',
+    Equipment.machine => 'same movement on a machine.',
+    Equipment.smith => 'same movement on a Smith machine.',
+    Equipment.kettlebell => 'same movement with a kettlebell.',
+    Equipment.band => 'same movement with a band.',
+    Equipment.bodyweight => 'same movement at bodyweight.',
+  };
+  static String sameMovementWithout(Equipment e) => switch (e) {
+    Equipment.dumbbell => 'Same movement without dumbbells.',
+    _ => 'Same movement without a ${missingEquipment(e)}.',
+  };
+  static String anotherExercise(Muscle? m) => m == null ? 'another exercise.' : 'another ${musclePhrase(m)} exercise.';
+
+  /// « Nothing at Street trains them. », sous le nom du muscle.
+  static String nothingTrains(Muscle m, PlaceKind place) =>
+      'Nothing at ${placeName(place)} trains ${_isPlural(m) ? 'them' : 'it'}.';
+  static String nothingReplaces(PlaceKind place) => 'Nothing at ${placeName(place)} replaces it.';
+
+  /// Les séries retirées qui restent à rattraper cette semaine ; null : aucune (E05-REQ-15.1). [muscle] : le retrait
+  /// porte sur tout un muscle.
+  static String? setsStayMissing(int sets, int missing, {Muscle? muscle}) {
+    if (missing == 0) return null;
+    final whose = muscle != null && _isPlural(muscle) ? 'their' : 'its';
+    final which = missing == sets
+        ? '${whose == 'their' ? 'Their' : 'Its'} ${setCount(sets)}'
+        : '$missing of $whose ${setCount(sets)}';
+    return '$which ${missing == 1 ? 'stays' : 'stay'} in your missing sets this week.';
+  }
+
+  static bool _isPlural(Muscle m) => switch (m) {
+    Muscle.chest || Muscle.back || Muscle.warmup || Muscle.mobility => false,
+    _ => true,
+  };
+
   // ——— Écran d'un lieu
   static const placeEquipment = 'Equipment';
   static const placeEquipmentCaption = 'What you have on site: your workout only suggests these.';
@@ -628,7 +718,7 @@ abstract final class En {
   static const suggested = 'Suggested';
   static const asPlanned = 'As planned';
   static const planError = 'The workout couldn\'t be adapted. Nothing was created. Try again, or start it as planned.';
-  static const planChanged = 'Your week changed, so did this workout. Nothing was created. Check it, then start.';
+  static const planChanged = 'Your week changed, so this workout did too. Check it, then start.';
   static String catchUpTitle(String name) => '$name, to catch up';
   static String lastOfWeekTitle(String name) => '$name, last of the week';
   static String asPlannedTitle(String name) => '$name, as planned';
@@ -650,6 +740,18 @@ abstract final class En {
 
   /// Lu par le lecteur d'écran sur un chiffre qui change : « 19 sets instead of 15 ».
   static String factChange(int before, int after, String unit) => '$after $unit instead of $before';
+
+  // ——— Semaine incomplète (E04, story 3)
+  static const weekIncompleteTitle = 'Your week won\'t be complete';
+  static String weekIncompleteBody(int done, int planned, int aim) =>
+      '${_count(done, 'workout', 'workouts')} done out of $planned. With the days left, Fluide aims for $aim% of your '
+      'sets. Your workouts won\'t get longer.';
+  static const gotIt = 'Got it';
+  static String aimingFor(int aim) => 'Aiming for $aim% this week';
+  static String percentDone(int done) => '$done% done';
+
+  /// Lu par le lecteur d'écran sur la jauge de la semaine.
+  static String weekGaugeLabel(int aim, int done) => 'Aiming for $aim% of your sets this week, $done% done.';
 
   // ——— Séance : série à faire
   static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';
@@ -1026,6 +1128,9 @@ abstract final class En {
   static String finishBody(int sets) =>
       '${summarySets(sets)} logged. Fluide saves ${sets == 1 ? 'it' : 'them'} and keeps the weight and reps for next time.';
   static const finishNoSets = 'No set logged: there is nothing to save.';
+
+  /// Exercices dont rien ne sera enregistré, sous le texte de la feuille « Finish » (E02-REQ-72.1).
+  static String notStarted(int n) => '${_count(n, 'exercise', 'exercises')} not started';
   static const keepGoing = 'Keep going';
   static const finishError = 'The workout couldn\'t be saved. It is still in progress, nothing is lost.';
   static const abandon = 'Discard workout';
@@ -1041,8 +1146,12 @@ abstract final class En {
   static String summaryOverline(DateTime d) =>
       '${weekdays[d.weekday - 1]}, ${months[d.month - 1]} ${d.day} · workout complete';
   static String setsUnit(int n) => n == 1 ? 'set' : 'sets';
+  static String setCount(int n) => '$n ${setsUnit(n)}';
   static String exercisesUnit(int n) => n == 1 ? 'exercise' : 'exercises';
   static String minutesUnit(int n) => n == 1 ? 'minute' : 'minutes';
+
+  /// Exercice du bilan dont rien n'a été enregistré, en gris sous les exercices faits (E02-REQ-73.1).
+  static const notStartedTag = 'Not started';
 
   /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Next time: 42.5 kg × 8 ».
   static String nextTime(String load, int reps) => 'Next time: $load × $reps';

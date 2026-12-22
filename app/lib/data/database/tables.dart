@@ -135,6 +135,10 @@ class Places extends Table {
   RealColumn get barbellMaxKg => real().nullable()();
   TextColumn get extras => text().map(const StringListConverter())();
 
+  /// La dernière fois que le lieu a été choisi sur Today, en millisecondes : le plus récent est présélectionné
+  /// (E05-REQ-06). `null` : jamais choisi.
+  IntColumn get lastChosenAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -306,7 +310,8 @@ class SessionEntries extends Table {
   // y écrit le remplaçant gardé (INV-9). `null` pour les séances importées, ou si l'élément a été supprimé.
   TextColumn get templateItemId => text().nullable().references(TemplateItems, #id, onDelete: KeyAction.setNull)();
 
-  /// Raison du remplacement : « machine prise » ou « je préfère celui-ci » ; `null` sans remplacement.
+  /// Raison du remplacement : « machine prise », « je préfère celui-ci », ou le lieu du jour, posé au lancement (E05) ;
+  /// `null` sans remplacement.
   TextColumn get swapReason => text().nullable().map(const EnumKeyConverter(SwapReason.values))();
 
   /// Le remplaçant prend la place de l'exercice dans sa séance type à la fin de la séance (INV-9).
@@ -317,6 +322,10 @@ class SessionEntries extends Table {
   /// Reps de référence de la séance type au lancement (E03) : la première série les propose ; pour un AMRAP, celles
   /// réglées au départ du chrono.
   IntColumn get plannedReps => integer().nullable()();
+
+  /// L'exercice a été remplacé à la main pendant la séance (E05-REQ-23) : avec le lieu de la séance, on sait si
+  /// l'adaptation suffit. Nullable comme [isKeptInTemplate], pour la reprise PWA ; `null` : on ne sait pas.
+  BoolColumn get isReplacedByHand => boolean().nullable().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};

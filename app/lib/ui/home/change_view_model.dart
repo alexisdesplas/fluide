@@ -1,6 +1,6 @@
 // « Change » (E02-REQ-51) : les séances types autres que celle proposée sur Aujourd'hui (toutes sans proposition),
 // relues à chaque changement de la base, chacune avec « Start », et le mode « Edit » où un exercice se touche pour être
-// changé (E02-REQ-51.2, 76).
+// changé (E02-REQ-51.2, 76). « Start » suit le lieu choisi sur Aujourd'hui (E05-REQ-06).
 
 import 'dart:async';
 
