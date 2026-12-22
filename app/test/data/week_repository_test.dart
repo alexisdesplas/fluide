@@ -122,6 +122,27 @@ void main() {
     expect((after.proposal!.templateId, after.proposal!.coveredSets), (weekFormatsId, 4));
   });
 
+  test('E04-REQ-02.1 AMRAP: a round done is a set for each exercise; a template plans its aimed rounds', () async {
+    await insertDone(db, december(22), [
+      (exercise: bench, circuit: null, format: ExerciseFormat.amrap, sets: 5),
+      (exercise: pullUp, circuit: null, format: ExerciseFormat.amrap, sets: 5),
+    ]);
+    final w = await week();
+    expect((gapOf(w, Muscle.chest).done, gapOf(w, Muscle.back).done), (5, 5));
+    // Haut en AMRAP : 6 séries prévues la première fois, puis ses tours visés.
+    Future<int> coveredByUpper({int? rounds}) async {
+      await (db.update(db.templateItems)..where((i) => i.templateId.equals(weekUpperId))).write(
+        TemplateItemsCompanion(format: const Value(ExerciseFormat.amrap), rounds: Value(rounds)),
+      );
+      return (await week()).proposal!.coveredSets;
+    }
+
+    await db.delete(db.sessions).go();
+    await (db.delete(db.sessionTemplates)..where((t) => t.id.equals(weekLegsId))).go();
+    expect(await coveredByUpper(), 12);
+    expect(await coveredByUpper(rounds: 4), 8);
+  });
+
   test('an imported session without an end counts as done; the running one and an empty one do not', () async {
     await insertDone(db, december(21), [(exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 5)]);
     await insertDone(db, december(22), const []);

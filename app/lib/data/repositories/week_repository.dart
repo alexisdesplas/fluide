@@ -120,7 +120,8 @@ class WeekRepository {
   }
 
   /// Ce qu'un élément de séance type prévoit : ses séries, ou les rounds de son format (réglages absents : ceux du
-  /// circuit, puis les défauts du format). null : exercice inconnu.
+  /// circuit, puis les défauts du format). Un AMRAP prévoit ses tours visés, ses séries tant qu'il n'a pas été fait.
+  /// null : exercice inconnu.
   VolumeItem? _plannedItem(TemplateItem item, Circuit? circuit) {
     final muscle = _muscleOf(_catalogue, item.exerciseId, circuit);
     if (muscle == null) return null;
@@ -131,10 +132,11 @@ class WeekRepository {
       workSeconds: item.workSeconds ?? circuit?.workSeconds,
       offSeconds: item.offSeconds ?? circuit?.restSeconds,
     );
+    final amrapRounds = item.format == ExerciseFormat.amrap && (item.rounds ?? 0) > 0 ? item.rounds : null;
     return VolumeItem(
       muscle: muscle,
       format: item.format,
-      sets: plan?.rounds ?? item.sets ?? defaultPlannedSets,
+      sets: plan?.rounds ?? amrapRounds ?? item.sets ?? defaultPlannedSets,
       workSeconds: plan?.workSeconds,
     );
   }

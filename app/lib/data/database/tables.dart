@@ -175,6 +175,8 @@ class TemplateItems extends Table {
 
   /// Superset, triset ou circuit AMRAP : les éléments qui se suivent avec la même clé s'enchaînent.
   TextColumn get groupKey => text().nullable()();
+
+  /// Rounds prévus d'un EMOM ou d'un Tabata ; tours visés d'un AMRAP, écrits en fin de séance (E07-REQ-20).
   IntColumn get rounds => integer().nullable()();
   IntColumn get everySeconds => integer().nullable()();
   IntColumn get workSeconds => integer().nullable()();
@@ -227,7 +229,8 @@ class SessionEntries extends Table {
   IntColumn get repsMax => integer().nullable()();
   IntColumn get restSeconds => integer().nullable()();
 
-  /// Charge de référence de la séance type au lancement, en kg affichés.
+  /// Charge de référence de la séance type au lancement, en kg affichés ; pour un AMRAP, celle réglée au départ du
+  /// chrono.
   RealColumn get plannedWeightKg => real().nullable()();
   TextColumn get groupKey => text().nullable()();
 
@@ -249,7 +252,8 @@ class SessionEntries extends Table {
   /// `null` se lit faux, et une insertion sans valeur prend le défaut.
   BoolColumn get isKeptInTemplate => boolean().nullable().withDefault(const Constant(false))();
 
-  /// Reps de référence de la séance type au lancement (E03) : la première série les propose.
+  /// Reps de référence de la séance type au lancement (E03) : la première série les propose ; pour un AMRAP, celles
+  /// réglées au départ du chrono.
   IntColumn get plannedReps => integer().nullable()();
 
   @override
@@ -289,8 +293,8 @@ class ActiveWorkouts extends Table {
   /// Durée du repos lancé, en secondes : la barre de progression s'y rapporte.
   IntColumn get restSeconds => integer().nullable()();
 
-  /// Chrono d'un EMOM ou d'un Tabata (E07, AD-10) : l'entrée qui le porte, pour que changer d'exercice ne l'arrête
-  /// pas, et son heure de fin. `null` sans chrono ; effacés avec la séance.
+  /// Chrono d'un EMOM, d'un Tabata ou d'un AMRAP (E07, AD-10) : l'entrée qui le porte (la première du circuit), pour
+  /// que changer d'exercice ne l'arrête pas, et son heure de fin. `null` sans chrono ; effacés avec la séance.
   @ReferenceName('clockWorkouts')
   TextColumn get clockEntryId => text().nullable().references(SessionEntries, #id, onDelete: KeyAction.setNull)();
   IntColumn get clockEndsAt => integer().nullable()();

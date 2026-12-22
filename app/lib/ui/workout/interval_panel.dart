@@ -1,6 +1,7 @@
-// EMOM et Tabata sur l'écran de séance (E07, story 7.1) : avant le chrono (ce qu'est le format, ses réglages, Lancer),
-// pendant (round, phase, temps restant recalculé sur l'heure de fin, mouvement, rounds notés tout seuls, Arrêter),
-// après (rounds notés et Suivant). Le temps et les rounds viennent du ViewModel ; ce widget n'a pas de logique.
+// EMOM et Tabata sur l'écran de séance (E07, story 7.1) : avant le chrono (ce qu'est le format la première
+// fois, ses réglages, Lancer), pendant (round, phase, temps restant recalculé sur l'heure de fin, mouvement, rounds
+// notés tout seuls, Arrêter), après (rounds notés et Suivant). Le temps et les rounds viennent du
+// ViewModel ; ce widget n'a pas de logique.
 
 import 'package:fluide_engine/fluide_engine.dart' show IntervalPhase, IntervalPlan, IntervalState;
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +63,7 @@ class IntervalPanel extends StatelessWidget {
     ];
   }
 
-  // ——— Avant : ce qu'est le format (E07-REQ-30), ses réglages, Lancer le chrono
+  // ——— Avant : ce qu'est le format, la première fois seulement (E07-REQ-30.3), ses réglages, Lancer le chrono
 
   List<Widget> _before(BuildContext context, WorkoutEntry entry, IntervalPlan plan) {
     final theme = Theme.of(context);
@@ -84,8 +85,10 @@ class IntervalPanel extends StatelessWidget {
         key: const ValueKey('interval-settings'),
         style: theme.textTheme.titleMedium,
       ),
-      const SizedBox(height: 8),
-      Text(explained, key: const ValueKey('interval-explained'), style: theme.textTheme.bodyMedium),
+      if (vm.explainsFormat) ...[
+        const SizedBox(height: 8),
+        Text(explained, key: const ValueKey('format-explained'), style: theme.textTheme.bodyMedium),
+      ],
       if (entry.moves.isNotEmpty) ...[
         const SizedBox(height: 16),
         Text(Fr.movesTitle, style: theme.textTheme.titleSmall),
@@ -101,7 +104,10 @@ class IntervalPanel extends StatelessWidget {
       ..._steppers(entry),
       const SizedBox(height: 24),
       if (other != null) ...[
-        Text(Fr.clockRunningElsewhere(other.name), style: theme.textTheme.bodyMedium),
+        Text(
+          Fr.clockRunningElsewhere(other.isAmrap ? Fr.formatName(other.format) : other.name),
+          style: theme.textTheme.bodyMedium,
+        ),
         const SizedBox(height: 8),
       ],
       SizedBox(

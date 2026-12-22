@@ -39,7 +39,6 @@ int _pwaSets(Map<String, dynamic> entry) {
   return switch (entry['format']) {
     'tabata' => math.max(1, (n * work / 80).round()),
     'emom' => (n / 3).ceil(),
-    'amrap' => 0,
     _ => n,
   };
 }

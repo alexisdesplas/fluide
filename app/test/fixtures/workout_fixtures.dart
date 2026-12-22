@@ -265,3 +265,52 @@ Future<void> seedFormats(AppDatabase db) async {
         ),
       );
 }
+
+/// Séance type « Kettlebell » (E07) : développé au sol, rowing et fente en AMRAP dans un même circuit, [sets] séries
+/// prévues chacun, 10 reps à 16 kg, suivis de tractions en séries. Sans [timeSeconds], la durée vient des séries.
+const amrapId = 't-amrap';
+const kettlebellPress = 'developpe-couche-au-sol-a-un-bras-avec-kettlebell';
+const kettlebellRow = 'rowing-penche-avec-kettlebell';
+const kettlebellLunge = 'fente-arriere-avec-kettlebell';
+const amrapCircuit = [kettlebellPress, kettlebellRow, kettlebellLunge];
+
+Future<void> seedAmrap(AppDatabase db, {int sets = 3, int? timeSeconds}) async {
+  await db
+      .into(db.sessionTemplates)
+      .insert(SessionTemplatesCompanion.insert(id: amrapId, programId: 'prog', name: 'Kettlebell', position: 4));
+  for (final (i, exercise) in amrapCircuit.indexed) {
+    await db
+        .into(db.templateItems)
+        .insert(
+          TemplateItemsCompanion.insert(
+            id: 'k$i',
+            templateId: amrapId,
+            position: i,
+            exerciseId: Value(exercise),
+            format: ExerciseFormat.amrap,
+            sets: Value(sets),
+            repsMin: const Value(10),
+            repsMax: const Value(10),
+            referenceWeightKg: const Value(16),
+            groupKey: const Value('kb'),
+            timeSeconds: Value(timeSeconds),
+          ),
+        );
+  }
+  await db
+      .into(db.templateItems)
+      .insert(
+        TemplateItemsCompanion.insert(
+          id: 'k3',
+          templateId: amrapId,
+          position: 3,
+          exerciseId: const Value(pullUp),
+          format: ExerciseFormat.series,
+          sets: const Value(1),
+          repsMin: const Value(6),
+          repsMax: const Value(10),
+          restSeconds: const Value(120),
+          referenceWeightKg: const Value(0),
+        ),
+      );
+}

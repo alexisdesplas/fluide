@@ -3,7 +3,8 @@
 // story E03 (charges qui avancent seules : deux séances types, RPE, formats intacts, écriture coupée, reps proposées) ;
 // story E03 3.2 (rapports du physique visé : squat retenu, rattrapage, sans physique, séances hors fenêtre) ;
 // story 3.3 (mouvements à faire progresser : en tête de la Séance avec leur superset, charge qui monte plus tôt) ;
-// story 7.1 (EMOM et Tabata : chrono ancré, rounds notés seuls, arrêt, reprise, une rep de plus par round).
+// story 7.1 (EMOM et Tabata : chrono ancré, rounds notés seuls, arrêt, reprise, une rep de plus par round) ;
+// story 7.2 (AMRAP : circuit, tours finis, fin à l'heure, reprise, un tour de plus, formats déjà menés).
 
 import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -1117,6 +1118,49 @@ void main() {
       expect(finished.nextLoads.keys.toSet().intersection(rounds.toSet()), isEmpty);
     });
 
+    test('E07-REQ-20.1, 21.1 the rounds of an AMRAP stay out of the group loads and move no load', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      // Développé à 100 × 10 en AMRAP : compté, il mettrait les pecs à 133 et ferait passer la montée du squat.
+      await db
+          .into(db.templateItems)
+          .insert(
+            TemplateItemsCompanion.insert(
+              id: 'r0',
+              templateId: upperId,
+              position: 4,
+              exerciseId: const Value(bench),
+              format: ExerciseFormat.amrap,
+              sets: const Value(3),
+              referenceWeightKg: const Value(100),
+            ),
+          );
+      Future<String> doRounds() async {
+        final id = (await active(repository)).entries.firstWhere((e) => e.isAmrap).id;
+        okValue(await repository.startAmrap(id));
+        for (var i = 0; i < 4; i++) {
+          expect(okValue(await repository.noteAmrapSet(id, weightKg: 100, reps: 10)), isTrue);
+        }
+        return id;
+      }
+
+      // Dans une séance passée de la fenêtre, puis dans la séance qui se termine.
+      okValue(await repository.launch(upperId));
+      await doRounds();
+      okValue(await repository.finish());
+      clock.advance(const Duration(days: 2));
+      okValue(await repository.launch(upperId));
+      final amrapEntry = await doRounds();
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      await noteAll(entries.firstWhere((e) => e.exerciseId == squat).id, 3, weight: 62.5, reps: 8);
+      final finished = okValue(await repository.finish());
+
+      expect(await squatItem(), (62.5, 8), reason: 'chest 80 from the sets alone, the increase is still held');
+      expect(finished.nextLoads.keys, isNot(contains(amrapEntry)));
+      expect(finished.nextAmraps, {amrapEntry: (rounds: 5, weightKg: 100.0)});
+      expect((await templateNext())['r0'], (100, null, null));
+    });
+
     test('an abandoned Séance does not count', () async {
       await setPhysique(PhysiqueTarget.gymnast);
       okValue(await repository.launch(upperId));
@@ -1382,8 +1426,11 @@ void main() {
       expect(tabata.moves, shoulderMoves);
       expect(tabata.moveOf(1), 'Élévations latérales');
       expect(tabata.moveOf(11), 'Élévations latérales');
-      expect((amrap.isInterval, amrap.isTimed), (false, true), reason: 'AMRAP: story 7.2');
-      expect((circuitAmrap.isInterval, circuitAmrap.isTimed), (false, true));
+      expect((amrap.isInterval, amrap.isTimed), (false, true));
+      expect((amrap.isAmrap, amrap.timeSeconds, amrap.rounds), (true, 600, null));
+      // Les 10 rounds de son Tabata ne sont pas des tours visés.
+      expect((circuitAmrap.isAmrap, circuitAmrap.rounds), (true, null));
+      expect(circuitAmrap.moves, shoulderMoves);
     });
 
     test('a circuit without copied settings takes its own (Tabata épaules from the PWA)', () async {
@@ -1439,7 +1486,7 @@ void main() {
       expect((await active(repository)).clockEndsAt, endsAt);
     });
 
-    test('no clock for sets or an AMRAP; no relaunch once a round is noted', () async {
+    test('no interval clock for sets or an AMRAP; no relaunch once a round is noted', () async {
       okValue(await repository.launch(upperId));
       final series = (await active(repository)).entries.first;
       expect(await repository.startClock(series.id, weightKg: 20, reps: 5), failure(WorkoutFailure.notInterval));
@@ -1598,5 +1645,271 @@ void main() {
         expect(volume[Muscle.shoulders], 4);
       },
     );
+  });
+
+  group('story 7.2 AMRAP (E07-REQ-12 to 14, 20, 30, AD-10)', () {
+    Future<CurrentWorkout> launchAmrap({int sets = 3, int? timeSeconds}) async {
+      await seedAmrap(db, sets: sets, timeSeconds: timeSeconds);
+      okValue(await repository.launch(amrapId));
+      return active(repository);
+    }
+
+    Amrap amrapOf(CurrentWorkout w) => w.amrapOf(w.entries.first)!;
+
+    Matcher failure(WorkoutFailure f) =>
+        isA<Error<Object?>>().having((e) => (e.error as WorkoutException).failure, 'failure', f);
+
+    /// Fait [count] exercices du circuit, dans l'ordre, 10 s chacun.
+    Future<void> doExercises(int count, {double weight = 16, int reps = 10}) async {
+      for (var i = 0; i < count; i++) {
+        final current = amrapOf(await active(repository)).current;
+        expect(okValue(await repository.noteAmrapSet(current.id, weightKg: weight, reps: reps)), isTrue);
+        clock.advance(const Duration(seconds: 10));
+      }
+    }
+
+    /// Séries notées de chaque exercice du circuit : « 2 1 1 ».
+    String setCounts(CurrentWorkout w) => w.entries.take(3).map((e) => e.sets.length).join(' ');
+
+    test('E07-REQ-14.1 9 planned sets = 12 min, 3 = 8 min, 20 and more = 20 min; a set duration is kept', () async {
+      final w = await launchAmrap();
+      expect(amrapOf(w).members.map((e) => e.exerciseId), amrapCircuit);
+      expect(amrapOf(w).seconds, 12 * 60);
+      Amrap planned(int sets, [int? time]) => Amrap([
+        WorkoutEntry(
+          id: 'e',
+          position: 0,
+          name: 'x',
+          equipment: Equipment.kettlebell,
+          format: ExerciseFormat.amrap,
+          isCircuit: false,
+          plannedSets: sets,
+          timeSeconds: time,
+          sets: const [],
+        ),
+      ]);
+      expect([planned(3).seconds, planned(20).seconds, planned(3, 600).seconds], [480, 1200, 600]);
+    });
+
+    test(
+      'E07-REQ-12.1 the circuit starts on its first exercise: anchored clock, rest stopped, settings kept',
+      () async {
+        final w = await launchAmrap();
+        final [press, row, lunge, _] = w.entries;
+        okValue(await repository.startRest(90));
+        final endsAt = okValue(await repository.startAmrap(row.id, drafts: {row.id: (weightKg: 20, reps: 8)}));
+        expect(endsAt, clock.current.add(const Duration(minutes: 12)));
+        final after = await active(repository);
+        expect((after.clockEntryId, after.clockEndsAt, after.restEndsAt), (press.id, endsAt, null));
+        expect((after.entries[1].plannedWeightKg, after.entries[1].roundReps), (20, 8));
+        expect((after.entries[2].plannedWeightKg, after.entries[2].roundReps), (16, 10));
+        expect((await templateNext())['k1'], (16, null, null), reason: 'the template is not touched');
+        // Relancé depuis un autre exercice du circuit : la même heure de fin.
+        clock.advance(const Duration(seconds: 5));
+        expect(okValue(await repository.startAmrap(lunge.id)), endsAt);
+      },
+    );
+
+    test('E07-REQ-12.1 each exercise done leads to the next one without rest, the last back to the first', () async {
+      final w = await launchAmrap();
+      okValue(await repository.startAmrap(w.entries.first.id));
+      final seen = <String>[];
+      for (var i = 0; i < 4; i++) {
+        final now = await active(repository);
+        seen.add(amrapOf(now).current.exerciseId!);
+        await doExercises(1);
+        expect((await active(repository)).restEndsAt, isNull);
+      }
+      expect(seen, [...amrapCircuit, kettlebellPress]);
+      final after = await active(repository);
+      expect((amrapOf(after).roundsDone, setCounts(after)), (1, '2 1 1'));
+    });
+
+    test('a second tap for the same exercise, or a tap without clock, notes nothing', () async {
+      final w = await launchAmrap();
+      final press = w.entries.first;
+      expect(okValue(await repository.noteAmrapSet(press.id, weightKg: 16, reps: 10)), isFalse);
+      okValue(await repository.startAmrap(press.id));
+      expect(okValue(await repository.noteAmrapSet(press.id, weightKg: 16, reps: 10)), isTrue);
+      expect(okValue(await repository.noteAmrapSet(press.id, weightKg: 16, reps: 10)), isFalse);
+      expect(setCounts(await active(repository)), '1 0 0');
+      expect(await repository.noteAmrapSet(w.entries[3].id, weightKg: 0, reps: 8), failure(WorkoutFailure.notAmrap));
+      expect(await repository.startAmrap(w.entries[3].id), failure(WorkoutFailure.notAmrap));
+    });
+
+    test('a failed write keeps nothing: the exercise stays to do', () async {
+      final w = await launchAmrap();
+      okValue(await repository.startAmrap(w.entries.first.id));
+      repository.beforeCommit = (op) async {
+        if (op == 'noteAmrapSet') throw StateError('disque plein');
+      };
+      expect(await repository.noteAmrapSet(w.entries.first.id, weightKg: 16, reps: 10), isA<Error<bool>>());
+      repository.beforeCommit = null;
+      final after = await active(repository);
+      expect((amrapOf(after).current.id, setCounts(after)), (w.entries.first.id, '0 0 0'));
+    });
+
+    test('E07-REQ-13.1, 13.2 time over in the middle of the 6th round: 5 rounds kept, circuit stopped', () async {
+      final w = await launchAmrap();
+      final endsAt = okValue(await repository.startAmrap(w.entries.first.id));
+      await doExercises(16);
+      okValue(await repository.closeEndedAmrap());
+      expect(setCounts(await active(repository)), '6 5 5', reason: 'before the end time, nothing stops');
+      clock.current = endsAt;
+      // Un tap à l'heure de fin ne note rien : il arrête le circuit.
+      expect(okValue(await repository.noteAmrapSet(w.entries[1].id, weightKg: 16, reps: 10)), isFalse);
+      final after = await active(repository);
+      expect((setCounts(after), after.clockEntryId, after.clockEndsAt), ('5 5 5', null, null));
+      okValue(await repository.closeEndedAmrap());
+      expect(setCounts(await active(repository)), '5 5 5', reason: 'idempotent');
+    });
+
+    test('E07-REQ-13.2 closeEndedAmrap at the end time; an ended clock is closed before another starts', () async {
+      final w = await launchAmrap();
+      final endsAt = okValue(await repository.startAmrap(w.entries.first.id));
+      await doExercises(4);
+      clock.current = endsAt;
+      okValue(await repository.closeEndedAmrap());
+      final after = await active(repository);
+      expect((setCounts(after), after.clockEntryId), ('1 1 1', null));
+      expect(await repository.startAmrap(w.entries.first.id), failure(WorkoutFailure.roundsAlreadyNoted));
+    });
+
+    test('stop before the end: the finished rounds stay; without any, the circuit can start again', () async {
+      final w = await launchAmrap();
+      okValue(await repository.startAmrap(w.entries.first.id));
+      await doExercises(2);
+      expect((await active(repository)).hasSets, isFalse, reason: 'no finished round: nothing to record yet');
+      okValue(await repository.stopClock());
+      expect(setCounts(await active(repository)), '0 0 0');
+      expect(await repository.startAmrap(w.entries.first.id), isA<Ok<DateTime>>());
+      await doExercises(7);
+      okValue(await repository.stopClock());
+      final after = await active(repository);
+      expect((setCounts(after), after.clockEndsAt, after.hasSets), ('2 2 2', null, true));
+    });
+
+    test('INV-3 killed in the 3rd round, reopened: 2 rounds, same exercise to do, same end time', () async {
+      final w = await launchAmrap();
+      final endsAt = okValue(await repository.startAmrap(w.entries.first.id));
+      await doExercises(7);
+      final reopened = await active(WorkoutRepository(db, catalogue, now: clock.now));
+      final amrap = amrapOf(reopened);
+      expect((amrap.roundsDone, amrap.current.exerciseId, amrap.next.exerciseId), (2, kettlebellRow, kettlebellLunge));
+      expect((reopened.clockEntryId, reopened.clockEndsAt), (w.entries.first.id, endsAt));
+    });
+
+    test('a round removed takes the set of every exercise; the numbering goes on', () async {
+      final w = await launchAmrap();
+      okValue(await repository.startAmrap(w.entries.first.id));
+      await doExercises(7);
+      final row = (await active(repository)).entries[1];
+      okValue(await repository.removeAmrapRound(row.sets.first.id));
+      expect(setCounts(await active(repository)), '2 1 1');
+      await doExercises(2);
+      expect(setCounts(await active(repository)), '2 2 2');
+      expect(await repository.removeAmrapRound('inconnue'), failure(WorkoutFailure.setNotFound));
+    });
+
+    test('Suivant leaves the whole circuit; an AMRAP already done is not offered again', () async {
+      final w = await launchAmrap();
+      expect(okValue(await repository.nextEntryAfter(w.entries.first.id)), w.entries[3].id);
+      okValue(await repository.startAmrap(w.entries.first.id));
+      await doExercises(3);
+      okValue(await repository.stopClock());
+      okValue(await repository.noteSet(entryId: w.entries[3].id, weightKg: 0, reps: 8));
+      expect((await active(repository)).allSetsDone, isTrue);
+    });
+
+    test('E07-REQ-20.1, 04.1 5 rounds: 6 aimed next time, same load; 5 sets for chest, back and legs', () async {
+      final w = await launchAmrap();
+      okValue(await repository.startAmrap(w.entries.first.id));
+      // 16 exercices : 5 tours, et un exercice du 6e que Terminer retire.
+      await doExercises(16, weight: 20);
+      final finished = okValue(await repository.finish());
+      expect(finished.entries.map((e) => e.sets.length), [5, 5, 5]);
+      // Fait à 20 kg : la prochaine fois reste à la charge de la séance type.
+      expect(finished.nextAmraps, {for (final e in w.entries.take(3)) e.id: (rounds: 6, weightKg: 16.0)});
+      expect(finished.nextLoads, isEmpty);
+      expect(finished.nextRoundReps, isEmpty);
+      final items = [
+        for (final i in await db.select(db.templateItems).get())
+          if (i.templateId == amrapId) (i.id, i.rounds, i.referenceWeightKg, i.referenceReps),
+      ];
+      expect(items, [('k0', 6, 16.0, null), ('k1', 6, 16.0, null), ('k2', 6, 16.0, null), ('k3', null, 0.0, null)]);
+      final volume = volumeOf([
+        for (final e in finished.entries) VolumeItem(muscle: e.muscle!, format: e.format, sets: e.sets.length),
+      ]);
+      expect([volume[Muscle.chest], volume[Muscle.back], volume[Muscle.quads]], [5, 5, 5]);
+      // La séance suivante vise 6 tours ; la durée ne bouge pas.
+      okValue(await repository.launch(amrapId));
+      final next = amrapOf(await active(repository));
+      expect((next.targetRounds, next.seconds, next.lead.plannedWeightKg), (6, 720, 16));
+    });
+
+    test('E07-REQ-20.1 no finished round: nothing recorded for the circuit, the aim does not move', () async {
+      final w = await launchAmrap();
+      okValue(await repository.startAmrap(w.entries.first.id));
+      await doExercises(2);
+      okValue(await repository.stopClock());
+      okValue(await repository.noteSet(entryId: w.entries[3].id, weightKg: 0, reps: 8));
+      final finished = okValue(await repository.finish());
+      expect(finished.entries.map((e) => e.exerciseId), [pullUp]);
+      expect(finished.nextAmraps, isEmpty);
+      expect((await db.select(db.templateItems).get()).map((i) => i.rounds).nonNulls, [8], reason: 'the Tabata only');
+    });
+
+    test('two exercises in AMRAP without a group, and a circuit of moves, each lead alone', () async {
+      await seedFormats(db);
+      okValue(await repository.launch(formatsId));
+      final w = await active(repository);
+      final pullUps = w.entries[2], shoulders = w.entries[3];
+      expect(w.amrapOf(pullUps)!.members, [pullUps]);
+      expect(w.amrapOf(shoulders)!.members, [shoulders]);
+      expect(w.amrapOf(w.entries[0]), isNull);
+      okValue(await repository.startAmrap(pullUps.id));
+      for (var i = 0; i < 3; i++) {
+        expect(okValue(await repository.noteAmrapSet(pullUps.id, weightKg: 0, reps: 8)), isTrue);
+      }
+      expect(await repository.startAmrap(shoulders.id), failure(WorkoutFailure.clockRunning));
+      okValue(await repository.stopClock());
+      expect((await active(repository)).entries[2].sets, hasLength(3));
+    });
+
+    test('an EMOM whose clock is over writes its rounds when an AMRAP starts, and the other way round', () async {
+      await seedFormats(db);
+      okValue(await repository.launch(formatsId));
+      final [emom, tabata, pullUps, _] = (await active(repository)).entries;
+      okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
+      clock.advance(const Duration(minutes: 11));
+      okValue(await repository.startAmrap(pullUps.id));
+      expect((await active(repository)).entries.first.sets, hasLength(10));
+      okValue(await repository.noteAmrapSet(pullUps.id, weightKg: 0, reps: 8));
+      clock.advance(const Duration(minutes: 11));
+      okValue(await repository.startClock(tabata.id, weightKg: 5, reps: 12));
+      final after = await active(repository);
+      expect((after.clockEntryId, after.entries[2].sets.length), (tabata.id, 1));
+    });
+
+    test('E07-REQ-30.3 a format is « already led » once a set is noted in it, session after session', () async {
+      await seedAmrap(db);
+      await seedFormats(db);
+      okValue(await repository.launch(formatsId));
+      final emom = (await active(repository)).entries.first;
+      expect((await active(repository)).ledFormats, isEmpty);
+      okValue(await repository.startClock(emom.id, weightKg: 20, reps: 5));
+      expect((await active(repository)).ledFormats, isEmpty);
+      okValue(await repository.noteRounds(emom.id, upTo: 1, weightKg: 20, reps: 5));
+      expect((await active(repository)).ledFormats, {ExerciseFormat.emom});
+      okValue(await repository.finish());
+
+      okValue(await repository.launch(amrapId));
+      expect((await active(repository)).ledFormats, {ExerciseFormat.emom}, reason: 'the first AMRAP is explained');
+      okValue(await repository.startAmrap((await active(repository)).entries.first.id));
+      await doExercises(3);
+      okValue(await repository.finish());
+      okValue(await repository.launch(amrapId));
+      expect((await active(repository)).ledFormats, {ExerciseFormat.emom, ExerciseFormat.amrap});
+    });
   });
 }

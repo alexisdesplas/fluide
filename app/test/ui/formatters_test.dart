@@ -37,6 +37,20 @@ void main() {
       repsMax: 12,
     );
     expect(formatPrescription(tabata), 'Tabata · 10 rounds · 30 s / 30 s · 12 reps');
+    // AMRAP : les séries prévues tant qu'il n'a pas été fait, puis les tours visés (E07-REQ-20).
+    TemplateItemOverview amrap({int? rounds}) => TemplateItemOverview(
+      name: 'x',
+      equipment: Equipment.kettlebell,
+      format: ExerciseFormat.amrap,
+      isCircuit: false, //
+      sets: 3,
+      repsMin: 10,
+      repsMax: 10,
+      rounds: rounds,
+      timeSeconds: 720,
+    );
+    expect(formatPrescription(amrap()), 'AMRAP · 12 min · 3 × 10 reps');
+    expect(formatPrescription(amrap(rounds: 6)), 'AMRAP · 12 min · 6 tours visés · 10 reps');
     const emom = TemplateItemOverview(
       name: 'x',
       equipment: Equipment.bodyweight,

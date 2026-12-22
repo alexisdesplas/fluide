@@ -1,6 +1,7 @@
 /// Moteur du Système Fluide : Dart pur, sans dépendance Flutter (AD-3).
 library;
 
+export 'src/amrap.dart';
 export 'src/enums.dart';
 export 'src/focus.dart';
 export 'src/intervals.dart';

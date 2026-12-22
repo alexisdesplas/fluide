@@ -62,6 +62,7 @@ class WorkoutEntry {
     this.everySeconds,
     this.workSeconds,
     this.offSeconds,
+    this.timeSeconds,
     this.moves = const [],
   });
 
@@ -115,18 +116,25 @@ class WorkoutEntry {
   /// Tempo lent (charge trop légère pour le lieu, séances importées) : ses séries ne font pas progresser la charge.
   final bool isTempo;
 
-  // Réglages d'un EMOM ou d'un Tabata copiés au lancement (E07), sinon ceux du circuit ; null : défaut du format.
+  // Réglages d'un format copiés au lancement (E07), sinon ceux du circuit ; null : défaut du format.
+
+  /// Rounds prévus d'un EMOM ou d'un Tabata ; tours visés d'un AMRAP (E07-REQ-20), null tant qu'il n'a pas été fait.
   final int? rounds;
   final int? everySeconds;
   final int? workSeconds;
   final int? offSeconds;
 
+  /// Durée réglée d'un AMRAP, portée par un exercice du circuit ; null : calculée d'après les séries prévues.
+  final int? timeSeconds;
+
   /// Mouvements d'un Tabata d'exercices variés, un par round, dans l'ordre ; vide sinon.
   final List<String> moves;
 
-  /// EMOM ou Tabata, exercice ou circuit : mené au chrono d'intervalles (E07). L'AMRAP et les autres circuits
-  /// attendent leur story.
+  /// EMOM ou Tabata, exercice ou circuit : mené au chrono d'intervalles (E07).
   bool get isInterval => format == ExerciseFormat.emom || format == ExerciseFormat.tabata;
+
+  /// AMRAP : mené avec les exercices de son circuit (voir [amrapOf]).
+  bool get isAmrap => format == ExerciseFormat.amrap;
 
   /// Le chrono de l'EMOM ou du Tabata, réglages absents remplacés par les défauts ; null pour un autre format.
   IntervalPlan? get intervalPlan => IntervalPlan.of(
@@ -137,7 +145,8 @@ class WorkoutEntry {
     offSeconds: offSeconds,
   );
 
-  /// Reps visées par round d'un EMOM ou d'un Tabata : celles de la séance type, sinon le défaut du format.
+  /// Reps visées par round d'un EMOM ou d'un Tabata, ou par tour d'un AMRAP : celles de la séance type, sinon le défaut
+  /// du format.
   int get roundReps => plannedReps ?? repsMin ?? repsMax ?? intervalPlan?.defaultReps ?? defaultReps;
 
   /// Mouvement du round [round] (à partir de 1) d'un Tabata d'exercices variés ; null sans mouvement.
@@ -168,6 +177,7 @@ class CurrentWorkout {
     this.clockEndsAt,
     this.clockWeightKg,
     this.clockReps,
+    this.ledFormats = const {},
   });
 
   final String sessionId;
@@ -180,13 +190,17 @@ class CurrentWorkout {
   final DateTime? restEndsAt;
   final int? restSeconds;
 
-  /// L'EMOM ou le Tabata dont le chrono tourne, et l'heure de fin de ce chrono (AD-10) ; null sans chrono.
+  /// L'EMOM ou le Tabata dont le chrono tourne (le premier exercice du circuit pour un AMRAP), et l'heure de fin de ce
+  /// chrono (AD-10) ; null sans chrono.
   final String? clockEntryId;
   final DateTime? clockEndsAt;
 
   /// Charge et reps réglées pour les prochains rounds de ce chrono.
   final double? clockWeightKg;
   final int? clockReps;
+
+  /// Formats déjà menés, dans cette séance ou une autre : la phrase qui les explique ne s'affiche plus (E07-REQ-30.3).
+  final Set<ExerciseFormat> ledFormats;
 
   /// L'entrée qui porte le chrono ; null sans chrono.
   WorkoutEntry? get clockEntry => clockEntryId == null ? null : entries.where((e) => e.id == clockEntryId).firstOrNull;
@@ -207,7 +221,11 @@ class CurrentWorkout {
       !(currentEntry?.isTimed ?? false) &&
       !(currentEntryId == null && clockEntry != null);
 
-  bool get hasSets => entries.any((e) => e.sets.isNotEmpty);
+  /// Quelque chose restera à enregistrer : un tour d'AMRAP commencé et pas fini ne compte pas.
+  bool get hasSets => entries.any((e) => (amrapOf(e)?.roundsDone ?? e.sets.length) > 0);
+
+  /// Le circuit AMRAP de [entry] ; null dans un autre format.
+  Amrap? amrapOf(WorkoutEntry entry) => amrapIn(entries, entry);
 
   /// Le superset de [entry] vu depuis lui (membres, tour, tours, suite) ; null hors superset (E07-REQ-15, 16).
   Superset? supersetOf(WorkoutEntry entry) {
@@ -233,6 +251,48 @@ class CurrentWorkout {
       },
     );
   }
+}
+
+/// Le circuit AMRAP de [entry] parmi [entries] : les exercices en AMRAP qui se suivent dans son groupe, ou lui seul ;
+/// null dans un autre format.
+Amrap? amrapIn(List<WorkoutEntry> entries, WorkoutEntry entry) {
+  final index = entries.indexOf(entry);
+  if (!entry.isAmrap || index < 0) return null;
+  final keys = [for (final e in entries) e.isAmrap ? e.groupKey : null];
+  return Amrap([for (final i in amrapMembers(keys, index)) entries[i]]);
+}
+
+/// Un circuit AMRAP de la séance (E07-REQ-12 à 14). Chaque exercice fait est une série écrite tout de suite ; les tours
+/// et l'exercice en cours s'en déduisent, une reprise retombe au bon endroit (INV-3).
+class Amrap {
+  const Amrap(this.members);
+
+  /// Les exercices du circuit, dans l'ordre ; au moins un.
+  final List<WorkoutEntry> members;
+
+  /// Le premier exercice : il porte le chrono du circuit.
+  WorkoutEntry get lead => members.first;
+
+  /// Durée du circuit : celle de la séance type, sinon 80 s par série prévue (E07-REQ-14).
+  int get seconds =>
+      members.map((e) => e.timeSeconds ?? 0).where((s) => s > 0).firstOrNull ??
+      amrapSeconds(members.fold(0, (sum, e) => sum + e.targetSets));
+
+  List<int> get _done => [for (final e in members) e.sets.length];
+
+  /// Tours finis.
+  int get roundsDone => amrapRounds(_done);
+
+  /// Tours visés ; null la première fois.
+  int? get targetRounds => members.map((e) => e.rounds ?? 0).where((n) => n > 0).firstOrNull;
+
+  WorkoutEntry get current => members[amrapCurrent(_done)];
+
+  /// L'exercice qui suit celui en cours ; le premier après le dernier.
+  WorkoutEntry get next => members[(amrapCurrent(_done) + 1) % members.length];
+
+  /// Faire l'exercice en cours finit le tour.
+  bool get isLastOfRound => current.id == members.last.id;
 }
 
 /// Les exercices [entries] vus par la règle du superset du moteur : groupe, format, séries faites et prévues.
@@ -304,13 +364,12 @@ class NothingNext extends SupersetNext {
 }
 
 /// L'exercice qui suit [index] : le suivant qui reste à faire (un format chronométré s'affiche avec Suivant, sauf un
-/// EMOM ou un Tabata qui a déjà ses rounds), sinon un
-/// exercice resté incomplet plus haut ; null quand tout est fait. Les ids de [complete] comptent comme finis (la suite
-/// annoncée avant que la série soit notée).
+/// EMOM, un Tabata ou un AMRAP déjà fait), sinon un exercice resté incomplet plus haut ; null quand tout est fait. Les
+/// ids de [complete] comptent comme finis (la suite annoncée avant que la série soit notée).
 WorkoutEntry? entryAfter(List<WorkoutEntry> entries, int index, {Set<String> complete = const {}}) {
   bool open(WorkoutEntry e) => !e.isTimed && !e.isComplete && !complete.contains(e.id);
   for (final e in entries.skip(index + 1)) {
-    if ((e.isTimed && !(e.isInterval && e.sets.isNotEmpty)) || open(e)) return e;
+    if ((e.isTimed && !((e.isInterval || e.isAmrap) && e.sets.isNotEmpty)) || open(e)) return e;
   }
   for (final e in entries.take(index)) {
     if (open(e)) return e;
@@ -343,6 +402,7 @@ class FinishedWorkout {
     required this.entries,
     this.nextLoads = const {},
     this.nextRoundReps = const {},
+    this.nextAmraps = const {},
   });
 
   final String name;
@@ -358,7 +418,14 @@ class FinishedWorkout {
   /// Reps visées par round la prochaine fois de chaque EMOM ou Tabata fait, par id d'entrée (E07-REQ-18, 19) :
   /// une de plus quand tous les rounds ont atteint la cible ; la charge ne change pas.
   final Map<String, int> nextRoundReps;
+
+  /// La prochaine fois de chaque exercice fait en AMRAP, par id d'entrée (E07-REQ-20).
+  final Map<String, NextAmrap> nextAmraps;
 }
+
+/// La prochaine fois d'un exercice fait en AMRAP (E07-REQ-20) : un tour de plus que les tours faits, à la charge de la
+/// séance type, qui ne change pas même si les tours ont été faits plus lourd ; null sans charge.
+typedef NextAmrap = ({int rounds, double? weightKg});
 
 /// La dernière fois qu'un exercice a été fait, dans une séance terminée.
 class LastPerformance {
