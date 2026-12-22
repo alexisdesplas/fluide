@@ -252,6 +252,7 @@ class ProgramRepository {
         sets: item.sets,
         repsMin: item.repsMin,
         repsMax: item.repsMax,
+        referenceReps: item.referenceReps,
         referenceWeightKg: item.referenceWeightKg,
         pulleyRatio: setting?.pulleyRatio,
         groupKey: item.groupKey,

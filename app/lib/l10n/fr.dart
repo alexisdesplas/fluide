@@ -375,7 +375,7 @@ abstract final class Fr {
   static const saveError = 'Le changement n\'a pas pu être enregistré. Réessaie.';
   static const formatComingTitle = 'Format à venir';
   static const formatComingBody =
-      'Les formats chronométrés (Tabata, EMOM, AMRAP, circuits) arrivent dans une prochaine version. '
+      'L\'AMRAP et les circuits arrivent dans une prochaine version. '
       'Fais-le à part pour l\'instant, puis passe à la suite.';
   static const next = 'Suivant';
   static String setLine(String load, int reps, double? rpe) =>
@@ -505,6 +505,57 @@ abstract final class Fr {
   static const restChannelDescription = 'Le bip qui annonce la fin du repos pendant une séance.';
   static const restOverTitle = 'Repos terminé';
   static const restOverBody = 'À toi : série suivante.';
+
+  // ——— Séance : EMOM et Tabata (E07)
+  /// Ce qu'est le format, avant « Lancer le chrono » (E07-REQ-30).
+  static String emomExplained(int reps, String every) =>
+      'EMOM : au début de chaque intervalle de $every, fais tes $reps reps ; le reste de l\'intervalle sert de repos. '
+      'Chaque round se note tout seul à la fin de l\'intervalle.';
+  static String tabataExplained(String work, String off) =>
+      'Tabata : $work d\'effort, autant de reps que prévu, puis $off de repos, round après round. '
+      'Chaque round se note tout seul à la fin de l\'effort.';
+  static String tabataMovesExplained(int moves, String work, String off) =>
+      'Tabata de $moves mouvements, un par round : $work d\'effort, $off pour changer. '
+      'Chaque round se note tout seul à la fin de l\'effort.';
+  static const roundsFixLater = 'Touche un round noté pour le corriger.';
+  static String emomSettings(int rounds, String every) => '$rounds rounds · toutes les $every';
+  static String tabataSettings(int rounds, String work, String off) => '$rounds rounds · $work / $off';
+  static const movesTitle = 'Mouvements';
+  static const roundReps = 'Reps par round';
+  static const startClock = 'Lancer le chrono';
+  static String clockRunningElsewhere(String name) => 'Le chrono de $name tourne encore : arrête-le d\'abord.';
+  static const clockRunningError = 'Un autre chrono tourne encore. Arrête-le avant d\'en lancer un.';
+  static const roundsError = 'Les rounds finis n\'ont pas pu être notés. Fluide réessaie à la seconde suivante.';
+  static String intervalRoundOf(int round, int rounds) => 'Round $round / $rounds';
+  static const effortPhase = 'Effort';
+  static const restPhase = 'Repos';
+  static String minuteOf(int round, int rounds) => 'Minute $round / $rounds';
+  static const nowMove = 'Maintenant';
+  static const nextMove = 'Ensuite';
+  static const lastRoundDone = 'Dernier round fait';
+  static String roundsNoted(int n) => _count(n, 'round noté', 'rounds notés');
+  static const roundsTitle = 'Rounds notés';
+  static const stopClock = 'Arrêter le chrono';
+  static const stopClockTitle = 'Arrêter le chrono ?';
+  static String stopClockBody(int noted) => noted == 0
+      ? 'Aucun round fini pour l\'instant : rien ne sera noté.'
+      : '${roundsNoted(noted)} : ${noted > 1 ? 'ils restent' : 'il reste'}. Le round en cours n\'est pas noté.';
+  static const continueClock = 'Continuer';
+  static String roundsDoneTitle(int n, int planned) => '$n / $planned rounds faits';
+  static const skipFormat = 'Passer ce format';
+  static String correctRoundSubtitle(String exercise, int n) => '$exercise · round $n';
+  static const removeRound = 'Retirer le round';
+
+  /// Textes des bips (notifications) d'un chrono.
+  static String restBeepBody(int round, int rounds, String? nextMove) =>
+      'Round $round / $rounds fait.${nextMove == null ? '' : ' Ensuite : $nextMove.'}';
+  static String effortBeepBody(int round, int rounds, String move) => 'Round $round / $rounds : $move.';
+  static const clockOverTitle = 'Chrono terminé';
+  static String clockOverBody(String name, int rounds) => '$name : ${_count(rounds, 'round', 'rounds')}.';
+
+  /// Reps par round de la prochaine fois sous un EMOM ou un Tabata du bilan (E07-REQ-19).
+  static String nextRoundReps(int reps, String? load) =>
+      'Prochaine fois : $reps reps par round${load == null ? '' : ' · $load'}';
 
   // ——— Séance : superset (E07-REQ-15, 16)
   static const triset = 'Triset';

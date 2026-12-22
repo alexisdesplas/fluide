@@ -126,12 +126,16 @@ class RpeChips extends StatelessWidget {
   }
 }
 
-/// Les séries notées d'un exercice ; une ligne se touche pour la corriger ou la retirer (E02-REQ-08).
+/// Les séries notées d'un exercice (les rounds d'un EMOM ou d'un Tabata) ; une ligne se touche pour la corriger ou
+/// la retirer (E02-REQ-08, E07-REQ-09).
 class DoneSets extends StatelessWidget {
   const DoneSets({super.key, required this.entry, required this.onTap, this.showName = false});
   final WorkoutEntry entry;
   final ValueChanged<String> onTap;
   final bool showName;
+
+  String get _title => showName ? entry.name : (entry.isInterval ? Fr.roundsTitle : Fr.doneSetsTitle);
+  String get _hint => entry.isInterval ? Fr.roundsFixLater : Fr.tapToCorrect;
 
   @override
   Widget build(BuildContext context) {
@@ -142,8 +146,8 @@ class DoneSets extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(showName ? entry.name : Fr.doneSetsTitle, style: theme.textTheme.titleSmall),
-          if (!showName) Text(Fr.tapToCorrect, style: theme.textTheme.bodySmall),
+          Text(_title, style: theme.textTheme.titleSmall),
+          if (!showName) Text(_hint, style: theme.textTheme.bodySmall),
           for (final (i, s) in entry.sets.indexed)
             ListTile(
               key: ValueKey('set:${s.id}'),
