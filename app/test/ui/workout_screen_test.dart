@@ -2147,6 +2147,25 @@ void main() {
       expect(find.text(En.notStarted(3)), findsOneWidget, reason: 'the Tabata and both AMRAPs');
     });
 
+    testWidgets('E02-REQ-72.1 a set logged under the open sheet: 2 not started, then 1, the sheet still open', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('start-set'));
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      await openFinish(tester);
+      expect(find.text(En.notStarted(2)), findsOneWidget);
+      // La série de l'exercice à l'écran, notée sous la feuille.
+      final vm = tester.widget<WorkoutScreen>(find.byType(WorkoutScreen)).viewModel;
+      await tester.runAsync(() => vm.noteSet.execute());
+      await settle(tester);
+      expect(shown(En.finishTitle), findsOneWidget, reason: 'the sheet stays open');
+      expect(find.text(En.notStarted(2)), findsNothing);
+      expect(find.text(En.notStarted(1)), findsOneWidget);
+      expect(find.text(En.finishBody(2)), findsOneWidget);
+    });
+
     testWidgets('E02-REQ-74.1 « Discard workout » and « Discard » in the error colour', (tester) async {
       await pumpApp(tester);
       await tapAndSettle(tester, key('note-set'));
