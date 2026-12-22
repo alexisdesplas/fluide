@@ -155,13 +155,16 @@ void main() {
     expect(find.text(En.muscleSetting(MuscleStatus.progress, 16, TrainingGoal.endurance)), findsOneWidget);
     await tapText(tester, En.seeProgram);
 
-    // E01-REQ-09.1, 08.4, 12.1, 12.2 : séances, temps court nommé, « Valider » reste possible.
+    // E01-REQ-09.1, 08.4, 12.1, 12.2 : séances, temps court nommé, « Valider » reste possible. Le type recommandé suit
+    // le mélange de formats (E08-REQ-05.15) : le full body est choisi pour la suite du parcours.
     expect(find.text(En.proposedTitle), findsOneWidget);
+    await tapText(tester, En.programName(SplitKind.fullBody));
     expect(find.textContaining('Below '), findsOneWidget);
     for (final name in ['Full body A', 'Barbell squat', 'Full body B', 'Full body C', En.plannedVolumeTitle]) {
       await scrollTo(tester, find.text(name));
     }
-    expect(find.textContaining('15–20 reps', skipOffstage: false), findsWidgets, reason: 'Quadris en endurance');
+    // E08-REQ-05.3 : quadriceps en endurance, en EMOM dans le mélange de Fluide présélectionné.
+    expect(find.textContaining('EMOM', skipOffstage: false), findsWidgets, reason: 'Quadris en endurance');
     expect(enabled(tester, En.validateProgram), isTrue);
 
     // E01-REQ-11 : Refuser revient à Ta semaine, rien d'écrit, réglages gardés.
@@ -231,7 +234,9 @@ void main() {
 
     // 3 séances : le choix de Fluide présélectionné (full body ou Push / Pull / Legs), Haut / Jambes au choix.
     expect(find.text(En.recommendedSplit), findsOneWidget);
-    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    for (final split in [SplitKind.fullBody, SplitKind.upperLower, SplitKind.pushPullLegs]) {
+      expect(find.widgetWithText(ChoiceChip, En.programName(split)), findsOneWidget);
+    }
     await tapText(tester, En.programName(SplitKind.upperLower));
     expect(find.textContaining('Your choice. Fluide recommends'), findsOneWidget);
     expect(find.text('Upper A'), findsOneWidget);
@@ -241,6 +246,44 @@ void main() {
     expect(find.text(En.programName(SplitKind.upperLower)), findsOneWidget);
     final templates = await tester.runAsync(() => db.select(db.sessionTemplates).get());
     expect(templates!.map((t) => t.name), ['Upper A', 'Legs', 'Upper B']);
+  });
+
+  testWidgets('E08-REQ-05.10 to 05.13, 05.16 formats: the mix preselected, sets only on a tap, the mix saved', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tapText(tester, En.createProgram);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.globalGoalName(GlobalGoal.weightLoss));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.physiqueName(PhysiqueTarget.swimmer));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.continueButton);
+    await scrollTo(tester, find.text(En.muscleName(Muscle.abs)));
+    await tapText(tester, En.muscleName(Muscle.abs));
+    await tapText(tester, En.trainingGoalName(TrainingGoal.endurance));
+    await tapText(tester, En.seeProgram);
+
+    bool selected(String label) => tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label)).selected;
+    expect(find.text(En.formatsTitle), findsOneWidget);
+    for (final f in FormatStyle.values) {
+      expect(find.widgetWithText(ChoiceChip, En.formatStyleName(f)), findsOneWidget);
+    }
+    expect(selected(En.formatStyleName(FormatStyle.mix)), isTrue);
+    expect(find.text(En.recommendedFormats(FormatStyle.mix)), findsOneWidget);
+    expect(find.textContaining('Tabata', skipOffstage: false), findsWidgets, reason: 'abdos en endurance');
+
+    await tapText(tester, En.formatStyleName(FormatStyle.sets));
+    expect(selected(En.formatStyleName(FormatStyle.sets)), isTrue);
+    expect(find.text(En.otherThanRecommendedFormats(FormatStyle.mix)), findsOneWidget);
+    expect(find.textContaining('Tabata', skipOffstage: false), findsNothing);
+    expect(await tester.runAsync(db.hasUserData), isFalse, reason: 'INV-1 : rien avant « Valider »');
+
+    await tapText(tester, En.formatStyleName(FormatStyle.mix));
+    await tapText(tester, En.validateProgram);
+    final rows = await tester.runAsync(() => db.select(db.templateItems).get());
+    expect(rows!.where((r) => r.format == ExerciseFormat.tabata), isNotEmpty);
+    expect(rows.where((r) => r.groupKey != null), isNotEmpty);
   });
 
   testWidgets('INV-1, E01-REQ-03.2 import from the welcome screen, go back, « Créer mon programme »: profile asked, '

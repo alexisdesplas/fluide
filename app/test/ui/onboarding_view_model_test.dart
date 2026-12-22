@@ -1,6 +1,6 @@
 // ViewModel de la mise en route : bornes de Ta semaine, points exclusifs, cibles, refus sans écriture, validation.
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -86,7 +86,10 @@ void main() {
     }
     expect(vm.muscles.values.map((m) => m.goal).toSet(), {TrainingGoal.hypertrophy});
     vm.selectMuscleGoal(Muscle.quads, TrainingGoal.endurance);
-    final quads = [for (final s in vm.propose().sessions) ...s.items.where((it) => it.muscle == Muscle.quads)];
+    vm.propose();
+    // En séries seules : le mélange de Fluide les passerait en EMOM (E08-REQ-05.3).
+    vm.chooseFormats(FormatStyle.sets);
+    final quads = [for (final s in vm.proposal!.sessions) ...s.items.where((it) => it.muscle == Muscle.quads)];
     expect(quads, isNotEmpty);
     expect(quads.map((it) => (it.repsMin, it.repsMax, it.restSeconds)).toSet(), {(15, 20, 45)});
   });
@@ -462,7 +465,7 @@ void main() {
       expect(vm.retiredFormats, RetiredFormat.values);
       expect(
         En.retiredFormatsWarning(vm.retiredFormats),
-        'Your new program will be all in sets. '
+        'Your new program doesn\'t have all your current formats. '
         'Removed from the current one: superset, EMOM, Tabata, AMRAP and circuit.',
       );
     });
@@ -482,6 +485,18 @@ void main() {
         const TemplateItemsCompanion(format: Value(ExerciseFormat.amrap)),
       );
       expect((await regenerating()).retiredFormats, [RetiredFormat.amrap]);
+    });
+
+    test('E01-REQ-14.15 the proposal names only the formats it doesn\'t have (E08-REQ-05.17)', () async {
+      await addFormats();
+      final vm = await regenerating();
+      vm.propose();
+      vm.chooseFormats(FormatStyle.supersets);
+      expect(vm.formats, FormatStyle.supersets, reason: 'les mêmes choix qu\'à l\'onboarding');
+      expect(vm.proposedTemplates.any((t) => t.hasSuperset), isTrue);
+      expect(vm.retiredFormats, [RetiredFormat.emom, RetiredFormat.tabata, RetiredFormat.amrap, RetiredFormat.circuit]);
+      vm.chooseFormats(FormatStyle.sets);
+      expect(vm.retiredFormats, RetiredFormat.values);
     });
 
     test('E01-REQ-14.15 everything in sets: nothing to name', () async {
@@ -539,5 +554,88 @@ void main() {
     await vm.saveProfile.execute();
     expect(vm.saveProfile.error, isTrue);
     expect(await db.select(db.profiles).get(), isEmpty);
+  });
+
+  group('formats (E08-REQ-05)', () {
+    OnboardingViewModel weightLossAbsEndurance() => viewModel()
+      ..selectGoal(GlobalGoal.weightLoss)
+      ..selectPhysique(PhysiqueTarget.swimmer)
+      ..addSession()
+      ..selectMuscleGoal(Muscle.abs, TrainingGoal.endurance);
+
+    test('E08-REQ-05.10, 05.11 the mix is preselected; abs in Tabata, hypertrophy in supersets', () {
+      final vm = weightLossAbsEndurance();
+      final p = vm.propose();
+      expect(vm.formatStyles, FormatStyle.values);
+      expect((vm.formats, vm.recommendedFormats), (FormatStyle.mix, FormatStyle.mix));
+      final items = p.sessions.expand((s) => s.items).toList();
+      expect(items.where((it) => it.muscle == Muscle.abs).every((it) => it.format == ExerciseFormat.tabata), isTrue);
+      expect(items.any((it) => it.groupKey != null), isTrue);
+      final templates = vm.proposedTemplates.expand((t) => t.items);
+      final tabata = templates.firstWhere((it) => it.format == ExerciseFormat.tabata);
+      expect(tabata.rounds! % tabataRoundsPerSet, 0);
+      expect((tabata.workSeconds, tabata.offSeconds, tabata.sets), (20, 10, null));
+    });
+
+    test(
+      'E08-REQ-05.13, 05.14 another format changes the preview, is kept with another type, writes nothing',
+      () async {
+        final before = await snapshot(db);
+        final vm = weightLossAbsEndurance();
+        final mix = vm.propose();
+        vm.chooseFormats(FormatStyle.sets);
+        final sets = vm.proposal!;
+        expect(sets.split, mix.split);
+        expect(
+          sets.sessions.expand((s) => s.items).every((it) => it.format == ExerciseFormat.series && it.groupKey == null),
+          isTrue,
+        );
+        expect(vm.recommendedFormats, FormatStyle.mix, reason: 'la recommandation ne bouge pas');
+        final other = vm.splitChoices.firstWhere((s) => s != mix.split);
+        vm.chooseSplit(other);
+        expect((vm.proposal!.split, vm.formats), (other, FormatStyle.sets));
+        vm.addTime();
+        expect(vm.propose().split, other);
+        expect(vm.formats, FormatStyle.sets, reason: 'gardé quand un réglage change');
+        expect(await snapshot(db), before, reason: 'INV-1');
+      },
+    );
+
+    test('E08-REQ-05.11, 05.12 muscle gain, all in Maintain, time to spare: sets only recommended, no mix', () {
+      final vm = viewModel()
+        ..selectGoal(GlobalGoal.muscleGain)
+        ..selectPhysique(PhysiqueTarget.swimmer);
+      for (final m in Muscle.tracked) {
+        vm.toggleStrong(m);
+      }
+      vm.addTime();
+      vm.addTime();
+      vm.propose();
+      expect(vm.formatStyles, [FormatStyle.sets, FormatStyle.supersets]);
+      expect((vm.formats, vm.recommendedFormats), (FormatStyle.sets, FormatStyle.sets));
+      vm.chooseFormats(FormatStyle.mix);
+      expect(vm.formats, FormatStyle.sets, reason: 'un format qui n\'est pas proposé ne se choisit pas');
+    });
+
+    test('E08-REQ-05.16 validating the mix saves each format with its settings and each superset', () async {
+      final vm = weightLossAbsEndurance();
+      final p = vm.propose();
+      await vm.adopt.execute();
+      expect(vm.adopt.completed, isTrue);
+      final rows = await (db.select(db.templateItems)..orderBy([(t) => OrderingTerm(expression: t.position)])).get();
+      final tabatas = rows.where((r) => r.format == ExerciseFormat.tabata).toList();
+      expect(tabatas, isNotEmpty);
+      for (final r in tabatas) {
+        expect((r.workSeconds, r.offSeconds, r.repsMin, r.repsMax, r.sets), (20, 10, 10, 10, null));
+        expect(r.rounds! % tabataRoundsPerSet, 0);
+      }
+      final groups = <String, int>{};
+      for (final r in rows) {
+        if (r.groupKey case final key?) groups['${r.templateId}/$key'] = (groups['${r.templateId}/$key'] ?? 0) + 1;
+      }
+      expect(groups, isNotEmpty);
+      expect(groups.values.every((n) => n == 2), isTrue);
+      expect(groups.length, p.sessions.fold(0, (a, s) => a + {for (final it in s.items) ?it.groupKey}.length));
+    });
   });
 }

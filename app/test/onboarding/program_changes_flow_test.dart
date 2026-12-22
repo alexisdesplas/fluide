@@ -49,11 +49,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Le type de programme sélectionné dans l'aperçu.
-  String selectedChip(WidgetTester tester) => [
-    for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)))
-      if (chip.selected) (chip.label as Text).data!,
-  ].single;
+  /// Le type de programme sélectionné dans l'aperçu (les puces des formats sont à part).
+  String selectedChip(WidgetTester tester) {
+    final splitNames = {for (final s in SplitKind.values) En.programName(s)};
+    return [
+      for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)))
+        if (chip.selected && splitNames.contains((chip.label as Text).data)) (chip.label as Text).data!,
+    ].single;
+  }
 
   Future<void> scrollTo(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(finder, 300, scrollable: find.byType(Scrollable).first);
@@ -225,16 +228,27 @@ void main() {
       await tapText(tester, En.seeProgram);
 
       expect(find.text(En.validateProgram), findsOneWidget);
-      final warning = find.textContaining('all in sets');
+      final warning = find.textContaining('Removed from the current one');
       if (withFormats) {
+        // Full body en séries seules : le superset et l'EMOM partent.
+        await tapText(tester, En.programName(SplitKind.fullBody));
+        await tapText(tester, En.formatStyleName(FormatStyle.sets));
         expect(
-          find.text('Your new program will be all in sets. Removed from the current one: superset and EMOM.'),
+          find.text(
+            'Your new program doesn\'t have all your current formats. Removed from the current one: superset and EMOM.',
+          ),
           findsOneWidget,
         );
+        // Les puces des formats allongent l'aperçu : un écran plus haut garde l'avertissement et la séance construits.
+        tester.view.physicalSize = const Size(1170, 6000);
+        await tester.pumpAndSettle();
         expect(tester.getTopLeft(warning).dy, lessThan(tester.getTopLeft(find.text('Full body A')).dy));
         // Un autre type retire les mêmes formats.
         await tapText(tester, En.programName(SplitKind.upperLower));
         expect(warning, findsOneWidget);
+        // E08-REQ-05.17 : en supersets, seul l'EMOM part (E01-REQ-14.15 modifiée le 2026-12-22).
+        await tapText(tester, En.formatStyleName(FormatStyle.supersets));
+        expect(find.textContaining('Removed from the current one: EMOM.'), findsOneWidget);
       } else {
         expect(warning, findsNothing);
       }

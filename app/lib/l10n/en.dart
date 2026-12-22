@@ -227,6 +227,21 @@ abstract final class En {
   static const recommendedSplit = 'Fluide\'s pick for your week.';
   static String otherThanRecommended(SplitKind recommended) =>
       'Your choice. Fluide recommends ${programName(recommended)} for your week.';
+  static const formatsTitle = 'Formats';
+  static String formatStyleName(FormatStyle f) => switch (f) {
+    FormatStyle.sets => 'Sets only',
+    FormatStyle.supersets => 'Supersets',
+    FormatStyle.mix => 'Fluide mix',
+  };
+
+  /// Pourquoi Fluide recommande ces formats (E08-REQ-05.11).
+  static String recommendedFormats(FormatStyle f) => switch (f) {
+    FormatStyle.sets => 'Fluide\'s pick: your workouts fit your time, one exercise at a time.',
+    FormatStyle.supersets => 'Fluide\'s pick: same sets, shorter workouts.',
+    FormatStyle.mix => 'Fluide\'s pick: each muscle in the format of its goal, same sets.',
+  };
+  static String otherThanRecommendedFormats(FormatStyle recommended) =>
+      'Your choice. Fluide recommends ${formatStyleName(recommended)} for your goals.';
   static String proposedWeek(int sessions, int minutes) =>
       '${_count(sessions, 'workout', 'workouts')} of $minutes min at most';
   static String estimatedMinutes(int minutes) => 'about $minutes min';
@@ -243,7 +258,7 @@ abstract final class En {
 
   /// Ce que la regénération retire du programme en cours (E01-REQ-14.15).
   static String retiredFormatsWarning(List<RetiredFormat> formats) =>
-      'Your new program will be all in sets. '
+      'Your new program doesn\'t have all your current formats. '
       'Removed from the current one: ${_join([for (final f in formats) _retiredFormat(f)])}.';
   static String _retiredFormat(RetiredFormat f) => switch (f) {
     RetiredFormat.superset => 'superset',
