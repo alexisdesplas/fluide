@@ -15,8 +15,10 @@ import '../data/repositories/settings_repository.dart';
 import '../data/repositories/week_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/services/file_sharer.dart';
+import '../data/services/haptics.dart';
 import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
+import '../data/services/screen_wake.dart';
 import '../l10n/en.dart';
 import '../utils/clock.dart';
 import 'router.dart';
@@ -31,6 +33,8 @@ class FluideApp extends StatefulWidget {
     this.filePicker = const PlatformJsonFilePicker(),
     this.fileSharer = const PlatformFileSharer(),
     this.restAlarm,
+    this.haptics = const DeviceHaptics(),
+    this.screenWake = const DeviceScreenWake(),
     this.now = DateTime.now,
     this.initialLocation = Routes.home,
   });
@@ -42,6 +46,12 @@ class FluideApp extends StatefulWidget {
 
   /// Sons de fin des chronos ; par défaut ceux du téléphone.
   final RestAlarm? restAlarm;
+
+  /// Vibrations de la séance et de la fin d'un repos ; par défaut celles du téléphone.
+  final Haptics haptics;
+
+  /// Écran gardé allumé pendant la séance ; par défaut le garde-écran du téléphone.
+  final ScreenWake screenWake;
   final Now now;
 
   /// Première route : l'écran de séance quand une séance est en cours au démarrage.
@@ -57,7 +67,7 @@ class _FluideAppState extends State<FluideApp> {
     settingsRepository: _settingsRepository,
     initialLocation: widget.initialLocation,
   );
-  late final RestAlarm _restAlarm = widget.restAlarm ?? DeviceRestAlarm(now: widget.now);
+  late final RestAlarm _restAlarm = widget.restAlarm ?? DeviceRestAlarm(haptics: widget.haptics, now: widget.now);
 
   /// Dit à l'alarme qui doit sonner. Ici plutôt que sur l'écran de séance, qui peut être fermé pendant un repos.
   late final AppLifecycleListener _lifecycle;
@@ -91,6 +101,8 @@ class _FluideAppState extends State<FluideApp> {
         Provider(create: (_) => ExplanationRepository(widget.database, now: widget.now)),
         Provider(create: (_) => FocusRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider<RestAlarm>.value(value: _restAlarm),
+        Provider<Haptics>.value(value: widget.haptics),
+        Provider<ScreenWake>.value(value: widget.screenWake),
         Provider<Now>.value(value: widget.now),
       ],
       child: MaterialApp.router(

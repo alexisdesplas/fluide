@@ -1,6 +1,7 @@
 // Sons de fin des chronos (E02-REQ-54 à 57) : ce qu'on entend, app à l'écran, cachée ou rouverte, et une seule fois.
 
 import 'package:fake_async/fake_async.dart';
+import 'package:fluide/data/services/haptics.dart';
 import 'package:fluide/data/services/rest_alarm.dart';
 import 'package:fluide/data/services/sound_player.dart';
 import 'package:fluide/l10n/en.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/fake_phone.dart';
+import '../fixtures/fakes.dart';
 
 /// Plugin dont chaque appel prend un tour de boucle, comme un vrai canal de plateforme. Comme sur iOS, `initialize`
 /// répond false quand aucune permission n'y est demandée.
@@ -64,7 +66,7 @@ void main() {
       fakeAsync((async) {
         DateTime now() => start.add(async.elapsed);
         final phone = FakePhone(now);
-        final alarm = DeviceRestAlarm(plugin: phone, player: phone, now: now);
+        final alarm = DeviceRestAlarm(plugin: phone, player: phone, haptics: const NoHaptics(), now: now);
         body(alarm, phone, (seconds) => async.elapse(at(seconds).difference(now())));
         async.elapse(Duration.zero);
       });
@@ -205,7 +207,7 @@ void main() {
         var frozen = Duration.zero;
         DateTime now() => start.add(async.elapsed + frozen);
         final phone = FakePhone(now);
-        DeviceRestAlarm(plugin: phone, player: phone, now: now).schedule(at(5.5));
+        DeviceRestAlarm(plugin: phone, player: phone, haptics: const NoHaptics(), now: now).schedule(at(5.5));
         async.elapse(const Duration(milliseconds: 600));
         // Les clics de 1,5 s et 2,5 s sont vus à 2,8 s.
         frozen = const Duration(milliseconds: 1300);
@@ -391,11 +393,11 @@ void main() {
       fakeAsync((async) {
         DateTime now() => start.add(async.elapsed);
         final phone = FakePhone(now);
-        DeviceRestAlarm(plugin: phone, player: phone, now: now)
+        DeviceRestAlarm(plugin: phone, player: phone, haptics: const NoHaptics(), now: now)
           ..schedule(at(90))
           ..appHidden();
         async.elapse(const Duration(milliseconds: 87500));
-        DeviceRestAlarm(plugin: phone, player: phone, now: now).schedule(at(90));
+        DeviceRestAlarm(plugin: phone, player: phone, haptics: const NoHaptics(), now: now).schedule(at(90));
         async.elapse(const Duration(seconds: 30));
         expect(heard(phone), countdown(90, _end));
         expect(phone.heard.last.by, 'app');
@@ -483,7 +485,7 @@ void main() {
 
   group('slow plugin', () {
     DeviceRestAlarm alarmOf(_SlowPlugin plugin) =>
-        DeviceRestAlarm(plugin: plugin, player: _SilentPlayer(), now: () => start);
+        DeviceRestAlarm(plugin: plugin, player: _SilentPlayer(), haptics: const NoHaptics(), now: () => start);
     List<Beep> beeps(int n) => [for (var i = 1; i <= n; i++) Beep(at: at(10 * i), title: '$i', body: '')];
 
     test('E07-REQ-10.1 a stop while the beeps are being scheduled leaves none', () async {
@@ -524,6 +526,74 @@ void main() {
       await alarm.cancel();
       final capped = cappedBeeps(beeps(119));
       expect((capped.length, capped.last.title), (maxBeeps, '119'));
+    });
+  });
+
+  group('E02-REQ-61.3 the end vibrates with its sound, app on screen only', () {
+    /// Comme [run], avec des vibrations simulées.
+    void runFelt(
+      void Function(DeviceRestAlarm alarm, FakePhone phone, FakeHaptics haptics, void Function(num) until) body, {
+      bool failing = false,
+    }) => fakeAsync((async) {
+      DateTime now() => start.add(async.elapsed);
+      final phone = FakePhone(now);
+      final haptics = FakeHaptics(failing: failing);
+      final alarm = DeviceRestAlarm(plugin: phone, player: phone, haptics: haptics, now: now);
+      body(alarm, phone, haptics, (seconds) => async.elapse(at(seconds).difference(now())));
+      async.elapse(Duration.zero);
+    });
+
+    test('a rest on screen: no vibration on the clicks, a strong one with the end sound', () {
+      runFelt((alarm, phone, haptics, until) {
+        alarm.schedule(at(90));
+        until(89.5);
+        expect(phone.heardSounds, List.filled(5, _click));
+        expect(haptics.calls, isEmpty, reason: 'the clicks do not vibrate');
+        until(90);
+        expect(phone.heardSounds.last, _end);
+        expect(haptics.calls, ['strongRepeated']);
+        until(120);
+        expect(haptics.calls, ['strongRepeated']);
+      });
+    });
+
+    test('EMOM, Tabata or AMRAP on screen: the phase changes do not vibrate, the end does, like a rest', () {
+      for (final beeps in [
+        beepsOf(const IntervalPlan.emom(rounds: 3)),
+        beepsOf(const IntervalPlan.tabata(rounds: 2)),
+        [Beep(at: at(720), title: En.amrapOverTitle, body: '', isEnd: true)],
+      ]) {
+        runFelt((alarm, phone, haptics, until) {
+          alarm.scheduleBeeps(beeps);
+          until(beeps.last.at.difference(start).inSeconds - 0.5);
+          expect(haptics.calls, isEmpty);
+          until(beeps.last.at.difference(start).inSeconds + 30);
+          expect(phone.heardSounds.where((s) => s == _end), hasLength(1));
+          expect(haptics.calls, ['strongRepeated']);
+        });
+      }
+    });
+
+    test('app hidden at the end: only the notification, no vibration, not even back on screen', () {
+      runFelt((alarm, phone, haptics, until) {
+        alarm.schedule(at(90));
+        until(10);
+        alarm.appHidden();
+        until(100);
+        expect(heard(phone), countdown(90, _end));
+        alarm.appShown();
+        until(120);
+        expect(haptics.calls, isEmpty);
+      });
+    });
+
+    test('a vibrator that fails: the end sound plays anyway', () {
+      runFelt(failing: true, (alarm, phone, haptics, until) {
+        alarm.schedule(at(90));
+        until(120);
+        expect(heard(phone), countdown(90, _end));
+        expect(haptics.calls, ['strongRepeated']);
+      });
     });
   });
 }

@@ -320,6 +320,8 @@ void main() {
         database: db,
         catalogue: catalogue,
         restAlarm: FakeRestAlarm(),
+        haptics: FakeHaptics(),
+        screenWake: FakeScreenWake(),
         now: clock.now,
         initialLocation: Routes.workout,
       ),

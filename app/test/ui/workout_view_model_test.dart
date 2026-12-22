@@ -36,6 +36,14 @@ class _FailingNoteRepository extends WorkoutRepository {
   }) async => Result.error(StateError('disque plein'));
 }
 
+/// Dépôt dont l'enregistrement de la séance échoue.
+class _FailingFinishRepository extends WorkoutRepository {
+  _FailingFinishRepository(super.db, super.catalogue, {super.now});
+
+  @override
+  Future<Result<FinishedWorkout>> finish() async => Result.error(StateError('disque plein'));
+}
+
 /// Dépôt dont l'écriture des rounds échoue tant que [failing] est vrai.
 class _FailingRoundsRepository extends WorkoutRepository {
   _FailingRoundsRepository(super.db, super.catalogue, {super.now});
@@ -1614,5 +1622,185 @@ void main() {
     expect((again.mode, again.entry!.exerciseId), (WorkoutMode.rest, cableCrunch));
     expect(again.restedEntry!.exerciseId, bench);
     expect(again.restedEntry!.sets, hasLength(3));
+  });
+
+  group('story 2.8 the screen stays on and the phone vibrates (E02-REQ-60, 61)', () {
+    late FakeHaptics haptics;
+    late FakeScreenWake wake;
+    setUp(() {
+      haptics = FakeHaptics();
+      wake = FakeScreenWake();
+    });
+
+    /// Un écran de séance avec les vibrations et le garde-écran simulés ; [launch] lance d'abord la séance type.
+    Future<WorkoutViewModel> watch({
+      String template = upperId,
+      WorkoutRepository? repo,
+      bool launch = true,
+      bool disposeAtEnd = true,
+      FakeHaptics? withHaptics,
+      FakeScreenWake? withWake,
+    }) async {
+      if (launch) okValue(await repository.launch(template));
+      final vm = WorkoutViewModel(
+        workoutRepository: repo ?? repository,
+        restAlarm: alarm,
+        haptics: withHaptics ?? haptics,
+        screenWake: withWake ?? wake,
+        now: clock.now,
+      );
+      if (disposeAtEnd) addTearDown(vm.dispose);
+      await pumpEventQueue();
+      return vm;
+    }
+
+    test('60.1, 60.2 kept on from the read to the summary, through sets and rest; « Save » gives it back', () async {
+      okValue(await repository.launch(upperId));
+      final vm = WorkoutViewModel(
+        workoutRepository: repository,
+        restAlarm: alarm,
+        haptics: haptics,
+        screenWake: wake,
+        now: clock.now,
+      );
+      addTearDown(vm.dispose);
+      expect((vm.mode, wake.isOn), (WorkoutMode.loading, true), reason: 'on while the Séance is read');
+      await pumpEventQueue();
+      expect((vm.mode, wake.isOn), (WorkoutMode.toDo, true));
+      await note(vm);
+      expect((vm.mode, wake.isOn), (WorkoutMode.rest, true));
+      vm.startCorrection(vm.restedEntry!.sets.single.id);
+      expect((vm.mode, wake.isOn), (WorkoutMode.correct, true));
+      vm.cancelCorrection();
+      expect((wake.keepOns, wake.releases), (1, 0), reason: 'asked once, not at each redraw');
+      await vm.finish.execute();
+      await pumpEventQueue();
+      expect((vm.mode, wake.isOn), (WorkoutMode.summary, false), reason: 'the summary sleeps as usual');
+      expect(wake.releases, 1);
+    });
+
+    test('60.1 relaunched on a running Séance: on again; back to the foreground: applied again', () async {
+      final first = await watch(disposeAtEnd: false);
+      await note(first);
+      first.dispose();
+      expect(wake.isOn, isFalse);
+      final again = FakeScreenWake();
+      final vm = await watch(launch: false, withWake: again);
+      expect((vm.mode, again.isOn, again.keepOns), (WorkoutMode.rest, true, 1));
+      vm.refresh();
+      expect((again.isOn, again.keepOns), (true, 2), reason: 'the phone may have dropped it while away');
+    });
+
+    test('60.2 a failed save keeps it on', () async {
+      final vm = await watch(repo: _FailingFinishRepository(db, catalogue, now: clock.now));
+      await vm.finish.execute();
+      await pumpEventQueue();
+      expect((vm.message, wake.isOn, wake.releases), (En.finishError, true, 0));
+    });
+
+    test('60.2 abandon, or no Séance at all: given back', () async {
+      final vm = await watch();
+      await note(vm);
+      await vm.abandon.execute();
+      await pumpEventQueue();
+      expect((vm.mode, wake.isOn), (WorkoutMode.gone, false));
+
+      final none = FakeScreenWake();
+      final empty = await watch(launch: false, withWake: none);
+      expect((empty.mode, none.isOn, none.releases), (WorkoutMode.gone, false, 1));
+    });
+
+    test('60.2 the route left: given back once', () async {
+      final vm = await watch(disposeAtEnd: false);
+      vm.dispose();
+      expect((wake.isOn, wake.keepOns, wake.releases), (false, 1, 1));
+    });
+
+    test('61.1 ± that changes a value: a light vibration; ± without effect: nothing', () async {
+      final vm = await watch();
+      vm.heavier();
+      vm.lighter();
+      vm.moreReps();
+      vm.fewerReps();
+      expect(haptics.calls, List.filled(4, 'light'));
+      haptics.calls.clear();
+      for (var i = 0; i < 200; i++) {
+        vm.lighter();
+        vm.fewerReps();
+      }
+      expect((vm.draft!.weightKg, vm.draft!.reps), (0, 0));
+      haptics.calls.clear();
+      vm.lighter();
+      vm.fewerReps();
+      expect(haptics.calls, isEmpty, reason: 'lightest load and 0 reps: nothing changes, nothing vibrates');
+    });
+
+    test('61.1 ± also vibrates in a correction and while preparing the next set', () async {
+      final vm = await watch();
+      await note(vm);
+      haptics.calls.clear();
+      vm.startCorrection(vm.restedEntry!.sets.single.id);
+      vm.heavier();
+      vm.cancelCorrection();
+      clock.advance(const Duration(seconds: 1));
+      vm.startPreparing();
+      expect(vm.mode, WorkoutMode.prepare);
+      vm.moreReps();
+      expect(haptics.calls, ['light', 'light']);
+    });
+
+    test('61.2 « Set done »: one medium vibration; a double tap: still one', () async {
+      final vm = await watch();
+      final first = vm.noteSet.execute();
+      final second = vm.noteSet.execute();
+      await Future.wait([first, second]);
+      await pumpEventQueue();
+      clock.advance(const Duration(milliseconds: 300));
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      expect(await db.select(db.workoutSets).get(), hasLength(1));
+      expect(haptics.calls, ['medium']);
+    });
+
+    test('61.2 an AMRAP exercise done: one medium vibration', () async {
+      await seedAmrap(db);
+      final vm = await watch(template: amrapId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      expect(haptics.calls, ['medium']);
+    });
+
+    test('61.2 a failed write: no vibration', () async {
+      final vm = await watch(repo: _FailingNoteRepository(db, catalogue, now: clock.now));
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      expect(vm.message, En.noteError);
+      expect(haptics.calls, isEmpty);
+    });
+
+    test('61.3 the view model never vibrates the end of a rest: the alarm does, with its sound', () async {
+      final vm = await watch();
+      await note(vm);
+      clock.advance(const Duration(minutes: 5));
+      await vm.tickNow();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.toDo);
+      expect(haptics.calls, ['medium']);
+    });
+
+    test('INV-5 a phone without vibrator nor screen lock: sets, rest and save go on', () async {
+      final failingWake = FakeScreenWake(failing: true);
+      final vm = await watch(withHaptics: FakeHaptics(failing: true), withWake: failingWake);
+      vm.heavier();
+      await note(vm);
+      expect(vm.mode, WorkoutMode.rest);
+      await vm.finish.execute();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.summary);
+      expect((failingWake.keepOns, failingWake.releases), (1, 1));
+    });
   });
 }
