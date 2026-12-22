@@ -9,6 +9,7 @@ class CurrentSettings {
     required this.muscles,
     required this.goal,
     required this.physique,
+    this.focusExerciseIds = const [],
   });
 
   /// Ta semaine ; null si elle n'a jamais été enregistrée.
@@ -21,4 +22,8 @@ class CurrentSettings {
   /// Profil ; null s'il n'a jamais été enregistré.
   final GlobalGoal? goal;
   final PhysiqueTarget? physique;
+
+  /// Mouvements à faire progresser (E03-REQ-16), du plus ancien choix au plus récent : une regénération ajoute ceux
+  /// que sa proposition ne contient pas (E03-REQ-19).
+  final List<String> focusExerciseIds;
 }

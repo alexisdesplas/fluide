@@ -29,9 +29,6 @@ class FocusException implements Exception {
   String toString() => 'FocusException(${failure.name})';
 }
 
-/// Prescription d'un mouvement ajouté quand sa séance type d'accueil n'a pas d'autre élément de son muscle en séries.
-const _defaultSets = 3, _defaultRepsMin = 8, _defaultRepsMax = 12, _defaultRest = 90;
-
 class FocusRepository {
   FocusRepository(this._db, this._catalogue, {Now? now}) : _now = now ?? DateTime.now;
 
@@ -222,10 +219,10 @@ class FocusRepository {
             position: 0,
             exerciseId: Value(exercise.id),
             format: ExerciseFormat.series,
-            sets: Value(model?.sets ?? _defaultSets),
-            repsMin: Value(model?.repsMin ?? _defaultRepsMin),
-            repsMax: Value(model?.repsMax ?? _defaultRepsMax),
-            restSeconds: Value(model?.restSeconds ?? _defaultRest),
+            sets: Value(model?.sets ?? focusDefaultSets),
+            repsMin: Value(model?.repsMin ?? focusDefaultRepsMin),
+            repsMax: Value(model?.repsMax ?? focusDefaultRepsMax),
+            restSeconds: Value(model?.restSeconds ?? focusDefaultRestSeconds),
             referenceWeightKg: Value(await _startingWeight(exercise)),
           ),
         );

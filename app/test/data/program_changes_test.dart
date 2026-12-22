@@ -123,6 +123,76 @@ void main() {
     });
   });
 
+  group('replaceTemplateExercise moves the focus choice (decision of 2026-12-22)', () {
+    Future<int?> focusedAt(String exerciseId) async => (await (db.select(
+      db.exerciseSettings,
+    )..where((s) => s.exerciseId.equals(exerciseId))).getSingleOrNull())?.focusedAt;
+    Future<void> focus(String exerciseId, int at) => db
+        .into(db.exerciseSettings)
+        .insert(ExerciseSettingsCompanion.insert(exerciseId: exerciseId, focusedAt: Value(at)));
+
+    late TemplateItem item;
+    late String replacement;
+    setUp(() async {
+      item = (await itemsOf((await active()).id)).first;
+      final current = catalogue.byId(item.exerciseId!)!;
+      replacement = catalogue.exercises.firstWhere((e) => e.muscle == current.muscle && e.id != current.id).id;
+    });
+
+    test('a focus movement replaced: the replacement takes its choice and rank, the old one leaves the list', () async {
+      await focus('a-other', 100);
+      await focus(item.exerciseId!, 200);
+
+      expect(await programs.replaceTemplateExercise(item.id, replacement), isA<Ok<void>>());
+
+      expect(await focusedAt(replacement), 200);
+      expect(await focusedAt(item.exerciseId!), isNull);
+      expect(await focusedAt('a-other'), 100);
+    });
+
+    test('the replacement keeps its settings row (equipment) when it gets the choice', () async {
+      await focus(item.exerciseId!, 200);
+      await db
+          .into(db.exerciseSettings)
+          .insert(ExerciseSettingsCompanion.insert(exerciseId: replacement, equipment: const Value(Equipment.cable)));
+
+      expect(await programs.replaceTemplateExercise(item.id, replacement), isA<Ok<void>>());
+
+      final row = await (db.select(db.exerciseSettings)..where((s) => s.exerciseId.equals(replacement))).getSingle();
+      expect((row.focusedAt, row.equipment), (200, Equipment.cable));
+    });
+
+    test('replacement already chosen: it keeps its own choice, the old one leaves, never more than three', () async {
+      await focus(item.exerciseId!, 200);
+      await focus(replacement, 300);
+
+      expect(await programs.replaceTemplateExercise(item.id, replacement), isA<Ok<void>>());
+
+      expect(await focusedAt(replacement), 300);
+      expect(await focusedAt(item.exerciseId!), isNull);
+    });
+
+    test('an exercise that is not a focus movement: the focus list does not change', () async {
+      await focus('a-other', 100);
+      final before = (await snapshot(db))['exercise_settings'];
+
+      expect(await programs.replaceTemplateExercise(item.id, replacement), isA<Ok<void>>());
+
+      expect((await snapshot(db))['exercise_settings'], before);
+    });
+
+    test('write failure on the focus choice: an error, the database unchanged', () async {
+      await focus(item.exerciseId!, 200);
+      final before = await snapshot(db);
+      await db.customStatement(
+        "CREATE TRIGGER fail_focus BEFORE UPDATE ON exercise_settings BEGIN SELECT RAISE(ABORT, 'disque plein'); END",
+      );
+
+      expect(await programs.replaceTemplateExercise(item.id, replacement), isA<Error<void>>());
+      expect(await snapshot(db), before);
+    });
+  });
+
   group('E01-REQ-14.3, 14.4 adoptProgram over an active program', () {
     test(
       'the new program is active; a common exercise keeps its first non-null load; the old one stays, inactive',
@@ -195,6 +265,17 @@ void main() {
     expect(await snapshot(db), before);
   });
 
+  test('currentSettings reads the focus movements, oldest choice first', () async {
+    for (final (id, at) in [('b', 300), ('a', 100), ('c', null), ('d', 200)]) {
+      await db.into(db.exerciseSettings).insert(ExerciseSettingsCompanion.insert(exerciseId: id, focusedAt: Value(at)));
+    }
+    final settings = switch (await SettingsRepository(db).currentSettings()) {
+      Ok(:final value) => value,
+      Error(:final error) => throw StateError('$error'),
+    };
+    expect(settings.focusExerciseIds, ['a', 'd', 'b']);
+  });
+
   test('currentSettings on an empty app: nothing in base', () async {
     final empty = AppDatabase(NativeDatabase.memory());
     addTearDown(empty.close);
@@ -207,5 +288,6 @@ void main() {
       (null, null, null, null),
     );
     expect(settings.muscles, isEmpty);
+    expect(settings.focusExerciseIds, isEmpty);
   });
 }

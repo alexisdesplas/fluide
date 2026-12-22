@@ -145,20 +145,49 @@ class ProgramRepository {
 
   /// Remplace l'exercice d'une ligne de séance type par [exerciseId], un exercice du catalogue (E01-REQ-13.4) :
   /// séries, reps, repos, format et superset restent ceux de la ligne ; la charge de référence repart de zéro.
+  /// Si l'exercice remplacé était un mouvement à faire progresser, le choix passe au remplaçant, au même rang, et
+  /// l'ancien quitte la liste (décision d'Alexis du 2026-12-22). Le tout en une transaction.
   /// Une ligne introuvable, un circuit ou un exercice hors catalogue : une erreur, et la base ne change pas.
   Future<Result<void>> replaceTemplateExercise(String itemId, String exerciseId) async {
     try {
       if (_catalogue.byId(exerciseId) == null) {
         return Result.error(ArgumentError.value(exerciseId, 'exerciseId', 'exercice absent du catalogue'));
       }
-      final updated =
-          await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId) & i.exerciseId.isNotNull())).write(
-            TemplateItemsCompanion(exerciseId: Value(exerciseId), referenceWeightKg: const Value(null)),
-          );
-      if (updated != 1) return Result.error(StateError('exercice de séance type introuvable : $itemId'));
+      await _db.transaction(() async {
+        final item = await (_db.select(
+          _db.templateItems,
+        )..where((i) => i.id.equals(itemId) & i.exerciseId.isNotNull())).getSingleOrNull();
+        if (item == null) throw StateError('exercice de séance type introuvable : $itemId');
+        await (_db.update(_db.templateItems)..where((i) => i.id.equals(itemId))).write(
+          TemplateItemsCompanion(exerciseId: Value(exerciseId), referenceWeightKg: const Value(null)),
+        );
+        await _moveFocus(from: item.exerciseId!, to: exerciseId);
+      });
       return const Result.ok(null);
     } on Object catch (e) {
       return Result.error(e);
+    }
+  }
+
+  /// Le choix « à faire progresser » de [from] passe à [to], avec son instant de choix (donc son rang). Déjà choisi,
+  /// [to] garde le sien et [from] est seulement retiré : la liste ne dépasse jamais trois (E03-REQ-16).
+  Future<void> _moveFocus({required String from, required String to}) async {
+    if (from == to) return;
+    final old = await (_db.select(_db.exerciseSettings)..where((s) => s.exerciseId.equals(from))).getSingleOrNull();
+    final focusedAt = old?.focusedAt;
+    if (focusedAt == null) return;
+    await (_db.update(
+      _db.exerciseSettings,
+    )..where((s) => s.exerciseId.equals(from))).write(const ExerciseSettingsCompanion(focusedAt: Value(null)));
+    final target = await (_db.select(_db.exerciseSettings)..where((s) => s.exerciseId.equals(to))).getSingleOrNull();
+    if (target == null) {
+      await _db
+          .into(_db.exerciseSettings)
+          .insert(ExerciseSettingsCompanion.insert(exerciseId: to, focusedAt: Value(focusedAt)));
+    } else if (target.focusedAt == null) {
+      await (_db.update(
+        _db.exerciseSettings,
+      )..where((s) => s.exerciseId.equals(to))).write(ExerciseSettingsCompanion(focusedAt: Value(focusedAt)));
     }
   }
 

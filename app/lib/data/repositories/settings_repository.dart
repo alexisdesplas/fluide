@@ -57,6 +57,17 @@ class SettingsRepository {
           },
           goal: profile?.globalGoal,
           physique: profile?.physiqueTarget,
+          focusExerciseIds: [
+            for (final row
+                in await (_db.select(_db.exerciseSettings)
+                      ..where((s) => s.focusedAt.isNotNull())
+                      ..orderBy([
+                        (s) => OrderingTerm(expression: s.focusedAt),
+                        (s) => OrderingTerm(expression: s.exerciseId),
+                      ]))
+                    .get())
+              row.exerciseId,
+          ],
         ),
       );
     } on Object catch (e) {

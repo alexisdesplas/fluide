@@ -7,6 +7,10 @@ import 'enums.dart';
 /// Nombre de mouvements à faire progresser au plus (E03-REQ-16).
 const focusMax = 3;
 
+/// Prescription d'un mouvement ajouté quand sa séance type d'accueil n'a pas d'autre élément de son muscle en séries
+/// (E03-REQ-19) : 3 × 8-12, 90 s de repos.
+const focusDefaultSets = 3, focusDefaultRepsMin = 8, focusDefaultRepsMax = 12, focusDefaultRestSeconds = 90;
+
 /// Les mouvements à faire progresser après le choix de [id], du plus ancien au plus récent : [id] devient le plus
 /// récent (choisi à nouveau, il ne compte qu'une fois), et le plus ancien part au-delà de [focusMax].
 List<String> withFocus(List<String> focus, String id) {

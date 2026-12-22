@@ -63,6 +63,10 @@ class OnboardingViewModel extends ChangeNotifier {
   GlobalGoal? _savedGoal;
   Map<Muscle, MuscleTarget> _savedMuscles = const {};
 
+  /// Mouvements à faire progresser en base, du plus ancien choix au plus récent : chaque proposition de la
+  /// regénération porte ceux qui lui manquent (E03-REQ-19, décision d'Alexis du 2026-12-22).
+  List<String> _focusIds = const [];
+
   Future<Result<void>> _load() async {
     final result = await _settingsRepository.currentSettings();
     switch (result) {
@@ -86,6 +90,7 @@ class OnboardingViewModel extends ChangeNotifier {
     _goal = _savedGoal = settings.goal;
     _physique = settings.physique;
     _savedMuscles = settings.muscles;
+    _focusIds = settings.focusExerciseIds;
     _strong.clear();
     _weak.clear();
     _muscleGoals.clear();
@@ -232,7 +237,15 @@ class OnboardingViewModel extends ChangeNotifier {
     if (!regenerating) return _proposal ??= generateProgram(_input());
     // L'avertissement « pas d'autre répartition » répond à un refus, pas à un nouvel affichage de l'aperçu.
     _noOtherOption = false;
-    return _proposal ??= (_options ??= programOptions(_input()))[_optionIndex];
+    return _proposal ??= (_options ??= _withFocus(programOptions(_input())))[_optionIndex];
+  }
+
+  List<GeneratedProgram> _withFocus(List<GeneratedProgram> options) {
+    final focus = [
+      for (final id in _focusIds)
+        if (_catalogue.byId(id) case final e?) (id, e.muscle),
+    ];
+    return [for (final p in options) withFocusMovements(p, focus)];
   }
 
   /// Séances types proposées, pour l'aperçu (E01-REQ-09.1).
