@@ -1,5 +1,6 @@
 // ViewModel de séance : charge proposée et pas du matériel, bip programmé, ±15 s, Passer, enchaînement,
-// double tap, correction, fin et abandon ; remplacer et favori (story 2.2) ; EMOM et Tabata (story 7.1).
+// double tap, correction, fin et abandon ; remplacer et favori (story 2.2) ; EMOM et Tabata (story 7.1) ;
+// AMRAP et formats déjà menés (story 7.2).
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -43,6 +44,21 @@ class _FailingRoundsRepository extends WorkoutRepository {
       failing
       ? Future.value(Result.error(StateError('disque plein')))
       : super.noteRounds(entryId, upTo: upTo, weightKg: weightKg, reps: reps);
+}
+
+/// Dépôt dont les écritures d'un AMRAP échouent tant que [failing] est vrai.
+class _FailingAmrapRepository extends WorkoutRepository {
+  _FailingAmrapRepository(super.db, super.catalogue, {super.now});
+  bool failing = false;
+
+  @override
+  Future<Result<bool>> noteAmrapSet(String entryId, {required double weightKg, required int reps}) => failing
+      ? Future.value(Result.error(StateError('disque plein')))
+      : super.noteAmrapSet(entryId, weightKg: weightKg, reps: reps);
+
+  @override
+  Future<Result<void>> closeEndedAmrap() =>
+      failing ? Future.value(Result.error(StateError('disque plein'))) : super.closeEndedAmrap();
 }
 
 void main() {
@@ -900,18 +916,6 @@ void main() {
       expect((vm.draft!.weightKg, vm.draft!.reps), (5, 12));
     });
 
-    test('an AMRAP and a circuit in AMRAP keep « format à venir »', () async {
-      final vm = await open(template: formatsId);
-      await vm.goToEntry.execute(2);
-      await pumpEventQueue();
-      expect(vm.mode, WorkoutMode.timed);
-      clock.advance(const Duration(seconds: 1));
-      await vm.goToEntry.execute(1);
-      await pumpEventQueue();
-      expect(vm.mode, WorkoutMode.timed);
-      expect(vm.entry!.format, ExerciseFormat.amrap);
-    });
-
     test('the summary gives the reps per round of next time', () async {
       final vm = await open(template: formatsId);
       await vm.startClock.execute();
@@ -920,6 +924,288 @@ void main() {
       await vm.finish.execute();
       final entryId = vm.summary!.entries.single.id;
       expect(vm.summary!.nextRoundReps, {entryId: 6});
+    });
+  });
+
+  group('story 7.2 AMRAP (E07-REQ-12 to 14, 20, 30)', () {
+    Future<WorkoutViewModel> openAmrap({WorkoutRepository? repo}) async {
+      await seedAmrap(db);
+      return open(template: amrapId, repo: repo);
+    }
+
+    Future<void> tick(WorkoutViewModel vm, [Duration by = const Duration(seconds: 1)]) async {
+      clock.advance(by);
+      await vm.tickNow();
+      await pumpEventQueue();
+    }
+
+    Future<DateTime> start(WorkoutViewModel vm) async {
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      return vm.workout!.clockEndsAt!;
+    }
+
+    String setCounts(WorkoutViewModel vm) => vm.workout!.entries.take(3).map((e) => e.sets.length).join(' ');
+
+    test(
+      'before the clock: 12 min for 9 sets, each exercise with its load, the arrows step over the circuit',
+      () async {
+        final vm = await openAmrap();
+        expect((vm.mode, vm.intervalStage), (WorkoutMode.amrap, IntervalStage.before));
+        expect((vm.amrapRemaining, vm.amrapProgress), (12 * 60, 1));
+        expect(vm.amrapTiles.map((t) => (t.entry.exerciseId, t.weightKg, t.reps)), [
+          for (final id in amrapCircuit) (id, 16.0, 10),
+        ]);
+        expect((vm.hasPrevious, vm.hasNext), (false, true));
+        await vm.goToEntry.execute(1);
+        await pumpEventQueue();
+        expect((vm.mode, vm.entry!.exerciseId), (WorkoutMode.toDo, pullUp));
+        clock.advance(const Duration(seconds: 1));
+        await vm.goToEntry.execute(-1);
+        await pumpEventQueue();
+        expect(vm.entry!.exerciseId, kettlebellPress, reason: 'back to the first exercise of the circuit');
+      },
+    );
+
+    test(
+      'E07-REQ-12.1, 13.2 the clock: one beep at the end time, each exercise done leads to the next, no rest',
+      () async {
+        final vm = await openAmrap();
+        final at = clock.current;
+        final endsAt = await start(vm);
+        expect(endsAt, at.add(const Duration(minutes: 12)));
+        expect(alarm.pendingBeeps.map((b) => (b.at, b.title)), [(endsAt, Fr.amrapOverTitle)]);
+        expect((vm.intervalStage, vm.amrapRemaining), (IntervalStage.running, 719));
+        final seen = <String?>[];
+        for (var i = 0; i < 4; i++) {
+          seen.add(vm.entry!.exerciseId);
+          await note(vm);
+          expect(vm.mode, WorkoutMode.amrap);
+        }
+        expect(seen, [...amrapCircuit, kettlebellPress]);
+        expect(
+          (vm.amrap!.roundsDone, vm.amrap!.current.exerciseId, vm.amrap!.next.exerciseId),
+          (1, kettlebellRow, kettlebellLunge),
+        );
+        expect(vm.amrapTiles.map((t) => t.state), [RoundTileState.done, RoundTileState.now, RoundTileState.upcoming]);
+        expect(alarm.scheduled, isEmpty, reason: 'no rest');
+        expect(alarm.scheduledBeeps, hasLength(1));
+      },
+    );
+
+    test('E02-REQ-07.1 a double tap notes one exercise', () async {
+      final vm = await openAmrap();
+      await start(vm);
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      expect(setCounts(vm), '1 0 0');
+    });
+
+    test('the load of each exercise: set before the clock, changed during it, kept for its next rounds', () async {
+      final vm = await openAmrap();
+      vm.heavier();
+      final press = vm.draft!.weightKg;
+      await vm.openEntry.execute(vm.workout!.entries[1].id);
+      await pumpEventQueue();
+      vm.moreReps();
+      clock.advance(const Duration(seconds: 1));
+      await start(vm);
+      expect(vm.entry!.exerciseId, kettlebellPress, reason: 'the circuit always starts on its first exercise');
+      await note(vm);
+      vm.moreReps();
+      await note(vm);
+      await note(vm);
+      await note(vm);
+      final entries = vm.workout!.entries;
+      expect(press, greaterThan(16));
+      expect(entries[0].sets.map((s) => (s.weightKg, s.reps)), [(press, 10), (press, 10)]);
+      expect(entries[1].sets.map((s) => (s.weightKg, s.reps)), [(16.0, 12)]);
+      expect(vm.draft!.reps, 12);
+    });
+
+    test('E07-REQ-13.1, 13.2 time over in the middle of the 6th round: 5 rounds kept, circuit stopped', () async {
+      final vm = await openAmrap();
+      final endsAt = await start(vm);
+      for (var i = 0; i < 16; i++) {
+        await note(vm);
+      }
+      expect(setCounts(vm), '6 5 5');
+      clock.current = endsAt;
+      await tick(vm, Duration.zero);
+      expect(setCounts(vm), '5 5 5');
+      expect((vm.intervalStage, vm.workout!.clockEndsAt), (IntervalStage.after, null));
+      await vm.passTimed.execute();
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, pullUp);
+    });
+
+    test('a failed write: message, the exercise stays; the end of time is retried at the next second', () async {
+      final failing = _FailingAmrapRepository(db, catalogue, now: clock.now);
+      final vm = await openAmrap(repo: failing);
+      final endsAt = await start(vm);
+      failing.failing = true;
+      await note(vm);
+      expect((vm.message, vm.entry!.exerciseId, setCounts(vm)), (Fr.noteError, kettlebellPress, '0 0 0'));
+      failing.failing = false;
+      await note(vm);
+      expect((vm.message, setCounts(vm)), (null, '1 0 0'));
+      failing.failing = true;
+      clock.current = endsAt;
+      await tick(vm, Duration.zero);
+      expect((vm.message, vm.workout!.clockEntryId), (Fr.amrapEndError, vm.workout!.entries.first.id));
+      failing.failing = false;
+      await tick(vm);
+      expect((vm.message, setCounts(vm), vm.workout!.clockEntryId), (null, '0 0 0', null));
+    });
+
+    test('INV-3 killed in the 3rd round, reopened: 2 rounds, same exercise, right time left, beep kept', () async {
+      await seedAmrap(db);
+      okValue(await repository.launch(amrapId));
+      final first = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      await pumpEventQueue();
+      final endsAt = await start(first);
+      for (var i = 0; i < 7; i++) {
+        await note(first);
+      }
+      first.dispose();
+      clock.current = endsAt.subtract(const Duration(seconds: 200));
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      await pumpEventQueue();
+      expect((vm.mode, vm.intervalStage), (WorkoutMode.amrap, IntervalStage.running));
+      expect((vm.amrap!.roundsDone, vm.entry!.exerciseId, vm.amrapRemaining), (2, kettlebellRow, 200));
+      expect(alarm.pendingBeeps.map((b) => b.at), [endsAt]);
+    });
+
+    test('INV-3 load and reps changed during the clock, killed before the exercise is noted: both kept', () async {
+      await seedAmrap(db);
+      okValue(await repository.launch(amrapId));
+      final first = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      await pumpEventQueue();
+      await start(first);
+      for (var i = 0; i < 3; i++) {
+        await note(first);
+      }
+      first.heavier();
+      first.moreReps();
+      final changed = (first.draft!.weightKg, first.draft!.reps);
+      await pumpEventQueue();
+      first.dispose();
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      expect(changed.$1, greaterThan(16));
+      expect((vm.draft!.weightKg, vm.draft!.reps), changed);
+      expect(vm.workout!.entries.first.sets.single.weightKg, 16, reason: 'the noted set does not move');
+      expect((await db.select(db.templateItems).get()).singleWhere((i) => i.id == 'k0').referenceWeightKg, 16);
+    });
+
+    test('INV-3 the time ended while the app was closed: the circuit is stopped when it opens again', () async {
+      await seedAmrap(db);
+      okValue(await repository.launch(amrapId));
+      final first = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      await pumpEventQueue();
+      final endsAt = await start(first);
+      for (var i = 0; i < 4; i++) {
+        await note(first);
+      }
+      first.dispose();
+      clock.current = endsAt.add(const Duration(minutes: 5));
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      await pumpEventQueue();
+      expect((setCounts(vm), vm.intervalStage), ('1 1 1', IntervalStage.after));
+    });
+
+    test('stop keeps the finished rounds and cancels the beep', () async {
+      final vm = await openAmrap();
+      await start(vm);
+      for (var i = 0; i < 5; i++) {
+        await note(vm);
+      }
+      await vm.stopClock.execute();
+      await pumpEventQueue();
+      expect((setCounts(vm), vm.intervalStage), ('1 1 1', IntervalStage.after));
+      expect(alarm.pendingBeeps, isEmpty);
+    });
+
+    test('correcting a set keeps the round; removing one removes the whole round', () async {
+      final vm = await openAmrap();
+      await start(vm);
+      for (var i = 0; i < 6; i++) {
+        await note(vm);
+      }
+      vm.startCorrection(vm.workout!.entries[1].sets.first.id);
+      vm.fewerReps();
+      await vm.saveCorrection.execute();
+      await pumpEventQueue();
+      expect(vm.workout!.entries[1].sets.map((s) => s.reps), [9, 10]);
+      expect(vm.mode, WorkoutMode.amrap);
+      vm.startCorrection(vm.workout!.entries[1].sets.first.id);
+      expect(vm.canRemoveCorrectedSet, isTrue);
+      await vm.removeCorrectedSet.execute();
+      await pumpEventQueue();
+      expect(setCounts(vm), '1 1 1');
+      expect(vm.workout!.entries[1].sets.single.reps, 10);
+    });
+
+    test('E07-REQ-20.1 the summary aims for one more round', () async {
+      final vm = await openAmrap();
+      await start(vm);
+      for (var i = 0; i < 16; i++) {
+        await note(vm);
+      }
+      await vm.finish.execute();
+      expect(vm.summary!.nextAmraps.values.map((n) => n.rounds), [6, 6, 6]);
+      expect(vm.summary!.entries.map((e) => e.sets.length), [5, 5, 5]);
+      expect(alarm.pendingBeeps, isEmpty);
+    });
+
+    test('while the AMRAP runs, another exercise can be opened and the clock keeps going', () async {
+      await seedFormats(db);
+      final vm = await open(template: formatsId);
+      await vm.openEntry.execute(vm.workout!.entries[2].id);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await start(vm);
+      await vm.goToEntry.execute(-1);
+      await pumpEventQueue();
+      expect((vm.mode, vm.otherClockEntry?.exerciseId), (WorkoutMode.interval, pullUp));
+      clock.advance(const Duration(seconds: 1));
+      await vm.goToEntry.execute(1);
+      await pumpEventQueue();
+      expect((vm.intervalStage, vm.otherClockEntry), (IntervalStage.running, null));
+    });
+
+    test('E07-REQ-30.2, 30.3 the sentence before the first time of each format only', () async {
+      await seedFormats(db);
+      var vm = await open(template: formatsId);
+      Future<List<bool>> explained() async {
+        final seen = <bool>[];
+        for (final i in [0, 1, 2]) {
+          await vm.openEntry.execute(vm.workout!.entries[i].id);
+          await pumpEventQueue();
+          clock.advance(const Duration(seconds: 1));
+          seen.add(vm.explainsFormat);
+        }
+        return seen;
+      }
+
+      expect(await explained(), [true, true, true]);
+      // Un round d'EMOM noté : l'EMOM est connu, pas les deux autres.
+      await vm.openEntry.execute(vm.workout!.entries.first.id);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await start(vm);
+      await tick(vm, const Duration(seconds: 60));
+      await vm.finish.execute();
+      vm = await open(template: formatsId);
+      expect(await explained(), [false, true, true]);
     });
   });
 

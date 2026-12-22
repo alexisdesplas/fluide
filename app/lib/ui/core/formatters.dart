@@ -56,7 +56,14 @@ String formatPrescription(TemplateItemOverview item) {
     ExerciseFormat.amrap => [
       Fr.formatName(item.format),
       if (item.timeSeconds != null) formatSeconds(item.timeSeconds!),
-      if (item.sets != null) '${item.sets} × ${reps()}' else reps(),
+      // Déjà fait : les tours visés (E07-REQ-20) ; sinon les séries prévues, qui fixent la durée.
+      if (item.rounds case final rounds?) ...[
+        Fr.amrapTarget(rounds),
+        reps(),
+      ] else if (item.sets != null)
+        '${item.sets} × ${reps()}'
+      else
+        reps(),
     ],
   };
   return parts.where((p) => p.isNotEmpty).join(' · ');

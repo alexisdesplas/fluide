@@ -1,15 +1,26 @@
 // Compteur de volume (AD-4, E08-REQ-01) : séries classiques par muscle et par semaine, lundi-dimanche heure locale.
-// Cas repris de test/weekly-volume.test.js (PWA) ; équivalences de l'EMOM et du Tabata (E07-REQ-01 à 03).
+// Cas repris de test/weekly-volume.test.js (PWA) ; équivalences de l'EMOM, du Tabata et de l'AMRAP (E07-REQ-01 à 04).
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('countedSets: classic sets count one each; AMRAP counts 0 until story 7.2', () {
+  test('countedSets: classic sets count one each', () {
     expect(countedSets(ExerciseFormat.series, 3), 3);
     expect(countedSets(ExerciseFormat.series, 0), 0);
     expect(countedSets(ExerciseFormat.series, -1), 0);
-    expect(countedSets(ExerciseFormat.amrap, 5), 0);
+  });
+
+  test('E07-REQ-04.1 AMRAP: 5 rounds of chest, back and legs = 5 sets for each', () {
+    expect(countedSets(ExerciseFormat.amrap, 5), 5);
+    expect(countedSets(ExerciseFormat.amrap, 0), 0);
+    final monday = DateTime(2026, 12, 21, 18);
+    final week = weeklyVolume([
+      for (final muscle in [Muscle.chest, Muscle.back, Muscle.quads])
+        VolumeItem(muscle: muscle, format: ExerciseFormat.amrap, sets: 5, at: monday),
+    ], monday);
+    expect((week[Muscle.chest], week[Muscle.back], week[Muscle.quads]), (5, 5, 5));
+    expect(week.values.fold(0, (a, b) => a + b), 15);
   });
 
   test('E07-REQ-01.1, 02.1 Tabata counted on effort time, 80 s = 1 set, at least 1', () {
@@ -37,8 +48,8 @@ void main() {
     ]);
     expect(volume.keys, Muscle.tracked);
     expect(volume[Muscle.chest], 5);
-    expect(volume[Muscle.back], 0);
-    expect(volume.values.fold(0, (a, b) => a + b), 5);
+    expect(volume[Muscle.back], 8);
+    expect(volume.values.fold(0, (a, b) => a + b), 13);
   });
 
   test('E08-REQ-01.2 Sunday 23:58 and Monday 00:01, local time, fall in two weeks', () {

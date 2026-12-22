@@ -1,6 +1,6 @@
 // Compteur de volume (AD-4) : la seule conversion d'un format en séries comptées, et le volume par muscle.
-// E08 compte les séries classiques ; E07 ajoute les équivalences de l'EMOM et du Tabata, reprises de la PWA
-// (`roundsToSets` de js/store.js, OQ-9 du PRD). L'AMRAP compte 0 jusqu'à la story 7.2.
+// E08 compte les séries classiques ; E07 ajoute les équivalences de l'EMOM, du Tabata et de l'AMRAP, reprises de la
+// PWA (`roundsToSets` de js/store.js, OQ-9 du PRD).
 
 import 'dart:math' as math;
 
@@ -12,19 +12,18 @@ const defaultTabataWorkSeconds = 20;
 
 /// Séries comptées pour l'objectif de la semaine. Seule fonction qui convertit un format en séries (AD-4).
 /// [sets] : les séries, ou pour un format ses rounds. Tabata compté au temps d'effort, 80 s = 1 série, au moins 1
-/// (8 × 20 s = 2 séries, 10 × 30 s = 4) ; EMOM, une série par tranche de 3 rounds (10 rounds = 4 séries).
+/// (8 × 20 s = 2 séries, 10 × 30 s = 4) ; EMOM, une série par tranche de 3 rounds (10 rounds = 4 séries) ; AMRAP, une
+/// série par tour, pour chaque exercice du circuit (E07-REQ-04).
 /// [workSeconds] : effort d'un round de Tabata ; absent ou invalide, 20 s. Aucun round : 0.
 int countedSets(ExerciseFormat format, int sets, {int? workSeconds}) {
   if (sets <= 0) return 0;
   return switch (format) {
-    ExerciseFormat.series => sets,
+    ExerciseFormat.series || ExerciseFormat.amrap => sets,
     ExerciseFormat.tabata => math.max(
       1,
       (sets * (workSeconds == null || workSeconds <= 0 ? defaultTabataWorkSeconds : workSeconds) / 80).round(),
     ),
     ExerciseFormat.emom => (sets / 3).ceil(),
-    // Story 7.2 : équivalence de l'AMRAP.
-    ExerciseFormat.amrap => 0,
   };
 }
 
