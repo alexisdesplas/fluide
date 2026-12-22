@@ -162,6 +162,8 @@ void main() {
       await openPlaces(tester);
       await tapAndSettle(tester, tile(PlaceKind.home));
       expect(find.byType(PlaceScreen), findsOneWidget);
+      // E02-REQ-84.1 : « Save », bouton principal, fait 64 pt de haut.
+      expect(tester.getSize(saveButton()).height, 64);
       expect(
         tester
             .widget<FilterChip>(chip(En.familyName(EquipmentFamily.bodyweight)))

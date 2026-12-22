@@ -285,6 +285,8 @@ void main() {
     await tester.tap(find.byTooltip(En.heavier));
     await tester.tap(key('rpe:8'));
     await tester.pump();
+    // E02-REQ-84.1 : « Save » de la correction, bouton principal, fait 64 pt de haut.
+    expect(tester.getSize(key('save-set')).height, 64);
     await tapAndSettle(tester, key('save-set'));
     expect(find.text('62.5 kg × 10'), findsOneWidget);
     expectOnWorkoutRoute();
@@ -315,6 +317,8 @@ void main() {
     // E03-REQ-15.1 : 1 série sur 3 prévues, dans la fourchette 6-10 : même charge, reps au haut de la fourchette.
     expect(find.text(En.nextTime('60 kg', 10)), findsOneWidget);
     expectOnWorkoutRoute();
+    // E02-REQ-84.1 : « Back to Today », bouton principal, fait 64 pt de haut.
+    expect(tester.getSize(key('back-home')).height, 64);
     await tester.tap(key('back-home'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);

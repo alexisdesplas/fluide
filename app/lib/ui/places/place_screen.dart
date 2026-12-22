@@ -124,8 +124,9 @@ class PlaceScreen extends StatelessWidget {
           bottomNavigationBar: SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              // Bouton principal : 64 pt de haut, comme les autres (E02-REQ-84.1).
               child: FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
                 onPressed: vm.loaded && !vm.save.running ? () => _save(context) : null,
                 child: const Text(En.save),
               ),

@@ -9,12 +9,14 @@ import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/core/template_list.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fixtures/fakes.dart';
+import '../fixtures/fonts.dart';
 import '../fixtures/onboarding.dart';
 import '../fixtures/pwa_export.dart';
 
@@ -49,9 +51,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Fait défiler la liste de l'écran jusqu'au texte (les longues listes ne construisent que ce qui est visible).
+  /// Fait défiler l'écran jusqu'au texte.
   Future<void> scrollTo(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(finder, 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+  }
+
+  /// Ouvre les alertes repliées du programme proposé.
+  Future<void> openAlerts(WidgetTester tester) async {
+    await tester.ensureVisible(find.byKey(const ValueKey('program-alerts')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('program-alerts')),
+        matching: find.byIcon(Icons.warning_amber_rounded),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -159,7 +174,20 @@ void main() {
     // le mélange de formats (E08-REQ-05.15) : le full body est choisi pour la suite du parcours.
     expect(find.text(En.proposedTitle), findsOneWidget);
     await tapText(tester, En.programName(SplitKind.fullBody));
+    // E02-REQ-82.1, 82.2 : le programme se lit d'abord ; ses alertes suivent, repliées, et s'ouvrent d'un toucher.
+    final alerts = find.byKey(const ValueKey('program-alerts'));
+    expect(find.text(En.programAlerts(2)), findsOneWidget);
+    expect(find.textContaining('Below '), findsNothing, reason: 'alertes repliées');
+    expect(tester.getTopLeft(find.text('Full body A')).dy, lessThan(tester.getTopLeft(alerts).dy));
+    await openAlerts(tester);
     expect(find.textContaining('Below '), findsOneWidget);
+    // E02-REQ-83.1, 84.1 : « Accept » à 64 pt ; « Decline » en lien, à 24 pt au moins sous lui.
+    final accept = find.widgetWithText(FilledButton, En.validateProgram);
+    final decline = find.widgetWithText(TextButton, En.refuseProgram);
+    expect(tester.getSize(accept).height, 64);
+    expect(decline, findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, En.refuseProgram), findsNothing);
+    expect(tester.getTopLeft(decline).dy - tester.getBottomLeft(accept).dy, greaterThanOrEqualTo(24));
     for (final name in ['Full body A', 'Barbell squat', 'Full body B', 'Full body C', En.plannedVolumeTitle]) {
       await scrollTo(tester, find.text(name));
     }
@@ -191,6 +219,54 @@ void main() {
     expect([for (final w in weeks!) (w.weekStart, w.plannedSessions)], [('2026-12-21', 3)]);
     final profile = await tester.runAsync(() => db.select(db.profiles).getSingle());
     expect((profile!.globalGoal, profile.physiqueTarget), (GlobalGoal.muscleGain, PhysiqueTarget.swimmer));
+  });
+
+  testWidgets('E02-REQ-81.1, 84.1 onboarding on a 393 × 852 iPhone: settings low, under the thumb, 64 pt buttons', (
+    tester,
+  ) async {
+    // Les vraies polices : la police des tests, bien plus large, fausserait la mise en page.
+    await tester.runAsync(loadAppFonts);
+    await pumpApp(tester);
+    tester.view.physicalSize = const Size(1179, 2556);
+    await tester.pumpAndSettle();
+    final settings = find.byKey(const ValueKey('onboarding-settings'));
+    Finder primary(String label) => find.widgetWithText(FilledButton, label);
+    const half = 852 / 2;
+
+    /// Intro en haut, réglages posés sur le bouton principal ; [lowerHalf] : ils tiennent dans la moitié basse.
+    void expectLow(String label, String intro, {bool lowerHalf = true}) {
+      expect(tester.getSize(primary(label)).height, 64, reason: label);
+      expect(tester.getTopLeft(find.text(intro)).dy, lessThan(120), reason: 'intro en haut');
+      // Plus longs que l'écran, ils défilent comme avant ; sinon ils sont posés sur le bouton.
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      if (scroll.maxScrollExtent == 0) {
+        final gap = tester.getTopLeft(primary(label)).dy - tester.getBottomLeft(settings).dy;
+        expect(gap, inInclusiveRange(0, 32), reason: 'réglages contre le bouton');
+      }
+      if (lowerHalf) expect(tester.getTopLeft(settings).dy, greaterThanOrEqualTo(half), reason: 'moitié basse');
+    }
+
+    expect(tester.getSize(primary(En.createProgram)).height, 64);
+    await tapText(tester, En.createProgram);
+    expectLow(En.continueButton, En.weekIntro);
+    await tapText(tester, En.continueButton);
+    expectLow(En.continueButton, En.globalGoalIntro);
+    await tapText(tester, En.globalGoalName(GlobalGoal.muscleGain));
+    await tapText(tester, En.continueButton);
+    // Huit physiques, puis vingt puces de muscles : plus que la moitié de l'écran, au plus bas.
+    expectLow(En.continueButton, En.physiqueIntro, lowerHalf: false);
+    await tapText(tester, En.physiqueName(PhysiqueTarget.swimmer));
+    await tapText(tester, En.continueButton);
+    expectLow(En.continueButton, En.pointsIntro, lowerHalf: false);
+    // Dix muscles avec leur réglage : la liste dépasse l'écran et défile, comme avant.
+    await tapText(tester, En.continueButton);
+    expect(tester.getSize(primary(En.seeProgram)).height, 64);
+
+    // E02-REQ-82.1 : sur l'iPhone, la première séance du programme proposé se lit sans défiler.
+    await tapText(tester, En.seeProgram);
+    final accept = primary(En.validateProgram);
+    expect(tester.getSize(accept).height, 64);
+    expect(tester.getTopLeft(find.byType(TemplateCard).first).dy, lessThan(tester.getTopLeft(accept).dy - 48));
   });
 
   testWidgets('E01-REQ-11.1 after « Refuser », Ta semaine keeps its settings and leads back to the welcome screen', (
