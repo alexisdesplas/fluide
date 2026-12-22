@@ -53,8 +53,8 @@ enum ProgressionHint {
   /// La montée était due, mais une série de travail était à RPE 10 : même charge, haut de la fourchette.
   held,
 
-  /// La montée était due, mais elle sortait un rapport du physique visé (E03-REQ-11, INV-8) : même charge, haut de
-  /// la fourchette, comme [held]. [NextLoad.ratioGroup] nomme le rapport.
+  /// La nouvelle charge sortait un rapport du physique visé (E03-REQ-11, INV-8) : l'ancienne charge de la séance type,
+  /// haut de la fourchette. [NextLoad.ratioGroup] nomme le rapport.
   ratio,
 }
 

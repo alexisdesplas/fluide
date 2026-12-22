@@ -650,8 +650,8 @@ class WorkoutRepository {
   /// reps de la prochaine fois de chaque exercice fait en séries, calculées par le moteur pour chaque élément de séance
   /// type qui le fait en séries, et écrites sans rien demander (E03-REQ-01, 13, 14, INV-7). Le RPE de la dernière série
   /// est retenu avec elles (E02-REQ-22). La charge d'un mouvement à faire progresser monte dès qu'une série touche le
-  /// haut de la fourchette (E03-REQ-18) ; une montée qui casse un rapport du physique visé garde la charge faite, pour
-  /// ces mouvements aussi (E03-REQ-11, INV-8). Une écriture coupée ne change rien : la séance reste en cours
+  /// haut de la fourchette (E03-REQ-18) ; une charge qui casse un rapport du physique visé laisse l'ancienne, pour ces
+  /// mouvements aussi (E03-REQ-11, INV-8). Une écriture coupée ne change rien : la séance reste en cours
   /// (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
@@ -720,6 +720,7 @@ class WorkoutRepository {
             physique: physique,
             groupLoads: loads,
             reference: reference,
+            previousWeightKg: item.referenceWeightKg,
             repsMin: item.repsMin ?? item.repsMax ?? defaultReps,
             repsMax: item.repsMax ?? item.repsMin ?? defaultReps,
             equipment: entry.equipment,

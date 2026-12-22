@@ -1,8 +1,8 @@
 // Rapports du physique visé (E03-REQ-10 à 12, INV-8) : la charge d'un groupe (bras, dos, pecs, jambes) est le meilleur
 // 1RM estimé de ses mouvements de référence sur 8 semaines, ramené à la barre ; chaque groupe se compare aux pecs.
 // Une montée pousse un rapport dans un sens : le groupe vers le haut, les pecs font baisser les trois autres. Si le
-// rapport est sorti de sa cible (± 10 %) de ce côté, sans s'en rapprocher, la montée est refusée : la charge faite
-// reste. Un groupe déjà trop fort ne monte donc plus tant que les autres ne l'ont pas rattrapé.
+// rapport est sorti de sa cible (± 10 %) de ce côté, sans s'en rapprocher, la montée est refusée :
+// l'ancienne charge reste. Un groupe déjà trop fort ne monte donc plus tant que les autres ne l'ont pas rattrapé.
 //
 // Cibles validées par Alexis le 2026-12-21 (fiche de l'epic), en multiple du développé couché (pecs = 1).
 // Mouvements de référence : port de `PATTERNS` (js/athletic.js), sur l'id du catalogue ; le facteur d'un matériel vaut
@@ -170,17 +170,21 @@ MuscleGroup? brokenRatio(
   return null;
 }
 
-/// La prochaine charge [next] d'un exercice, gardée si sa montée casse un rapport du physique visé (E03-REQ-11, INV-8).
+/// La prochaine charge [next] d'un élément de séance type, refusée si elle casse un rapport du physique visé
+/// (E03-REQ-11, INV-8).
 ///
-/// Seules les montées ([ProgressionHint.step], [ProgressionHint.jump]) se contrôlent. Le 1RM qu'elles demandent vaut
+/// L'ancienne charge est celle de la séance type ([previousWeightKg], charge affichée) ; sans elle, la charge faite
+/// ([NextLoad.fromWeightKg] ramenée à la pile). Seule une charge plus lourde que l'ancienne se contrôle, d'où qu'elle
+/// vienne : montée de la double progression, ou charge plus lourde que prévu (E03-REQ-06). Le 1RM qu'elle demande vaut
 /// `charge × poulie × facteur × (1 + (repsMin + 2) / 30)` ; la charge du groupe devient le plus haut de ce 1RM et de
-/// [groupLoads]. Refus : la charge faite ([NextLoad.fromWeightKg] ramenée à la pile) et le haut de la fourchette,
-/// comme le RPE 10, avec le groupe nommé. Sans [physique] ou sans [reference] : [next] tel quel.
+/// [groupLoads]. Refus : l'ancienne charge et le haut de la fourchette, comme le RPE 10, avec le groupe nommé.
+/// Sans [physique] ou sans [reference] : [next] tel quel.
 NextLoad balancedNextLoad(
   NextLoad next, {
   required PhysiqueTarget? physique,
   required Map<MuscleGroup, double> groupLoads,
   required ReferenceMovement? reference,
+  required double? previousWeightKg,
   required int repsMin,
   required int repsMax,
   required Equipment equipment,
@@ -188,14 +192,17 @@ NextLoad balancedNextLoad(
   double pulleyRatio = 1,
 }) {
   if (physique == null || reference == null) return next;
-  if (next.hint != ProgressionHint.step && next.hint != ProgressionHint.jump) return next;
+  final previous = previousWeightKg != null && previousWeightKg > 0
+      ? previousWeightKg
+      : nearestWeight(equipment, next.fromWeightKg / pulleyRatio, stack: stack);
+  if (next.weightKg <= previous + 0.01) return next;
   final demanded = next.weightKg * pulleyRatio * reference.factor * (1 + (repsMin + 2) / 30);
   final current = groupLoads[reference.group];
   final after = {...groupLoads, reference.group: current != null && current > demanded ? current : demanded};
   final group = brokenRatio(physique, raised: reference.group, before: groupLoads, after: after);
   if (group == null) return next;
   return NextLoad(
-    weightKg: nearestWeight(equipment, next.fromWeightKg / pulleyRatio, stack: stack),
+    weightKg: previous,
     reps: repsMax,
     hint: ProgressionHint.ratio,
     fromWeightKg: next.fromWeightKg,

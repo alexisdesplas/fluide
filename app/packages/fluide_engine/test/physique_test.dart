@@ -25,11 +25,13 @@ NextLoad _balanced(
   Equipment equipment = Equipment.barbell,
   StackSetting? stack,
   double pulleyRatio = 1,
+  double? previous,
 }) => balancedNextLoad(
   next,
   physique: physique,
   groupLoads: loads,
   reference: ReferenceMovement(group, factor),
+  previousWeightKg: previous,
   repsMin: 8,
   repsMax: 12,
   equipment: equipment,
@@ -204,9 +206,9 @@ void main() {
 
     test('E03-REQ-10.3 edge of the tolerance: legs 0.99 for a target of 0.9 is accepted; 1.0 is not', () {
       final loads = {MuscleGroup.chest: 80.0, MuscleGroup.legs: 72.0};
-      final edge = _up(59.4); // 59,4 × 4/3 = 79,2 = 0,99 × 80
+      final edge = _up(59.4, from: 55); // 59,4 × 4/3 = 79,2 = 0,99 × 80
       expect(_balanced(edge, MuscleGroup.legs, loads), same(edge));
-      expect(_balanced(_up(60), MuscleGroup.legs, loads).hint, ProgressionHint.ratio);
+      expect(_balanced(_up(60, from: 55), MuscleGroup.legs, loads).hint, ProgressionHint.ratio);
     });
 
     test('E03-REQ-11.1 chest pulling ahead: back 0.92, a bench increase that makes it ≈ 0.85: bench kept', () {
@@ -217,7 +219,7 @@ void main() {
 
     test('E03-REQ-11.2 catching up: back 0.7 for 1.0, a row increase is accepted, even past the target', () {
       final loads = {MuscleGroup.chest: 80.0, MuscleGroup.back: 56.0};
-      final closer = _up(45); // 60 : 0,75
+      final closer = _up(45, from: 42.5); // 60 : 0,75
       expect(_balanced(closer, MuscleGroup.back, loads), same(closer));
       final past = _up(75); // 100 : 1,25, plus près de 1,0 que 0,7
       expect(_balanced(past, MuscleGroup.back, loads), same(past));
@@ -230,7 +232,7 @@ void main() {
       for (final (group, next) in [
         (MuscleGroup.chest, _up(61.5)), // pecs 82 : dos 0,98, bras 0,54
         (MuscleGroup.back, _up(63)), // dos 84 : 1,05
-        (MuscleGroup.arms, _up(34.5)), // bras 46 : 0,575
+        (MuscleGroup.arms, _up(34.5, from: 32.5)), // bras 46 : 0,575
       ]) {
         expect(_balanced(next, group, loads), same(next), reason: group.name);
       }
@@ -258,6 +260,7 @@ void main() {
           physique: PhysiqueTarget.gymnast,
           groupLoads: const {MuscleGroup.chest: 80, MuscleGroup.legs: 72},
           reference: null,
+          previousWeightKg: 60,
           repsMin: 8,
           repsMax: 12,
           equipment: Equipment.barbell,
@@ -266,13 +269,33 @@ void main() {
       );
     });
 
-    test('only increases are checked: reps, held and down stay as they are', () {
-      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.legs: 72.0};
-      for (final hint in [ProgressionHint.reps, ProgressionHint.held, ProgressionHint.down]) {
-        final next = _up(100, hint: hint);
-        expect(_balanced(next, MuscleGroup.legs, loads), same(next), reason: hint.name);
+    test('only a load heavier than the one of the template is checked, whatever its hint', () {
+      // Jambes déjà hors cible (1,25) : tout ce qui dépasse l'ancienne charge est refusé, le reste passe.
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.legs: 100.0};
+      for (final hint in [ProgressionHint.reps, ProgressionHint.held, ProgressionHint.down, ProgressionHint.step]) {
+        final same60 = _up(60, hint: hint);
+        expect(_balanced(same60, MuscleGroup.legs, loads, previous: 60), same(same60), reason: hint.name);
+        final back = _up(62.5, hint: hint);
+        expect(_balanced(back, MuscleGroup.legs, loads, previous: 65), same(back), reason: '${hint.name}, lighter');
+        final up = _balanced(_up(62.5, hint: hint), MuscleGroup.legs, loads, previous: 60);
+        expect(_summary(up), (60, 12, ProgressionHint.ratio, MuscleGroup.legs), reason: '${hint.name}, heavier');
       }
-      expect(_balanced(_up(100, hint: ProgressionHint.jump), MuscleGroup.legs, loads).hint, ProgressionHint.ratio);
+    });
+
+    test('E03-REQ-06, 11.1 done heavier than planned: the load of the template is kept, not the done one', () {
+      // Prévu 60, fait 75 × 10 : la double progression garde 75 ; jambes 1,25 (100 / 80) → la séance type reste à 60.
+      final next = _up(75, from: 75, fromReps: 10, hint: ProgressionHint.reps);
+      final kept = _balanced(next, MuscleGroup.legs, {MuscleGroup.chest: 80, MuscleGroup.legs: 100}, previous: 60);
+      expect(_summary(kept), (60, 12, ProgressionHint.ratio, MuscleGroup.legs));
+      expect(kept.fromWeightKg, 75);
+    });
+
+    test('a template without a load yet: the done load is the old one', () {
+      final loads = {MuscleGroup.chest: 80.0, MuscleGroup.legs: 100.0};
+      for (final previous in [null, 0.0]) {
+        final kept = _balanced(_up(62.5), MuscleGroup.legs, loads, previous: previous);
+        expect(_summary(kept), (60, 12, ProgressionHint.ratio, MuscleGroup.legs));
+      }
     });
 
     test('E03-REQ-11.1 a group already too strong does not go up, even for less than its current load', () {
@@ -282,19 +305,19 @@ void main() {
     });
 
     test('E03-REQ-11.1 chest already too far ahead of the back: the bench does not go up either', () {
-      final next = _balanced(_up(59), MuscleGroup.chest, {MuscleGroup.chest: 80, MuscleGroup.back: 60});
-      expect(_summary(next), (60, 12, ProgressionHint.ratio, MuscleGroup.back));
+      final next = _balanced(_up(59, from: 55), MuscleGroup.chest, {MuscleGroup.chest: 80, MuscleGroup.back: 60});
+      expect(_summary(next), (55, 12, ProgressionHint.ratio, MuscleGroup.back));
     });
 
     test('an increase below the current load of its group goes through while the ratio holds', () {
-      final next = _up(52); // 69,3 demandés, sous les 76 du groupe : jambes 0,95
+      final next = _up(52, from: 50); // 69,3 demandés, sous les 76 du groupe : jambes 0,95
       expect(_balanced(next, MuscleGroup.legs, {MuscleGroup.chest: 80, MuscleGroup.legs: 76}), same(next));
     });
 
     test('E03-REQ-11.2 a ratio out on the other side is catching up, even when the increase leaves it unchanged', () {
-      final row = _up(40); // 53,3 demandés, sous les 56 du groupe : dos 0,7
+      final row = _up(40, from: 37.5); // 53,3 demandés, sous les 56 du groupe : dos 0,7
       expect(_balanced(row, MuscleGroup.back, {MuscleGroup.chest: 80, MuscleGroup.back: 56}), same(row));
-      final bench = _up(58); // jambes 1,25 : les pecs qui montent les rapprochent de 0,9
+      final bench = _up(58, from: 55); // jambes 1,25 : les pecs qui montent les rapprochent de 0,9
       expect(_balanced(bench, MuscleGroup.chest, {MuscleGroup.chest: 80, MuscleGroup.legs: 100}), same(bench));
     });
 
@@ -345,6 +368,7 @@ void main() {
         physique: p,
         groupLoads: loads,
         reference: const ReferenceMovement(MuscleGroup.legs, 1),
+        previousWeightKg: 70,
         repsMin: 6,
         repsMax: 8,
         equipment: Equipment.barbell,

@@ -913,7 +913,7 @@ void main() {
     test('E03-REQ-11.1, 12.1 Gymnaste: the squat increase would make legs 1.03, the done load is kept', () async {
       await setPhysique(PhysiqueTarget.gymnast);
       final finished = await benchAndSquat();
-      expect(await squatItem(), (62.5, 8), reason: 'the done load and the top of the range, like RPE 10');
+      expect(await squatItem(), (62.5, 8), reason: 'the load of the template and the top of the range, like RPE 10');
       final entry = finished.entries.firstWhere((e) => e.exerciseId == squat);
       final next = finished.nextLoads[entry.id]!;
       expect(
@@ -1017,6 +1017,19 @@ void main() {
         expect(finished.nextLoads.values.map((n) => n.ratioGroup), contains(MuscleGroup.legs));
       },
     );
+
+    test('E03-REQ-06, 11.1 squat done heavier than planned, legs out: the template keeps its load', () async {
+      await setPhysique(PhysiqueTarget.gymnast);
+      okValue(await repository.launch(upperId));
+      final entries = (await active(repository)).entries;
+      await noteAll(entries.first.id, 3, weight: 60, reps: 10);
+      final id = entries.firstWhere((e) => e.exerciseId == squat).id;
+      await noteAll(id, 3, weight: 75, reps: 6);
+      final finished = okValue(await repository.finish());
+      expect(await squatItem(), (62.5, 8), reason: 'legs 90 / 80 = 1.125 for 0.9: 75 kg is not written');
+      expect(finished.nextLoads[id]!.weightKg, 62.5);
+      expect(finished.nextLoads[id]!.ratioGroup, MuscleGroup.legs);
+    });
 
     /// Squat choisi comme mouvement à faire progresser : une seule série touche le haut de 6-8, à 62,5 kg.
     Future<FinishedWorkout> focusSquat() async {
