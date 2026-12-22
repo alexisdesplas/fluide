@@ -76,6 +76,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await seedProgram(db);
+      if (template == supersetId) await seedSuperset(db);
       // Profil renseigné (E08) : sans lui, l'accueil demanderait l'objectif et le physique visé.
       await db
           .into(db.profiles)
@@ -446,5 +447,36 @@ void main() {
       expect(closed, isTrue);
       expect(picked, isNull);
     });
+  });
+
+  testWidgets('E07-REQ-16 superset: the round, its band and what follows, on the same route', (tester) async {
+    await pumpApp(tester, template: supersetId);
+    const rowName = 'Rowing assis à la poulie';
+    Finder tile(RoundTileState state) => find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('round:${state.name}:'),
+    );
+    expect(find.text(Fr.superset), findsOneWidget);
+    expect(find.text('Tour 1 / 3'), findsOneWidget);
+    expect(find.text(Fr.chainWith(rowName)), findsOneWidget);
+    expect(tile(RoundTileState.now), findsOneWidget);
+    expect(tile(RoundTileState.upcoming), findsOneWidget);
+
+    await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+    expect(find.byKey(const ValueKey('rest-clock')), findsNothing);
+    expect(find.text('Puis repos 1:30, et tour 2.'), findsOneWidget);
+    expect(tile(RoundTileState.done), findsOneWidget);
+
+    await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+    expect(find.byKey(const ValueKey('rest-clock')), findsOneWidget);
+    expect(find.text('Lancer le tour 2'), findsOneWidget);
+    expect(tile(RoundTileState.upcoming), findsNWidgets(2));
+
+    await tapAndSettle(tester, find.byKey(const ValueKey('start-set')));
+    expect(find.text('Tour 2 / 3'), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+    await tapAndSettle(tester, tile(RoundTileState.done));
+    expect(find.text(Fr.correctSetTitle), findsOneWidget);
+    expect(find.text(Fr.correctSetSubtitle('Développé couché avec barre', 2)), findsOneWidget);
+    expectOnWorkoutRoute();
   });
 }

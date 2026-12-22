@@ -132,11 +132,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final theme = Theme.of(context);
     final entry = vm.entry!;
     final draft = vm.draft!;
+    final superset = vm.superset;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (superset != null) _roundBand(superset),
         ExercisePhotos(assets: entry.photoAssets),
-        Text(Fr.setOf(vm.setNumber, entry.targetSets), style: theme.textTheme.labelLarge),
+        Text(_setLabel(entry, superset), style: theme.textTheme.labelLarge),
         const SizedBox(height: 4),
         Text(entry.name, style: theme.textTheme.headlineSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
         Text(Fr.plannedReps(formatEntryPrescription(entry)), style: theme.textTheme.bodyMedium),
@@ -162,6 +164,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         const SizedBox(height: 16),
         RpeChips(selected: draft.rpe, onToggle: vm.toggleRpe),
         const SizedBox(height: 24),
+        if (superset != null) ...[SupersetNextLine(next: superset.next), const SizedBox(height: 8)],
         SizedBox(
           height: 64,
           child: FilledButton(
@@ -177,6 +180,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       ],
     );
   }
+
+  // ——— Superset (E07-REQ-16) : le tour remplace le numéro de série
+
+  String _setLabel(WorkoutEntry entry, Superset? superset) =>
+      superset == null ? Fr.setOf(vm.setNumber, entry.targetSets) : Fr.roundOf(superset.round, superset.rounds);
+
+  Widget _roundBand(Superset superset) => RoundBand(
+    title: superset.members.length > 2 ? Fr.triset : Fr.superset,
+    tiles: vm.roundTiles,
+    onCorrect: vm.startCorrection,
+    onOpen: vm.openEntry.execute,
+  );
 
   // ——— Remplacer et favori (E02-REQ-13 à 20) : rangée d'actions sous le nom (maquette 392:27672)
 
@@ -263,6 +278,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     final remaining = vm.restRemaining;
     final next = vm.entry;
     final rested = vm.restedEntry;
+    final superset = vm.superset;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -299,11 +315,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         if (next != null) ...[
           const SizedBox(height: 24),
           Text(
-            next.isTimed
-                ? Fr.thenExercise(next.name)
-                : '${Fr.thenExercise(next.name)} · ${Fr.setOf(vm.setNumber, next.targetSets)}',
+            next.isTimed ? Fr.thenExercise(next.name) : '${Fr.thenExercise(next.name)} · ${_setLabel(next, superset)}',
             style: theme.textTheme.titleMedium,
           ),
+          if (superset != null) ...[const SizedBox(height: 16), _roundBand(superset)],
         ],
         const SizedBox(height: 16),
         SizedBox(
@@ -311,7 +326,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           child: FilledButton(
             key: const ValueKey('start-set'),
             onPressed: vm.startSet.execute,
-            child: const Text(Fr.startSet),
+            child: Text(superset == null ? Fr.startSet : Fr.startRound(superset.round)),
           ),
         ),
         const SizedBox(height: 8),

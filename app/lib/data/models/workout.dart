@@ -158,19 +158,137 @@ class CurrentWorkout {
       entries.where((e) => !e.isTimed).every((e) => e.isComplete) && !(currentEntry?.isTimed ?? false);
 
   bool get hasSets => entries.any((e) => e.sets.isNotEmpty);
+
+  /// Le superset de [entry] vu depuis lui (membres, tour, tours, suite) ; null hors superset (E07-REQ-15, 16).
+  Superset? supersetOf(WorkoutEntry entry) {
+    final index = entries.indexOf(entry);
+    final slots = supersetSlotsOf(entries);
+    final members = supersetMembers(slots, index);
+    if (members == null) return null;
+    final noted = [...slots]..[index] = slots[index].withDone(slots[index].done + 1);
+    return Superset(
+      members: [for (final i in members) SupersetMember(entry: entries[i], doneRounds: slots[i].done)],
+      round: slots[index].done + 1,
+      rounds: supersetRounds(slots, members),
+      next: switch (stepAfterSet(noted, index)!) {
+        SupersetChain(:final index) => ChainNext(entries[index]),
+        SupersetRest(:final index, :final lastMember) => RoundNext(
+          restSeconds: entries[lastMember].rest,
+          round: slots[index].done + (index == entries.indexOf(entry) ? 2 : 1),
+        ),
+        SupersetDone(:final lastMember) => switch (entryAfter(entries, lastMember, complete: {entry.id})) {
+          final after? => ExerciseNext(restSeconds: entries[lastMember].rest, entry: after),
+          null => const NothingNext(),
+        },
+      },
+    );
+  }
+}
+
+/// Les exercices [entries] vus par la règle du superset du moteur : groupe, format, séries faites et prévues.
+/// Un remplaçant pris en cours de superset compte aussi les séries de l'exercice qu'il remplace : il continue le même
+/// tour que les autres membres.
+List<SupersetSlot> supersetSlotsOf(List<WorkoutEntry> entries) {
+  int carried(WorkoutEntry e) => e.groupKey == null || e.templateItemId == null
+      ? 0
+      : entries
+            .where((o) => o.groupKey == null && o.templateItemId == e.templateItemId)
+            .fold(0, (sum, o) => sum + o.sets.length);
+  return [
+    for (final e in entries)
+      SupersetSlot(
+        groupKey: e.groupKey,
+        isTimed: e.isTimed,
+        done: e.sets.length + carried(e),
+        planned: e.targetSets + carried(e),
+      ),
+  ];
+}
+
+/// Un superset de la séance en cours, vu depuis l'un de ses membres (E07-REQ-16).
+class Superset {
+  const Superset({required this.members, required this.round, required this.rounds, required this.next});
+
+  /// Les exercices liés, dans l'ordre (2 ou 3).
+  final List<SupersetMember> members;
+
+  /// Le tour de la série à faire : tours faits par le membre vu, plus un.
+  final int round;
+
+  /// Nombre de tours : les séries prévues du membre qui en a le plus.
+  final int rounds;
+
+  /// Ce qui suivra la série à faire.
+  final SupersetNext next;
+
+  bool get isLastRound => round >= rounds;
+}
+
+/// Un exercice du superset et les tours qu'il a faits.
+class SupersetMember {
+  const SupersetMember({required this.entry, required this.doneRounds});
+  final WorkoutEntry entry;
+  final int doneRounds;
+}
+
+/// Ce qui suit la série à faire d'un superset (E07-REQ-16.2).
+sealed class SupersetNext {
+  const SupersetNext();
+}
+
+/// L'exercice suivant du tour, sans repos.
+class ChainNext extends SupersetNext {
+  const ChainNext(this.entry);
+  final WorkoutEntry entry;
+}
+
+/// Le repos, puis le tour [round].
+class RoundNext extends SupersetNext {
+  const RoundNext({required this.restSeconds, required this.round});
+  final int restSeconds;
+  final int round;
+}
+
+/// Superset fini : le repos, puis un autre exercice de la séance.
+class ExerciseNext extends SupersetNext {
+  const ExerciseNext({required this.restSeconds, required this.entry});
+  final int restSeconds;
+  final WorkoutEntry entry;
+}
+
+/// Plus rien à faire après cette série.
+class NothingNext extends SupersetNext {
+  const NothingNext();
+}
+
+/// L'exercice qui suit [index] : le suivant qui reste à faire (un format chronométré s'affiche avec Suivant), sinon un
+/// exercice resté incomplet plus haut ; null quand tout est fait. Les ids de [complete] comptent comme finis (la suite
+/// annoncée avant que la série soit notée).
+WorkoutEntry? entryAfter(List<WorkoutEntry> entries, int index, {Set<String> complete = const {}}) {
+  bool open(WorkoutEntry e) => !e.isTimed && !e.isComplete && !complete.contains(e.id);
+  for (final e in entries.skip(index + 1)) {
+    if (e.isTimed || open(e)) return e;
+  }
+  for (final e in entries.take(index)) {
+    if (open(e)) return e;
+  }
+  return null;
 }
 
 /// Ce que [noteSet] a changé après la série.
 class NoteOutcome {
-  const NoteOutcome({required this.setId, required this.nextEntryId, required this.restSeconds});
+  const NoteOutcome({required this.setId, required this.nextEntryId, required this.restSeconds, this.restEndsAt});
 
   final String setId;
 
   /// L'exercice à faire ensuite (le même tant que ses séries ne sont pas toutes notées) ; null s'il ne reste rien.
   final String? nextEntryId;
 
-  /// Repos à lancer après cette série ; null après la dernière série de la séance.
+  /// Repos à lancer après cette série ; null sans repos : dernière série de la séance, ou enchaînement d'un superset.
   final int? restSeconds;
+
+  /// Fin du repos quand le dépôt l'a déjà écrite avec la série (superset, INV-3) ; null sinon.
+  final DateTime? restEndsAt;
 }
 
 /// Une séance terminée, pour le bilan (E02-REQ-23).

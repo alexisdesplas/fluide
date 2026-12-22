@@ -61,6 +61,9 @@ enum UnreadableField {
   /// Exercice de séance type qui n'est pas un objet lisible : rejeté.
   templateItem,
 
+  /// Superset de séance type de plus de trois exercices : ceux au-delà du troisième en sortent (E07-REQ-17).
+  supersetSize,
+
   /// Exercice d'une séance passée qui n'est pas un objet lisible : rejeté.
   sessionEntry,
 
