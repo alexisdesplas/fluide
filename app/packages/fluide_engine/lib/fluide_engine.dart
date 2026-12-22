@@ -21,4 +21,5 @@ export 'src/units.dart';
 export 'src/volume.dart';
 export 'src/week.dart';
 export 'src/week_adaptation.dart';
+export 'src/week_aim.dart';
 export 'src/week_gap.dart';

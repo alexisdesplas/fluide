@@ -6,6 +6,7 @@
 // Face à la date, la pastille du bloc ouvre sa feuille ; pendant un deload, les séries montrées sont celles que le
 // lancement copiera (E06-REQ-04).
 // La séance proposée suit les règles d'E04 story 1 : séance déjà faite, dimanche, aucun retard, phrase la première fois.
+// Sous le retard, la semaine qui ne peut plus être complète : le message une fois par semaine, puis la jauge (E04-REQ-17).
 
 import 'package:fluide_engine/fluide_engine.dart' show blockTrainingWeeks;
 import 'package:go_router/go_router.dart';
@@ -25,6 +26,7 @@ import 'home_view_model.dart';
 import 'late_reasons.dart';
 import 'plan_failure.dart';
 import 'session_start.dart';
+import 'week_aim_tile.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.viewModel});
@@ -172,8 +174,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (explain && _isVisible(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.explanationShown());
     }
+    // Marqué vu seulement quand Aujourd'hui se voit (E04-REQ-17.3), comme la phrase d'explication.
+    if (viewModel.showWeekNotice && _isVisible(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.weekNoticeShown());
+    }
     final accents = FluideAccents.of(context);
     final planFailed = viewModel.failedTemplateId == proposed.id;
+    final aim = viewModel.weekAim;
     return (
       children: [
         if (viewModel.isDoneToday) ...[
@@ -208,6 +215,18 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 4),
         LateReasons(lateMuscles: viewModel.lateMuscles, explain: explain),
         const SizedBox(height: 16),
+        if (aim != null && viewModel.showWeekNotice) ...[
+          WeekNoticeTile(
+            aim: aim,
+            doneSessions: viewModel.doneSessions,
+            plannedSessions: viewModel.plannedSessions ?? 0,
+            onGotIt: viewModel.dismissWeekNotice,
+          ),
+          const SizedBox(height: 16),
+        ] else if (aim != null && viewModel.showWeekGauge) ...[
+          WeekGauge(aim: aim),
+          const SizedBox(height: 16),
+        ],
         if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
         if (planFailed) ...[
           KeyedSubtree(key: _planFailure, child: const PlanFailureTile()),

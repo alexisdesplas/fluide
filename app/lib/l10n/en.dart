@@ -525,6 +525,18 @@ abstract final class En {
   /// Lu par le lecteur d'écran sur un chiffre qui change : « 19 sets instead of 15 ».
   static String factChange(int before, int after, String unit) => '$after $unit instead of $before';
 
+  // ——— Semaine incomplète (E04, story 3)
+  static const weekIncompleteTitle = 'Your week won\'t be complete';
+  static String weekIncompleteBody(int done, int planned, int aim) =>
+      '${_count(done, 'workout', 'workouts')} done out of $planned. With the days left, Fluide aims for $aim% of your '
+      'sets. Your workouts won\'t get longer.';
+  static const gotIt = 'Got it';
+  static String aimingFor(int aim) => 'Aiming for $aim% this week';
+  static String percentDone(int done) => '$done% done';
+
+  /// Lu par le lecteur d'écran sur la jauge de la semaine.
+  static String weekGaugeLabel(int aim, int done) => 'Aiming for $aim% of your sets this week, $done% done.';
+
   // ——— Séance : série à faire
   static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';
   static String exercisesOf(String workout, int first, int last, int total) => first + 1 == last

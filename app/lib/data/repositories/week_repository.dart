@@ -75,6 +75,7 @@ class WeekRepository {
     // choisit pas.
     final isWeekOver = trainingDaysLeft(sessions: progress.sessions, day: day) == 0;
     final block = await readBlock(_db, day);
+    final volumes = await _templateVolumes(isDeload: block?.isDeload ?? false);
     return WeekOverview(
       gaps: progress.gaps,
       plannedSessions: planned,
@@ -83,10 +84,9 @@ class WeekRepository {
       isDoneToday: progress.sessions.any((s) => isSameDay(s, day)),
       isWeekOver: isWeekOver,
       minutesPerSession: settings?.minutesPerSession,
-      proposal: isWeekOver
-          ? null
-          : proposeSession(await _templateVolumes(isDeload: block?.isDeload ?? false), progress.gaps),
+      proposal: isWeekOver ? null : proposeSession(volumes, progress.gaps),
       block: block,
+      lastDoneAt: {for (final v in volumes) v.id: ?v.lastDoneAt},
     );
   }
 
