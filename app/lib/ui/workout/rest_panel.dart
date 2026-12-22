@@ -86,7 +86,7 @@ class RestPanel extends StatelessWidget {
         ),
         if (next != null) ...[const SizedBox(height: 16), _upNext(next, superset, isShort: isShort)],
         // « Movement » parle de l'exercice qui vient, que la carte nomme : dessous, il ne repousse plus la carte sous la
-        // barre d'action (iPhone SE, 393 × 852).
+        // barre d'action (iPhone SE en 375 × 667, iPhone en 393 × 852).
         if (movement != null) ...[const SizedBox(height: 12), Align(alignment: Alignment.centerLeft, child: movement)],
         if (_rows(next, superset, restedRound) case final rows when rows.isNotEmpty) ...[
           SizedBox(height: gap),

@@ -1329,6 +1329,19 @@ void main() {
       // Une seule série à venir : la liste ne garde que la série faite, à corriger.
       expect(find.text('62.5 kg × 10'), findsOneWidget);
       expect(find.byType(SetRow), findsOneWidget);
+      // Le lecteur d'écran lit la carte d'un bloc, dans l'ordre de l'écran, comme un bouton.
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(key('next-set')),
+        matchesSemantics(
+          label: 'Up next · Set 2 / 3: Barbell bench press, 62.5 kg × 10',
+          isButton: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+        ),
+      );
+      handle.dispose();
     });
 
     testWidgets('E02-REQ-62.2 after the last set of an exercise: the next exercise, set 1', (tester) async {

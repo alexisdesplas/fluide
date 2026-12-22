@@ -842,7 +842,8 @@ class UpNextCard extends StatelessWidget {
                     Text(
                       name,
                       key: const ValueKey('up-next-name'),
-                      maxLines: 1,
+                      // Texte agrandi : le nom passe à la ligne, comme dans les rangées de séries.
+                      maxLines: usesLargeText(context) ? 4 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium,
                     ),

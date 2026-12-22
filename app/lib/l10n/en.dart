@@ -597,8 +597,9 @@ abstract final class En {
   /// Sa valeur en grand : « 62.5 kg × 10 », ou « 8 reps » sans charge.
   static String upNextValue(String? load, int n) => load == null ? reps('$n') : setLine(load, n, null);
 
-  /// Ce que lit le lecteur d'écran : « Up next: Barbell bench press, Set 2 / 3, 62.5 kg × 10 ».
-  static String upNextLabel(String name, {String? rank, String? value}) => ['$upNext: $name', ?rank, ?value].join(', ');
+  /// Ce que lit le lecteur d'écran, dans l'ordre de l'écran : « Up next · Set 2 / 3: Barbell bench press, 62.5 kg × 10 ».
+  static String upNextLabel(String name, {String? rank, String? value}) =>
+      ['${upNextOverline(rank)}: $name', ?value].join(', ');
   static const restOverTitle = 'Rest over';
   static const restOverBody = 'Your turn: next set.';
 
