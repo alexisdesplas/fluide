@@ -340,6 +340,39 @@ void main() {
       });
     });
 
+    test(
+      'E02-REQ-57.2 iOS rounds the phone to a whole second: shown again at any moment, each sound is heard once',
+      () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          for (final fraction in [.1, .4, .5, .6, .9]) {
+            final end = 90 + fraction;
+            // Rouverte pendant les clics ou juste après la fin ; cachée avant les clics, puis pendant.
+            for (final hiddenAt in [10.0, 88.0]) {
+              for (var shownAt = hiddenAt < 80 ? 84.0 : 88.3; shownAt < 93; shownAt += .1) {
+                run((alarm, phone, until) {
+                  alarm.schedule(at(end));
+                  until(hiddenAt);
+                  alarm.appHidden();
+                  until(shownAt);
+                  alarm.appShown();
+                  until(120);
+                  final reason = 'end $end, hidden $hiddenAt, shown ${shownAt.toStringAsFixed(1)}';
+                  expect(phone.heardSounds.where((s) => s == _end), hasLength(1), reason: reason);
+                  expect(phone.heardSounds.last, _end, reason: reason);
+                  final clicks = phone.heardSounds.where((s) => s == _click).length;
+                  // Un clic passé depuis plus de 250 ms au retour est sauté ; aucun n'est rejoué.
+                  expect(clicks, inInclusiveRange(hiddenAt < 80 ? 4 : 3, 5), reason: reason);
+                });
+              }
+            }
+          }
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
+
     test('hidden and shown every few seconds of a Tabata: each sound is heard once at most, each end once', () {
       run((alarm, phone, until) {
         final beeps = beepsOf(const IntervalPlan.tabata());
@@ -383,6 +416,19 @@ void main() {
       expect(phone.heardSounds.where((s) => s == _phase), hasLength(78));
       expect(phone.heardSounds.where((s) => s == _end), hasLength(1));
       expect(phone.heardSounds.where((s) => s == _click), hasLength(5 * 79));
+    });
+  });
+
+  test('E02-REQ-55.2 a 40-round Tabata hidden late: the free places go to the next beeps, none is silent', () {
+    run((alarm, phone, until) {
+      final beeps = beepsOf(const IntervalPlan.tabata(rounds: 40));
+      alarm.scheduleBeeps(beeps);
+      until(900);
+      alarm.appHidden();
+      until(1300);
+      expect(phone.mostPending, maxBeeps);
+      expect(phone.heardSounds.where((s) => s != _click), hasLength(79));
+      expect(phone.heardSounds.last, _end);
     });
   });
 

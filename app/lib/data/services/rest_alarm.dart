@@ -131,6 +131,14 @@ class _TimerEnd {
   /// L'app joue cette fin : pas de notification.
   bool isTakenOver = false;
 
+  /// Quand la notification programmée joue son dernier son : à [at], à l'arrondi d'iOS près (voir [_departure]).
+  DateTime? phoneEnd;
+
+  /// De retour à l'écran, les sons de cette fin jusqu'ici ont déjà sonné par le téléphone.
+  DateTime? soundedUntil;
+
+  bool get hasSounded => soundedUntil != null && !at.isAfter(soundedUntil!);
+
   DateTime get at => beep.at;
 
   /// À partir de là, l'app à l'écran prend la main : une seconde avant que la notification ne parte.
@@ -214,19 +222,20 @@ class DeviceRestAlarm implements RestAlarm {
   @override
   Future<void> scheduleBeeps(List<Beep> beeps) {
     if (_beeps.lastOrNull?.at != beeps.lastOrNull?.at) _stopSounds();
+    _setBeeps(beeps);
+    return _replaced(_beepIds);
+  }
+
+  static final _beepIds = [for (var i = 0; i < maxBeeps; i++) _firstBeepId + i];
+
+  void _setBeeps(List<Beep> beeps) {
     final now = _now();
     final left = beeps.where((beep) => beep.at.isAfter(now)).toList();
-    final last = left.length - 1;
-    int? idOf(int index) => index < maxBeeps - 1
-        ? _firstBeepId + index
-        : index == last
-        ? _firstBeepId + maxBeeps - 1
-        : null;
+    final ids = {for (final (i, beep) in cappedBeeps(left).indexed) beep: _beepIds[i]};
     _beeps = [
       for (final (i, beep) in left.indexed)
-        _TimerEnd(id: idOf(i), beep: beep, previousEnd: i == 0 ? null : left[i - 1].at),
+        _TimerEnd(id: ids[beep], beep: beep, previousEnd: i == 0 ? null : left[i - 1].at),
     ];
-    return _replaced([for (var i = 0; i < maxBeeps; i++) _firstBeepId + i]);
   }
 
   @override
@@ -250,14 +259,21 @@ class DeviceRestAlarm implements RestAlarm {
       for (final end in _ends)
         if (end.isTakenOver && end.at.isAfter(now)) end..isTakenOver = false,
     ];
-    return _refresh([for (final end in released) ?end.id]);
+    // Plus de [maxBeeps] bips au départ : les places libérées depuis servent aux suivants.
+    final refill = _beeps.any((end) => end.id == null && end.at.isAfter(now));
+    if (refill) _setBeeps([for (final end in _beeps) end.beep]);
+    return _refresh({for (final end in released) ?end.id, if (refill) ..._beepIds}.toList());
   }
 
   @override
   Future<void> appShown() {
     _onScreen = true;
-    // Ce qui précède a sonné par notification, ou n'a pas à sonner.
-    _soundedUntil = _now();
+    // Ce qui précède a sonné par notification, ou n'a pas à sonner. Le téléphone peut être un peu en avance ou en
+    // retard sur l'heure exacte : le même décalage dit où il en est.
+    final now = _now();
+    for (final end in _ends) {
+      end.soundedUntil = now.add(end.at.difference(end.phoneEnd ?? end.at));
+    }
     final taken = _takeOver();
     _setTimer();
     return _refresh(taken);
@@ -279,16 +295,17 @@ class DeviceRestAlarm implements RestAlarm {
     final now = _now();
     return [
       for (final end in _ends)
-        if (!end.isTakenOver && end.at.isAfter(now) && !end.takeoverAt.isAfter(now)) ?(end..isTakenOver = true).id,
+        if (!end.isTakenOver && !end.hasSounded && !end.takeoverAt.isAfter(now)) ?(end..isTakenOver = true).id,
     ];
   }
 
   /// Les sons de toutes les fins qui ne sont pas encore passés.
   Iterable<({DateTime at, TimerSound sound})> get _soundsLeft => [
-    for (final end in _ends) ...[
-      for (final at in clickTimes(end.at, previousEnd: end.previousEnd)) (at: at, sound: TimerSound.click),
-      (at: end.at, sound: end.beep.isEnd ? TimerSound.timerEnd : TimerSound.phaseChange),
-    ],
+    for (final end in _ends)
+      ...[
+        for (final at in clickTimes(end.at, previousEnd: end.previousEnd)) (at: at, sound: TimerSound.click),
+        (at: end.at, sound: end.beep.isEnd ? TimerSound.timerEnd : TimerSound.phaseChange),
+      ].where((s) => end.soundedUntil == null || s.at.isAfter(end.soundedUntil!)),
   ].where((s) => _soundedUntil == null || s.at.isAfter(_soundedUntil!));
 
   void _setTimer() {
@@ -298,9 +315,9 @@ class DeviceRestAlarm implements RestAlarm {
     final now = _now();
     DateTime? next;
     for (final at in _soundsLeft.map((s) => s.at).followedBy([
-      // Une fin passée app cachée a sonné par notification : plus rien à prendre en main.
+      // Une fin que le téléphone a sonnée n'est plus à prendre en main.
       for (final end in _ends)
-        if (!end.isTakenOver && end.at.isAfter(now)) end.takeoverAt,
+        if (!end.isTakenOver && !end.hasSounded) end.takeoverAt,
     ])) {
       if (next == null || at.isBefore(next)) next = at;
     }
@@ -375,12 +392,14 @@ class DeviceRestAlarm implements RestAlarm {
     final notification = endNotification(end.at, now, previousEnd: end.previousEnd);
     if (notification == null) return;
     final EndNotification(:at, :withCountdown) = notification;
+    final departure = _departure(at, now);
+    end.phoneEnd = withCountdown ? departure.add(countdownLead) : departure;
     await _plugin.zonedSchedule(
       id: end.id!,
       title: withCountdown ? En.inFiveSeconds(end.beep.title) : end.beep.title,
       body: end.beep.body,
       // Un instant absolu : l'heure UTC suffit, pas besoin du fuseau du téléphone.
-      scheduledDate: tz.TZDateTime.from(_departure(at, now).toUtc(), tz.UTC),
+      scheduledDate: tz.TZDateTime.from(departure.toUtc(), tz.UTC),
       notificationDetails: AlarmSound.of(isEnd: end.beep.isEnd, withCountdown: withCountdown)._details,
       androidScheduleMode: mode,
     );
