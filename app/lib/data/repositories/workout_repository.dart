@@ -255,6 +255,22 @@ class WorkoutRepository {
     return {for (final row in rows) ?row.readWithConverter<ExerciseFormat?, String>(format)};
   }
 
+  /// Parmi [exerciseIds], ceux qui ont au moins une série notée dans une autre séance que [sessionId], de n'importe quel
+  /// format, séances reprises de la PWA comprises (E02-REQ-66.2).
+  Future<Set<String>> _doneElsewhere(String sessionId, Set<String> exerciseIds) async {
+    if (exerciseIds.isEmpty) return const {};
+    final exerciseId = _db.sessionEntries.exerciseId;
+    final rows =
+        await (_db.selectOnly(_db.sessionEntries, distinct: true)
+              ..addColumns([exerciseId])
+              ..join([
+                innerJoin(_db.workoutSets, _db.workoutSets.entryId.equalsExp(_db.sessionEntries.id), useColumns: false),
+              ])
+              ..where(_db.sessionEntries.sessionId.equals(sessionId).not() & exerciseId.isIn(exerciseIds)))
+            .get();
+    return {for (final row in rows) ?row.read(exerciseId)};
+  }
+
   Future<List<WorkoutEntry>> _readEntries(String sessionId) async {
     final entries =
         await (_db.select(_db.sessionEntries)
@@ -273,6 +289,7 @@ class WorkoutRepository {
     final origins = {
       for (final i in await (_db.select(_db.templateItems)..where((i) => i.id.isIn(itemIds))).get()) i.id: i.exerciseId,
     };
+    final doneBefore = await _doneElsewhere(sessionId, {for (final e in entries) ?e.exerciseId});
 
     WorkoutEntry entryOf(SessionEntry e) {
       final exercise = e.exerciseId == null ? null : _catalogue.byId(e.exerciseId!);
@@ -315,6 +332,7 @@ class WorkoutRepository {
         offSeconds: e.offSeconds ?? circuit?.restSeconds,
         timeSeconds: e.timeSeconds,
         moves: circuit?.moves ?? const [],
+        wasDoneBefore: e.exerciseId == null || doneBefore.contains(e.exerciseId),
         sets: [
           for (final s in sets)
             if (s.entryId == e.id)
