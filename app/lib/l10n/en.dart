@@ -553,6 +553,10 @@ abstract final class En {
       ? 'nothing left'
       : '${reps(_rpe(10 - rpe))} left';
   static String rpeChip(int rpe) => 'RPE $rpe';
+
+  /// Le choix rapide des charges proches, au tap sur la charge (E02-REQ-70.1) : « Pick a weight · kg ».
+  static String pickWeight(String unit) => 'Pick a weight · $unit';
+  static const nearbyWeightsHint = 'Tap for nearby weights';
   static const lighter = 'Lighter';
   static const heavier = 'Heavier';
   static const fewerReps = 'One rep fewer';
