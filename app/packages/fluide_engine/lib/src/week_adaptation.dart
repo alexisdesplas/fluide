@@ -229,7 +229,7 @@ class _Slot implements PairableItem {
 
   /// Un exercice ajouté vient d'une autre séance type : il reste seul.
   @override
-  bool get canPair => !isAdded && _isInSets(item) && !item.isFocus && item.groupKey == null;
+  bool get canPair => !isAdded && _isInSets(item) && !item.isFocus && !item.isDiscarded && item.groupKey == null;
 
   @override
   ExerciseFormat get format => item.format;

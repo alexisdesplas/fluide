@@ -18,6 +18,7 @@ class _Item implements FormatItem, AdaptableItem {
     this.isChanged = false,
     this.rounds,
     this.everySeconds,
+    this.isDiscarded = false,
   });
 
   @override
@@ -56,12 +57,12 @@ class _Item implements FormatItem, AdaptableItem {
   @override
   bool get isCircuit => false;
   @override
-  bool get isDiscarded => false;
+  final bool isDiscarded;
   @override
   int get volumeSets => rounds ?? sets;
 
   @override
-  bool get canPair => format == ExerciseFormat.series && groupKey == null && !isFocus;
+  bool get canPair => format == ExerciseFormat.series && groupKey == null && !isFocus && !isDiscarded;
   @override
   bool get canConvert => canPair && !isChanged;
 
@@ -141,6 +142,34 @@ void main() {
     test('nothing can be paired: no proposal', () {
       final session = [for (final s in long) _Item(s.id, s.muscle, s.sets, restSeconds: 120, isFocus: true)];
       expect(proposeFormat(session: session, minutes: 45, today: today), isNull);
+    });
+
+    test('a pair that would lengthen the workout: its partner goes first, or it stays apart', () {
+      // Un superset prend le repos du second autant de fois que le plus long a de séries : 5 × 60 s puis 2 × 180 s
+      // dure plus longtemps lié que seul.
+      const session = [
+        _Item('curl', Muscle.biceps, 5, restSeconds: 60),
+        _Item('press', Muscle.chest, 2, restSeconds: 180),
+        _Item('calf', Muscle.calves, 5, restSeconds: 60),
+        _Item('row', Muscle.back, 2, restSeconds: 180),
+      ];
+      final p = proposeFormat(session: session, minutes: 20, today: today)!;
+      expect(p.minutesAfter, lessThan(p.minutesBefore));
+      final items = {for (final i in session) i.id: i};
+      for (final g in p.groups) {
+        final pair = [for (final c in g) items[c.id]!];
+        expect(
+          estimateMinutes(SupersetPlan(const [0, 1], const {0: 'g', 1: 'g'}).applyTo(pair)),
+          lessThan(estimateMinutes(pair)),
+          reason: g.map((c) => c.id).join(' + '),
+        );
+      }
+    });
+
+    test('an exercise set aside (pain, missing machine) is never paired', () {
+      final session = [for (final s in long) s.id == 'row' ? _Item(s.id, s.muscle, s.sets, isDiscarded: true) : s];
+      final p = proposeFormat(session: session, minutes: 45, today: today)!;
+      expect([for (final c in p.changed) c.id], isNot(contains('row')));
     });
 
     test('already within the time: no supersets', () {

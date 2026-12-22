@@ -67,7 +67,10 @@ SupersetPlan? supersetsToFit(List<PairableItem> items, int minutes) {
   SupersetPlan? plan;
   var current = SupersetPlan.none(items.length);
   while (estimateMinutes(current.applyTo(items)) > minutes) {
-    final next = _withOnePair(items, current);
+    // Une paire ne vaut que si elle fait gagner du temps : le repos du premier membre tombe, mais le tour prend celui du
+    // second autant de fois que le plus long des deux a de séries.
+    final now = estimateMinutes(current.applyTo(items));
+    final next = _withOnePair(items, current, saves: (p) => estimateMinutes(p.applyTo(items)) < now);
     if (next == null) break;
     current = plan = next;
   }
@@ -81,34 +84,42 @@ int minutesWithSupersets(List<PairableItem> items, int minutes) =>
 /// [plan] avec une paire de plus (E07-REQ-23.2) : chaque exercice libre, dans l'ordre, prend pour partenaire le suivant
 /// libre d'un autre muscle, l'antagoniste d'abord, placé juste après lui ; deux par superset. Chacun garde son repos :
 /// celui du second tombe après le tour. [from] : position du premier exercice à essayer. [fits] : condition de plus sur
-/// la paire. Null s'il n'y en a pas.
+/// la paire. [saves] : condition sur la séance obtenue ; une paire qui n'y répond pas s'essaie à l'envers (le partenaire
+/// d'abord), puis avec le partenaire suivant. Null s'il n'y en a pas.
 SupersetPlan? _withOnePair(
   List<PairableItem> items,
   SupersetPlan plan, {
   int from = 0,
   bool Function(PairableItem a, PairableItem b)? fits,
+  bool Function(SupersetPlan next)? saves,
 }) {
   final order = plan.order;
   bool free(int i) => items[i].canPair && items[i].muscle != null && !plan.keys.containsKey(i);
   for (var p = from; p < order.length; p++) {
     final a = order[p];
     if (!free(a)) continue;
-    int? partner;
-    for (var q = p + 1; q < order.length; q++) {
-      final b = order[q];
-      if (!free(b) || items[b].muscle == items[a].muscle || !(fits?.call(items[a], items[b]) ?? true)) continue;
-      if (antagonists[items[a].muscle] == items[b].muscle) {
-        partner = q;
-        break;
-      }
-      partner ??= q;
-    }
-    if (partner == null) continue;
-    final next = [...order];
-    final b = next.removeAt(partner);
-    next.insert(p + 1, b);
+    final partners = [
+      for (var q = p + 1; q < order.length; q++)
+        if (free(order[q]) &&
+            items[order[q]].muscle != items[a].muscle &&
+            (fits?.call(items[a], items[order[q]]) ?? true))
+          q,
+    ];
+    // L'antagoniste d'abord, puis l'ordre de la séance.
+    partners.sort((x, y) {
+      bool isAntagonist(int q) => antagonists[items[a].muscle] == items[order[q]].muscle;
+      return isAntagonist(x) == isAntagonist(y) ? x.compareTo(y) : (isAntagonist(x) ? -1 : 1);
+    });
     final key = _freshKey(items, plan.keys.values);
-    return SupersetPlan(next, {...plan.keys, a: key, b: key});
+    for (final q in partners) {
+      for (final partnerFirst in [false, true]) {
+        final next = [...order];
+        final b = next.removeAt(q);
+        next.insert(partnerFirst ? p : p + 1, b);
+        final candidate = SupersetPlan(next, {...plan.keys, a: key, b: key});
+        if (saves?.call(candidate) ?? true) return candidate;
+      }
+    }
   }
   return null;
 }
