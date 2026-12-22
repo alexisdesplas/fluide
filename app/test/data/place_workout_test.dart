@@ -7,6 +7,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/place_adaptation.dart';
 import 'package:fluide/data/models/workout.dart';
+import 'package:fluide/data/repositories/load_measures_repository.dart';
 import 'package:fluide/data/repositories/place_adaptation_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
@@ -16,12 +17,15 @@ import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../fixtures/adapted_week_fixtures.dart' show seedDeload;
 import '../fixtures/place_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
 
 const _dumbbellBench = 'developpe-couche-avec-halteres';
 const _lateralRaise = 'elevation-laterale-avec-halteres';
 const _shoulderId = 't-epaules';
+const _floorPress = 'developpe-couche-au-sol-avec-halteres';
+const _chestId = 't-pecs';
 
 void main() {
   late Catalogue catalogue;
@@ -95,6 +99,141 @@ void main() {
           ),
         );
   }
+
+  /// Une séance type de développé au sol avec haltères (ou [exercise]) à [kg], [sets] × 8–12, repos 1:30, et l'élément
+  /// qu'elle donne.
+  Future<void> seedPress(double kg, {int sets = 3, String exercise = _floorPress}) async {
+    await db
+        .into(db.sessionTemplates)
+        .insert(SessionTemplatesCompanion.insert(id: _chestId, programId: 'prog', name: 'Pecs', position: 6));
+    await db
+        .into(db.templateItems)
+        .insert(
+          TemplateItemsCompanion.insert(
+            id: 'p1',
+            templateId: _chestId,
+            position: 0,
+            exerciseId: Value(exercise),
+            format: ExerciseFormat.series,
+            sets: Value(sets),
+            repsMin: const Value(8),
+            repsMax: const Value(12),
+            restSeconds: const Value(90),
+            referenceWeightKg: Value(kg),
+            referenceReps: const Value(9),
+          ),
+        );
+  }
+
+  group('E05-REQ-10, 19, 21 slow tempo', () {
+    test('E05-REQ-10.1, 19.1 planned at 8 kg, 5 kg dumbbells at Home: same exercise, same sets, 5 kg, 15–20 reps, '
+        'marked tempo; rest and template unchanged', () async {
+      await seedPress(8);
+      await describePlace(db, homeWith([5]));
+      final before = await templateItems();
+      final entry = (await launchAt(_chestId, PlaceKind.home)).entries.single;
+      expect((entry.exerciseId, entry.swapReason, entry.isTempo), (_floorPress, null, true));
+      expect(
+        (entry.plannedWeightKg, entry.plannedSets, entry.repsMin, entry.repsMax, entry.plannedReps, entry.restSeconds),
+        (5, 3, 15, 20, 15, 90),
+      );
+      expect(await templateItems(), before);
+    });
+
+    test('at the gym, or with a close load: never tempo', () async {
+      await seedPress(8);
+      await describePlace(db, homeWith([5, 8]));
+      expect((await launchAt(_chestId, PlaceKind.home)).entries.single.isTempo, isFalse);
+      okValue(await repository.abandon());
+      expect((await launchAt(_chestId, PlaceKind.gym)).entries.single.isTempo, isFalse);
+    });
+
+    test('E05-REQ-19.1 deload: the sets are halved once, tempo and 15–20 kept', () async {
+      await seedPress(8, sets: 4);
+      await seedDeload(db);
+      await describePlace(db, homeWith([5]));
+      final entry = (await launchAt(_chestId, PlaceKind.home)).entries.single;
+      expect((entry.plannedSets, entry.isTempo, entry.repsMin, entry.repsMax), (2, true, 15, 20));
+    });
+
+    test(
+      'E05-REQ-21.1, 22.1 three tempo sets done: chest +3 this week, the reference still 8 kg, no best set',
+      () async {
+        await seedPress(8);
+        await db
+            .into(db.muscleSettings)
+            .insert(
+              MuscleSettingsCompanion.insert(
+                muscle: Muscle.chest,
+                status: MuscleStatus.progress,
+                targetSets: 12,
+                goal: TrainingGoal.hypertrophy,
+              ),
+            );
+        await describePlace(db, homeWith([5]));
+        final before = await templateItems();
+        final entry = (await launchAt(_chestId, PlaceKind.home)).entries.single;
+        await note(entry.id, 3, kg: 5, reps: 20);
+        final summary = okValue(await repository.finish());
+        expect(summary.nextLoads, isEmpty);
+        expect(await templateItems(), before);
+        final week = okValue(await WeekRepository(db, catalogue, now: clock.now).load());
+        expect(week.gaps.firstWhere((g) => g.muscle == Muscle.chest).done, 3);
+        expect(okValue(await LoadMeasuresRepository(db).bestByWeek(_floorPress)), isEmpty);
+      },
+    );
+
+    test('the load of a tempo is never proposed to a replacement afterwards', () async {
+      await seedPress(8);
+      await describePlace(db, homeWith([5]));
+      final entry = (await launchAt(_chestId, PlaceKind.home)).entries.single;
+      await note(entry.id, 3, kg: 5, reps: 15);
+      okValue(await repository.finish());
+      clock.advance(const Duration(days: 1));
+      final bench = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+      final choices = okValue(await repository.replacements(bench.id));
+      final press = [...choices.sameMovement, ...choices.sameMuscle].firstWhere((r) => r.exerciseId == _floorPress);
+      expect(press.last, isNull);
+    });
+
+    test('E05-REQ-21.1 replaced by hand: the replacement isn\'t in tempo, at the reps of the template', () async {
+      await seedPress(8);
+      await describePlace(db, homeWith([5]));
+      final entry = (await launchAt(_chestId, PlaceKind.home)).entries.single;
+      okValue(await repository.replaceExercise(entry.id, 'pompe', SwapReason.machineTaken));
+      final replaced = (await active(repository)).entries.single;
+      expect(
+        (replaced.exerciseId, replaced.isTempo, replaced.repsMin, replaced.repsMax, replaced.plannedReps),
+        ('pompe', false, 8, 12, null),
+      );
+    });
+
+    test('replaced by the same movement never done: its load is converted from the planned 8 kg, not the 5 kg of the '
+        'tempo', () async {
+      await seedPress(8, exercise: _dumbbellBench);
+      await describePlace(db, homeWith([5], extras: [PlaceExtra.bench]));
+      final entry = (await launchAt(_chestId, PlaceKind.home)).entries.single;
+      expect((entry.exerciseId, entry.isTempo, entry.plannedWeightKg), (_dumbbellBench, true, 5));
+      okValue(await repository.replaceExercise(entry.id, bench, SwapReason.machineTaken));
+      final replaced = (await active(repository)).entries.single;
+      final fromPlanned = convertWeight(Equipment.dumbbell, Equipment.barbell, 8);
+      expect(fromPlanned, isNot(convertWeight(Equipment.dumbbell, Equipment.barbell, 5)));
+      expect((replaced.exerciseId, replaced.isTempo, replaced.plannedWeightKg), (bench, false, fromPlanned));
+    });
+
+    test('replaced by hand after tempo sets: those stay in tempo, the new entry doesn\'t', () async {
+      await seedPress(8);
+      await describePlace(db, homeWith([5]));
+      final entry = (await launchAt(_chestId, PlaceKind.home)).entries.single;
+      await note(entry.id, 1, kg: 5, reps: 15);
+      okValue(await repository.replaceExercise(entry.id, 'pompe', SwapReason.machineTaken));
+      final entries = (await active(repository)).entries;
+      expect(
+        [for (final e in entries) (e.exerciseId, e.isTempo, e.repsMin, e.repsMax, e.plannedSets)],
+        [(_floorPress, true, 15, 20, 1), ('pompe', false, 8, 12, 2)],
+      );
+    });
+  });
 
   group('E05-REQ-17.1 launch at a place', () {
     test('the copy has the replacement, where it comes from and why; the place is recorded', () async {

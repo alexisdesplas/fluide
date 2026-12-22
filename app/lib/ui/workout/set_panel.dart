@@ -3,7 +3,8 @@
 // mouvement en vignette et la série d'avant (E02-REQ-64, 66), « Set done » en bas. Charge, reps et effort forment un
 // bloc fixé en bas de la zone de l'exercice, sous le pouce : − et + de 64 côte à côte à droite, qui répètent tenus, et
 // un tap sur la charge pour les charges proches (E02-REQ-67 à 71). Tout tient sans défiler à 390 × 844 (E02-REQ-38) ;
-// sur un iPhone SE, le bloc reste entier au-dessus de la rangée ‹ n / N ›, seul le haut défile s'il le faut.
+// sur un iPhone SE, le bloc reste entier au-dessus de la rangée ‹ n / N ›, seul le haut défile s'il le faut. En tempo
+// lent, une pastille orange entre la charge et les reps le rappelle (E05-REQ-20.1, maquette 12.2).
 
 import 'dart:math';
 
@@ -19,6 +20,7 @@ import '../core/formatters.dart';
 import 'nearby_loads_sheet.dart';
 import 'replace_sheet.dart';
 import 'rest_panel.dart';
+import 'tempo_reminder.dart';
 import 'workout_progress.dart';
 import 'workout_view_model.dart';
 import 'workout_widgets.dart';
@@ -98,12 +100,13 @@ class SetPanel extends StatelessWidget {
       ? (120, 104)
       : (112, 96);
 
-  /// Hauteur du bloc fixé en bas, écart de 8 au-dessus compris : charge, 8, reps, 8, effort. L'effort passe sur deux
-  /// lignes sur un écran de moins de 360 de large.
+  /// Hauteur du bloc fixé en bas, écart de 8 au-dessus compris : charge, 8, reps, 8, effort ; en tempo lent, la
+  /// pastille et son écart après la charge. L'effort passe sur deux lignes sur un écran de moins de 360 de large.
   double _controlsHeight(BuildContext context, {required bool isShort}) {
     final (_, line) = _loadSize(isShort: isShort);
     final effort = MediaQuery.sizeOf(context).width < 360 ? 116.0 : 52.0;
-    return 8 + line + ThumbValue.unitLine + 8 + ThumbValue.tileHeight + 8 + effort;
+    final tempo = vm.entry!.isTempo ? TempoReminder.height + 8 : 0.0;
+    return 8 + line + ThumbValue.unitLine + 8 + tempo + ThumbValue.tileHeight + 8 + effort;
   }
 
   /// Charge et reps sous le pouce, en bas de la zone de l'exercice, juste au-dessus de la rangée ‹ n / N › : la valeur à
@@ -152,6 +155,7 @@ class SetPanel extends StatelessWidget {
               onValueTap: pickLoad,
             ),
           const SizedBox(height: 8),
+          if (entry.isTempo) ...[const TempoReminder(key: ValueKey('tempo-reminder')), const SizedBox(height: 8)],
           if (isBodyweight)
             ThumbValue(
               key: const ValueKey('second-value'),

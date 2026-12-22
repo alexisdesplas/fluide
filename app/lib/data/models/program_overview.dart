@@ -105,6 +105,7 @@ class TemplateItemOverview {
     this.restSeconds,
     this.isFocus = false,
     this.isDiscarded = false,
+    this.isTempo = false,
   });
 
   /// Ligne de la séance type en base ; null dans l'aperçu d'un programme proposé.
@@ -146,6 +147,9 @@ class TemplateItemOverview {
 
   /// Écarté par l'utilisateur : en douleur, ou absent de la salle.
   final bool isDiscarded;
+
+  /// En tempo lent au lieu du jour (E05-REQ-10) : la copie du jour seulement, jamais une séance type.
+  final bool isTempo;
 
   /// La même ligne avec [sets] séries (E04-REQ-08) ; [isAdded] : prise dans une autre séance type, hors de son superset.
   TemplateItemOverview withSets(int sets, {bool isAdded = false}) =>
@@ -194,6 +198,7 @@ class TemplateItemOverview {
     restSeconds: restSeconds ?? this.restSeconds,
     isFocus: isFocus,
     isDiscarded: isDiscarded ?? this.isDiscarded,
+    isTempo: isTempo,
   );
 
   /// Repos joué en séance : celui de la séance type, sinon le repos par défaut.
@@ -210,6 +215,34 @@ class TemplateItemOverview {
     return countedSets(format, item.volumeSets, workSeconds: item.workSeconds);
   }
 
+  /// La même ligne en tempo lent à [weightKg], la charge du lieu (E05-REQ-10, 19) : mêmes séries et même repos, 15 à 20
+  /// reps, 15 proposées.
+  TemplateItemOverview withSlowTempo(double weightKg) => TemplateItemOverview(
+    id: id,
+    exerciseId: exerciseId,
+    name: name,
+    equipment: equipment,
+    format: format,
+    isCircuit: isCircuit,
+    muscle: muscle,
+    sets: sets,
+    repsMin: slowTempoRepsMin,
+    repsMax: slowTempoRepsMax,
+    referenceReps: slowTempoRepsMin,
+    referenceWeightKg: weightKg,
+    pulleyRatio: pulleyRatio,
+    groupKey: groupKey,
+    rounds: rounds,
+    everySeconds: everySeconds,
+    workSeconds: workSeconds,
+    offSeconds: offSeconds,
+    timeSeconds: timeSeconds,
+    restSeconds: restSeconds,
+    isFocus: isFocus,
+    isDiscarded: isDiscarded,
+    isTempo: true,
+  );
+
   /// La même ligne à une autre charge.
   TemplateItemOverview withLoad(double weightKg) =>
       _copy(sets: sets, rounds: rounds, timeSeconds: timeSeconds, groupKey: groupKey, referenceWeightKg: weightKg);
@@ -224,7 +257,7 @@ class TemplateItemOverview {
   );
 
   /// La même ligne avec un autre exercice, à sa charge : séries, reps, repos et format ne changent pas. Les reps visées
-  /// étaient celles de l'exercice prévu.
+  /// étaient celles de l'exercice prévu. Le tempo lent ne suit pas un remplaçant (E05-REQ-11.1).
   TemplateItemOverview withExercise({
     required String exerciseId,
     required String name,

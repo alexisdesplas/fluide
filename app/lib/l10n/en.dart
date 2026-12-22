@@ -261,6 +261,7 @@ abstract final class En {
   static const tagRemoved = 'Removed';
   static const tagLighter = 'Lighter';
   static const tagHeavier = 'Heavier';
+  static const tagSlowTempo = 'Slow tempo';
   static String insteadOf(String name) => 'Instead of $name.';
 
   /// « No barbell at Home ».
@@ -269,6 +270,19 @@ abstract final class En {
   static String noCloseLoad(String load, PlaceKind place) => 'No weight close to $load at ${placeName(place)}';
   static String closestWeight(String planned, PlaceKind place) =>
       'Instead of $planned: the closest weight you have at ${placeName(place)}.';
+
+  // ——— Tempo lent (E05-REQ-19 à 21, maquettes 12.1 et 12.2)
+  /// « Planned at 8 kg, and Home stops at 5 kg. Lower the weight for 3 s on every rep to keep it hard. »
+  static String slowTempoReason(String planned, String load, PlaceKind place) =>
+      'Planned at $planned, and ${placeName(place)} stops at $load. '
+      'Lower the weight for 3 s on every rep to keep it hard.';
+
+  /// Sous les changements du lieu ; [planned] : la charge prévue quand un seul exercice est en tempo lent.
+  static String slowTempoCounts(String? planned) =>
+      'Slow tempo sets count for your week. '
+      '${planned == null ? 'Your planned weights stay' : 'Your $planned stays'} your reference for next time.';
+  static const tempoDown = '3 s down';
+  static const tempoOnEveryRep = 'on every rep';
   static String missingEquipment(Equipment e) => switch (e) {
     Equipment.barbell => 'barbell',
     Equipment.dumbbell => 'dumbbells',
