@@ -523,7 +523,7 @@ class WorkoutRepository {
   /// Seule la Séance change (AD-7) ; « je préfère celui-ci » marque l'entrée à garder, la séance type ne change qu'à
   /// la fin de la séance (INV-9). Sans série notée, l'entrée prend le nouvel exercice ; avec des séries, elles restent
   /// sur l'exercice d'origine et une nouvelle entrée juste après reprend les séries restantes, au moins une
-  /// (E02-REQ-18). Revenir à l'exercice de la séance type efface le remplacement. Renvoie l'entrée à faire.
+  /// (E02-REQ-18) ; dans un superset, l'exercice d'origine en sort et passe devant lui, le remplaçant prend sa place. Revenir à l'exercice de la séance type efface le remplacement. Renvoie l'entrée à faire.
   Future<Result<String>> replaceExercise(String entryId, String exerciseId, SwapReason reason) => _guard(
     () => _db.transaction(() async {
       final (row, entries) = await _requireEntry(entryId);

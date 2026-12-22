@@ -160,8 +160,8 @@ class DoneSets extends StatelessWidget {
   }
 }
 
-/// Bande du tour d'un superset (E07-REQ-16.1) : une case par exercice, dans l'ordre. Un exercice fait ce tour-ci se
-/// touche pour corriger sa série, les autres pour y aller.
+/// Bande du tour d'un superset (E07-REQ-16.1) : une case par exercice, dans l'ordre. Un exercice fait se touche pour
+/// corriger sa dernière série, un exercice à venir pour y aller.
 class RoundBand extends StatelessWidget {
   const RoundBand({super.key, required this.title, required this.tiles, required this.onCorrect, required this.onOpen});
 
@@ -195,9 +195,9 @@ class RoundBand extends StatelessWidget {
     final isNow = tile.state == RoundTileState.now;
     final load = Fr.setLine(formatLoadWithPulley(tile.weightKg, entry.equipment, entry.pulleyRatio), tile.reps, null);
     final (icon, value) = switch (tile.state) {
-      RoundTileState.done => (Icons.check_circle, load),
+      RoundTileState.done => (Icons.check_circle, '${Fr.roundDone} · $load'),
       RoundTileState.now => (Icons.play_circle_outline, '${Fr.restOver} · $load'),
-      RoundTileState.upcoming => (Icons.radio_button_unchecked, load),
+      RoundTileState.upcoming => (Icons.radio_button_unchecked, '${Fr.roundUpcoming} · $load'),
       RoundTileState.finished => (Icons.check_circle, '${Fr.roundFinished} · ${Fr.summarySets(entry.sets.length)}'),
     };
     final color = isNow ? scheme.onPrimaryContainer : scheme.onSurface;
@@ -209,8 +209,8 @@ class RoundBand extends StatelessWidget {
       child: InkWell(
         onTap: switch (tile.state) {
           RoundTileState.now => null,
-          RoundTileState.done => () => onCorrect(entry.lastSet!.id),
-          _ => () => onOpen(entry.id),
+          RoundTileState.done || RoundTileState.finished => () => onCorrect(entry.lastSet!.id),
+          RoundTileState.upcoming => () => onOpen(entry.id),
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -227,7 +227,7 @@ class RoundBand extends StatelessWidget {
                   ],
                 ),
               ),
-              if (tile.state == RoundTileState.done)
+              if (tile.state == RoundTileState.done || tile.state == RoundTileState.finished)
                 Icon(Icons.edit_outlined, color: color, semanticLabel: Fr.roundTileCorrect(entry.name)),
             ],
           ),
@@ -239,15 +239,16 @@ class RoundBand extends StatelessWidget {
 
 /// Ce qui suit la série à faire d'un superset (E07-REQ-16.2).
 class SupersetNextLine extends StatelessWidget {
-  const SupersetNextLine({super.key, required this.next});
-  final SupersetNext next;
+  const SupersetNextLine({super.key, required this.superset});
+  final Superset superset;
 
   @override
   Widget build(BuildContext context) => Text(
-    switch (next) {
+    switch (superset.next) {
       ChainNext(:final entry) => Fr.chainWith(entry.name),
       RoundNext(:final restSeconds, :final round) => Fr.restThenRound(formatClock(restSeconds), round),
-      ExerciseNext(:final restSeconds, :final entry) => Fr.restThenExercise(formatClock(restSeconds), entry.name),
+      ExerciseNext(:final restSeconds, :final entry) =>
+        '${superset.isLastRound ? '${Fr.lastRound} ' : ''}${Fr.restThenExercise(formatClock(restSeconds), entry.name)}',
       NothingNext() => Fr.lastSetOfWorkout,
     },
     key: const ValueKey('superset-next'),

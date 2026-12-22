@@ -164,7 +164,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         const SizedBox(height: 16),
         RpeChips(selected: draft.rpe, onToggle: vm.toggleRpe),
         const SizedBox(height: 24),
-        if (superset != null) ...[SupersetNextLine(next: superset.next), const SizedBox(height: 8)],
+        if (superset != null) ...[SupersetNextLine(superset: superset), const SizedBox(height: 8)],
         SizedBox(
           height: 64,
           child: FilledButton(

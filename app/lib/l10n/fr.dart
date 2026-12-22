@@ -475,10 +475,13 @@ abstract final class Fr {
   static const triset = 'Triset';
   static String roundOf(int n, int total) => n >= total ? 'Dernier tour · $n / $total' : 'Tour $n / $total';
   static String startRound(int n) => 'Lancer le tour $n';
+  static const roundDone = 'Fait';
+  static const roundUpcoming = 'À venir';
   static const roundFinished = 'Fini';
   static String chainWith(String name) => 'Enchaîne avec $name, sans repos.';
   static String restThenRound(String rest, int round) => 'Puis repos $rest, et tour $round.';
-  static String restThenExercise(String rest, String name) => 'Dernier tour. Puis repos $rest, et $name.';
+  static String restThenExercise(String rest, String name) => 'Puis repos $rest, et $name.';
+  static const lastRound = 'Dernier tour.';
   static const lastSetOfWorkout = 'Dernière série de la séance.';
   static String roundTileCorrect(String name) => 'Corriger $name';
 

@@ -45,6 +45,16 @@ void main() {
     });
   });
 
+  test('a replacement goes on at the round of the exercise it replaces', () {
+    final slots = withReplacedRounds(const [
+      SupersetSlot(itemId: 'i0', done: 1, planned: 1),
+      SupersetSlot(groupKey: 'a', itemId: 'i0', planned: 2),
+      SupersetSlot(groupKey: 'a', itemId: 'i1', done: 1, planned: 3),
+    ]);
+    expect([for (final s in slots) (s.done, s.planned)], [(1, 1), (1, 3), (1, 3)]);
+    expect(stepAfterSet([...slots]..[1] = slots[1].withDone(2), 1), const SupersetChain(2));
+  });
+
   group('E07-REQ-17.1 detached beyond the limit', () {
     test('a fourth member of the same group is detached; groups of three or less are kept', () {
       expect(detachedBeyondLimit(['a', 'a', 'a', 'a']), {3});

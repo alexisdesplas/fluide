@@ -60,7 +60,7 @@ enum RoundTileState {
   /// À venir, avec la charge proposée.
   upcoming,
 
-  /// Toutes ses séries sont faites.
+  /// Toutes ses séries sont faites : la case corrige la dernière.
   finished,
 }
 
@@ -103,7 +103,7 @@ class WorkoutViewModel extends ChangeNotifier {
     skipRest = Command0(_skipRest)..addListener(notifyListeners);
     adjustRest = Command1(_adjustRest)..addListener(notifyListeners);
     goToEntry = Command1(_goToEntry)..addListener(notifyListeners);
-    openEntry = Command1(_openEntry)..addListener(notifyListeners);
+    openEntry = Command1(_openTile)..addListener(notifyListeners);
     passTimed = Command0(_passTimed)..addListener(notifyListeners);
     saveCorrection = Command0(_saveCorrection)..addListener(notifyListeners);
     removeCorrectedSet = Command0(_removeCorrectedSet)..addListener(notifyListeners);
@@ -418,12 +418,19 @@ class WorkoutViewModel extends ChangeNotifier {
     if (w == null || i == null) return const Result.ok(null);
     final target = i + delta;
     if (target < 0 || target >= w.entries.length) return const Result.ok(null);
-    return _openEntry(w.entries[target].id);
+    return _moveTo(w.entries[target].id);
   }
 
-  Future<Result<void>> _openEntry(String entryId) async {
+  // Les cases du repos tombent sous le doigt juste après « Série faite » : ignorées pendant le verrou (E02-REQ-07).
+  Future<Result<void>> _openTile(String entryId) async => _locked ? const Result.ok(null) : _moveTo(entryId);
+
+  Future<Result<void>> _moveTo(String entryId) async {
     final result = await _repository.moveCursor(entryId);
-    if (result is Ok) _lock();
+    if (result is Ok) {
+      _lock();
+    } else {
+      _message = Fr.saveError;
+    }
     return result;
   }
 

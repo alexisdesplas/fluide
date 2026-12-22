@@ -602,6 +602,16 @@ void main() {
       expect((vm.entry!.exerciseId, vm.superset), (pullUp, null));
     });
 
+    test('E02-REQ-07 a second tap right after the last set of the round does not move the cursor', () async {
+      final vm = await openSuperset();
+      await note(vm);
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      await vm.openEntry.execute(vm.roundTiles.last.entry.id);
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, bench);
+    });
+
     test('a tile opens its exercise', () async {
       final vm = await openSuperset();
       await vm.openEntry.execute(vm.roundTiles.last.entry.id);

@@ -7,10 +7,13 @@ const maxSupersetSize = 3;
 
 /// Un exercice de la séance, vu par la règle du superset : son groupe, son format, ses séries faites et prévues.
 class SupersetSlot {
-  const SupersetSlot({this.groupKey, this.isTimed = false, this.done = 0, this.planned = 0});
+  const SupersetSlot({this.groupKey, this.itemId, this.isTimed = false, this.done = 0, this.planned = 0});
 
   /// Groupe de la séance type ; null hors superset.
   final String? groupKey;
+
+  /// L'élément de séance type dont il vient : un exercice et son remplaçant ont le même.
+  final String? itemId;
 
   /// Circuit ou format chronométré : jamais membre d'un superset.
   final bool isTimed;
@@ -23,8 +26,26 @@ class SupersetSlot {
 
   bool get isOpen => done < planned;
 
-  SupersetSlot withDone(int done) => SupersetSlot(groupKey: groupKey, isTimed: isTimed, done: done, planned: planned);
+  SupersetSlot withDone(int done) => _with(done: done, planned: planned);
+
+  SupersetSlot _with({required int done, required int planned}) =>
+      SupersetSlot(groupKey: groupKey, itemId: itemId, isTimed: isTimed, done: done, planned: planned);
 }
+
+/// [slots] où un remplaçant pris en cours de superset compte aussi les séries de l'exercice qu'il remplace, sorti du
+/// groupe (même élément de séance type) : il continue au même tour que les autres membres.
+List<SupersetSlot> withReplacedRounds(List<SupersetSlot> slots) => [
+  for (final s in slots)
+    if (s.groupKey == null || s.itemId == null)
+      s
+    else
+      () {
+        final carried = slots
+            .where((o) => o.groupKey == null && o.itemId == s.itemId)
+            .fold(0, (sum, o) => sum + o.done);
+        return s._with(done: s.done + carried, planned: s.planned + carried);
+      }(),
+];
 
 /// Suites d'éléments contigus qui portent le même groupe ([keys] : null hors groupe), en index.
 List<List<int>> _runs(List<String?> keys) {

@@ -57,6 +57,10 @@ void main() {
   late FakeRestAlarm alarm;
   late _PhotoBundle bundle;
 
+  /// Réglages du superset lancé par [pumpApp] ; null : couché et rowing, 3 séries.
+  Map<String, int>? supersetSets;
+  var supersetFollowed = true;
+
   setUpAll(() {
     catalogue = loadWorkoutCatalogue(photos: {_dumbbellBench: 'Dumbbell_Bench_Press'});
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -76,7 +80,9 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await seedProgram(db);
-      if (template == supersetId) await seedSuperset(db);
+      if (template == supersetId) {
+        await seedSuperset(db, sets: supersetSets ?? const {bench: 3, row: 3}, followed: supersetFollowed);
+      }
       // Profil renseigné (E08) : sans lui, l'accueil demanderait l'objectif et le physique visé.
       await db
           .into(db.profiles)
@@ -478,5 +484,25 @@ void main() {
     expect(find.text(Fr.correctSetTitle), findsOneWidget);
     expect(find.text(Fr.correctSetSubtitle('Développé couché avec barre', 2)), findsOneWidget);
     expectOnWorkoutRoute();
+  });
+
+  testWidgets('E07-REQ-16.2 last round: the rest and the next exercise, or the last set of the Séance', (tester) async {
+    supersetSets = {bench: 1, row: 1};
+    addTearDown(() => (supersetSets, supersetFollowed) = (null, true));
+    await pumpApp(tester, template: supersetId);
+    expect(find.text('Dernier tour · 1 / 1'), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+    expect(find.text('Dernier tour. Puis repos 1:30, et Traction.'), findsOneWidget);
+    expect(find.textContaining('${Fr.roundDone} · '), findsOneWidget);
+  });
+
+  testWidgets('E07-REQ-16.2 a superset that ends the Séance announces its last set', (tester) async {
+    (supersetSets, supersetFollowed) = ({bench: 1, row: 1}, false);
+    addTearDown(() => (supersetSets, supersetFollowed) = (null, true));
+    await pumpApp(tester, template: supersetId);
+    await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+    expect(find.text(Fr.lastSetOfWorkout), findsOneWidget);
+    await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
+    expect(find.text(Fr.allSetsDone), findsOneWidget);
   });
 }

@@ -186,24 +186,16 @@ class CurrentWorkout {
 }
 
 /// Les exercices [entries] vus par la règle du superset du moteur : groupe, format, séries faites et prévues.
-/// Un remplaçant pris en cours de superset compte aussi les séries de l'exercice qu'il remplace : il continue le même
-/// tour que les autres membres.
-List<SupersetSlot> supersetSlotsOf(List<WorkoutEntry> entries) {
-  int carried(WorkoutEntry e) => e.groupKey == null || e.templateItemId == null
-      ? 0
-      : entries
-            .where((o) => o.groupKey == null && o.templateItemId == e.templateItemId)
-            .fold(0, (sum, o) => sum + o.sets.length);
-  return [
-    for (final e in entries)
-      SupersetSlot(
-        groupKey: e.groupKey,
-        isTimed: e.isTimed,
-        done: e.sets.length + carried(e),
-        planned: e.targetSets + carried(e),
-      ),
-  ];
-}
+List<SupersetSlot> supersetSlotsOf(List<WorkoutEntry> entries) => withReplacedRounds([
+  for (final e in entries)
+    SupersetSlot(
+      groupKey: e.groupKey,
+      itemId: e.templateItemId,
+      isTimed: e.isTimed,
+      done: e.sets.length,
+      planned: e.targetSets,
+    ),
+]);
 
 /// Un superset de la séance en cours, vu depuis l'un de ses membres (E07-REQ-16).
 class Superset {
