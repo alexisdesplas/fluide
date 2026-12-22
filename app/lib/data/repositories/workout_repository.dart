@@ -1181,6 +1181,10 @@ class WorkoutRepository {
           for (final e in entries)
             if (e.sets.isNotEmpty) e,
         ],
+        notStarted: [
+          for (final e in entries)
+            if (e.sets.isEmpty) e,
+        ],
         nextLoads: {
           for (final e in entries)
             if (e.sets.isNotEmpty && progresses(e)) e.id: ?writtenFor(e),
@@ -1249,6 +1253,10 @@ class WorkoutRepository {
       startedAt: startedAt,
       endedAt: endedAt,
       entries: done,
+      notStarted: [
+        for (final e in entries)
+          if (e.sets.isEmpty) e,
+      ],
       nextLoads: nextLoads,
       nextRoundReps: nextRoundReps,
       nextAmraps: nextAmraps,

@@ -862,6 +862,9 @@ abstract final class En {
   static String finishBody(int sets) =>
       '${summarySets(sets)} logged. Fluide saves ${sets == 1 ? 'it' : 'them'} and keeps the weight and reps for next time.';
   static const finishNoSets = 'No set logged: there is nothing to save.';
+
+  /// Exercices dont rien ne sera enregistré, sous le texte de la feuille « Finish » (E02-REQ-72.1).
+  static String notStarted(int n) => '${_count(n, 'exercise', 'exercises')} not started';
   static const keepGoing = 'Keep going';
   static const finishError = 'The workout couldn\'t be saved. It is still in progress, nothing is lost.';
   static const abandon = 'Discard workout';
@@ -879,6 +882,9 @@ abstract final class En {
   static String setsUnit(int n) => n == 1 ? 'set' : 'sets';
   static String exercisesUnit(int n) => n == 1 ? 'exercise' : 'exercises';
   static String minutesUnit(int n) => n == 1 ? 'minute' : 'minutes';
+
+  /// Exercice du bilan dont rien n'a été enregistré, en gris sous les exercices faits (E02-REQ-73.1).
+  static const notStartedTag = 'Not started';
 
   /// Charge et reps de la prochaine fois sous un exercice du bilan (E03-REQ-15) : « Next time: 42.5 kg × 8 ».
   static String nextTime(String load, int reps) => 'Next time: $load × $reps';

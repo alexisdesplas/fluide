@@ -1610,6 +1610,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(shown(En.finishTitle), findsNothing);
       expect(find.byType(SummaryPanel), findsOneWidget);
+      expect(find.byType(NotStartedEntry), findsNothing, reason: 'E02-REQ-73.1: everything done, no grey row');
     });
   });
 
@@ -2060,6 +2061,105 @@ void main() {
       expect(mainValue(tester), '11');
       await tapAndSettle(tester, key('note-set'));
       expect(find.text('+5 kg × 11'), findsOneWidget);
+    });
+  });
+
+  group('story 12 finish without ambiguity (E02-REQ-72 to 74)', () {
+    /// Les exercices gris du bilan.
+    Finder notStartedRows() => find.byType(NotStartedEntry);
+
+    /// La couleur du texte d'un bouton telle qu'elle est dessinée.
+    Color? labelColor(WidgetTester tester, String value) =>
+        DefaultTextStyle.of(tester.element(find.descendant(of: key(value), matching: find.byType(Text)))).style.color;
+
+    Future<void> openFinish(WidgetTester tester) async {
+      await tester.tap(key('finish'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(key('save-workout'));
+      await settle(tester);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('E02-REQ-72.1, 73.1 5 exercises, 1 set: « 4 exercises not started », then 4 grey rows under it', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: layoutId, before: (_) => seedLayout(db));
+      await tapAndSettle(tester, key('note-set'));
+      clock.advance(const Duration(minutes: 20));
+      await openFinish(tester);
+      expect(find.text(En.finishBody(1)), findsOneWidget);
+      expect(find.descendant(of: key('not-started'), matching: find.text(En.notStarted(4))), findsOneWidget);
+      expect(find.text('4 exercises not started'), findsOneWidget);
+      await save(tester);
+
+      // Les chiffres du bilan ne comptent que l'exercice fait.
+      Finder fact(String text) => find.descendant(of: key('summary-facts'), matching: find.text(text));
+      for (final text in ['1', 'set', 'exercise', '20', 'minutes']) {
+        expect(fact(text), text == '1' ? findsNWidgets(2) : findsOneWidget, reason: text);
+      }
+      final entries = (await tester.runAsync(() => db.select(db.sessionEntries).get()))!
+        ..sort((a, b) => a.position.compareTo(b.position));
+      expect(entries, hasLength(5), reason: 'the empty entries stay in the saved workout (INV-3)');
+      expect(notStartedRows(), findsNWidgets(4));
+      expect(find.text(En.notStartedTag), findsNWidgets(4));
+      final muted = FluideAccents.of(tester.element(key('summary-facts'))).textMuted;
+      var above = tester.getBottomLeft(find.text('1 set')).dy;
+      for (final e in entries.skip(1)) {
+        final row = key('not-started:${e.id}');
+        expect(row, findsOneWidget);
+        final texts = tester.widgetList<Text>(find.descendant(of: row, matching: find.byType(Text))).toList();
+        expect(texts.map((t) => t.data).last, En.notStartedTag);
+        expect(texts.map((t) => t.style!.color), [muted, muted], reason: 'name and tag in grey');
+        // Sous l'exercice fait, dans l'ordre de la séance, sans « Next time ».
+        expect(tester.getTopLeft(row).dy, greaterThan(above));
+        above = tester.getBottomLeft(row).dy;
+      }
+      expect(find.textContaining('Next time'), findsOneWidget, reason: 'the done exercise only');
+    });
+
+    testWidgets('E02-REQ-72.1 one left: « 1 exercise not started »', (tester) async {
+      await pumpApp(tester);
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('start-set'));
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      await tapAndSettle(tester, key('note-set'));
+      await openFinish(tester);
+      expect(find.text(En.finishBody(2)), findsOneWidget);
+      expect(find.text('1 exercise not started'), findsOneWidget);
+      await save(tester);
+      expect(notStartedRows(), findsOneWidget);
+      expect(find.text(En.notStartedTag), findsOneWidget);
+    });
+
+    testWidgets('E02-REQ-72.1 no line without a set; the count follows a round logged under the sheet', (tester) async {
+      await pumpApp(tester, template: formatsId, formats: true);
+      await tapAndSettle(tester, key('start-clock'));
+      await openFinish(tester);
+      expect(find.text(En.finishNoSets), findsOneWidget);
+      expect(key('not-started'), findsNothing, reason: 'the sentence already says nothing is saved');
+      clock.advance(const Duration(seconds: 65));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(find.text(En.finishBody(1)), findsOneWidget);
+      expect(find.text(En.notStarted(3)), findsOneWidget, reason: 'the Tabata and both AMRAPs');
+    });
+
+    testWidgets('E02-REQ-74.1 « Discard workout » and « Discard » in the error colour', (tester) async {
+      await pumpApp(tester);
+      await tapAndSettle(tester, key('note-set'));
+      await openFinish(tester);
+      final context = tester.element(key('discard'));
+      final danger = FluideAccents.of(context).danger;
+      expect(danger, Theme.of(context).colorScheme.error);
+      expect(labelColor(tester, 'discard'), danger);
+      expect(labelColor(tester, 'keep-going'), isNot(danger));
+      await tester.tap(key('discard'));
+      await tester.pumpAndSettle();
+      expect(shown(En.abandonTitle), findsOneWidget);
+      expect(labelColor(tester, 'confirm-discard'), danger);
     });
   });
 }
