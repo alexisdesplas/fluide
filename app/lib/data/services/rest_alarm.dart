@@ -13,6 +13,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../l10n/en.dart';
 import '../../utils/clock.dart';
+import 'haptics.dart';
 import 'sound_player.dart';
 
 /// Un bip d'EMOM, de Tabata ou d'AMRAP : son heure et son texte, tiré de `en.dart`.
@@ -146,14 +147,20 @@ class _TimerEnd {
 }
 
 /// Sons par l'app à l'écran, par flutter_local_notifications sinon. Une erreur de la plateforme ne remonte jamais :
-/// sans notification ni son, le chrono s'affiche quand même.
+/// sans notification ni son, le chrono s'affiche quand même. Chaque son de fin joué par l'app s'accompagne d'une
+/// vibration forte (E02-REQ-61.3) ; cachée, seule la notification signale la fin.
 class DeviceRestAlarm implements RestAlarm {
-  DeviceRestAlarm({FlutterLocalNotificationsPlugin? plugin, SoundPlayer? player, this._now = DateTime.now})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
-      _player = player ?? AudioSoundPlayer();
+  DeviceRestAlarm({
+    FlutterLocalNotificationsPlugin? plugin,
+    SoundPlayer? player,
+    this._haptics = const DeviceHaptics(),
+    this._now = DateTime.now,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _player = player ?? AudioSoundPlayer();
 
   final FlutterLocalNotificationsPlugin _plugin;
   final SoundPlayer _player;
+  final Haptics _haptics;
   final Now _now;
   Future<bool>? _initialized;
 
@@ -333,6 +340,8 @@ class DeviceRestAlarm implements RestAlarm {
       if (_soundedUntil == null || at.isAfter(_soundedUntil!)) _soundedUntil = at;
       if (sound == TimerSound.click && now.difference(at) > _clickTolerance) continue;
       unawaited(_quietly('son non joué', () => _player.play(sound)));
+      // La vraie fin d'un repos ou d'un chrono vibre avec son son ; ni les clics ni les changements de phase.
+      if (sound == TimerSound.timerEnd) unawaited(_quietly('vibration non jouée', _haptics.strongRepeated));
     }
     final taken = _takeOver();
     if (taken.isNotEmpty) unawaited(_refresh(taken));

@@ -17,8 +17,10 @@ import '../data/repositories/settings_repository.dart';
 import '../data/repositories/week_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/services/file_sharer.dart';
+import '../data/services/haptics.dart';
 import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
+import '../data/services/screen_wake.dart';
 import '../utils/clock.dart';
 import '../ui/data/data_screen.dart';
 import '../ui/data/data_view_model.dart';
@@ -144,6 +146,8 @@ GoRouter createRouter({required SettingsRepository settingsRepository, String in
             create: (context) => WorkoutViewModel(
               workoutRepository: context.read<WorkoutRepository>(),
               restAlarm: context.read<RestAlarm>(),
+              haptics: context.read<Haptics>(),
+              screenWake: context.read<ScreenWake>(),
               now: context.read<Now>(),
             ),
             child: Consumer<WorkoutViewModel>(builder: (context, vm, _) => WorkoutScreen(viewModel: vm)),

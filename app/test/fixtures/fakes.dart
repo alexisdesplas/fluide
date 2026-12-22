@@ -1,8 +1,10 @@
 import 'dart:ui' show Rect;
 
 import 'package:fluide/data/services/file_sharer.dart';
+import 'package:fluide/data/services/haptics.dart';
 import 'package:fluide/data/services/json_file_picker.dart';
 import 'package:fluide/data/services/rest_alarm.dart';
+import 'package:fluide/data/services/screen_wake.dart';
 import 'package:fluide/utils/result.dart';
 
 /// Sélecteur de fichiers simulé : rend le contenu donné, ou null comme si l'utilisateur fermait le sélecteur.
@@ -101,4 +103,54 @@ class FakeRestAlarm implements RestAlarm {
 
   @override
   Future<void> appShown() async => screenChanges.add(true);
+}
+
+/// Vibrations simulées : garde chaque vibration demandée, dans l'ordre (`light`, `medium`, `strongRepeated`).
+class FakeHaptics implements Haptics {
+  FakeHaptics({this.failing = false});
+
+  /// Si vrai, chaque vibration lève une erreur, comme une plateforme sans vibreur.
+  bool failing;
+  final calls = <String>[];
+
+  @override
+  Future<void> light() => _record('light');
+
+  @override
+  Future<void> medium() => _record('medium');
+
+  @override
+  Future<void> strongRepeated() => _record('strongRepeated');
+
+  Future<void> _record(String call) async {
+    calls.add(call);
+    if (failing) throw StateError('vibreur en panne');
+  }
+}
+
+/// Garde-écran simulé : son état et le nombre de demandes.
+class FakeScreenWake implements ScreenWake {
+  FakeScreenWake({this.failing = false});
+
+  /// Si vrai, chaque demande lève une erreur, comme une plateforme sans garde-écran.
+  bool failing;
+
+  /// L'écran est gardé allumé.
+  bool isOn = false;
+  int keepOns = 0;
+  int releases = 0;
+
+  @override
+  Future<void> keepOn() async {
+    keepOns++;
+    isOn = true;
+    if (failing) throw StateError('garde-écran en panne');
+  }
+
+  @override
+  Future<void> release() async {
+    releases++;
+    isOn = false;
+    if (failing) throw StateError('garde-écran en panne');
+  }
 }
