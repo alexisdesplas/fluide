@@ -200,7 +200,7 @@ class _Translator {
         _targets[id] = _CircuitTarget(_readCircuit(e, name));
         continue;
       }
-      final found = catalogue.byName(resolved(name));
+      final found = catalogue.byPwaName(resolved(name));
       if (found == null) {
         final unknown = _UnknownTarget(name.isEmpty ? id : name);
         _unknown.add(unknown);
@@ -411,7 +411,7 @@ class _Translator {
     // Avant les programmes enregistrés, les séances types formaient un seul programme sans nom (`withPrograms`).
     final list = saved.isEmpty
         ? [
-            <String, Object?>{'id': null, 'name': 'Mon programme', 'week': null},
+            <String, Object?>{'id': null, 'name': 'My program', 'week': null},
           ]
         : saved;
     final activeId = list.any((p) => p['id'] != null && p['id'] == root['programId'])
@@ -424,7 +424,7 @@ class _Translator {
       if (isActive) activeTaken = true;
       final program = Program(
         id: newId(),
-        name: _string(p['name'])?.trim().isNotEmpty == true ? _string(p['name'])!.trim() : 'Programme',
+        name: _string(p['name'])?.trim().isNotEmpty == true ? _string(p['name'])!.trim() : 'Program',
         isActive: isActive,
         createdAt: _int(p['createdAt']),
       );

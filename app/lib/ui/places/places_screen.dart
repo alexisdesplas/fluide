@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'place_summary.dart';
 import 'places_view_model.dart';
 
@@ -25,7 +25,7 @@ class PlacesScreen extends StatelessWidget {
         } else if (viewModel.failed) {
           body = Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(Fr.placesLoadError, style: theme.textTheme.bodyLarge),
+            child: Text(En.placesLoadError, style: theme.textTheme.bodyLarge),
           );
         } else {
           body = ListView(
@@ -33,25 +33,25 @@ class PlacesScreen extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(Fr.placesIntro, style: theme.textTheme.bodyMedium),
+                child: Text(En.placesIntro, style: theme.textTheme.bodyMedium),
               ),
               for (final kind in viewModel.kinds)
                 ListTile(
                   key: ValueKey('place-${kind.key}'),
-                  title: Text(Fr.placeName(kind), style: theme.textTheme.titleMedium),
+                  title: Text(En.placeName(kind), style: theme.textTheme.titleMedium),
                   subtitle: Text(placeSummary(viewModel.place(kind))),
                   trailing: viewModel.isEditable(kind) ? const Icon(Icons.chevron_right) : null,
                   onTap: viewModel.isEditable(kind) ? () => context.push(Routes.place(kind)) : null,
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(Fr.placesGymNote, style: theme.textTheme.bodySmall),
+                child: Text(En.placesGymNote, style: theme.textTheme.bodySmall),
               ),
             ],
           );
         }
         return Scaffold(
-          appBar: AppBar(title: const Text(Fr.myPlaces)),
+          appBar: AppBar(title: const Text(En.myPlaces)),
           body: SafeArea(child: body),
         );
       },

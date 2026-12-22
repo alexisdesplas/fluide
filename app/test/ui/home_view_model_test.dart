@@ -73,7 +73,7 @@ void main() {
     expect(vm.proposedTemplate!.name, 'Jambes');
     expect([for (final t in vm.otherTemplates) t.name], ['Haut', 'Vide']);
     expect(lateReasonsOf(vm.lateMuscles), [
-      (text: 'Jambes : 12 séries manquent cette semaine', detail: 'Quadris 6 · Ischios 6'),
+      (text: 'Legs: 12 sets missing this week', detail: 'Quads 6 · Hamstrings 6'),
     ]);
     expect(vm.isDoneToday, isFalse);
   });
@@ -163,18 +163,18 @@ void main() {
 
     test('one line per muscle, most late first, singular for one set', () {
       expect(lateReasonsOf([gap(Muscle.back, 14, 6), gap(Muscle.chest, 10, 9)]), [
-        (text: 'Dos : 8 séries manquent cette semaine', detail: null),
-        (text: 'Pecs : 1 série manque cette semaine', detail: null),
+        (text: 'Back: 8 sets missing this week', detail: null),
+        (text: 'Chest: 1 set missing this week', detail: null),
       ]);
     });
 
     test('leg muscles share one line, at the place of the first; alone, a leg muscle keeps its name', () {
       expect(lateReasonsOf([gap(Muscle.abs, 4), gap(Muscle.quads, 8), gap(Muscle.back, 14, 6), gap(Muscle.calves, 6, 4)]), [
-        (text: 'Abdos : 4 séries manquent cette semaine', detail: null),
-        (text: 'Jambes : 10 séries manquent cette semaine', detail: 'Quadris 8 · Mollets 2'),
-        (text: 'Dos : 8 séries manquent cette semaine', detail: null),
+        (text: 'Abs: 4 sets missing this week', detail: null),
+        (text: 'Legs: 10 sets missing this week', detail: 'Quads 8 · Calves 2'),
+        (text: 'Back: 8 sets missing this week', detail: null),
       ]);
-      expect(lateReasonsOf([gap(Muscle.calves, 6)]).single.text, 'Mollets : 6 séries manquent cette semaine');
+      expect(lateReasonsOf([gap(Muscle.calves, 6)]).single.text, 'Calves: 6 sets missing this week');
     });
   });
 

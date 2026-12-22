@@ -505,8 +505,8 @@ void main() {
       final first = (await active(repository)).entries.first;
       final choices = okValue(await repository.replacements(first.id));
       expect(choices.entryId, first.id);
-      expect(choices.exerciseName, 'Développé couché avec barre');
-      expect((choices.originExerciseId, choices.originName), (bench, 'Développé couché avec barre'));
+      expect(choices.exerciseName, 'Barbell bench press');
+      expect((choices.originExerciseId, choices.originName), (bench, 'Barbell bench press'));
       expect(choices.templateName, 'Haut');
       expect(choices.muscle, Muscle.chest);
       expect(choices.sameMovement.map((r) => r.exerciseId), [
@@ -555,7 +555,7 @@ void main() {
       final replaced = w.entries.first;
       expect(replaced.id, first.id);
       expect(replaced.exerciseId, dumbbellBench);
-      expect(replaced.name, 'Développé couché avec haltères');
+      expect(replaced.name, 'Dumbbell bench press');
       expect(replaced.equipment, Equipment.dumbbell);
       expect((replaced.swappedFromExerciseId, replaced.swapReason), (bench, SwapReason.machineTaken));
       expect(replaced.isKeptInTemplate, isFalse);
@@ -755,7 +755,7 @@ void main() {
         reason: 'E08-REQ-03.2 : la préférence pour les haltères attend la fin de la séance',
       );
       final choices = okValue(await repository.replacements(first.id));
-      expect(choices.originName, 'Développé couché avec barre');
+      expect(choices.originName, 'Barbell bench press');
       final back = choices.sameMovement.firstWhere((r) => r.exerciseId == bench);
       expect(back.photoAssets.first, 'assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg');
 

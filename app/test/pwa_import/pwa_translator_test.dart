@@ -1,7 +1,7 @@
 // Traducteur PWA → v1, sur des exports réduits fabriqués (matrice I/O de la story E01).
 
 import 'package:fluide/data/catalogue/catalogue.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/pwa_import/import_issue.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -14,7 +14,7 @@ void main() {
   setUpAll(() => catalogue = loadTestCatalogue());
 
   PwaImport translate(String json) => translatePwaExport(json, catalogue);
-  String idOf(String name) => catalogue.byName(name)!.id;
+  String idOf(String name) => catalogue.byPwaName(name)!.id;
 
   const bench = 'Développé couché avec barre';
   const row = 'Rowing assis à la poulie';
@@ -550,7 +550,7 @@ void main() {
       expect(keys.last, isNull);
       final issue = result.issues.singleWhere((i) => i.field == UnreadableField.supersetSize);
       expect((issue.subject, issue.count), ('Haut A', 1));
-      expect(Fr.issue(issue), contains('1 exercice sorti du superset'));
+      expect(En.issue(issue), contains('1 exercise taken out of the superset'));
     });
 
     test('an AMRAP circuit of four stays whole', () {
@@ -691,9 +691,9 @@ void main() {
       expect(outOfScope.category, NotImportedCategory.dailyHabits);
       expect(outOfScope.count, 2);
       for (final issue in result.issues) {
-        expect(Fr.issue(issue), isNotEmpty);
+        expect(En.issue(issue), isNotEmpty);
       }
-      expect(Fr.issue(unknown), contains('Développé licorne'));
+      expect(En.issue(unknown), contains('Développé licorne'));
 
       final data = result.data;
       expect(data.templateItems.single.exerciseId, idOf(bench));
@@ -811,7 +811,7 @@ void main() {
       expect(result.issues.firstWhere((i) => i.category == NotImportedCategory.lastPlace).count, 1);
       expect(result.data.sessions, hasLength(1));
       for (final issue in result.issues) {
-        expect(Fr.issue(issue), isNotEmpty);
+        expect(En.issue(issue), isNotEmpty);
       }
     });
   });
@@ -923,13 +923,13 @@ void main() {
         unorderedEquals([
           (UnreadableField.exercise, ''),
           (UnreadableField.templateItem, 'Haut A'),
-          (UnreadableField.template, 'Mon programme'),
+          (UnreadableField.template, 'My program'),
           (UnreadableField.workoutSet, bench),
           (UnreadableField.sessionEntry, 'Haut A'),
         ]),
       );
       for (final issue in result.issues) {
-        expect(Fr.issue(issue), isNotEmpty);
+        expect(En.issue(issue), isNotEmpty);
       }
     });
   });

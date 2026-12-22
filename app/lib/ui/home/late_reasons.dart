@@ -4,7 +4,7 @@
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 
 /// Une raison affichée : « Jambes : 12 séries manquent cette semaine », et le détail par muscle s'il y en a plusieurs.
 typedef LateReason = ({String text, String? detail});
@@ -19,11 +19,11 @@ List<LateReason> lateReasonsOf(List<MuscleGap> late) {
   return [
     for (final g in late)
       if (legs.length < 2 || !legs.contains(g))
-        (text: Fr.missingSets(Fr.muscleName(g.muscle), g.missing), detail: null)
+        (text: En.missingSets(En.muscleName(g.muscle), g.missing), detail: null)
       else if (g == legs.first)
         (
-          text: Fr.missingSets(Fr.legs, legs.fold(0, (sum, l) => sum + l.missing)),
-          detail: [for (final l in legs) '${Fr.muscleName(l.muscle)} ${l.missing}'].join(' · '),
+          text: En.missingSets(En.legs, legs.fold(0, (sum, l) => sum + l.missing)),
+          detail: [for (final l in legs) '${En.muscleName(l.muscle)} ${l.missing}'].join(' · '),
         ),
   ];
 }
@@ -38,7 +38,7 @@ class LateReasons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (lateMuscles.isEmpty) return Text(Fr.nothingToCatchUp, style: theme.textTheme.bodyMedium);
+    if (lateMuscles.isEmpty) return Text(En.nothingToCatchUp, style: theme.textTheme.bodyMedium);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -48,7 +48,7 @@ class LateReasons extends StatelessWidget {
         ],
         if (explain) ...[
           const SizedBox(height: 8),
-          Text(Fr.proposalExplained, style: theme.textTheme.bodySmall),
+          Text(En.proposalExplained, style: theme.textTheme.bodySmall),
         ],
       ],
     );

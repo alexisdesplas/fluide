@@ -14,7 +14,7 @@ List<ExerciseOption> loadCatalogueOptions() {
         muscle: Muscle.fromKey(e['muscle'] as String)!,
         equipment: Equipment.fromKey(e['equipment'] as String)!,
         rank: e['rank'] as int,
-        isIsolation: isIsolationName(e['name'] as String),
+        isIsolation: isIsolationName(e['pwaName'] as String),
       ),
   ];
 }

@@ -1,4 +1,4 @@
-// Génération du programme (E01-REQ-08, 12) : un seul programme, autant de séances types que Ta semaine,
+// Génération du programme (E01-REQ-08, 12) : un programme par type au choix, autant de séances types que Ta semaine,
 // chacune dans le temps par séance. Porté de la PWA (`generateProgram`, `fitTime`, `recommend`, `SPREAD`
 // dans js/store.js), sans corde ni charges de départ (E03), avec une répartition exacte de la cible.
 
@@ -47,11 +47,12 @@ enum SplitKind implements KeyedEnum {
   @override
   final String key;
 
-  /// Séances du split pour [sessionsPerWeek] séances (seul le full body change de longueur).
+  /// Séances du split pour [sessionsPerWeek] séances. Le full body, Haut / Jambes et Push / Pull / Legs tournent sur
+  /// n'importe quelle semaine (Push, Pull, Jambes, Push…) ; les autres ont leur longueur, voir [availableSplits].
   List<SessionKind> sessionsFor(int sessionsPerWeek) => switch (this) {
     fullBody => List.filled(sessionsPerWeek, SessionKind.fullBody),
-    pushPullLegs => const [SessionKind.push, SessionKind.pull, SessionKind.lower],
-    upperLower => const [SessionKind.upper, SessionKind.lower, SessionKind.upper, SessionKind.lower],
+    pushPullLegs => _cycle(const [SessionKind.push, SessionKind.pull, SessionKind.lower], sessionsPerWeek),
+    upperLower => _cycle(const [SessionKind.upper, SessionKind.lower], sessionsPerWeek),
     upperLowerPushPullLegs => const [
       SessionKind.upper,
       SessionKind.lower,
@@ -77,7 +78,19 @@ enum SplitKind implements KeyedEnum {
   };
 }
 
-/// Splits dont le nombre de séances égale Ta semaine, dans l'ordre où ils sont départagés à égalité.
+List<SessionKind> _cycle(List<SessionKind> kinds, int n) => [for (var i = 0; i < n; i++) kinds[i % kinds.length]];
+
+/// Types de programme que l'utilisateur peut choisir pour Ta semaine, dans l'ordre où l'aperçu les montre (décision
+/// d'Alexis du 2026-12-22) : le full body et Haut / Jambes à toute semaine, Push / Pull / Legs dès 3 séances (le
+/// « × 2 » à 6), les deux splits de 5 séances seulement à 5.
+List<SplitKind> availableSplits(int sessionsPerWeek) => [
+  SplitKind.fullBody,
+  SplitKind.upperLower,
+  if (sessionsPerWeek >= 3) sessionsPerWeek == 6 ? SplitKind.pushPullLegsTwice : SplitKind.pushPullLegs,
+  if (sessionsPerWeek == 5) ...[SplitKind.upperLowerPushPullLegs, SplitKind.musclePerSession],
+];
+
+/// Splits parmi lesquels Fluide choisit sa recommandation : ceux dont le nombre de séances égale Ta semaine, dans l'ordre où ils sont départagés à égalité.
 List<SplitKind> candidateSplits(int sessionsPerWeek) => switch (sessionsPerWeek) {
   2 => const [SplitKind.fullBody],
   3 => const [SplitKind.fullBody, SplitKind.pushPullLegs],
@@ -249,20 +262,19 @@ GeneratedProgram _bestOf(List<GeneratedProgram> programs) {
   return (full.isEmpty ? programs : full).reduce((best, p) => p.score > best.score ? p : best);
 }
 
-/// Propositions successives d'une regénération (E01-REQ-14.5, 14.6) : chaque proposition a un autre split.
-/// Candidats : ceux de [candidateSplits], puis le full body s'il n'y est pas. La première est celle de
-/// [generateProgram] ; les suivantes viennent par score décroissant (à égalité, dans l'ordre des candidats).
-/// Avec 2 séances, le full body est seul : il n'y a pas d'autre proposition. Un split qui laisse une séance vide n'est
-/// jamais une autre proposition ; si tous ceux de [candidateSplits] en laissent une, la première est choisie parmi tous
-/// les candidats, full body compris (E01-REQ-14.13).
+/// Les types de programme au choix (E01-REQ-08, 14.5) : un programme par split de [availableSplits]. Le premier est
+/// celui de [generateProgram], la recommandation de Fluide ; les suivants viennent par score décroissant (à égalité,
+/// dans l'ordre des candidats). Un split qui laisse une séance vide n'est jamais proposé ; si tous ceux de
+/// [candidateSplits] en laissent une, la recommandation est choisie parmi tous les splits, full body compris
+/// (E01-REQ-14.13).
 List<GeneratedProgram> programOptions(ProgramInput input) {
   final splits = candidateSplits(input.sessionsPerWeek);
   final programs = [
-    for (final split in [...splits, if (!splits.contains(SplitKind.fullBody)) SplitKind.fullBody])
+    for (final split in [...splits, ...availableSplits(input.sessionsPerWeek).where((s) => !splits.contains(s))])
       generateSplit(split, input),
   ];
-  // Même choix que generateProgram : le meilleur score parmi les candidats de la story 1, le premier à égalité ; le full
-  // body ajouté n'entre en jeu que si chacun d'eux a une séance vide.
+  // Même choix que generateProgram : le meilleur score parmi les candidats de la story 1, le premier à égalité ; les
+  // autres splits n'entrent en jeu que si chacun d'eux a une séance vide.
   final candidates = programs.take(splits.length).toList();
   final first = _bestOf(candidates.every(_hasEmptySession) ? programs : candidates);
   // À égalité de score, l'ordre des candidats est gardé (List.sort n'est pas stable).

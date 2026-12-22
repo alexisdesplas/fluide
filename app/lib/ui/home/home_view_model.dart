@@ -16,7 +16,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/week_repository.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/clock.dart';
 import '../../utils/result.dart';
@@ -160,7 +160,7 @@ class HomeViewModel extends ChangeNotifier {
   /// Une séance est déjà faite aujourd'hui : la proposée est la prochaine.
   bool get isDoneToday => _week?.isDoneToday ?? false;
 
-  /// Message d'échec du lancement, tiré de `fr.dart`.
+  /// Message d'échec du lancement, tiré de `en.dart`.
   String? get message => _message;
 
   /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
@@ -175,8 +175,8 @@ class HomeViewModel extends ChangeNotifier {
         await _alarm.requestPermission();
       case Error(:final error):
         _message = error is WorkoutException && error.failure == WorkoutFailure.emptyTemplate
-            ? Fr.launchEmptyTemplate
-            : Fr.launchError;
+            ? En.launchEmptyTemplate
+            : En.launchError;
     }
     return result;
   }

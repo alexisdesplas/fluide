@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
@@ -27,29 +27,29 @@ class PhysiqueScreen extends StatelessWidget {
       builder: (context, _) {
         final chosen = viewModel.physique != null;
         return OnboardingScaffold(
-          title: Fr.physiqueTitle,
-          intro: Fr.physiqueIntro,
+          title: En.physiqueTitle,
+          intro: En.physiqueIntro,
           actions: [
             if (viewModel.profileOnly)
               FilledButton(
                 onPressed: !chosen || save.running ? null : () => _save(context),
-                child: const Text(Fr.saveProfile),
+                child: const Text(En.saveProfile),
               )
             else
               FilledButton(
                 onPressed: chosen ? () => context.push(viewModel.mode.paths.points) : null,
-                child: const Text(Fr.continueButton),
+                child: const Text(En.continueButton),
               ),
           ],
           children: [
-            if (save.error) const OnboardingError(message: Fr.profileSaveError),
+            if (save.error) const OnboardingError(message: En.profileSaveError),
             RadioGroup<PhysiqueTarget>(
               groupValue: viewModel.physique,
               onChanged: viewModel.selectPhysique,
               child: Column(
                 children: [
                   for (final p in PhysiqueTarget.values)
-                    RadioListTile<PhysiqueTarget>(value: p, title: Text(Fr.physiqueName(p))),
+                    RadioListTile<PhysiqueTarget>(value: p, title: Text(En.physiqueName(p))),
                 ],
               ),
             ),

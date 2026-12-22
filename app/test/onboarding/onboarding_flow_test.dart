@@ -8,7 +8,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,118 +69,118 @@ void main() {
 
   testWidgets('E01-REQ-01.1, 01.4 first launch: welcome, create a program or import from the PWA', (tester) async {
     await pumpApp(tester);
-    expect(find.text(Fr.welcomeTitle), findsOneWidget);
-    expect(find.text(Fr.createProgram), findsOneWidget);
-    expect(find.text(Fr.importMyData), findsOneWidget);
+    expect(find.text(En.welcomeTitle), findsOneWidget);
+    expect(find.text(En.createProgram), findsOneWidget);
+    expect(find.text(En.importMyData), findsOneWidget);
   });
 
   testWidgets('E01-REQ-01.2, 01.3 steppers stop at 2-6 sessions and 30-90 min', (tester) async {
     await pumpApp(tester);
-    await tapText(tester, Fr.createProgram);
-    expect(find.text(Fr.sessionsValue(3)), findsOneWidget);
-    expect(find.text(Fr.minutesValue(60)), findsOneWidget);
+    await tapText(tester, En.createProgram);
+    expect(find.text(En.sessionsValue(3)), findsOneWidget);
+    expect(find.text(En.minutesValue(60)), findsOneWidget);
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.byTooltip(Fr.fewerSessions));
-      await tester.tap(find.byTooltip(Fr.lessTime));
+      await tester.tap(find.byTooltip(En.fewerSessions));
+      await tester.tap(find.byTooltip(En.lessTime));
       await tester.pump();
     }
-    expect(find.text(Fr.sessionsValue(2)), findsOneWidget);
-    expect(find.text(Fr.minutesValue(30)), findsOneWidget, reason: 'pas de 15 min');
-    expect(iconEnabled(tester, Fr.fewerSessions), isFalse);
-    expect(iconEnabled(tester, Fr.lessTime), isFalse);
+    expect(find.text(En.sessionsValue(2)), findsOneWidget);
+    expect(find.text(En.minutesValue(30)), findsOneWidget, reason: 'pas de 15 min');
+    expect(iconEnabled(tester, En.fewerSessions), isFalse);
+    expect(iconEnabled(tester, En.lessTime), isFalse);
     for (var i = 0; i < 6; i++) {
-      await tester.tap(find.byTooltip(Fr.moreSessions));
-      await tester.tap(find.byTooltip(Fr.moreTime));
+      await tester.tap(find.byTooltip(En.moreSessions));
+      await tester.tap(find.byTooltip(En.moreTime));
       await tester.pump();
     }
-    expect(find.text(Fr.sessionsValue(6)), findsOneWidget);
-    expect(find.text(Fr.minutesValue(90)), findsOneWidget, reason: 'pas de 100 min');
-    expect(iconEnabled(tester, Fr.moreSessions), isFalse);
-    expect(iconEnabled(tester, Fr.moreTime), isFalse);
+    expect(find.text(En.sessionsValue(6)), findsOneWidget);
+    expect(find.text(En.minutesValue(90)), findsOneWidget, reason: 'pas de 100 min');
+    expect(iconEnabled(tester, En.moreSessions), isFalse);
+    expect(iconEnabled(tester, En.moreTime), isFalse);
   });
 
   testWidgets('full flow, 3 × 60 min, muscle gain, strong calves, weak shoulders: refuse, then validate', (
     tester,
   ) async {
     await pumpApp(tester);
-    await tapText(tester, Fr.createProgram);
-    expect(find.text(Fr.weekTitle), findsOneWidget);
-    await tapText(tester, Fr.continueButton);
+    await tapText(tester, En.createProgram);
+    expect(find.text(En.weekTitle), findsOneWidget);
+    await tapText(tester, En.continueButton);
 
     // Objectif global : « Continuer » attend un choix.
-    expect(find.text(Fr.globalGoalTitle), findsOneWidget);
-    expect(enabled(tester, Fr.continueButton), isFalse);
-    await tapText(tester, Fr.globalGoalName(GlobalGoal.muscleGain));
-    expect(enabled(tester, Fr.continueButton), isTrue);
-    await tapText(tester, Fr.continueButton);
+    expect(find.text(En.globalGoalTitle), findsOneWidget);
+    expect(enabled(tester, En.continueButton), isFalse);
+    await tapText(tester, En.globalGoalName(GlobalGoal.muscleGain));
+    expect(enabled(tester, En.continueButton), isTrue);
+    await tapText(tester, En.continueButton);
 
     // E01-REQ-03.1 : les huit physiques, aucun autre.
-    expect(find.text(Fr.physiqueTitle), findsOneWidget);
+    expect(find.text(En.physiqueTitle), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is RadioListTile<PhysiqueTarget>), findsNWidgets(8));
     for (final p in PhysiqueTarget.values) {
-      expect(find.text(Fr.physiqueName(p)), findsOneWidget);
+      expect(find.text(En.physiqueName(p)), findsOneWidget);
     }
-    expect(enabled(tester, Fr.continueButton), isFalse);
-    await tapText(tester, Fr.physiqueName(PhysiqueTarget.swimmer));
-    await tapText(tester, Fr.continueButton);
+    expect(enabled(tester, En.continueButton), isFalse);
+    await tapText(tester, En.physiqueName(PhysiqueTarget.swimmer));
+    await tapText(tester, En.continueButton);
 
     // E01-REQ-04 : Mollets point fort ne peut plus être point faible.
-    expect(find.text(Fr.pointsTitle), findsOneWidget);
+    expect(find.text(En.pointsTitle), findsOneWidget);
     Finder chip(String group, Muscle m) =>
-        find.descendant(of: find.byKey(ValueKey(group)), matching: find.widgetWithText(FilterChip, Fr.muscleName(m)));
+        find.descendant(of: find.byKey(ValueKey(group)), matching: find.widgetWithText(FilterChip, En.muscleName(m)));
     await tester.tap(chip('strong', Muscle.calves));
     await tester.pumpAndSettle();
     expect(tester.widget<FilterChip>(chip('weak', Muscle.calves)).onSelected, isNull);
     await tester.tap(chip('weak', Muscle.shoulders));
     await tester.pumpAndSettle();
     expect(tester.widget<FilterChip>(chip('strong', Muscle.shoulders)).onSelected, isNull);
-    await tapText(tester, Fr.continueButton);
+    await tapText(tester, En.continueButton);
 
     // E01-REQ-05 : hypertrophie partout, statut et cible rappelés.
-    expect(find.text(Fr.muscleGoalsTitle), findsOneWidget);
+    expect(find.text(En.muscleGoalsTitle), findsOneWidget);
     expect(
-      find.text(Fr.muscleSetting(MuscleStatus.maintain, 8, TrainingGoal.hypertrophy), skipOffstage: false),
+      find.text(En.muscleSetting(MuscleStatus.maintain, 8, TrainingGoal.hypertrophy), skipOffstage: false),
       findsOneWidget,
     );
     expect(
-      find.text(Fr.muscleSetting(MuscleStatus.weakPoint, 22, TrainingGoal.hypertrophy), skipOffstage: false),
+      find.text(En.muscleSetting(MuscleStatus.weakPoint, 22, TrainingGoal.hypertrophy), skipOffstage: false),
       findsOneWidget,
     );
     expect(
-      find.text(Fr.muscleSetting(MuscleStatus.progress, 16, TrainingGoal.hypertrophy), skipOffstage: false),
+      find.text(En.muscleSetting(MuscleStatus.progress, 16, TrainingGoal.hypertrophy), skipOffstage: false),
       findsNWidgets(8),
     );
-    await tapText(tester, Fr.muscleName(Muscle.quads));
-    await tapText(tester, Fr.trainingGoalName(TrainingGoal.endurance));
-    expect(find.text(Fr.muscleSetting(MuscleStatus.progress, 16, TrainingGoal.endurance)), findsOneWidget);
-    await tapText(tester, Fr.seeProgram);
+    await tapText(tester, En.muscleName(Muscle.quads));
+    await tapText(tester, En.trainingGoalName(TrainingGoal.endurance));
+    expect(find.text(En.muscleSetting(MuscleStatus.progress, 16, TrainingGoal.endurance)), findsOneWidget);
+    await tapText(tester, En.seeProgram);
 
     // E01-REQ-09.1, 08.4, 12.1, 12.2 : séances, temps court nommé, « Valider » reste possible.
-    expect(find.text(Fr.proposedTitle), findsOneWidget);
-    expect(find.textContaining('Sous '), findsOneWidget);
-    for (final name in ['Full body A', 'Squat avec barre', 'Full body B', 'Full body C', Fr.plannedVolumeTitle]) {
+    expect(find.text(En.proposedTitle), findsOneWidget);
+    expect(find.textContaining('Below '), findsOneWidget);
+    for (final name in ['Full body A', 'Barbell squat', 'Full body B', 'Full body C', En.plannedVolumeTitle]) {
       await scrollTo(tester, find.text(name));
     }
     expect(find.textContaining('15–20 reps', skipOffstage: false), findsWidgets, reason: 'Quadris en endurance');
-    expect(enabled(tester, Fr.validateProgram), isTrue);
+    expect(enabled(tester, En.validateProgram), isTrue);
 
     // E01-REQ-11 : Refuser revient à Ta semaine, rien d'écrit, réglages gardés.
-    await tapText(tester, Fr.refuseProgram);
-    expect(find.text(Fr.weekTitle), findsOneWidget);
+    await tapText(tester, En.refuseProgram);
+    expect(find.text(En.weekTitle), findsOneWidget);
     expect(await tester.runAsync(db.hasUserData), isFalse);
-    expect(find.text(Fr.sessionsValue(3)), findsOneWidget);
-    await tapText(tester, Fr.continueButton);
-    expect(enabled(tester, Fr.continueButton), isTrue, reason: 'objectif gardé');
-    await tapText(tester, Fr.continueButton);
-    await tapText(tester, Fr.continueButton);
+    expect(find.text(En.sessionsValue(3)), findsOneWidget);
+    await tapText(tester, En.continueButton);
+    expect(enabled(tester, En.continueButton), isTrue, reason: 'objectif gardé');
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.continueButton);
     expect(tester.widget<FilterChip>(chip('strong', Muscle.calves)).selected, isTrue, reason: 'points gardés');
-    await tapText(tester, Fr.continueButton);
-    expect(find.text(Fr.muscleSetting(MuscleStatus.progress, 16, TrainingGoal.endurance)), findsOneWidget);
-    await tapText(tester, Fr.seeProgram);
+    await tapText(tester, En.continueButton);
+    expect(find.text(En.muscleSetting(MuscleStatus.progress, 16, TrainingGoal.endurance)), findsOneWidget);
+    await tapText(tester, En.seeProgram);
 
     // E01-REQ-10.1 : Valider enregistre tout, l'accueil montre le programme.
-    await tapText(tester, Fr.validateProgram);
-    expect(find.text(Fr.programName(SplitKind.fullBody)), findsOneWidget);
+    await tapText(tester, En.validateProgram);
+    expect(find.text(En.programName(SplitKind.fullBody)), findsOneWidget);
     expect(find.text('Full body A'), findsOneWidget);
     final templates = await tester.runAsync(() => db.select(db.sessionTemplates).get());
     expect(templates!.map((t) => t.name), ['Full body A', 'Full body B', 'Full body C']);
@@ -194,42 +194,69 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tapText(tester, Fr.createProgram);
-    await tester.tap(find.byTooltip(Fr.moreSessions));
+    await tapText(tester, En.createProgram);
+    await tester.tap(find.byTooltip(En.moreSessions));
     await tester.pump();
-    await tapText(tester, Fr.continueButton);
-    await tapText(tester, Fr.globalGoalName(GlobalGoal.weightLoss));
-    await tapText(tester, Fr.continueButton);
-    await tapText(tester, Fr.physiqueName(PhysiqueTarget.boxer));
-    await tapText(tester, Fr.continueButton);
-    await tapText(tester, Fr.continueButton);
-    await tapText(tester, Fr.seeProgram);
-    expect(find.text(Fr.proposedTitle), findsOneWidget);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.globalGoalName(GlobalGoal.weightLoss));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.physiqueName(PhysiqueTarget.boxer));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.seeProgram);
+    expect(find.text(En.proposedTitle), findsOneWidget);
 
-    await tapText(tester, Fr.refuseProgram);
-    expect(find.text(Fr.weekTitle), findsOneWidget);
-    expect(find.text(Fr.sessionsValue(4)), findsOneWidget, reason: 'réglages gardés');
+    await tapText(tester, En.refuseProgram);
+    expect(find.text(En.weekTitle), findsOneWidget);
+    expect(find.text(En.sessionsValue(4)), findsOneWidget, reason: 'réglages gardés');
     expect(await tester.runAsync(db.hasUserData), isFalse);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text(Fr.welcomeTitle), findsOneWidget);
-    expect(find.text(Fr.importMyData), findsOneWidget);
+    expect(find.text(En.welcomeTitle), findsOneWidget);
+    expect(find.text(En.importMyData), findsOneWidget);
+  });
+
+  testWidgets('E01-REQ-08 first onboarding: another program type chosen before « Valider » is the one saved', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tapText(tester, En.createProgram);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.globalGoalName(GlobalGoal.muscleGain));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.physiqueName(PhysiqueTarget.swimmer));
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.continueButton);
+    await tapText(tester, En.seeProgram);
+
+    // 3 séances : le choix de Fluide présélectionné (full body ou Push / Pull / Legs), Haut / Jambes au choix.
+    expect(find.text(En.recommendedSplit), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    await tapText(tester, En.programName(SplitKind.upperLower));
+    expect(find.textContaining('Your choice. Fluide recommends'), findsOneWidget);
+    expect(find.text('Upper A'), findsOneWidget);
+    expect(await tester.runAsync(db.hasUserData), isFalse, reason: 'INV-1 : rien avant « Valider »');
+
+    await tapText(tester, En.validateProgram);
+    expect(find.text(En.programName(SplitKind.upperLower)), findsOneWidget);
+    final templates = await tester.runAsync(() => db.select(db.sessionTemplates).get());
+    expect(templates!.map((t) => t.name), ['Upper A', 'Legs', 'Upper B']);
   });
 
   testWidgets('INV-1, E01-REQ-03.2 import from the welcome screen, go back, « Créer mon programme »: profile asked, '
       'imported program unchanged', (tester) async {
     await pumpApp(tester, pwaExport: sampleExport());
-    await tapText(tester, Fr.importMyData);
-    await tapText(tester, Fr.importButton);
-    expect(find.text(Fr.resultTitle), findsOneWidget);
+    await tapText(tester, En.importMyData);
+    await tapText(tester, En.importButton);
+    expect(find.text(En.resultTitle), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text(Fr.welcomeTitle), findsOneWidget);
+    expect(find.text(En.welcomeTitle), findsOneWidget);
 
-    await tapText(tester, Fr.createProgram);
-    expect(find.text(Fr.weekTitle), findsNothing, reason: 'pas de mise en route complète après un import');
-    expect(find.text(Fr.globalGoalTitle), findsOneWidget);
-    expect(find.text(Fr.profileAfterImport), findsOneWidget);
+    await tapText(tester, En.createProgram);
+    expect(find.text(En.weekTitle), findsNothing, reason: 'pas de mise en route complète après un import');
+    expect(find.text(En.globalGoalTitle), findsOneWidget);
+    expect(find.text(En.profileAfterImport), findsOneWidget);
     final templates = await tester.runAsync(() => db.select(db.sessionTemplates).get());
     expect(templates!.map((t) => t.name), ['Haut A']);
     final programs = await tester.runAsync(() => db.select(db.programs).get());
@@ -246,10 +273,10 @@ void main() {
       return (exported as Ok<String>).value;
     }))!;
     await pumpApp(tester, pwaExport: backup);
-    expect(find.text(Fr.welcomeTitle), findsOneWidget);
-    await tapText(tester, Fr.importMyData);
-    await tapText(tester, Fr.importButton);
-    expect(find.text(Fr.resultTitle), findsOneWidget);
+    expect(find.text(En.welcomeTitle), findsOneWidget);
+    await tapText(tester, En.importMyData);
+    await tapText(tester, En.importButton);
+    expect(find.text(En.resultTitle), findsOneWidget);
 
     final profile = await tester.runAsync(() => db.select(db.profiles).getSingle());
     expect(profile!.globalGoal, GlobalGoal.muscleGain);
@@ -257,8 +284,8 @@ void main() {
     expect([for (final w in weeks!) (w.weekStart, w.plannedSessions)], [('2026-12-21', 4)]);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tapText(tester, Fr.createProgram);
-    expect(find.text(Fr.weekTitle), findsNothing, reason: 'données restaurées : pas de mise en route');
-    expect(find.text(Fr.globalGoalTitle), findsNothing, reason: 'profil restauré : rien à redemander');
+    await tapText(tester, En.createProgram);
+    expect(find.text(En.weekTitle), findsNothing, reason: 'données restaurées : pas de mise en route');
+    expect(find.text(En.globalGoalTitle), findsNothing, reason: 'profil restauré : rien à redemander');
   });
 }

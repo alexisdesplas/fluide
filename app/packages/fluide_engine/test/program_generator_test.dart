@@ -284,7 +284,10 @@ void main() {
         expect(p.sessions.map((s) => s.items), everyElement(isNotEmpty), reason: '${p.split}');
       }
       // Un muscle par séance aurait une séance d'épaules vide.
-      expect([for (final p in options) p.split], [SplitKind.upperLowerPushPullLegs, SplitKind.fullBody]);
+      final splits = [for (final p in options) p.split];
+      expect(splits.first, SplitKind.upperLowerPushPullLegs);
+      expect(splits, isNot(contains(SplitKind.musclePerSession)));
+      expect(splits.toSet(), {...availableSplits(5)}..remove(SplitKind.musclePerSession));
       expect(generateProgram(i).split, options.first.split);
     });
 
@@ -340,7 +343,7 @@ void main() {
     expect([for (final s in p.sessions) s.weekday], [0, 1, 2, 4, 5]);
   });
 
-  group('E01-REQ-14.5, 14.6 programOptions (decision 3)', () {
+  group('E01-REQ-08, 14.5 programOptions: the types to choose from (decision of 2026-12-22)', () {
     test('the first option is the program of generateProgram, every week from 2 × 30 to 6 × 90', () {
       for (final goal in GlobalGoal.values) {
         for (var n = minSessionsPerWeek; n <= maxSessionsPerWeek; n++) {
@@ -362,26 +365,59 @@ void main() {
       }
     });
 
-    test('each option has another split; the story 1 candidates, then full body; then by decreasing score', () {
+    test('one option per available type; the recommendation first, then by decreasing score', () {
       for (var n = minSessionsPerWeek; n <= maxSessionsPerWeek; n++) {
         final options = programOptions(input(n, 60, GlobalGoal.muscleGain));
         final splits = [for (final p in options) p.split];
-        expect(splits.toSet(), {...candidateSplits(n), SplitKind.fullBody}, reason: '$n séances');
+        expect(splits.toSet(), {...availableSplits(n)}, reason: '$n séances');
+        for (final p in options) {
+          expect(p.sessions, hasLength(n), reason: '$n séances, ${p.split}');
+        }
         expect(splits, hasLength(splits.toSet().length), reason: 'pas deux fois le même split');
         final rest = options.skip(1).map((p) => p.score).toList();
         expect(rest, [...rest]..sort((a, b) => b.compareTo(a)), reason: 'score décroissant après la première');
       }
     });
 
-    test('2 sessions: full body alone, no other option', () {
-      expect([for (final p in programOptions(input(2, 60, GlobalGoal.muscleGain))) p.split], [SplitKind.fullBody]);
+    test('available types: full body and upper / legs every week, PPL from 3 (× 2 at 6), 5-session splits at 5', () {
+      expect(availableSplits(2), [SplitKind.fullBody, SplitKind.upperLower]);
+      expect(availableSplits(3), [SplitKind.fullBody, SplitKind.upperLower, SplitKind.pushPullLegs]);
+      expect(availableSplits(4), [SplitKind.fullBody, SplitKind.upperLower, SplitKind.pushPullLegs]);
+      expect(availableSplits(5), [
+        SplitKind.fullBody,
+        SplitKind.upperLower,
+        SplitKind.pushPullLegs,
+        SplitKind.upperLowerPushPullLegs,
+        SplitKind.musclePerSession,
+      ]);
+      expect(availableSplits(6), [SplitKind.fullBody, SplitKind.upperLower, SplitKind.pushPullLegsTwice]);
+      for (var n = minSessionsPerWeek; n <= maxSessionsPerWeek; n++) {
+        for (final split in availableSplits(n)) {
+          expect(split.sessionsFor(n), hasLength(n), reason: '$n séances, $split');
+        }
+      }
     });
 
-    test('4 sessions: upper / lower first, then full body with 4 sessions', () {
+    test('2 sessions: full body recommended, upper / legs as the other type', () {
+      final options = programOptions(input(2, 60, GlobalGoal.muscleGain));
+      expect([for (final p in options) p.split], [SplitKind.fullBody, SplitKind.upperLower]);
+      expect([for (final s in options[1].sessions) s.kind], [SessionKind.upper, SessionKind.lower]);
+    });
+
+    test('4 sessions PPL: push, pull, legs, push again, with letters', () {
+      final p = generateSplit(SplitKind.pushPullLegs, input(4, 60, GlobalGoal.muscleGain));
+      expect(
+        [for (final s in p.sessions) (s.kind, s.letter)],
+        [(SessionKind.push, 'A'), (SessionKind.pull, null), (SessionKind.lower, null), (SessionKind.push, 'B')],
+      );
+    });
+
+    test('4 sessions: upper / lower recommended, full body with 4 sessions available', () {
       final options = programOptions(input(4, 60, GlobalGoal.muscleGain));
-      expect([for (final p in options) p.split], [SplitKind.upperLower, SplitKind.fullBody]);
-      expect([for (final s in options[1].sessions) s.letter], ['A', 'B', 'C', 'D']);
-      expect([for (final s in options[1].sessions) s.weekday], [0, 1, 3, 4]);
+      expect(options.first.split, SplitKind.upperLower);
+      final full = options.firstWhere((p) => p.split == SplitKind.fullBody);
+      expect([for (final s in full.sessions) s.letter], ['A', 'B', 'C', 'D']);
+      expect([for (final s in full.sessions) s.weekday], [0, 1, 3, 4]);
     });
   });
 

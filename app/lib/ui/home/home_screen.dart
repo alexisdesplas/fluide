@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../data/models/program_overview.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../core/template_list.dart';
 import 'home_view_model.dart';
 import 'late_reasons.dart';
@@ -65,17 +65,17 @@ class _HomeScreenState extends State<HomeScreen> {
           // Lecture en échec : les données existent peut-être, on ne propose pas l'import comme pour une app vide.
           body = Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(Fr.homeLoadError, style: theme.textTheme.bodyLarge),
+            child: Text(En.homeLoadError, style: theme.textTheme.bodyLarge),
           );
         } else if (program == null) {
           body = ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Text(Fr.homeEmptyTitle, style: theme.textTheme.headlineSmall),
+              Text(En.homeEmptyTitle, style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
-              Text(Fr.homeEmptyBody, style: theme.textTheme.bodyLarge),
+              Text(En.homeEmptyBody, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 24),
-              FilledButton(onPressed: () => _import(context), child: const Text(Fr.importMyData)),
+              FilledButton(onPressed: () => _import(context), child: const Text(En.importMyData)),
             ],
           );
         } else {
@@ -105,28 +105,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               Text(program.name, style: theme.textTheme.titleLarge),
               if (program.otherProgramCount > 0)
-                Text(Fr.otherPrograms(program.otherProgramCount), style: theme.textTheme.bodySmall),
+                Text(En.otherPrograms(program.otherProgramCount), style: theme.textTheme.bodySmall),
               const SizedBox(height: 16),
               if (active == null) ...[
                 OutlinedButton.icon(
                   onPressed: () => context.push(Routes.regenerateWeek),
                   icon: const Icon(Icons.tune),
-                  label: const Text(Fr.editProgram),
+                  label: const Text(En.editProgram),
                 ),
                 const SizedBox(height: 16),
-                Text(Fr.tapExerciseHint, style: theme.textTheme.bodySmall),
+                Text(En.tapExerciseHint, style: theme.textTheme.bodySmall),
                 const SizedBox(height: 8),
               ],
               if (proposed != null)
                 card(
                   proposed,
                   highlight: (
-                    overline: viewModel.isDoneToday ? Fr.nextSession : Fr.todaySession,
+                    overline: viewModel.isDoneToday ? En.nextSession : En.todaySession,
                     reason: LateReasons(lateMuscles: viewModel.lateMuscles, explain: explain),
                   ),
                 ),
               if (proposed != null && others.isNotEmpty) ...[
-                Text(Fr.otherSessions, style: theme.textTheme.titleMedium),
+                Text(En.otherSessions, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
               ],
               for (final t in others) card(t),
@@ -135,17 +135,17 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return Scaffold(
           appBar: AppBar(
-            title: const Text(Fr.homeTitle),
+            title: const Text(En.homeTitle),
             actions: [
               // Toujours là, même app vide, lecture en échec ou séance en cours : l'export peut encore sauver les
               // données. L'import, lui, est fermé pendant une séance, dans Mes données (il remplacerait tout).
               IconButton(
-                tooltip: Fr.myData,
+                tooltip: En.myData,
                 icon: const Icon(Icons.import_export),
                 onPressed: () => _openData(context),
               ),
               IconButton(
-                tooltip: Fr.settingsTitle,
+                tooltip: En.settingsTitle,
                 icon: const Icon(Icons.settings_outlined),
                 onPressed: () => context.push(Routes.settings),
               ),
@@ -178,12 +178,12 @@ class _ResumeCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(Fr.workoutInProgress, style: theme.textTheme.labelLarge),
+                  Text(En.workoutInProgress, style: theme.textTheme.labelLarge),
                   Text(name, style: theme.textTheme.titleMedium),
                 ],
               ),
             ),
-            FilledButton(onPressed: onResume, child: const Text(Fr.resume)),
+            FilledButton(onPressed: onResume, child: const Text(En.resume)),
           ],
         ),
       ),

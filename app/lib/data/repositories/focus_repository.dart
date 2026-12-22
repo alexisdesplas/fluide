@@ -245,7 +245,7 @@ Future<double?> startingWeight(AppDatabase db, CatalogueExercise exercise) async
   final heaviest = await _lastHeaviestInSets(db, exercise.id, loadedOnly: equipment != Equipment.bodyweight) ?? 0;
   final last = heaviest > 0 ? nearestWeight(equipment, heaviest, stack: stack) : 0.0;
   if (last > 0) return last;
-  final usual = typicalLoad(equipment, exercise.muscle, exercise.name, stack: stack);
+  final usual = typicalLoad(equipment, exercise.muscle, exercise.pwaName, stack: stack);
   return usual > 0 ? usual : null;
 }
 

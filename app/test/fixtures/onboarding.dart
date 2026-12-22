@@ -3,7 +3,7 @@
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/program_adoption.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 
 List<ExerciseOption> catalogueOptions(Catalogue catalogue) => [
@@ -14,7 +14,7 @@ List<ExerciseOption> catalogueOptions(Catalogue catalogue) => [
         muscle: e.muscle,
         equipment: e.equipment,
         rank: e.rank,
-        isIsolation: isIsolationName(e.name),
+        isIsolation: isIsolationName(e.pwaName),
       ),
 ];
 
@@ -46,8 +46,8 @@ ProgramAdoption adoptionFor(
     muscles: muscles,
     goal: goal,
     physique: physique,
-    programName: Fr.programName(program.split),
-    templateNames: [for (final s in program.sessions) Fr.sessionName(s.kind, s.letter)],
+    programName: En.programName(program.split),
+    templateNames: [for (final s in program.sessions) En.sessionName(s.kind, s.letter)],
     program: program,
     now: now ?? DateTime(2026, 12, 23, 18),
   );

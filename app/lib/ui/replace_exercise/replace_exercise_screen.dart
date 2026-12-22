@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalogue/catalogue.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../core/formatters.dart';
 import '../onboarding/onboarding_scaffold.dart';
 import 'replace_exercise_view_model.dart';
@@ -21,7 +21,7 @@ class ReplaceExerciseScreen extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (_) => _ConfirmSheet(
-        body: Fr.replaceConfirmBody(
+        body: En.replaceConfirmBody(
           item.name,
           replacement.name,
           viewModel.templateName ?? '',
@@ -46,7 +46,7 @@ class ReplaceExerciseScreen extends StatelessWidget {
         if (viewModel.load.error) {
           body = const Padding(
             padding: EdgeInsets.all(16),
-            child: OnboardingError(message: Fr.replaceExerciseLoadError),
+            child: OnboardingError(message: En.replaceExerciseLoadError),
           );
         } else if (current == null) {
           body = const Center(child: CircularProgressIndicator());
@@ -60,15 +60,15 @@ class ReplaceExerciseScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (viewModel.replace.error) const OnboardingError(message: Fr.replaceExerciseError),
-                    Text(Fr.replaceExerciseIntro(current.name, current.muscle), style: theme.textTheme.bodyLarge),
+                    if (viewModel.replace.error) const OnboardingError(message: En.replaceExerciseError),
+                    Text(En.replaceExerciseIntro(current.name, current.muscle), style: theme.textTheme.bodyLarge),
                     const SizedBox(height: 16),
                     TextField(
                       onChanged: viewModel.setQuery,
                       textInputAction: TextInputAction.search,
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search),
-                        labelText: Fr.searchCatalogue,
+                        labelText: En.searchCatalogue,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -80,7 +80,7 @@ class ReplaceExerciseScreen extends StatelessWidget {
                     ? Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
-                          viewModel.query.trim().isEmpty ? Fr.noOtherSameMuscle : Fr.noCatalogueMatch,
+                          viewModel.query.trim().isEmpty ? En.noOtherSameMuscle : En.noCatalogueMatch,
                           style: theme.textTheme.bodyLarge,
                         ),
                       )
@@ -90,7 +90,7 @@ class ReplaceExerciseScreen extends StatelessWidget {
                           final e = candidates[i];
                           return ListTile(
                             title: Text(e.name),
-                            subtitle: Text(Fr.exerciseDetail(e.muscle, e.equipment)),
+                            subtitle: Text(En.exerciseDetail(e.muscle, e.equipment)),
                             enabled: !viewModel.replace.running,
                             onTap: () => _choose(context, e),
                           );
@@ -101,7 +101,7 @@ class ReplaceExerciseScreen extends StatelessWidget {
           );
         }
         return Scaffold(
-          appBar: AppBar(title: const Text(Fr.changeExerciseTitle)),
+          appBar: AppBar(title: const Text(En.changeExerciseTitle)),
           body: SafeArea(child: body),
         );
       },
@@ -124,13 +124,13 @@ class _ConfirmSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(Fr.replaceConfirmTitle, style: theme.textTheme.titleLarge),
+            Text(En.replaceConfirmTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(body, style: theme.textTheme.bodyLarge),
             const SizedBox(height: 24),
-            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Fr.confirm)),
+            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(En.confirm)),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Fr.cancel)),
+            OutlinedButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(En.cancel)),
           ],
         ),
       ),

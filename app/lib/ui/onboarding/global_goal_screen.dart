@@ -4,7 +4,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
@@ -18,12 +18,12 @@ class GlobalGoalScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) => OnboardingScaffold(
-        title: Fr.globalGoalTitle,
-        intro: viewModel.profileOnly ? Fr.profileAfterImport : Fr.globalGoalIntro,
+        title: En.globalGoalTitle,
+        intro: viewModel.profileOnly ? En.profileAfterImport : En.globalGoalIntro,
         actions: [
           FilledButton(
             onPressed: viewModel.goal == null ? null : () => context.push(viewModel.mode.paths.physique),
-            child: const Text(Fr.continueButton),
+            child: const Text(En.continueButton),
           ),
         ],
         children: [
@@ -35,8 +35,8 @@ class GlobalGoalScreen extends StatelessWidget {
                 for (final g in GlobalGoal.values)
                   RadioListTile<GlobalGoal>(
                     value: g,
-                    title: Text(Fr.globalGoalName(g)),
-                    subtitle: Text(Fr.globalGoalDescription(g)),
+                    title: Text(En.globalGoalName(g)),
+                    subtitle: Text(En.globalGoalDescription(g)),
                   ),
               ],
             ),

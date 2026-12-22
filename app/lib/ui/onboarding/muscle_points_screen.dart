@@ -4,7 +4,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import 'onboarding_paths.dart';
 import 'onboarding_scaffold.dart';
 import 'onboarding_view_model.dart';
@@ -19,16 +19,16 @@ class MusclePointsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) => OnboardingScaffold(
-        title: Fr.pointsTitle,
-        intro: Fr.pointsIntro,
+        title: En.pointsTitle,
+        intro: En.pointsIntro,
         actions: [
           FilledButton(
             onPressed: () => context.push(viewModel.mode.paths.muscleGoals),
-            child: const Text(Fr.continueButton),
+            child: const Text(En.continueButton),
           ),
         ],
         children: [
-          Text(Fr.strongPoints, style: theme.textTheme.titleMedium),
+          Text(En.strongPoints, style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           _MuscleChips(
             key: const ValueKey('strong'),
@@ -37,7 +37,7 @@ class MusclePointsScreen extends StatelessWidget {
             onToggle: viewModel.toggleStrong,
           ),
           const SizedBox(height: 24),
-          Text(Fr.weakPoints, style: theme.textTheme.titleMedium),
+          Text(En.weakPoints, style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           _MuscleChips(
             key: const ValueKey('weak'),
@@ -46,7 +46,7 @@ class MusclePointsScreen extends StatelessWidget {
             onToggle: viewModel.toggleWeak,
           ),
           const SizedBox(height: 16),
-          Text(Fr.pointTakenHint, style: theme.textTheme.bodySmall),
+          Text(En.pointTakenHint, style: theme.textTheme.bodySmall),
         ],
       ),
     );
@@ -66,7 +66,7 @@ class _MuscleChips extends StatelessWidget {
     children: [
       for (final m in Muscle.tracked)
         FilterChip(
-          label: Text(Fr.muscleName(m)),
+          label: Text(En.muscleName(m)),
           selected: selected.contains(m),
           onSelected: enabled(m) ? (_) => onToggle(m) : null,
         ),

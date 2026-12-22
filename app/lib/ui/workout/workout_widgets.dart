@@ -3,7 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../core/formatters.dart';
 import 'workout_view_model.dart';
 
@@ -112,13 +112,13 @@ class RpeChips extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(Fr.rpeLabel, style: Theme.of(context).textTheme.labelLarge),
+        Text(En.rpeLabel, style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 4),
         Wrap(
           spacing: 8,
           children: [
             for (final rpe in rpeChoices)
-              ChoiceChip(label: Text(Fr.rpeChip(rpe)), selected: selected == rpe, onSelected: (_) => onToggle(rpe)),
+              ChoiceChip(label: Text(En.rpeChip(rpe)), selected: selected == rpe, onSelected: (_) => onToggle(rpe)),
           ],
         ),
       ],
@@ -134,8 +134,8 @@ class DoneSets extends StatelessWidget {
   final ValueChanged<String> onTap;
   final bool showName;
 
-  String get _title => showName ? entry.name : (entry.isInterval ? Fr.roundsTitle : Fr.doneSetsTitle);
-  String get _hint => entry.isInterval ? Fr.roundsFixLater : Fr.tapToCorrect;
+  String get _title => showName ? entry.name : (entry.isInterval ? En.roundsTitle : En.doneSetsTitle);
+  String get _hint => entry.isInterval ? En.roundsFixLater : En.tapToCorrect;
 
   @override
   Widget build(BuildContext context) {
@@ -197,12 +197,12 @@ class RoundBand extends StatelessWidget {
     final scheme = theme.colorScheme;
     final entry = tile.entry;
     final isNow = tile.state == RoundTileState.now;
-    final load = Fr.setLine(formatLoadWithPulley(tile.weightKg, entry.equipment, entry.pulleyRatio), tile.reps, null);
+    final load = En.setLine(formatLoadWithPulley(tile.weightKg, entry.equipment, entry.pulleyRatio), tile.reps, null);
     final (icon, value) = switch (tile.state) {
-      RoundTileState.done => (Icons.check_circle, '${Fr.roundDone} · $load'),
-      RoundTileState.now => (Icons.play_circle_outline, '${Fr.restOver} · $load'),
-      RoundTileState.upcoming => (Icons.radio_button_unchecked, '${Fr.roundUpcoming} · $load'),
-      RoundTileState.finished => (Icons.check_circle, '${Fr.roundFinished} · ${Fr.summarySets(entry.sets.length)}'),
+      RoundTileState.done => (Icons.check_circle, '${En.roundDone} · $load'),
+      RoundTileState.now => (Icons.play_circle_outline, '${En.restOver} · $load'),
+      RoundTileState.upcoming => (Icons.radio_button_unchecked, '${En.roundUpcoming} · $load'),
+      RoundTileState.finished => (Icons.check_circle, '${En.roundFinished} · ${En.summarySets(entry.sets.length)}'),
     };
     final color = isNow ? scheme.onPrimaryContainer : scheme.onSurface;
     final onTap = switch (tile.state) {
@@ -237,7 +237,7 @@ class RoundBand extends StatelessWidget {
                   ),
                 ),
                 if (tile.state == RoundTileState.done || tile.state == RoundTileState.finished)
-                  Icon(Icons.edit_outlined, color: color, semanticLabel: Fr.roundTileCorrect(entry.name)),
+                  Icon(Icons.edit_outlined, color: color, semanticLabel: En.roundTileCorrect(entry.name)),
               ],
             ),
           ),
@@ -255,11 +255,11 @@ class SupersetNextLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     switch (superset.next) {
-      ChainNext(:final entry) => Fr.chainWith(entry.name),
-      RoundNext(:final restSeconds, :final round) => Fr.restThenRound(formatClock(restSeconds), round),
+      ChainNext(:final entry) => En.chainWith(entry.name),
+      RoundNext(:final restSeconds, :final round) => En.restThenRound(formatClock(restSeconds), round),
       ExerciseNext(:final restSeconds, :final entry) =>
-        '${superset.isLastRound ? '${Fr.lastRound} ' : ''}${Fr.restThenExercise(formatClock(restSeconds), entry.name)}',
-      NothingNext() => Fr.lastSetOfWorkout,
+        '${superset.isLastRound ? '${En.lastRound} ' : ''}${En.restThenExercise(formatClock(restSeconds), entry.name)}',
+      NothingNext() => En.lastSetOfWorkout,
     },
     key: const ValueKey('superset-next'),
     style: Theme.of(context).textTheme.bodyMedium,
@@ -302,7 +302,7 @@ class RestOverBanner extends StatelessWidget {
           children: [
             Icon(Icons.timer_off_outlined, color: color),
             const SizedBox(width: 8),
-            Text(Fr.restOver, style: theme.textTheme.titleMedium?.copyWith(color: color)),
+            Text(En.restOver, style: theme.textTheme.titleMedium?.copyWith(color: color)),
           ],
         ),
       ),
@@ -310,7 +310,7 @@ class RestOverBanner extends StatelessWidget {
   }
 }
 
-/// Message d'erreur en tête d'écran, tiré de `fr.dart`.
+/// Message d'erreur en tête d'écran, tiré de `en.dart`.
 class MessageBanner extends StatelessWidget {
   const MessageBanner({super.key, required this.message, required this.onClose});
   final String message;

@@ -950,13 +950,13 @@ class WorkoutRepository {
     final equipment = setting?.equipment ?? target.equipment;
     final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
     final stack = from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null;
-    final currentName = entry.exerciseId == null ? null : _catalogue.byId(entry.exerciseId!)?.name;
+    final currentName = entry.exerciseId == null ? null : _catalogue.byId(entry.exerciseId!)?.pwaName;
     final current = entry.lastSet?.weightKg ?? entry.plannedWeightKg;
-    final sameMovement = currentName != null && movementKey(currentName) == movementKey(target.name);
+    final sameMovement = currentName != null && movementKey(currentName) == movementKey(target.pwaName);
     if (sameMovement && current != null && equipment != Equipment.kettlebell && equipment != Equipment.bodyweight) {
       return convertWeight(entry.equipment, equipment, current, stack: stack);
     }
-    return typicalLoad(equipment, target.muscle, target.name, stack: stack);
+    return typicalLoad(equipment, target.muscle, target.pwaName, stack: stack);
   }
 
   /// Pose ou retire le favori de l'exercice [entryId], en une transaction. Le favori est une préférence, écrite

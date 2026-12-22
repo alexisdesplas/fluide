@@ -50,7 +50,7 @@ void main() {
   /// Charge de départ d'un exercice jamais fait ; null au poids du corps (E08-REQ-02.2).
   double? usualLoad(String exerciseId) {
     final e = catalogue.byId(exerciseId)!;
-    return e.equipment == Equipment.bodyweight ? null : typicalLoad(e.equipment, e.muscle, e.name);
+    return e.equipment == Equipment.bodyweight ? null : typicalLoad(e.equipment, e.muscle, e.pwaName);
   }
 
   /// Une séance terminée où [exerciseId] a été fait à [weights], en [format].
@@ -125,7 +125,7 @@ void main() {
           10,
           90,
           ExerciseFormat.series,
-          typicalLoad(replacement.equipment, replacement.muscle, replacement.name),
+          typicalLoad(replacement.equipment, replacement.muscle, replacement.pwaName),
         ),
       );
       expect((row.templateId, row.position), (item.templateId, item.position));

@@ -14,7 +14,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -85,20 +85,20 @@ void main() {
       expect(s.estimatedMinutes, lessThanOrEqualTo(input.minutesPerSession));
     }
 
-    String muscleLine(Muscle m) => '${Fr.muscleName(m)} ${program.planned[m]}/${program.targets[m]}';
+    String muscleLine(Muscle m) => '${En.muscleName(m)} ${program.planned[m]}/${program.targets[m]}';
     // ignore: avoid_print
     print(
       [
         'Programme v1 pour les réglages réels (${input.sessionsPerWeek} × ${input.minutesPerSession} min) : '
-            '${Fr.programName(program.split)}, score ${program.score}',
+            '${En.programName(program.split)}, score ${program.score}',
         for (final s in program.sessions) ...[
-          '  ${Fr.sessionName(s.kind, s.letter)} (${Fr.weekdays[s.weekday]}, ${s.estimatedMinutes} min)',
+          '  ${En.sessionName(s.kind, s.letter)} (${En.weekdays[s.weekday]}, ${s.estimatedMinutes} min)',
           for (final it in s.items)
             '    ${catalogue.byId(it.exerciseId)!.name} ${it.sets} × ${it.repsMin}-${it.repsMax}, ${it.restSeconds} s',
         ],
         '  Volume prévu / cible : ${program.targets.keys.map(muscleLine).join(', ')}',
-        '  Descendus : ${program.lowered.map(Fr.muscleName).join(', ')}',
-        '  Sous leur fourchette : ${program.belowRange.map(Fr.muscleName).join(', ')}',
+        '  Descendus : ${program.lowered.map(En.muscleName).join(', ')}',
+        '  Sous leur fourchette : ${program.belowRange.map(En.muscleName).join(', ')}',
       ].join('\n'),
     );
   }, skip: skip);

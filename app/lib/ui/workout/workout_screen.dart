@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../data/models/workout.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 import '../../utils/result.dart';
 import '../core/formatters.dart';
 import 'amrap_panel.dart';
@@ -39,25 +39,25 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   Future<void> _confirmFinish() async {
     if (!(vm.workout?.hasSets ?? false)) {
       // Rien à enregistrer : seule la sortie par l'abandon a un sens.
-      return _confirmAbandon(message: Fr.finishNoSets);
+      return _confirmAbandon(message: En.finishNoSets);
     }
     final ok = await showConfirmSheet(
       context,
-      title: Fr.finishTitle,
-      message: Fr.finishBody,
-      confirmLabel: Fr.finish,
-      cancelLabel: Fr.keepGoing,
+      title: En.finishTitle,
+      message: En.finishBody,
+      confirmLabel: En.finish,
+      cancelLabel: En.keepGoing,
     );
     if (ok) await vm.finish.execute();
   }
 
-  Future<void> _confirmAbandon({String message = Fr.abandonBody}) async {
+  Future<void> _confirmAbandon({String message = En.abandonBody}) async {
     final ok = await showConfirmSheet(
       context,
-      title: Fr.abandonTitle,
-      message: message == Fr.abandonBody ? message : '$message\n\n${Fr.abandonBody}',
-      confirmLabel: Fr.abandonConfirm,
-      cancelLabel: Fr.keepGoing,
+      title: En.abandonTitle,
+      message: message == En.abandonBody ? message : '$message\n\n${En.abandonBody}',
+      confirmLabel: En.abandonConfirm,
+      cancelLabel: En.keepGoing,
       destructive: true,
     );
     if (ok) await vm.abandon.execute();
@@ -90,7 +90,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             automaticallyImplyLeading: false,
             leading: mode == WorkoutMode.summary
                 ? null
-                : IconButton(tooltip: Fr.workoutClose, icon: const Icon(Icons.close), onPressed: _home),
+                : IconButton(tooltip: En.workoutClose, icon: const Icon(Icons.close), onPressed: _home),
             title: Text(vm.summary?.name ?? vm.workout?.name ?? ''),
           ),
           body: SafeArea(
@@ -109,21 +109,21 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   List<Widget> _endButtons() => [
     const SizedBox(height: 32),
-    OutlinedButton(onPressed: vm.finish.running ? null : _confirmFinish, child: const Text(Fr.finish)),
+    OutlinedButton(onPressed: vm.finish.running ? null : _confirmFinish, child: const Text(En.finish)),
     const SizedBox(height: 8),
-    TextButton(onPressed: vm.abandon.running ? null : _confirmAbandon, child: const Text(Fr.abandon)),
+    TextButton(onPressed: vm.abandon.running ? null : _confirmAbandon, child: const Text(En.abandon)),
   ];
 
   Widget _arrows() => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       IconButton.outlined(
-        tooltip: Fr.previousExercise,
+        tooltip: En.previousExercise,
         icon: const Icon(Icons.chevron_left),
         onPressed: vm.hasPrevious ? () => vm.goToEntry.execute(-1) : null,
       ),
       IconButton.outlined(
-        tooltip: Fr.nextExercise,
+        tooltip: En.nextExercise,
         icon: const Icon(Icons.chevron_right),
         onPressed: vm.hasNext ? () => vm.goToEntry.execute(1) : null,
       ),
@@ -142,7 +142,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       child: FilledButton(
         key: const ValueKey('note-set'),
         onPressed: vm.noteSet.execute,
-        child: const Text(Fr.setDone),
+        child: const Text(En.setDone),
       ),
     );
     final content = ListView(
@@ -153,23 +153,23 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         Text(_setLabel(entry, superset), style: theme.textTheme.labelLarge),
         const SizedBox(height: 4),
         Text(entry.name, style: theme.textTheme.headlineSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
-        Text(Fr.plannedReps(formatEntryPrescription(entry)), style: theme.textTheme.bodyMedium),
+        Text(En.plannedReps(formatEntryPrescription(entry)), style: theme.textTheme.bodyMedium),
         if (vm.canReplace) ...[const SizedBox(height: 8), _actions(entry)],
         const SizedBox(height: 24),
         ValueStepper(
-          label: Fr.load,
+          label: En.load,
           value: formatLoadWithPulley(draft.weightKg, entry.equipment, entry.pulleyRatio),
-          decreaseLabel: Fr.lighter,
-          increaseLabel: Fr.heavier,
+          decreaseLabel: En.lighter,
+          increaseLabel: En.heavier,
           onDecrease: vm.lighter,
           onIncrease: vm.heavier,
         ),
         const SizedBox(height: 16),
         ValueStepper(
-          label: Fr.repsLabel,
+          label: En.repsLabel,
           value: '${draft.reps}',
-          decreaseLabel: Fr.fewerReps,
-          increaseLabel: Fr.moreReps,
+          decreaseLabel: En.fewerReps,
+          increaseLabel: En.moreReps,
           onDecrease: vm.fewerReps,
           onIncrease: vm.moreReps,
         ),
@@ -206,10 +206,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   // ——— Superset (E07-REQ-16) : le tour remplace le numéro de série
 
   String _setLabel(WorkoutEntry entry, Superset? superset) =>
-      superset == null ? Fr.setOf(vm.setNumber, entry.targetSets) : Fr.roundOf(superset.round, superset.rounds);
+      superset == null ? En.setOf(vm.setNumber, entry.targetSets) : En.roundOf(superset.round, superset.rounds);
 
   Widget _roundBand(Superset superset) => RoundBand(
-    title: superset.members.length > 2 ? Fr.triset : Fr.superset,
+    title: superset.members.length > 2 ? En.triset : En.superset,
     tiles: vm.roundTiles,
     onCorrect: vm.startCorrection,
     onOpen: vm.openEntry.execute,
@@ -223,12 +223,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         key: const ValueKey('replace'),
         onPressed: vm.loadReplacements.running || vm.replace.running ? null : _openReplace,
         icon: const Icon(Icons.swap_horiz),
-        label: const Text(Fr.replaceExercise),
+        label: const Text(En.replaceExercise),
       ),
       const SizedBox(width: 8),
       IconButton.outlined(
         key: const ValueKey('favorite'),
-        tooltip: entry.isFavorite ? Fr.removeFavorite : Fr.addFavorite,
+        tooltip: entry.isFavorite ? En.removeFavorite : En.addFavorite,
         isSelected: entry.isFavorite,
         icon: const Icon(Icons.star_border),
         selectedIcon: const Icon(Icons.star),
@@ -274,17 +274,17 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         ExercisePhotos(assets: entry.photoAssets),
-        Text(Fr.formatName(entry.format), style: theme.textTheme.labelLarge),
+        Text(En.formatName(entry.format), style: theme.textTheme.labelLarge),
         const SizedBox(height: 4),
         Text(entry.name, style: theme.textTheme.headlineSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 16),
-        Text(Fr.formatComingTitle, style: theme.textTheme.titleMedium),
+        Text(En.formatComingTitle, style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
-        Text(Fr.formatComingBody, style: theme.textTheme.bodyMedium),
+        Text(En.formatComingBody, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 24),
         SizedBox(
           height: 64,
-          child: FilledButton(onPressed: vm.passTimed.execute, child: const Text(Fr.next)),
+          child: FilledButton(onPressed: vm.passTimed.execute, child: const Text(En.next)),
         ),
         const SizedBox(height: 16),
         _arrows(),
@@ -304,10 +304,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(Fr.rest, style: theme.textTheme.labelLarge),
+        Text(En.rest, style: theme.textTheme.labelLarge),
         const SizedBox(height: 8),
         BigClock(
-          remaining == 0 ? Fr.restOver : formatClock(remaining),
+          remaining == 0 ? En.restOver : formatClock(remaining),
           textKey: const ValueKey('rest-clock'),
           color: theme.colorScheme.tertiary,
         ),
@@ -318,17 +318,17 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           children: [
             Expanded(
               child: Semantics(
-                label: Fr.shortenRest,
+                label: En.shortenRest,
                 excludeSemantics: true,
-                child: OutlinedButton(onPressed: () => vm.adjustRest.execute(-15), child: const Text(Fr.minus15)),
+                child: OutlinedButton(onPressed: () => vm.adjustRest.execute(-15), child: const Text(En.minus15)),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
               child: Semantics(
-                label: Fr.extendRest,
+                label: En.extendRest,
                 excludeSemantics: true,
-                child: OutlinedButton(onPressed: () => vm.adjustRest.execute(15), child: const Text(Fr.plus15)),
+                child: OutlinedButton(onPressed: () => vm.adjustRest.execute(15), child: const Text(En.plus15)),
               ),
             ),
           ],
@@ -337,8 +337,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           const SizedBox(height: 24),
           Text(
             next.isTimed
-                ? Fr.thenExercise(next.isAmrap ? Fr.formatName(next.format) : next.name)
-                : '${Fr.thenExercise(next.name)} · ${_setLabel(next, superset)}',
+                ? En.thenExercise(next.isAmrap ? En.formatName(next.format) : next.name)
+                : '${En.thenExercise(next.name)} · ${_setLabel(next, superset)}',
             style: theme.textTheme.titleMedium,
           ),
           if (superset != null) ...[const SizedBox(height: 16), _roundBand(superset)],
@@ -349,11 +349,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           child: FilledButton(
             key: const ValueKey('start-set'),
             onPressed: vm.startSet.execute,
-            child: Text(superset == null ? Fr.startSet : Fr.startRound(superset.round)),
+            child: Text(superset == null ? En.startSet : En.startRound(superset.round)),
           ),
         ),
         const SizedBox(height: 8),
-        TextButton(onPressed: vm.skipRest.execute, child: const Text(Fr.skipRest)),
+        TextButton(onPressed: vm.skipRest.execute, child: const Text(En.skipRest)),
         if (rested != null) DoneSets(entry: rested, onTap: vm.startCorrection),
         ..._endButtons(),
       ],
@@ -370,30 +370,30 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(Fr.correctSetTitle, style: theme.textTheme.headlineSmall),
+        Text(En.correctSetTitle, style: theme.textTheme.headlineSmall),
         Text(
           (entry.isInterval
-              ? Fr.correctRoundSubtitle
+              ? En.correctRoundSubtitle
               : entry.isAmrap
-              ? Fr.correctAmrapSubtitle
-              : Fr.correctSetSubtitle)(entry.name, entry.sets.indexOf(set) + 1),
+              ? En.correctAmrapSubtitle
+              : En.correctSetSubtitle)(entry.name, entry.sets.indexOf(set) + 1),
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 24),
         ValueStepper(
-          label: Fr.load,
+          label: En.load,
           value: formatLoadWithPulley(draft.weightKg, entry.equipment, set.pulleyRatio),
-          decreaseLabel: Fr.lighter,
-          increaseLabel: Fr.heavier,
+          decreaseLabel: En.lighter,
+          increaseLabel: En.heavier,
           onDecrease: vm.lighter,
           onIncrease: vm.heavier,
         ),
         const SizedBox(height: 16),
         ValueStepper(
-          label: Fr.repsLabel,
+          label: En.repsLabel,
           value: '${draft.reps}',
-          decreaseLabel: Fr.fewerReps,
-          increaseLabel: Fr.moreReps,
+          decreaseLabel: En.fewerReps,
+          increaseLabel: En.moreReps,
           onDecrease: vm.fewerReps,
           onIncrease: vm.moreReps,
         ),
@@ -402,7 +402,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         const SizedBox(height: 24),
         SizedBox(
           height: 56,
-          child: FilledButton(onPressed: vm.saveCorrection.execute, child: const Text(Fr.save)),
+          child: FilledButton(onPressed: vm.saveCorrection.execute, child: const Text(En.save)),
         ),
         if (vm.canRemoveCorrectedSet) ...[
           const SizedBox(height: 8),
@@ -411,15 +411,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
             onPressed: vm.removeCorrectedSet.execute,
             child: Text(
               entry.isInterval
-                  ? Fr.removeRound
+                  ? En.removeRound
                   : entry.isAmrap
-                  ? Fr.removeAmrapRound
-                  : Fr.removeSet,
+                  ? En.removeAmrapRound
+                  : En.removeSet,
             ),
           ),
         ],
         const SizedBox(height: 8),
-        TextButton(onPressed: vm.cancelCorrection, child: const Text(Fr.cancel)),
+        TextButton(onPressed: vm.cancelCorrection, child: const Text(En.cancel)),
       ],
     );
   }
@@ -434,18 +434,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
       children: [
         Icon(Icons.check_circle_outline, size: 48, color: theme.colorScheme.primary),
         const SizedBox(height: 8),
-        Text(Fr.allSetsDone, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+        Text(En.allSetsDone, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
         const SizedBox(height: 4),
-        Text(Fr.allSetsDoneBody, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
+        Text(En.allSetsDoneBody, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
         const SizedBox(height: 24),
         SizedBox(
           height: 64,
-          child: FilledButton(onPressed: vm.finish.running ? null : _confirmFinish, child: const Text(Fr.finish)),
+          child: FilledButton(onPressed: vm.finish.running ? null : _confirmFinish, child: const Text(En.finish)),
         ),
         for (final e in workout.entries)
           if (e.sets.isNotEmpty) DoneSets(entry: e, onTap: vm.startCorrection, showName: true),
         const SizedBox(height: 24),
-        TextButton(onPressed: vm.abandon.running ? null : _confirmAbandon, child: const Text(Fr.abandon)),
+        TextButton(onPressed: vm.abandon.running ? null : _confirmAbandon, child: const Text(En.abandon)),
       ],
     );
   }
@@ -458,8 +458,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(Fr.summaryTitle, style: theme.textTheme.headlineSmall),
-        Text(Fr.date(summary.startedAt), style: theme.textTheme.bodyLarge),
+        Text(En.summaryTitle, style: theme.textTheme.headlineSmall),
+        Text(En.date(summary.startedAt), style: theme.textTheme.bodyLarge),
         const SizedBox(height: 16),
         for (final e in summary.entries)
           SummaryEntry(
@@ -471,7 +471,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         const SizedBox(height: 24),
         SizedBox(
           height: 56,
-          child: FilledButton(onPressed: _home, child: const Text(Fr.backHome)),
+          child: FilledButton(onPressed: _home, child: const Text(En.backHome)),
         ),
       ],
     );
@@ -505,10 +505,10 @@ class SummaryEntry extends StatelessWidget {
           Text(entry.name, style: theme.textTheme.titleMedium),
           Text(
             (entry.isInterval
-                ? Fr.roundsNoted
+                ? En.roundsNoted
                 : entry.isAmrap
-                ? Fr.amrapRounds
-                : Fr.summarySets)(entry.sets.length),
+                ? En.amrapRounds
+                : En.summarySets)(entry.sets.length),
             style: theme.textTheme.bodySmall,
           ),
           for (final s in entry.sets) Text(formatNotedSet(s, entry.equipment), style: theme.textTheme.bodyLarge),
@@ -516,16 +516,16 @@ class SummaryEntry extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                Fr.nextTime(formatLoad(next.weightKg, entry.equipment), next.reps),
+                En.nextTime(formatLoad(next.weightKg, entry.equipment), next.reps),
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
               ),
             ),
-          if (next?.ratioGroup case final group?) Text(Fr.ratioKept(group), style: theme.textTheme.bodySmall),
+          if (next?.ratioGroup case final group?) Text(En.ratioKept(group), style: theme.textTheme.bodySmall),
           if (nextAmrap case (:final rounds, :final weightKg))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                Fr.nextAmrap(rounds, weightKg == null ? null : formatLoad(weightKg, entry.equipment)),
+                En.nextAmrap(rounds, weightKg == null ? null : formatLoad(weightKg, entry.equipment)),
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
               ),
             ),
@@ -534,7 +534,7 @@ class SummaryEntry extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 // La charge de la séance type, qui ne bouge pas (E07-REQ-18), même si les rounds ont été faits plus lourd.
-                Fr.nextRoundReps(reps, switch (entry.plannedWeightKg) {
+                En.nextRoundReps(reps, switch (entry.plannedWeightKg) {
                   final kg? => formatLoad(kg, entry.equipment),
                   null => null,
                 }),

@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
-import '../../l10n/fr.dart';
+import '../../l10n/en.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -20,18 +20,18 @@ class WelcomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Spacer(),
-              Text(Fr.welcomeTitle, style: theme.textTheme.headlineMedium),
+              Text(En.welcomeTitle, style: theme.textTheme.headlineMedium),
               const SizedBox(height: 16),
-              Text(Fr.welcomeBody, style: theme.textTheme.bodyLarge),
+              Text(En.welcomeBody, style: theme.textTheme.bodyLarge),
               const Spacer(),
-              FilledButton(onPressed: () => context.push(Routes.onboardingWeek), child: const Text(Fr.createProgram)),
+              FilledButton(onPressed: () => context.push(Routes.onboardingWeek), child: const Text(En.createProgram)),
               const SizedBox(height: 24),
-              Text(Fr.welcomeImportHint, style: theme.textTheme.bodyMedium),
+              Text(En.welcomeImportHint, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 8),
               // Une sauvegarde Fluide ou l'export de la PWA : l'écran d'import reconnaît les deux (E01-REQ-01.4).
               OutlinedButton(
                 onPressed: () => context.push(Routes.pwaImportAndPick),
-                child: const Text(Fr.importMyData),
+                child: const Text(En.importMyData),
               ),
             ],
           ),

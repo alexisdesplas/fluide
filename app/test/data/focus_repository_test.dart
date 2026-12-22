@@ -257,7 +257,7 @@ void main() {
     test('E08-REQ-02 a load too small for the equipment scale: the usual load, not none', () async {
       await session('tiny', 1000, 2000, [0.1], exerciseId: _lateralRaise);
       final e = catalogue.byId(_lateralRaise)!;
-      expect(await startingWeight(db, e), typicalLoad(e.equipment, e.muscle, e.name));
+      expect(await startingWeight(db, e), typicalLoad(e.equipment, e.muscle, e.pwaName));
     });
 
     test('E03-REQ-19 a bodyweight movement never done: added at 0 kg, its card tells its next reps', () async {
@@ -348,7 +348,7 @@ void main() {
       final b = o.movements.first;
       expect(
         (b.name, b.muscle, b.equipment, b.templateName, b.nextWeightKg, b.nextReps),
-        ('Développé couché avec barre', Muscle.chest, Equipment.barbell, 'Haut', 62.5, 6),
+        ('Barbell bench press', Muscle.chest, Equipment.barbell, 'Haut', 62.5, 6),
       );
       final c = o.movements.last;
       expect(

@@ -12,7 +12,7 @@ import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
-import 'package:fluide/l10n/fr.dart';
+import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/home/home_view_model.dart';
 import 'package:fluide/ui/workout/workout_view_model.dart';
 import 'package:fluide/utils/result.dart';
@@ -162,7 +162,7 @@ void main() {
     vm.heavier();
     await vm.noteSet.execute();
     await pumpEventQueue();
-    expect(vm.message, Fr.noteError);
+    expect(vm.message, En.noteError);
     expect(vm.mode, WorkoutMode.toDo);
     expect(vm.draft!.weightKg, 62.5);
     expect(alarm.scheduled, isEmpty);
@@ -457,7 +457,7 @@ void main() {
   group('story 2.2 replace and favorite', () {
     const dumbbellBench = 'developpe-couche-avec-halteres';
     ReplaceChoice choice(String id, String name, SwapReason reason) =>
-        ReplaceChoice(exerciseId: id, name: name, reason: reason, originName: 'Développé couché avec barre');
+        ReplaceChoice(exerciseId: id, name: name, reason: reason, originName: 'Barbell bench press');
 
     test('Remplacer shows on the set to do of an unfinished exercise in sets, not during the rest', () async {
       final vm = await open(template: fullBodyId);
@@ -502,9 +502,9 @@ void main() {
     test('machine taken: the replacement is the exercise to do, with its own draft and a confirmation', () async {
       final vm = await open();
       vm.heavier();
-      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.machineTaken));
+      await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.machineTaken));
       await pumpEventQueue();
-      expect(vm.confirmation, Fr.replacedForSession('Développé couché avec haltères'));
+      expect(vm.confirmation, En.replacedForSession('Dumbbell bench press'));
       expect(vm.entry!.exerciseId, dumbbellBench);
       expect(vm.draft!.weightKg, 30, reason: 'never done: 60 kg at the bar, half per dumbbell');
       expect(vm.draft!.reps, 10);
@@ -516,17 +516,17 @@ void main() {
 
     test('« je préfère », then back to the original: the confirmations say so', () async {
       final vm = await open();
-      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.preferred));
+      await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.preferred));
       await pumpEventQueue();
       expect(
         vm.confirmation,
-        Fr.replacedInTemplate('Développé couché avec haltères', 'Développé couché avec barre', 'Haut'),
+        En.replacedInTemplate('Dumbbell bench press', 'Barbell bench press', 'Haut'),
       );
       expect(vm.entry!.isKeptInTemplate, isTrue);
       clock.advance(const Duration(seconds: 1));
-      await vm.replace.execute(choice(bench, 'Développé couché avec barre', SwapReason.machineTaken));
+      await vm.replace.execute(choice(bench, 'Barbell bench press', SwapReason.machineTaken));
       await pumpEventQueue();
-      expect(vm.confirmation, Fr.replacedBack('Développé couché avec barre'));
+      expect(vm.confirmation, En.replacedBack('Barbell bench press'));
       expect(vm.entry!.exerciseId, bench);
       expect(vm.draft!.weightKg, 60);
     });
@@ -535,7 +535,7 @@ void main() {
       'E08-REQ-03.2 X preferred, Y machine taken, X again: « Retour à X »; the star taken back is not a no',
       () async {
         const smithBench = 'developpe-couche-a-la-smith-machine';
-        const x = 'Développé couché avec haltères', y = 'Développé couché à la Smith machine';
+        const x = 'Dumbbell bench press', y = 'Développé couché à la Smith machine';
         final vm = await open();
         Future<void> replace(String id, String name, SwapReason reason) async {
           await vm.replace.execute(choice(id, name, reason));
@@ -545,21 +545,21 @@ void main() {
 
         await replace(dumbbellBench, x, SwapReason.preferred);
         await replace(smithBench, y, SwapReason.machineTaken);
-        expect(vm.confirmation, Fr.replacedForSession(y));
+        expect(vm.confirmation, En.replacedForSession(y));
         await vm.toggleFavorite.execute();
         await pumpEventQueue();
-        expect(vm.confirmation, Fr.favoriteKept(vm.entry!.name, 'Haut'));
+        expect(vm.confirmation, En.favoriteKept(vm.entry!.name, 'Haut'));
         await vm.toggleFavorite.execute();
         await pumpEventQueue();
-        expect(vm.confirmation, Fr.favoriteOff(vm.entry!.name), reason: 'Haut ne garde pas son exercice : X l\'attend');
+        expect(vm.confirmation, En.favoriteOff(vm.entry!.name), reason: 'Haut ne garde pas son exercice : X l\'attend');
         await replace(dumbbellBench, x, SwapReason.machineTaken);
-        expect(vm.confirmation, Fr.replacedBack(x));
+        expect(vm.confirmation, En.replacedBack(x));
         expect(vm.entry!.isKeptInTemplate, isTrue);
-        await replace(bench, 'Développé couché avec barre', SwapReason.machineTaken);
-        expect(vm.confirmation, Fr.replacedBack('Développé couché avec barre'));
+        await replace(bench, 'Barbell bench press', SwapReason.machineTaken);
+        expect(vm.confirmation, En.replacedBack('Barbell bench press'));
         await vm.toggleFavorite.execute();
         await pumpEventQueue();
-        expect(vm.confirmation, Fr.favoriteOn('Développé couché avec barre'));
+        expect(vm.confirmation, En.favoriteOn('Barbell bench press'));
       },
     );
 
@@ -567,7 +567,7 @@ void main() {
       final vm = await open();
       await note(vm);
       await skip(vm);
-      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.machineTaken));
+      await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.machineTaken));
       await pumpEventQueue();
       expect(vm.entry!.exerciseId, dumbbellBench);
       expect(vm.entry!.targetSets, 2);
@@ -580,10 +580,10 @@ void main() {
       repository.beforeCommit = (op) async {
         if (op == 'replaceExercise') throw StateError('disque plein');
       };
-      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.preferred));
+      await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.preferred));
       await pumpEventQueue();
       expect(vm.replace.error, isTrue);
-      expect(vm.message, Fr.replaceError);
+      expect(vm.message, En.replaceError);
       expect(vm.confirmation, isNull);
       expect(vm.entry!.exerciseId, bench);
     });
@@ -592,23 +592,23 @@ void main() {
       final vm = await open();
       await vm.toggleFavorite.execute();
       await pumpEventQueue();
-      expect(vm.confirmation, Fr.favoriteOn('Développé couché avec barre'));
+      expect(vm.confirmation, En.favoriteOn('Barbell bench press'));
       expect((vm.entry!.isFavorite, vm.entry!.isKeptInTemplate), (true, false));
       await vm.toggleFavorite.execute();
       await pumpEventQueue();
-      expect(vm.confirmation, Fr.favoriteOff('Développé couché avec barre'));
+      expect(vm.confirmation, En.favoriteOff('Barbell bench press'));
       expect(vm.entry!.isFavorite, isFalse);
 
-      await vm.replace.execute(choice(dumbbellBench, 'Développé couché avec haltères', SwapReason.machineTaken));
+      await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.machineTaken));
       await pumpEventQueue();
       clock.advance(const Duration(seconds: 1));
       await vm.toggleFavorite.execute();
       await pumpEventQueue();
-      expect(vm.confirmation, Fr.favoriteKept('Développé couché avec haltères', 'Haut'));
+      expect(vm.confirmation, En.favoriteKept('Dumbbell bench press', 'Haut'));
       expect((vm.entry!.isFavorite, vm.entry!.isKeptInTemplate), (true, true));
       await vm.toggleFavorite.execute();
       await pumpEventQueue();
-      expect(vm.confirmation, Fr.favoriteOffNotKept('Développé couché avec haltères', 'Haut'));
+      expect(vm.confirmation, En.favoriteOffNotKept('Dumbbell bench press', 'Haut'));
       expect((vm.entry!.isFavorite, vm.entry!.isKeptInTemplate), (false, false));
     });
   });
@@ -645,7 +645,7 @@ void main() {
       addTearDown(home.dispose);
       await home.launch.execute(emptyId);
       expect(home.launch.error, isTrue);
-      expect(home.message, Fr.launchEmptyTemplate);
+      expect(home.message, En.launchEmptyTemplate);
       expect(alarm.permissionRequests, 0);
     });
   });
@@ -682,11 +682,11 @@ void main() {
         expect(vm.intervalStage, IntervalStage.running);
         expect(alarm.pendingBeeps, hasLength(15));
         expect(alarm.pendingBeeps.first.at, start.add(const Duration(seconds: 20)));
-        expect(alarm.pendingBeeps.first.title, Fr.restPhase);
-        expect(alarm.pendingBeeps[1].title, Fr.effortPhase);
+        expect(alarm.pendingBeeps.first.title, En.restPhase);
+        expect(alarm.pendingBeeps[1].title, En.effortPhase);
         expect(
           (alarm.pendingBeeps.last.at, alarm.pendingBeeps.last.title),
-          (start.add(const Duration(seconds: 230)), Fr.clockOverTitle),
+          (start.add(const Duration(seconds: 230)), En.clockOverTitle),
         );
         clock.current = start.add(const Duration(seconds: 47));
         final st = vm.intervalState!;
@@ -755,7 +755,7 @@ void main() {
       await pumpEventQueue();
       failing.failing = true;
       await tick(vm, const Duration(seconds: 61));
-      expect(vm.message, Fr.roundsError);
+      expect(vm.message, En.roundsError);
       expect(vm.entry!.sets, isEmpty);
       failing.failing = false;
       await tick(vm);
@@ -771,10 +771,10 @@ void main() {
       clock.advance(const Duration(seconds: 130));
       failing.failing = true;
       await vm.stopClock.execute();
-      expect((vm.stopClock.error, vm.message), (true, Fr.roundsError));
+      expect((vm.stopClock.error, vm.message), (true, En.roundsError));
       await vm.finish.execute();
       await pumpEventQueue();
-      expect((vm.finish.error, vm.message, vm.summary), (true, Fr.roundsError, null));
+      expect((vm.finish.error, vm.message, vm.summary), (true, En.roundsError, null));
       expect((vm.intervalStage, vm.workout!.clockEntryId), (IntervalStage.running, vm.entry!.id));
       failing.failing = false;
       await vm.stopClock.execute();
@@ -835,7 +835,7 @@ void main() {
       expect(vm.intervalStage, IntervalStage.after);
       clock.advance(const Duration(seconds: 1));
       await vm.startClock.execute();
-      expect(vm.message, Fr.saveError);
+      expect(vm.message, En.saveError);
       expect(vm.workout!.clockEndsAt, isNull);
     });
 
@@ -1043,7 +1043,7 @@ void main() {
         final at = clock.current;
         final endsAt = await start(vm);
         expect(endsAt, at.add(const Duration(minutes: 12)));
-        expect(alarm.pendingBeeps.map((b) => (b.at, b.title)), [(endsAt, Fr.amrapOverTitle)]);
+        expect(alarm.pendingBeeps.map((b) => (b.at, b.title)), [(endsAt, En.amrapOverTitle)]);
         expect((vm.intervalStage, vm.amrapRemaining), (IntervalStage.running, 719));
         final seen = <String?>[];
         for (var i = 0; i < 4; i++) {
@@ -1116,14 +1116,14 @@ void main() {
       final endsAt = await start(vm);
       failing.failing = true;
       await note(vm);
-      expect((vm.message, vm.entry!.exerciseId, setCounts(vm)), (Fr.noteError, kettlebellPress, '0 0 0'));
+      expect((vm.message, vm.entry!.exerciseId, setCounts(vm)), (En.noteError, kettlebellPress, '0 0 0'));
       failing.failing = false;
       await note(vm);
       expect((vm.message, setCounts(vm)), (null, '1 0 0'));
       failing.failing = true;
       clock.current = endsAt;
       await tick(vm, Duration.zero);
-      expect((vm.message, vm.workout!.clockEntryId), (Fr.amrapEndError, vm.workout!.entries.first.id));
+      expect((vm.message, vm.workout!.clockEntryId), (En.amrapEndError, vm.workout!.entries.first.id));
       failing.failing = false;
       await tick(vm);
       expect((vm.message, setCounts(vm), vm.workout!.clockEntryId), (null, '0 0 0', null));
