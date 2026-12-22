@@ -552,4 +552,71 @@ void main() {
       expect(alarm.permissionRequests, 0);
     });
   });
+
+  group('E07 story 3 superset', () {
+    Future<WorkoutViewModel> openSuperset({Map<String, int> sets = const {bench: 3, row: 3}}) async {
+      await seedSuperset(db, sets: sets);
+      return open(template: supersetId);
+    }
+
+    List<RoundTileState> states(WorkoutViewModel vm) => [for (final t in vm.roundTiles) t.state];
+
+    test('15.1, 15.2 no rest and no bip between the two; one bip after the row', () async {
+      final vm = await openSuperset();
+      await note(vm);
+      expect((vm.mode, vm.entry!.exerciseId), (WorkoutMode.toDo, row));
+      expect(alarm.scheduled, isEmpty);
+      final at = clock.current;
+      await note(vm);
+      expect((vm.mode, vm.entry!.exerciseId), (WorkoutMode.rest, bench));
+      expect(alarm.scheduled, [at.add(const Duration(seconds: 90))]);
+    });
+
+    test('16.1 the band: now, done, upcoming with its load, finished', () async {
+      final vm = await openSuperset(sets: {bench: 2, row: 1});
+      expect(states(vm), [RoundTileState.now, RoundTileState.upcoming]);
+      expect(vm.roundTiles.last.weightKg, closeTo(40, 2));
+      vm.heavier();
+      expect(vm.roundTiles.first.weightKg, vm.draft!.weightKg);
+      await note(vm);
+      expect(states(vm), [RoundTileState.done, RoundTileState.now]);
+      expect(vm.roundTiles.first.weightKg, vm.workout!.entries.first.lastSet!.weightKg);
+      await note(vm);
+      expect(states(vm), [RoundTileState.upcoming, RoundTileState.finished]);
+    });
+
+    test('16.2 what follows: row, rest and next round, then the next exercise', () async {
+      final vm = await openSuperset(sets: {bench: 2, row: 2});
+      expect(vm.superset!.next, isA<ChainNext>().having((n) => n.entry.exerciseId, 'exercise', row));
+      await note(vm);
+      expect(vm.superset!.next, isA<RoundNext>().having((n) => (n.restSeconds, n.round), 'rest, round', (90, 2)));
+      await note(vm);
+      await skip(vm);
+      await note(vm);
+      expect(vm.superset!.isLastRound, isTrue);
+      expect(
+        vm.superset!.next,
+        isA<ExerciseNext>().having((n) => (n.restSeconds, n.entry.exerciseId), 'rest, exercise', (90, pullUp)),
+      );
+      await note(vm);
+      expect((vm.entry!.exerciseId, vm.superset), (pullUp, null));
+    });
+
+    test('E02-REQ-07 a second tap right after the last set of the round does not move the cursor', () async {
+      final vm = await openSuperset();
+      await note(vm);
+      await vm.noteSet.execute();
+      await pumpEventQueue();
+      await vm.openEntry.execute(vm.roundTiles.last.entry.id);
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, bench);
+    });
+
+    test('a tile opens its exercise', () async {
+      final vm = await openSuperset();
+      await vm.openEntry.execute(vm.roundTiles.last.entry.id);
+      await pumpEventQueue();
+      expect(vm.entry!.exerciseId, row);
+    });
+  });
 }

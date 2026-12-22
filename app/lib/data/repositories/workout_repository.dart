@@ -284,6 +284,8 @@ class WorkoutRepository {
 
   /// Écrit la série dès qu'elle est notée. Quand l'exercice a toutes ses séries, l'exercice suivant devient
   /// celui à faire, dans la même transaction : une fermeture de l'app reprend au bon endroit.
+  /// Dans un superset, le pas du moteur décide (E07-REQ-15) : enchaîner sans repos (le repos en cours est effacé),
+  /// ou repos du dernier membre ; curseur et fin du repos sont écrits dans la même transaction (INV-3).
   Future<Result<NoteOutcome>> noteSet({
     required String entryId,
     required double weightKg,
@@ -313,6 +315,27 @@ class WorkoutRepository {
           );
       final entries = await _readEntries(active.sessionId);
       final noted = entries[index];
+      // Superset (E07-REQ-15) : le curseur et le repos sont écrits avec la série, une fermeture reprend au bon endroit.
+      if (stepAfterSet(supersetSlotsOf(entries), index) case final step?) {
+        final (String? toDo, int? rest) = switch (step) {
+          SupersetChain(:final index) => (entries[index].id, null),
+          SupersetRest(:final index, :final lastMember) => (entries[index].id, entries[lastMember].rest),
+          SupersetDone(:final lastMember) => switch (_nextAfter(entries, lastMember)) {
+            final after? => (after.id, entries[lastMember].rest),
+            null => (null, null),
+          },
+        };
+        final endsAt = rest == null ? null : _now().add(Duration(seconds: rest));
+        await _updateActive(
+          ActiveWorkoutsCompanion(
+            currentEntryId: Value(toDo),
+            restEndsAt: Value(endsAt?.millisecondsSinceEpoch),
+            restSeconds: Value(rest),
+          ),
+        );
+        await _commitPoint('noteSet');
+        return NoteOutcome(setId: setId, nextEntryId: toDo, restSeconds: rest, restEndsAt: endsAt);
+      }
       final String? next = noted.isComplete ? _nextAfter(entries, index)?.id : noted.id;
       if (next != active.currentEntryId) {
         await _updateActive(ActiveWorkoutsCompanion(currentEntryId: Value(next)));
@@ -324,15 +347,7 @@ class WorkoutRepository {
 
   /// L'exercice qui suit [index] : le suivant qui reste à faire (un format chronométré s'affiche avec Suivant),
   /// sinon un exercice resté incomplet plus haut ; null quand tout est fait.
-  WorkoutEntry? _nextAfter(List<WorkoutEntry> entries, int index) {
-    for (final e in entries.skip(index + 1)) {
-      if (e.isTimed || !e.isComplete) return e;
-    }
-    for (final e in entries.take(index)) {
-      if (!e.isTimed && !e.isComplete) return e;
-    }
-    return null;
-  }
+  WorkoutEntry? _nextAfter(List<WorkoutEntry> entries, int index) => entryAfter(entries, index);
 
   /// L'exercice à faire après [entryId] quand on passe un format chronométré (Suivant).
   Future<Result<String?>> nextEntryAfter(String entryId) => _guard(() async {
@@ -508,7 +523,7 @@ class WorkoutRepository {
   /// Seule la Séance change (AD-7) ; « je préfère celui-ci » marque l'entrée à garder, la séance type ne change qu'à
   /// la fin de la séance (INV-9). Sans série notée, l'entrée prend le nouvel exercice ; avec des séries, elles restent
   /// sur l'exercice d'origine et une nouvelle entrée juste après reprend les séries restantes, au moins une
-  /// (E02-REQ-18). Revenir à l'exercice de la séance type efface le remplacement. Renvoie l'entrée à faire.
+  /// (E02-REQ-18) ; dans un superset, l'exercice d'origine en sort et passe devant lui, le remplaçant prend sa place. Revenir à l'exercice de la séance type efface le remplacement. Renvoie l'entrée à faire.
   Future<Result<String>> replaceExercise(String entryId, String exerciseId, SwapReason reason) => _guard(
     () => _db.transaction(() async {
       final (row, entries) = await _requireEntry(entryId);
@@ -559,14 +574,18 @@ class WorkoutRepository {
         await (_db.update(_db.sessionEntries)..where((e) => e.id.equals(entryId))).write(swap);
       } else {
         // Les séries faites restent sur l'exercice d'origine ; le remplaçant suit avec les séries restantes.
+        // Coupée à ses séries faites, l'entrée d'origine quitte son superset et passe devant lui : le remplaçant prend
+        // sa place entre les autres membres, qui restent côte à côte (E07-REQ-15).
         final done = entry.sets.length;
-        await (_db.update(
-          _db.sessionEntries,
-        )..where((e) => e.id.equals(entryId))).write(SessionEntriesCompanion(plannedSets: Value(done)));
-        for (final later in entries.where((e) => e.position > row.position).toList().reversed) {
+        final members = supersetMembers(supersetSlotsOf(entries), entries.indexOf(entry));
+        final first = members == null ? row.position : entries[members.first].position;
+        await (_db.update(_db.sessionEntries)..where((e) => e.id.equals(entryId))).write(
+          SessionEntriesCompanion(plannedSets: Value(done), groupKey: const Value(null), position: Value(first)),
+        );
+        for (final e in entries.where((e) => e.position >= first && e.id != entryId)) {
           await (_db.update(
             _db.sessionEntries,
-          )..where((e) => e.id.equals(later.id))).write(SessionEntriesCompanion(position: Value(later.position + 1)));
+          )..where((s) => s.id.equals(e.id))).write(SessionEntriesCompanion(position: Value(e.position + 1)));
         }
         toDo = _uuid.v4();
         final left = entry.targetSets - done;

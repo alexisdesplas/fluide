@@ -105,6 +105,51 @@ Future<void> seedProgram(AppDatabase db) async {
       );
 }
 
+const row = 'rowing-assis-a-la-poulie';
+const curl = 'curl-avec-barre';
+
+/// Séance type « Haut lié » : les exercices de [sets] liés (3 au plus attendus), repos 60 s puis 90 s pour le dernier,
+/// suivis de tractions (1 série) si [followed].
+const supersetId = 't-superset';
+
+Future<void> seedSuperset(
+  AppDatabase db, {
+  Map<String, int> sets = const {bench: 3, row: 3},
+  bool followed = true,
+}) async {
+  await db
+      .into(db.sessionTemplates)
+      .insert(SessionTemplatesCompanion.insert(id: supersetId, programId: 'prog', name: 'Haut lié', position: 3));
+  Future<void> item(int position, String exercise, int sets, {String? group, required int rest, double? weight}) => db
+      .into(db.templateItems)
+      .insert(
+        TemplateItemsCompanion.insert(
+          id: 's$position',
+          templateId: supersetId,
+          position: position,
+          exerciseId: Value(exercise),
+          format: ExerciseFormat.series,
+          sets: Value(sets),
+          repsMin: const Value(8),
+          repsMax: const Value(12),
+          restSeconds: Value(rest),
+          referenceWeightKg: Value(weight),
+          groupKey: Value(group),
+        ),
+      );
+  for (final (i, MapEntry(key: exercise, value: count)) in sets.entries.indexed) {
+    await item(
+      i,
+      exercise,
+      count,
+      group: 'g',
+      rest: i == sets.length - 1 ? 90 : 60,
+      weight: exercise == bench ? 60 : 40,
+    );
+  }
+  if (followed) await item(sets.length, pullUp, 1, rest: 120, weight: 0);
+}
+
 /// Horloge de test qu'on avance à la main.
 class TestClock {
   TestClock([DateTime? start]) : current = start ?? DateTime(2026, 12, 21, 18, 30);

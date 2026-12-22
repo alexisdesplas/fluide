@@ -9,6 +9,7 @@
 
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:uuid/uuid.dart';
 
@@ -461,6 +462,7 @@ class _Translator {
   void _readItems(SessionTemplate template, List<Object?> rawItems, List<TemplateItem> items) {
     final templateId = template.id;
     final groups = <String, String>{};
+    final start = items.length;
     var position = 0;
     for (final raw in rawItems) {
       final it = _map(raw);
@@ -506,6 +508,15 @@ class _Translator {
         ),
       );
     }
+    // Trois exercices au plus dans un superset (E07-REQ-17) : les suivants sont gardés, seuls. Un AMRAP n'est pas un
+    // superset, son circuit reste entier.
+    final detached = detachedBeyondLimit([
+      for (final i in items.skip(start)) i.circuitId == null && i.format == ExerciseFormat.series ? i.groupKey : null,
+    ]);
+    for (final i in detached) {
+      items[start + i] = items[start + i].copyWith(groupKey: const Value(null));
+    }
+    if (detached.isNotEmpty) _reject(UnreadableField.supersetSize, template.name, detached.length);
   }
 
   // ——— Historique : séances, exercices faits, séries

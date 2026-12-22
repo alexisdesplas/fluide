@@ -526,6 +526,40 @@ void main() {
     });
   });
 
+  group('E07-REQ-17.1 three exercises at most in a superset', () {
+    PwaImport withGroup(Map<String, Object?> extra) => translate(
+      pwaExport(
+        exercises: [pwaExercise('b', bench)],
+        templates: [
+          {
+            'id': 'ta',
+            'name': 'Haut A',
+            'items': [
+              for (var i = 0; i < 4; i++) pwaItem('b', extra: {'group': 'g1', ...extra}),
+            ],
+          },
+        ],
+      ),
+    );
+
+    test('the fourth is kept, out of the superset, and reported', () {
+      final result = withGroup(const {});
+      final keys = [for (final i in result.data.templateItems) i.groupKey];
+      expect(keys, hasLength(4));
+      expect(keys.take(3).toSet(), {isNotNull});
+      expect(keys.last, isNull);
+      final issue = result.issues.singleWhere((i) => i.field == UnreadableField.supersetSize);
+      expect((issue.subject, issue.count), ('Haut A', 1));
+      expect(Fr.issue(issue), contains('1 exercice sorti du superset'));
+    });
+
+    test('an AMRAP circuit of four stays whole', () {
+      final result = withGroup(const {'format': 'amrap', 'time': 600});
+      expect({for (final i in result.data.templateItems) i.groupKey}, hasLength(1));
+      expect(result.issues.where((i) => i.field == UnreadableField.supersetSize), isEmpty);
+    });
+  });
+
   group('E01-REQ-16.12, 16.13 places and preferences', () {
     test('each place keeps its equipment and its loads', () {
       final data = translate(

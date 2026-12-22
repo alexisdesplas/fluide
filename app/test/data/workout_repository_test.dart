@@ -342,6 +342,116 @@ void main() {
     sub.cancel().ignore();
   });
 
+  group('E07 story 3 superset', () {
+    /// Note une série de l'exercice à faire ; renvoie ce qu'elle a changé.
+    Future<NoteOutcome> noteCurrent() async =>
+        okValue(await repository.noteSet(entryId: (await active(repository)).currentEntryId!, weightKg: 40, reps: 10));
+
+    Future<void> start({Map<String, int> sets = const {bench: 3, row: 3}, bool followed = true}) async {
+      await seedSuperset(db, sets: sets, followed: followed);
+      okValue(await repository.launch(supersetId));
+    }
+
+    /// Mène la séance jusqu'au bout : l'exercice de chaque série et le repos qui la suit.
+    Future<List<(String, int?)>> play() async {
+      final out = <(String, int?)>[];
+      while ((await active(repository)).currentEntryId != null) {
+        final exercise = (await active(repository)).currentEntry!.exerciseId!;
+        out.add((exercise, (await noteCurrent()).restSeconds));
+      }
+      return out;
+    }
+
+    test('E07-REQ-15.1, 15.2 bench then row without rest, one rest after the row, 3 rounds', () async {
+      await start();
+      await noteCurrent();
+      var w = await active(repository);
+      expect((w.currentEntry!.exerciseId, w.restEndsAt, w.restSeconds), (row, null, null));
+      await noteCurrent();
+      w = await active(repository);
+      expect((w.currentEntry!.exerciseId, w.restSeconds), (bench, 90));
+      expect(w.restEndsAt, clock.current.add(const Duration(seconds: 90)));
+      expect(await play(), [(bench, null), (row, 90), (bench, null), (row, 90), (pullUp, null)]);
+    });
+
+    test('chaining clears the finished rest of the previous round', () async {
+      await start();
+      await noteCurrent();
+      await noteCurrent();
+      clock.advance(const Duration(seconds: 100));
+      await noteCurrent();
+      expect((await active(repository)).restEndsAt, isNull);
+    });
+
+    test('E07-REQ-15.3 bench 4 sets, row 3: 4 rounds, no row in the fourth', () async {
+      await start(sets: {bench: 4, row: 3});
+      final w = await active(repository);
+      expect(w.supersetOf(w.entries.first)!.rounds, 4);
+      final played = await play();
+      expect(played.sublist(6), [(bench, 90), (pullUp, null)]);
+      expect(played.where((p) => p.$1 == row), hasLength(3));
+    });
+
+    test('a superset that ends the Séance: no rest after its last set, all sets done', () async {
+      await start(followed: false);
+      expect((await play()).last, (row, null));
+      final w = await active(repository);
+      expect((w.allSetsDone, w.restEndsAt), (true, null));
+    });
+
+    test('INV-3 closed between the two exercises of round 2: reopens on the row of round 2', () async {
+      await start();
+      for (var i = 0; i < 3; i++) {
+        await noteCurrent();
+      }
+      final w = await active(WorkoutRepository(db, catalogue, now: clock.now));
+      expect((w.currentEntry!.exerciseId, w.restEndsAt), (row, null));
+      expect(w.supersetOf(w.currentEntry!)!.round, 2);
+    });
+
+    test('a cut write keeps neither the set nor the move', () async {
+      await start();
+      repository.beforeCommit = (_) async => throw StateError('coupure');
+      final first = (await active(repository)).entries.first;
+      expect(await repository.noteSet(entryId: first.id, weightKg: 40, reps: 10), isA<Error<NoteOutcome>>());
+      final w = await active(repository);
+      expect((w.currentEntryId, w.hasSets), (first.id, false));
+    });
+
+    test('E07-REQ-05.1 a finished superset adds 3 sets to the chest and 3 to the back', () async {
+      await start(followed: false);
+      await play();
+      final done = okValue(await repository.finish());
+      final volume = volumeOf([
+        for (final e in done.entries) VolumeItem(muscle: e.muscle!, format: e.format, sets: e.sets.length),
+      ]);
+      expect((volume[Muscle.chest], volume[Muscle.back]), (3, 3));
+    });
+
+    for (final replaced in [bench, row, curl]) {
+      test('$replaced replaced after round 1 of a triset: the rounds go on without an extra rest', () async {
+        const other = 'developpe-couche-avec-halteres';
+        await start(sets: {bench: 3, row: 3, curl: 3}, followed: false);
+        for (var i = 0; i < 3; i++) {
+          await noteCurrent();
+        }
+        final entry = (await active(repository)).entries.firstWhere((e) => e.exerciseId == replaced);
+        final id = okValue(await repository.replaceExercise(entry.id, other, SwapReason.machineTaken));
+        var w = await active(repository);
+        expect([for (final e in w.entries) e.position], [0, 1, 2, 3]);
+        final s = w.supersetOf(w.entries.firstWhere((e) => e.id == id))!;
+        expect((s.members.length, s.round, s.rounds), (3, 2, 3));
+        okValue(await repository.moveCursor(s.members.first.entry.id));
+        final names = [
+          for (final e in [bench, row, curl]) e == replaced ? other : e,
+        ];
+        expect(await play(), [
+          for (final last in [false, true]) ...[(names[0], null), (names[1], null), (names[2], last ? null : 90)],
+        ]);
+      });
+    }
+  });
+
   group('story 2.2 replace an exercise', () {
     const dumbbellBench = 'developpe-couche-avec-halteres';
     const smithBench = 'developpe-couche-a-la-smith-machine';
