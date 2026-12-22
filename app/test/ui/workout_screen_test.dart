@@ -222,13 +222,17 @@ void main() {
   ) async {
     await pumpApp(tester);
     expectOnWorkoutRoute();
-    expect(shown('${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
+    expect(shown('Exercise 1 / 3 · ${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
     expect(shown('Barbell bench press'), findsOneWidget);
     expect(mainValue(tester), '60');
     expect(shown('kg'), findsOneWidget);
     expect(tileValue('10'), findsOneWidget);
-    // Les photos sont à un tap, dans leur feuille (E02-REQ-41.1).
-    expect(find.byType(Image), findsNothing);
+    // Jamais fait : ses photos sont ouvertes ; un tap les replie en vignette, qui ouvre leur feuille (E02-REQ-41.1, 66).
+    expect(key('inline-photo:assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg'), findsOneWidget);
+    await tester.tap(key('movement'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget, reason: 'the thumbnail alone');
+    expect(key('move-thumb:assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg'), findsOneWidget);
     await tester.tap(key('movement'));
     await tester.pumpAndSettle();
     expect(key('photo:assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg'), findsOneWidget);
@@ -318,7 +322,7 @@ void main() {
     expect(restClock(tester), '1:14');
     await tapAndSettle(tester, find.byKey(const ValueKey('start-set')));
     expect(shown('Kneeling cable crunch'), findsOneWidget);
-    expect(shown('${En.setOf(1, 2)} · 10–15 reps'), findsOneWidget);
+    expect(shown('Exercise 2 / 3 · ${En.setOf(1, 2)} · 10–15 reps'), findsOneWidget);
     expect(alarm.pending, isNull);
     expectOnWorkoutRoute();
   });
@@ -432,7 +436,7 @@ void main() {
     await tester.tap(find.text(En.resume));
     await tester.pumpAndSettle();
     expectOnWorkoutRoute();
-    expect(shown('${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
+    expect(shown('Exercise 1 / 3 · ${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
   });
 
   group('story 2.2 the Remplacer sheet and the star', () {
@@ -441,7 +445,14 @@ void main() {
             .firstWhere((e) => e.position == 0)
             .exerciseId;
 
+    /// Le menu « ⋯ » de la série porte le favori et « Replace » (E02-REQ-45.2).
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(key('workout-menu'));
+      await tester.pumpAndSettle();
+    }
+
     Future<void> openSheet(WidgetTester tester) async {
+      await openMenu(tester);
       await tester.tap(find.byKey(const ValueKey('replace')));
       await tester.pumpAndSettle();
     }
@@ -516,7 +527,7 @@ void main() {
       expect(await entryExercise(tester), _dumbbellBench);
       expect(shown(_dumbbellBenchName), findsOneWidget);
       expect(find.text(En.replacedForSession(_dumbbellBenchName)), findsOneWidget);
-      expect(shown('${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
+      expect(shown('Exercise 1 / 3 · ${En.setOf(1, 3)} · 6–10 reps'), findsOneWidget);
       expectOnWorkoutRoute();
     });
 
@@ -560,12 +571,14 @@ void main() {
       await settle(tester);
       await tester.pumpAndSettle();
       expect(find.text(En.replacedInTemplate(_dumbbellBenchName, 'Barbell bench press', 'Haut')), findsOneWidget);
-      expect(find.byTooltip(En.addFavorite), findsOneWidget);
+      await openMenu(tester);
+      expect(find.text(En.addFavorite), findsOneWidget);
       clock.advance(const Duration(seconds: 1)); // passé le verrou de 700 ms
       await tester.tap(find.byKey(const ValueKey('favorite')));
       await settle(tester);
       await tester.pumpAndSettle();
-      expect(find.byTooltip(En.removeFavorite), findsOneWidget);
+      await openMenu(tester);
+      expect(find.text(En.removeFavorite), findsOneWidget);
       expect(find.text(En.favoriteKept(_dumbbellBenchName, 'Haut')), findsOneWidget);
       final setting = await tester.runAsync(() => db.select(db.exerciseSettings).get());
       expect(setting!.where((s) => s.exerciseId == _dumbbellBench).single.preference, Preference.favorite);
@@ -573,10 +586,14 @@ void main() {
 
     testWidgets('E02-REQ-45.1 no Remplacer during the rest; the star stays next to the name', (tester) async {
       await pumpApp(tester);
+      await openMenu(tester);
       expect(find.byKey(const ValueKey('replace')), findsOneWidget);
+      await tester.tapAt(Offset.zero); // referme le menu
+      await tester.pumpAndSettle();
       await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
       expect(shown(En.rest), findsOneWidget);
       expect(find.byKey(const ValueKey('replace')), findsNothing);
+      expect(key('workout-menu'), findsNothing, reason: 'no menu during the rest');
       expect(key('favorite'), findsOneWidget);
       await tapAndSettle(tester, key('favorite'));
       expect(find.byTooltip(En.removeFavorite), findsOneWidget);
@@ -999,8 +1016,8 @@ void main() {
   testWidgets('E07-REQ-16 superset: the round, its band and what follows, on the same route', (tester) async {
     await pumpApp(tester, template: supersetId);
     const rowName = 'Seated cable row';
-    expect(find.text('Haut lié · superset · ex. 1 and 2 / 3'), findsOneWidget);
-    expect(shown('Round 1 / 3 · 8–12 reps'), findsOneWidget);
+    expect(find.text('Haut lié'), findsOneWidget, reason: 'the workout alone at the top');
+    expect(shown('Exercises 1–2 / 3 · Round 1 / 3 · 8–12 reps'), findsOneWidget);
     expect(find.text(En.chainWith(rowName)), findsOneWidget);
     expect(tile(RoundTileState.now), findsOneWidget);
     expect(tile(RoundTileState.upcoming), findsOneWidget);
@@ -1020,7 +1037,7 @@ void main() {
     expect(find.text('90 lbs × 12  $rowName'), findsOneWidget);
 
     await tapAndSettle(tester, find.byKey(const ValueKey('start-set')));
-    expect(shown('Round 2 / 3 · 8–12 reps'), findsOneWidget);
+    expect(shown('Exercises 1–2 / 3 · Round 2 / 3 · 8–12 reps'), findsOneWidget);
     await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
     await tapAndSettle(tester, tile(RoundTileState.done));
     expect(shown(En.correctSet(2)), findsOneWidget);
@@ -1032,7 +1049,7 @@ void main() {
     supersetSets = {bench: 1, row: 1};
     addTearDown(() => (supersetSets, supersetFollowed) = (null, true));
     await pumpApp(tester, template: supersetId);
-    expect(shown('Last round · 1 / 1 · 8–12 reps'), findsOneWidget);
+    expect(shown('Exercises 1–2 / 3 · Last round · 1 / 1 · 8–12 reps'), findsOneWidget);
     await tapAndSettle(tester, find.byKey(const ValueKey('note-set')));
     expect(find.text('Last round. Then rest 1:30, and Pull-up.'), findsOneWidget);
     expect(tile(RoundTileState.done), findsOneWidget);
@@ -1119,13 +1136,15 @@ void main() {
     testWidgets('E02-REQ-39.1 one segment per exercise: done, current, upcoming', (tester) async {
       await pumpApp(tester);
       expect(stages(tester), [StepStage.current, StepStage.upcoming, StepStage.upcoming]);
-      expect(find.text('Haut · exercise 1 / 3'), findsOneWidget);
+      // Sur la série, le rang passe sous les segments ; la ligne du haut ne dit que la séance (E02-REQ-65.1).
+      expect(find.text('Haut'), findsOneWidget);
+      expect(find.textContaining('EXERCISE 1 / 3 · '), findsOneWidget);
       for (var i = 0; i < 3; i++) {
         await tapAndSettle(tester, key('note-set'));
         await tapAndSettle(tester, key('start-set'));
       }
       expect(stages(tester), [StepStage.done, StepStage.current, StepStage.upcoming]);
-      expect(find.text('Haut · exercise 2 / 3'), findsOneWidget);
+      expect(find.textContaining('EXERCISE 2 / 3 · '), findsOneWidget);
     });
 
     testWidgets('E02-REQ-40.1 the set before, and what to aim for; nothing on the first set', (tester) async {
@@ -1151,23 +1170,23 @@ void main() {
       expect(shown(En.correctSet(1)), findsOneWidget);
       await tester.tap(key('edit-back'));
       await tester.pumpAndSettle();
-      expect(shown('Set 3 / 3 · 6–10 reps'), findsOneWidget);
+      expect(shown('Exercise 1 / 3 · Set 3 / 3 · 6–10 reps'), findsOneWidget);
     });
 
     testWidgets('E02-REQ-42.1 effort: its hint, a second tap removes it, the set is noted without it', (tester) async {
       await pumpApp(tester);
       expect(key('rpe:6'), findsNothing);
       Finder hint(String text) => find.descendant(of: key('effort-hint'), matching: find.text(text), matchRoot: true);
-      expect(hint('Effort  optional'), findsOneWidget);
+      expect(hint(En.optional), findsOneWidget);
       await tester.tap(key('rpe:9'));
       await tester.pump();
-      expect(hint('Effort  9: 1 rep left in the tank'), findsOneWidget);
+      expect(hint('1 rep left'), findsOneWidget);
       await tester.tap(key('rpe:8'));
       await tester.pump();
-      expect(hint('Effort  8: 2 reps left in the tank'), findsOneWidget);
+      expect(hint('2 reps left'), findsOneWidget);
       await tester.tap(key('rpe:8'));
       await tester.pump();
-      expect(hint('Effort  optional'), findsOneWidget);
+      expect(hint(En.optional), findsOneWidget);
       await tapAndSettle(tester, key('note-set'));
       expect((await tester.runAsync(() => db.select(db.workoutSets).getSingle()))!.rpe, isNull);
     });
@@ -1178,7 +1197,7 @@ void main() {
       await tester.runAsync(() => db.update(db.workoutSets).write(const WorkoutSetsCompanion(rpe: Value(6))));
       await settle(tester);
       await tapAndSettle(tester, find.text('60 kg × 10  RPE 6'));
-      expect(find.text('Effort  6: 4 reps left in the tank'), findsOneWidget);
+      expect(find.text('4 reps left'), findsOneWidget);
       await tester.tap(find.byTooltip(En.moreReps));
       await tester.pump();
       await tapAndSettle(tester, key('save-set'));
@@ -1239,7 +1258,7 @@ void main() {
       clock.advance(const Duration(seconds: 90));
       await tester.pump(const Duration(seconds: 1));
       expect(key('rest-clock'), findsNothing);
-      expect(shown('${En.restOver} · Set 2 / 3 · 6–10 reps'), findsOneWidget);
+      expect(shown('${En.restOver} · Exercise 1 / 3 · Set 2 / 3 · 6–10 reps'), findsOneWidget);
       final turn = (tester.widget<Text>(key('rest-over')).textSpan! as TextSpan).children!.first as TextSpan;
       expect((turn.text, turn.style!.color), (En.restOver.toUpperCase(), accents.done));
     });
@@ -1266,7 +1285,7 @@ void main() {
       expect(restClock(tester), '1:24');
       expect(shown('Start set 3'), findsOneWidget);
       await tapAndSettle(tester, key('start-set'));
-      expect(shown('Set 3 / 3 · 6–10 reps'), findsOneWidget);
+      expect(shown('Exercise 1 / 3 · Set 3 / 3 · 6–10 reps'), findsOneWidget);
       expect(alarm.pending, isNull);
     });
 
@@ -1610,7 +1629,12 @@ void main() {
 
     void expectAt(WidgetTester tester, int n) {
       expect(position(tester), En.exercisePosition(n, 5));
-      expect(find.text(En.exerciseOf('Legs', n, 5)), findsOneWidget, reason: 'the header says the same');
+      // La série le dit sous les segments, un chrono dans la ligne du haut.
+      expect(
+        find.textContaining(RegExp('^(${En.exerciseOf('Legs', n, 5)}|${En.exerciseRank(n, 5).toUpperCase()} · )')),
+        findsOneWidget,
+        reason: 'the header says the same',
+      );
     }
 
     testWidgets('E02-REQ-59.1, 59.2 a swipe on the exercise changes it; towards nothing, nothing happens', (
@@ -1744,6 +1768,148 @@ void main() {
       expect(key('exercise-pager'), findsNothing);
       expect(key('exercise-zone'), findsNothing);
       expect(find.byTooltip(En.nextExercise), findsNothing);
+    });
+  });
+
+  group('story 10 the set screen at the bare minimum (E02-REQ-45.2, 64 to 67)', () {
+    final accents = fluideTheme.extension<FluideAccents>()!, scheme = fluideTheme.colorScheme;
+    const photo0 = 'assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg';
+    const photo1 = 'assets/photos/Barbell_Bench_Press_-_Medium_Grip-1.jpg';
+
+    Color chipColor(WidgetTester tester, String chip) =>
+        tester.widget<Material>(find.descendant(of: key(chip), matching: find.byType(Material)).first).color!;
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(key('workout-menu'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('E02-REQ-66.1, 66.2 never done: the photos open on set 1; on set 2 a thumbnail opens their sheet', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      expect(key('inline-photo:$photo0'), findsOneWidget);
+      expect(key('inline-photo:$photo1'), findsOneWidget);
+      expect(find.text(En.showTheMove), findsNothing);
+      expect(bundle.requested, contains(photo0), reason: 'from the app assets (INV-5)');
+      await tapAndSettle(tester, key('note-set'));
+      await tapAndSettle(tester, key('start-set'));
+      expect(shown('Exercise 1 / 3 · Set 2 / 3 · 6–10 reps'), findsOneWidget);
+      expect(find.byKey(const ValueKey('inline-photo:$photo0')), findsNothing);
+      expect(find.descendant(of: key('movement'), matching: key('move-thumb:$photo0')), findsOneWidget);
+      expect(find.descendant(of: key('movement'), matching: find.text(En.showTheMove)), findsOneWidget);
+      await tester.tap(key('movement'));
+      await tester.pumpAndSettle();
+      expect(key('photo:$photo0'), findsOneWidget);
+      expect(key('photo:$photo1'), findsOneWidget);
+      expect(find.text(En.startPosition), findsOneWidget);
+    });
+
+    testWidgets('E02-REQ-66.2 done in another workout: a thumbnail from set 1; no photo, no tile', (tester) async {
+      await pumpApp(
+        tester,
+        before: (repository) async {
+          okValue(await repository.launch(upperId));
+          final first = (await active(repository)).entries.first;
+          okValue(await repository.noteSet(entryId: first.id, weightKg: 60, reps: 10));
+          okValue(await repository.finish());
+        },
+      );
+      expect(shown('Exercise 1 / 3 · Set 1 / 3 · 6–10 reps'), findsOneWidget);
+      expect(key('inline-photo:$photo0'), findsNothing);
+      expect(key('move-thumb:$photo0'), findsOneWidget);
+      await tapAndSettle(tester, find.byTooltip(En.nextExercise));
+      expect(shown('Kneeling cable crunch'), findsOneWidget);
+      expect(key('movement'), findsNothing, reason: 'E02-REQ-28');
+    });
+
+    testWidgets('E02-REQ-67.1 at 375 × 667, effort 7 to 10 on one line: 8 in orange, a second tap removes it; the tile '
+        'keeps its height, at 320 too', (tester) async {
+      await pumpApp(tester);
+      tester.view.physicalSize = const Size(375 * 3, 667 * 3);
+      await settle(tester);
+      expect(key('rpe:6'), findsNothing);
+      final line = tester.getRect(key('rpe:7'));
+      for (final rpe in [8, 9, 10]) {
+        expect(tester.getCenter(key('rpe:$rpe')).dy, line.center.dy, reason: 'rpe:$rpe on the same line');
+        expect(tester.getSize(key('rpe:$rpe')).height, 44);
+      }
+      // « Effort » et son indication à gauche des segments, sur la même ligne.
+      final hint = tester.getRect(key('effort-hint'));
+      expect(hint.right, lessThanOrEqualTo(line.left));
+      expect(hint.center.dy, closeTo(line.center.dy, 12));
+      Finder hintText(String text) =>
+          find.descendant(of: key('effort-hint'), matching: find.text(text), matchRoot: true);
+      double tileHeight() => tester.getSize(find.byType(EffortTile)).height;
+      final height = tileHeight();
+      expect(hintText(En.optional), findsOneWidget);
+      await tester.tap(key('rpe:8'));
+      await tester.pump();
+      expect(chipColor(tester, 'rpe:8'), accents.effort);
+      for (final rpe in [7, 9, 10]) {
+        expect(chipColor(tester, 'rpe:$rpe'), scheme.surfaceContainerHighest);
+      }
+      expect(hintText('2 reps left'), findsOneWidget);
+      expect(tester.getCenter(key('rpe:10')).dy, line.center.dy, reason: 'the hint does not push the segments');
+      expect(tileHeight(), height, reason: 'an effort chosen');
+      await tester.tap(key('rpe:8'));
+      await tester.pump();
+      expect(chipColor(tester, 'rpe:8'), scheme.surfaceContainerHighest);
+      expect(hintText(En.optional), findsOneWidget);
+      expect(tileHeight(), height, reason: 'the effort removed');
+
+      // À 320 de large, le libellé passe au-dessus des segments, toujours sur une ligne ; la hauteur ne bouge pas.
+      tester.view.physicalSize = const Size(320 * 3, 667 * 3);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      final narrow = tileHeight(), row = tester.getCenter(key('rpe:7')).dy;
+      expect(tester.getRect(key('effort-hint')).bottom, lessThanOrEqualTo(tester.getRect(key('rpe:7')).top));
+      for (final rpe in [8, 9, 10]) {
+        expect(tester.getCenter(key('rpe:$rpe')).dy, row);
+      }
+      await tester.ensureVisible(key('rpe:10'));
+      await tester.pump();
+      await tester.tap(key('rpe:10'));
+      await tester.pump();
+      expect(hintText('nothing left'), findsOneWidget);
+      expect(tileHeight(), narrow, reason: 'an effort chosen at 320');
+      await tester.tap(key('rpe:10'));
+      await tester.pump();
+      expect(tileHeight(), narrow, reason: 'the effort removed at 320');
+    });
+
+    testWidgets('E02-REQ-45.2 the ⋯ menu holds the star and Replace, with the same effects', (tester) async {
+      await pumpApp(tester);
+      expect(key('favorite'), findsNothing, reason: 'no star on the set screen itself');
+      expect(key('replace'), findsNothing);
+      expect(tester.getCenter(key('workout-menu')).dy, lessThan(tester.getCenter(key('main-value')).dy));
+      await openMenu(tester);
+      expect(find.descendant(of: key('favorite'), matching: find.text(En.addFavorite)), findsOneWidget);
+      expect(find.descendant(of: key('replace'), matching: find.text(En.replaceExercise)), findsOneWidget);
+      for (final item in ['favorite', 'replace']) {
+        expect(tester.getSize(key(item)).height, greaterThanOrEqualTo(44), reason: item);
+      }
+      await tester.tap(key('favorite'));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(En.favoriteOn('Barbell bench press')), findsOneWidget);
+      final settings = (await tester.runAsync(() => db.select(db.exerciseSettings).get()))!;
+      expect(settings.where((s) => s.exerciseId == bench).single.preference, Preference.favorite);
+      await openMenu(tester);
+      expect(
+        find.descendant(
+          of: key('favorite'),
+          matching: find.byWidgetPredicate((w) => w is FluideIcon && w.icon == FluideIcons.star && w.filled),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(En.removeFavorite), findsOneWidget);
+      clock.advance(const Duration(seconds: 1)); // passé le verrou de 700 ms
+      await tester.tap(key('replace'));
+      await tester.pumpAndSettle();
+      expect(shown(En.replaceExerciseTitle), findsOneWidget);
+      expect(find.text(En.replaceSubtitle('Barbell bench press')), findsOneWidget);
+      expectOnWorkoutRoute();
     });
   });
 }

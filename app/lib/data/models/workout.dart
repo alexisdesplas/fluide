@@ -65,6 +65,7 @@ class WorkoutEntry {
     this.offSeconds,
     this.timeSeconds,
     this.moves = const [],
+    this.wasDoneBefore = true,
   });
 
   final String id;
@@ -134,6 +135,11 @@ class WorkoutEntry {
 
   /// Mouvements d'un Tabata d'exercices variés, un par round, dans l'ordre ; vide sinon.
   final List<String> moves;
+
+  /// L'exercice a au moins une série notée dans une autre séance, de n'importe quel format, reprises de la PWA
+  /// comprises ; faux : jamais fait, ses photos s'ouvrent à sa première série (E02-REQ-66.2). Vrai sans exercice
+  /// (circuit).
+  final bool wasDoneBefore;
 
   /// EMOM ou Tabata, exercice ou circuit : mené au chrono d'intervalles (E07).
   bool get isInterval => format == ExerciseFormat.emom || format == ExerciseFormat.tabata;
