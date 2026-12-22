@@ -1,12 +1,14 @@
 // Dépôt de séance : matrice de la story 2.1 (lancement, séries, repos, fin, abandon, reprise), écritures coupées ;
 // matrice de la story 2.2 (remplacer, raison, séries gardées, favori, séance type à la fin) ;
-// story E03 (charges qui avancent seules : deux séances types, RPE, formats intacts, écriture coupée, reps proposées).
+// story E03 (charges qui avancent seules : deux séances types, RPE, formats intacts, écriture coupée, reps proposées) ;
+// story 3.3 (mouvements à faire progresser : en tête de la Séance avec leur superset, charge qui monte plus tôt).
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
+import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -862,6 +864,109 @@ void main() {
       okValue(await repository.finish());
       final u1 = await (db.select(db.templateItems)..where((i) => i.id.equals('u1'))).getSingle();
       expect((u1.exerciseId, u1.referenceWeightKg, u1.referenceReps), ('developpe-couche-avec-halteres', 30, null));
+    });
+  });
+
+  group('story 3.3 focus movements (E03-REQ-17, 18)', () {
+    late FocusRepository focus;
+    setUp(() => focus = FocusRepository(db, catalogue, now: clock.now));
+
+    Future<List<(String, int, String?)>> templateOrder(String templateId) async => [
+      for (final i
+          in await (db.select(db.templateItems)
+                ..where((i) => i.templateId.equals(templateId))
+                ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+              .get())
+        (i.id, i.position, i.groupKey),
+    ];
+
+    test('17.1 pull-ups chosen: first in the Séance, then the order of Haut; Haut unchanged', () async {
+      okValue(await focus.choose(pullUp));
+      final before = await templateOrder(upperId);
+      okValue(await repository.launch(upperId));
+      final w = await active(repository);
+      expect(w.entries.map((e) => e.exerciseId), [pullUp, bench, cableCrunch]);
+      expect(w.entries.map((e) => e.position), [0, 1, 2]);
+      expect(w.currentEntry!.exerciseId, pullUp, reason: 'the first exercise to do');
+      expect(w.entries.map((e) => e.templateItemId), ['u3', 'u1', 'u2']);
+      expect(await templateOrder(upperId), before);
+    });
+
+    test('17.1 with its superset: the crunch and pull-ups first, in their order; then the rest', () async {
+      await (db.update(
+        db.templateItems,
+      )..where((i) => i.id.isIn(['u2', 'u3']))).write(const TemplateItemsCompanion(groupKey: Value('ss')));
+      okValue(await focus.choose(pullUp));
+      okValue(await repository.launch(upperId));
+      final w = await active(repository);
+      expect(w.entries.map((e) => (e.exerciseId, e.groupKey)), [(cableCrunch, 'ss'), (pullUp, 'ss'), (bench, null)]);
+    });
+
+    test('17.1 two chosen in the same Séance: both first, in the order of the template', () async {
+      okValue(await focus.choose(pullUp));
+      okValue(await focus.choose(cableCrunch));
+      okValue(await repository.launch(upperId));
+      expect((await active(repository)).entries.map((e) => e.exerciseId), [cableCrunch, pullUp, bench]);
+    });
+
+    test('16.3 removed: back in its place at the next launch', () async {
+      okValue(await focus.choose(pullUp));
+      okValue(await focus.remove(pullUp));
+      okValue(await repository.launch(upperId));
+      expect((await active(repository)).entries.map((e) => e.exerciseId), [bench, cableCrunch, pullUp]);
+    });
+
+    /// Lance Haut, note [done] sur le développé couché (3 × 6-10 dans Haut, 3 × 8-12 dans Full body), termine.
+    Future<FinishedWorkout> doBench(List<(double, int, double?)> done) async {
+      okValue(await repository.launch(upperId));
+      final entry = (await active(repository)).entries.firstWhere((e) => e.exerciseId == bench);
+      for (final (w, r, rpe) in done) {
+        okValue(await repository.noteSet(entryId: entry.id, weightKg: w, reps: r, rpe: rpe));
+      }
+      return okValue(await repository.finish());
+    }
+
+    test('18.1 bench chosen, one set at the top of Haut (60 × 10, 8, 7): the load goes up in Haut', () async {
+      okValue(await focus.choose(bench));
+      final finished = await doBench([(60, 10, null), (60, 8, null), (60, 7, null)]);
+      final next = await templateNext();
+      expect(next['u1'], (62.5, 6, null), reason: 'focus: one set touches the top of 6-10, one step');
+      expect(next['f1'], (60, 8, null), reason: 'no set at the top of 8-12 in Full body: reps first');
+      final entry = finished.entries.single;
+      expect((finished.nextLoads[entry.id]!.weightKg, finished.nextLoads[entry.id]!.reps), (62.5, 6));
+    });
+
+    test('18.1 the set at the top noted RPE 10: the load is held (E03-REQ-07)', () async {
+      okValue(await focus.choose(bench));
+      await doBench([(60, 10, 10), (60, 8, null), (60, 7, null)]);
+      expect((await templateNext())['u1'], (60, 10, null));
+    });
+
+    test('16.3 not chosen, or removed: same load, one more rep (story 1 rule)', () async {
+      okValue(await focus.choose(bench));
+      okValue(await focus.remove(bench));
+      await doBench([(60, 10, null), (60, 8, null), (60, 7, null)]);
+      expect((await templateNext())['u1'], (60, 8, null));
+    });
+
+    test('INV-5 choose, launch and finish touch only the local base: no network in this path', () async {
+      // Base en mémoire, aucun client réseau injecté : le parcours entier passe sans connexion.
+      okValue(await focus.choose('developpe-militaire'));
+      final added = await (db.select(
+        db.templateItems,
+      )..where((i) => i.exerciseId.equals('developpe-militaire'))).getSingle();
+      expect(added.templateId, upperId, reason: 'no shoulder item anywhere: first template of the program');
+      okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first;
+      expect(first.exerciseId, 'developpe-militaire');
+      expect(first.plannedWeightKg, 30);
+      await noteAll(first.id, 1, weight: 30, reps: 12);
+      okValue(await repository.finish());
+      expect(
+        (await (db.select(db.templateItems)..where((i) => i.id.equals(added.id))).getSingle()).referenceWeightKg,
+        32.5,
+        reason: 'one set at the top of 8-12: one step',
+      );
     });
   });
 }

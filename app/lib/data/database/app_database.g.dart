@@ -1827,6 +1827,17 @@ class $ExerciseSettingsTable extends ExerciseSettings
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<Equipment?>($ExerciseSettingsTable.$converterequipmentn);
+  static const VerificationMeta _focusedAtMeta = const VerificationMeta(
+    'focusedAt',
+  );
+  @override
+  late final GeneratedColumn<int> focusedAt = GeneratedColumn<int>(
+    'focused_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     exerciseId,
@@ -1836,6 +1847,7 @@ class $ExerciseSettingsTable extends ExerciseSettings
     stackFromLbs,
     stackStepLbs,
     equipment,
+    focusedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1893,6 +1905,12 @@ class $ExerciseSettingsTable extends ExerciseSettings
         ),
       );
     }
+    if (data.containsKey('focused_at')) {
+      context.handle(
+        _focusedAtMeta,
+        focusedAt.isAcceptableOrUnknown(data['focused_at']!, _focusedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -1934,6 +1952,10 @@ class $ExerciseSettingsTable extends ExerciseSettings
           data['${effectivePrefix}equipment'],
         ),
       ),
+      focusedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}focused_at'],
+      ),
     );
   }
 
@@ -1963,6 +1985,10 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
   /// Matériel choisi par l'utilisateur à la place de celui du catalogue (`null` : celui du catalogue).
   /// Les charges de référence de l'exercice sont exprimées pour ce matériel.
   final Equipment? equipment;
+
+  /// Instant où l'exercice a été choisi comme mouvement à faire progresser (E03-REQ-16), en ms UTC ; `null` : pas
+  /// choisi. L'ordre du choix est celui de cet instant ; retiré, il repasse à `null` et la ligne reste.
+  final int? focusedAt;
   const ExerciseSetting({
     required this.exerciseId,
     required this.preference,
@@ -1971,6 +1997,7 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
     this.stackFromLbs,
     this.stackStepLbs,
     this.equipment,
+    this.focusedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1996,6 +2023,9 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
         $ExerciseSettingsTable.$converterequipmentn.toSql(equipment),
       );
     }
+    if (!nullToAbsent || focusedAt != null) {
+      map['focused_at'] = Variable<int>(focusedAt);
+    }
     return map;
   }
 
@@ -2016,6 +2046,9 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
       equipment: equipment == null && nullToAbsent
           ? const Value.absent()
           : Value(equipment),
+      focusedAt: focusedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(focusedAt),
     );
   }
 
@@ -2032,6 +2065,7 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
       stackFromLbs: serializer.fromJson<int?>(json['stackFromLbs']),
       stackStepLbs: serializer.fromJson<int?>(json['stackStepLbs']),
       equipment: serializer.fromJson<Equipment?>(json['equipment']),
+      focusedAt: serializer.fromJson<int?>(json['focusedAt']),
     );
   }
   @override
@@ -2045,6 +2079,7 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
       'stackFromLbs': serializer.toJson<int?>(stackFromLbs),
       'stackStepLbs': serializer.toJson<int?>(stackStepLbs),
       'equipment': serializer.toJson<Equipment?>(equipment),
+      'focusedAt': serializer.toJson<int?>(focusedAt),
     };
   }
 
@@ -2056,6 +2091,7 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
     Value<int?> stackFromLbs = const Value.absent(),
     Value<int?> stackStepLbs = const Value.absent(),
     Value<Equipment?> equipment = const Value.absent(),
+    Value<int?> focusedAt = const Value.absent(),
   }) => ExerciseSetting(
     exerciseId: exerciseId ?? this.exerciseId,
     preference: preference ?? this.preference,
@@ -2064,6 +2100,7 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
     stackFromLbs: stackFromLbs.present ? stackFromLbs.value : this.stackFromLbs,
     stackStepLbs: stackStepLbs.present ? stackStepLbs.value : this.stackStepLbs,
     equipment: equipment.present ? equipment.value : this.equipment,
+    focusedAt: focusedAt.present ? focusedAt.value : this.focusedAt,
   );
   ExerciseSetting copyWithCompanion(ExerciseSettingsCompanion data) {
     return ExerciseSetting(
@@ -2086,6 +2123,7 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
           ? data.stackStepLbs.value
           : this.stackStepLbs,
       equipment: data.equipment.present ? data.equipment.value : this.equipment,
+      focusedAt: data.focusedAt.present ? data.focusedAt.value : this.focusedAt,
     );
   }
 
@@ -2098,7 +2136,8 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
           ..write('pulleyRatio: $pulleyRatio, ')
           ..write('stackFromLbs: $stackFromLbs, ')
           ..write('stackStepLbs: $stackStepLbs, ')
-          ..write('equipment: $equipment')
+          ..write('equipment: $equipment, ')
+          ..write('focusedAt: $focusedAt')
           ..write(')'))
         .toString();
   }
@@ -2112,6 +2151,7 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
     stackFromLbs,
     stackStepLbs,
     equipment,
+    focusedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -2123,7 +2163,8 @@ class ExerciseSetting extends DataClass implements Insertable<ExerciseSetting> {
           other.pulleyRatio == this.pulleyRatio &&
           other.stackFromLbs == this.stackFromLbs &&
           other.stackStepLbs == this.stackStepLbs &&
-          other.equipment == this.equipment);
+          other.equipment == this.equipment &&
+          other.focusedAt == this.focusedAt);
 }
 
 class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
@@ -2134,6 +2175,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
   final Value<int?> stackFromLbs;
   final Value<int?> stackStepLbs;
   final Value<Equipment?> equipment;
+  final Value<int?> focusedAt;
   final Value<int> rowid;
   const ExerciseSettingsCompanion({
     this.exerciseId = const Value.absent(),
@@ -2143,6 +2185,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
     this.stackFromLbs = const Value.absent(),
     this.stackStepLbs = const Value.absent(),
     this.equipment = const Value.absent(),
+    this.focusedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExerciseSettingsCompanion.insert({
@@ -2153,6 +2196,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
     this.stackFromLbs = const Value.absent(),
     this.stackStepLbs = const Value.absent(),
     this.equipment = const Value.absent(),
+    this.focusedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : exerciseId = Value(exerciseId);
   static Insertable<ExerciseSetting> custom({
@@ -2163,6 +2207,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
     Expression<int>? stackFromLbs,
     Expression<int>? stackStepLbs,
     Expression<String>? equipment,
+    Expression<int>? focusedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2173,6 +2218,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
       if (stackFromLbs != null) 'stack_from_lbs': stackFromLbs,
       if (stackStepLbs != null) 'stack_step_lbs': stackStepLbs,
       if (equipment != null) 'equipment': equipment,
+      if (focusedAt != null) 'focused_at': focusedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2185,6 +2231,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
     Value<int?>? stackFromLbs,
     Value<int?>? stackStepLbs,
     Value<Equipment?>? equipment,
+    Value<int?>? focusedAt,
     Value<int>? rowid,
   }) {
     return ExerciseSettingsCompanion(
@@ -2195,6 +2242,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
       stackFromLbs: stackFromLbs ?? this.stackFromLbs,
       stackStepLbs: stackStepLbs ?? this.stackStepLbs,
       equipment: equipment ?? this.equipment,
+      focusedAt: focusedAt ?? this.focusedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2227,6 +2275,9 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
         $ExerciseSettingsTable.$converterequipmentn.toSql(equipment.value),
       );
     }
+    if (focusedAt.present) {
+      map['focused_at'] = Variable<int>(focusedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2243,6 +2294,7 @@ class ExerciseSettingsCompanion extends UpdateCompanion<ExerciseSetting> {
           ..write('stackFromLbs: $stackFromLbs, ')
           ..write('stackStepLbs: $stackStepLbs, ')
           ..write('equipment: $equipment, ')
+          ..write('focusedAt: $focusedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9304,6 +9356,7 @@ typedef $$ExerciseSettingsTableCreateCompanionBuilder =
       Value<int?> stackFromLbs,
       Value<int?> stackStepLbs,
       Value<Equipment?> equipment,
+      Value<int?> focusedAt,
       Value<int> rowid,
     });
 typedef $$ExerciseSettingsTableUpdateCompanionBuilder =
@@ -9315,6 +9368,7 @@ typedef $$ExerciseSettingsTableUpdateCompanionBuilder =
       Value<int?> stackFromLbs,
       Value<int?> stackStepLbs,
       Value<Equipment?> equipment,
+      Value<int?> focusedAt,
       Value<int> rowid,
     });
 
@@ -9363,6 +9417,11 @@ class $$ExerciseSettingsTableFilterComposer
         column: $table.equipment,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get focusedAt => $composableBuilder(
+    column: $table.focusedAt,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ExerciseSettingsTableOrderingComposer
@@ -9406,6 +9465,11 @@ class $$ExerciseSettingsTableOrderingComposer
 
   ColumnOrderings<String> get equipment => $composableBuilder(
     column: $table.equipment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get focusedAt => $composableBuilder(
+    column: $table.focusedAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -9452,6 +9516,9 @@ class $$ExerciseSettingsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Equipment?, String> get equipment =>
       $composableBuilder(column: $table.equipment, builder: (column) => column);
+
+  GeneratedColumn<int> get focusedAt =>
+      $composableBuilder(column: $table.focusedAt, builder: (column) => column);
 }
 
 class $$ExerciseSettingsTableTableManager
@@ -9498,6 +9565,7 @@ class $$ExerciseSettingsTableTableManager
                 Value<int?> stackFromLbs = const Value.absent(),
                 Value<int?> stackStepLbs = const Value.absent(),
                 Value<Equipment?> equipment = const Value.absent(),
+                Value<int?> focusedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExerciseSettingsCompanion(
                 exerciseId: exerciseId,
@@ -9507,6 +9575,7 @@ class $$ExerciseSettingsTableTableManager
                 stackFromLbs: stackFromLbs,
                 stackStepLbs: stackStepLbs,
                 equipment: equipment,
+                focusedAt: focusedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9518,6 +9587,7 @@ class $$ExerciseSettingsTableTableManager
                 Value<int?> stackFromLbs = const Value.absent(),
                 Value<int?> stackStepLbs = const Value.absent(),
                 Value<Equipment?> equipment = const Value.absent(),
+                Value<int?> focusedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExerciseSettingsCompanion.insert(
                 exerciseId: exerciseId,
@@ -9527,6 +9597,7 @@ class $$ExerciseSettingsTableTableManager
                 stackFromLbs: stackFromLbs,
                 stackStepLbs: stackStepLbs,
                 equipment: equipment,
+                focusedAt: focusedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
