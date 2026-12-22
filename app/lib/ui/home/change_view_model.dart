@@ -9,21 +9,27 @@ import 'package:flutter/foundation.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/repositories/program_repository.dart';
+import '../../data/repositories/session_plan_repository.dart';
 import '../../data/repositories/week_repository.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
-import 'home_view_model.dart';
+import 'session_start.dart';
 
 class ChangeViewModel extends ChangeNotifier {
   ChangeViewModel({
     required ProgramRepository programRepository,
     required WeekRepository weekRepository,
-    required this._workoutRepository,
+    required WorkoutRepository workoutRepository,
+    required SessionPlanRepository sessionPlanRepository,
     required RestAlarm restAlarm,
-  }) : _alarm = restAlarm {
-    launch = Command1(_launch)..addListener(notifyListeners);
+  }) : _starter = SessionStarter(
+         sessionPlanRepository: sessionPlanRepository,
+         workoutRepository: workoutRepository,
+         restAlarm: restAlarm,
+       ) {
+    _starter.addListener(notifyListeners);
     _programSubscription = programRepository.watchActiveProgram().listen((result) {
       _programRead = true;
       switch (result) {
@@ -43,8 +49,7 @@ class ChangeViewModel extends ChangeNotifier {
     });
   }
 
-  final WorkoutRepository _workoutRepository;
-  final RestAlarm _alarm;
+  final SessionStarter _starter;
   late final StreamSubscription<Result<ProgramOverview?>> _programSubscription;
   late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
 
@@ -54,7 +59,6 @@ class ChangeViewModel extends ChangeNotifier {
   bool _editing = false;
   ProgramOverview? _program;
   String? _proposedId;
-  String? _message;
 
   bool get loading => !_programRead || !_weekRead;
   bool get failed => _failed;
@@ -76,28 +80,29 @@ class ChangeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// « Start » : lance la séance type, ou laisse voir ce qui change (E04-REQ-13.1).
+  Command1<StartStep, String> get start => _starter.start;
+
+  /// Lance la séance type dont l'id est passé telle quelle (« As planned ») ; renvoie l'id de la Séance créée.
+  Command1<String, String> get launch => _starter.launch;
+
+  /// Un lancement ou son calcul est en cours.
+  bool get starting => _starter.running;
+
+  /// La séance type dont l'adaptation n'a pas pu être calculée (maquette 8.7) ; null sinon.
+  String? get failedTemplateId => _starter.failedTemplateId;
+
   /// Message d'échec du lancement, tiré de `en.dart`.
-  String? get message => _message;
-
-  void clearMessage() {
-    _message = null;
-    notifyListeners();
-  }
-
-  /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
-  late final Command1<String, String> launch;
-
-  Future<Result<String>> _launch(String templateId) async {
-    final result = await launchTemplate(_workoutRepository, _alarm, templateId);
-    _message = launchMessageOf(result);
-    return result;
-  }
+  String? get message => _starter.message;
+  void clearMessage() => _starter.clearMessage();
 
   @override
   void dispose() {
     _programSubscription.cancel();
     _weekSubscription.cancel();
-    launch.removeListener(notifyListeners);
+    _starter
+      ..removeListener(notifyListeners)
+      ..dispose();
     super.dispose();
   }
 }

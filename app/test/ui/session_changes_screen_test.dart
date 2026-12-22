@@ -1,0 +1,397 @@
+// « Ce qui change » (E04, story 2), avec les vraies polices : « Start » sur Aujourd'hui et sur « Change », la version
+// proposée et la version prévue, le lancement de chacune, le retour, et le calcul impossible (maquettes 8.2 à 8.4, 8.7).
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:fluide/app/app.dart';
+import 'package:fluide/app/routes.dart';
+import 'package:fluide/data/catalogue/catalogue.dart';
+import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/core/fluide_components.dart';
+import 'package:fluide/ui/core/fluide_theme.dart';
+import 'package:fluide/ui/core/tab_bar.dart';
+import 'package:fluide/ui/home/change_screen.dart';
+import 'package:fluide/ui/home/home_screen.dart';
+import 'package:fluide/ui/home/session_changes_screen.dart';
+import 'package:fluide/ui/workout/workout_screen.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../fixtures/adapted_week_fixtures.dart';
+import '../fixtures/fakes.dart';
+import '../fixtures/fonts.dart';
+import '../fixtures/week_fixtures.dart';
+import '../fixtures/workout_fixtures.dart';
+
+void main() {
+  late Catalogue catalogue;
+  late AppDatabase db;
+  late TestClock clock;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await loadAppFonts();
+    catalogue = loadWorkoutCatalogue();
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    // Dimanche : la dernière séance de la semaine ; il manque 8 séries de Dos.
+    clock = TestClock(december(27));
+  });
+  tearDown(() => db.close());
+
+  /// Démonte l'app à la fin : les requêtes suivies (drift) se ferment sur un minuteur nul.
+  void changesTest(String description, Future<void> Function(WidgetTester tester) body) {
+    testWidgets(description, (tester) async {
+      await body(tester);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+  }
+
+  Finder key(String value) => find.byKey(ValueKey(value));
+  Finder display(String text) => find.text(text.toUpperCase());
+  Finder within(String parent, Finder matching) => find.descendant(of: key(parent), matching: matching);
+
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    int minutes = 60,
+    int backTarget = 14,
+    Size size = const Size(390, 844),
+    double text = 1,
+    Future<void> Function()? seed,
+  }) async {
+    const padding = FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
+    tester.view
+      ..devicePixelRatio = 3
+      ..physicalSize = size * 3
+      ..padding = padding
+      ..viewPadding = padding;
+    tester.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.runAsync(() async {
+      await seedWeekToCatchUp(db, minutes: minutes, backTarget: backTarget);
+      await db
+          .into(db.profiles)
+          .insert(
+            ProfilesCompanion.insert(
+              id: const Value(1),
+              globalGoal: GlobalGoal.muscleGain,
+              physiqueTarget: PhysiqueTarget.gymnast,
+              updatedAt: 0,
+            ),
+          );
+      await seed?.call();
+    });
+    await tester.pumpWidget(FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<T> read<T>(WidgetTester tester, Future<T> Function() query) async => (await tester.runAsync(query)) as T;
+
+  /// Séries prévues de la séance en cours, dans l'ordre.
+  Future<List<(String?, int?)>> runningSets(WidgetTester tester) => read(tester, () async {
+    final active = await db.select(db.activeWorkouts).getSingle();
+    final entries = await (db.select(db.sessionEntries)..where((e) => e.sessionId.equals(active.sessionId))).get()
+      ..sort((a, b) => a.position.compareTo(b.position));
+    return [for (final e in entries) (e.templateItemId, e.plannedSets)];
+  });
+
+  /// Aucune séance créée : celle de lundi seulement.
+  Future<void> expectNothingCreated(WidgetTester tester) async {
+    expect(await read(tester, () => db.select(db.sessions).get()), hasLength(1));
+    expect(await read(tester, () => db.select(db.activeWorkouts).get()), isEmpty);
+  }
+
+  /// Coupe puis rétablit la lecture de la semaine.
+  Future<void> breakWeek(WidgetTester tester) =>
+      tester.runAsync(() => db.customStatement('ALTER TABLE muscle_settings RENAME TO hidden'));
+  Future<void> repairWeek(WidgetTester tester) =>
+      tester.runAsync(() => db.customStatement('ALTER TABLE hidden RENAME TO muscle_settings'));
+
+  bool isSelected(WidgetTester tester, String version) =>
+      tester.widget<Semantics>(within('version:$version', find.byType(Semantics)).first).properties.selected ?? false;
+
+  changesTest('E04-REQ-13.1, 14.1 Start on an adapted workout: what changes, Suggested selected, and why', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tap(tester, key('start-today'));
+    expect(find.byType(SessionChangesScreen), findsOneWidget);
+    expect(find.byType(FluideTabBar), findsNothing);
+    expect((isSelected(tester, 'suggested'), isSelected(tester, 'asPlanned')), (true, false));
+    expect(display('Upper, last of the week'), findsOneWidget);
+
+    // 9 › 14 séries, 3 › 4 exercices, 25 › 37 minutes.
+    for (final (fact, before, after) in [
+      ('change-sets', '9', '14'),
+      ('change-exercises', '3', '4'),
+      ('change-minutes', '25', '37'),
+    ]) {
+      expect(
+        [for (final t in tester.widgetList<Text>(within(fact, find.byType(Text))).take(2)) t.data],
+        [before, after],
+        reason: fact,
+      );
+    }
+
+    final row = 'change:$rowItem', cable = 'change:$cableRowItem';
+    expect(within(row, find.text('Bent-over barbell row')), findsOneWidget);
+    expect(within(row, display('+2 sets')), findsOneWidget);
+    expect(within(row, find.text('5 × 8–12 reps · 40 kg · 3 sets planned')), findsOneWidget);
+    final why = within(row, find.text('Back: 8 sets missing this week.'));
+    expect(tester.widget<Text>(why).style?.color, FluideColors.pink);
+    expect(within(cable, display('New')), findsOneWidget);
+    expect(within(cable, find.text('3 × 10–12 reps · 80 lbs')), findsOneWidget);
+    expect(within(cable, find.text('Back: 8 sets missing this week.')), findsOneWidget);
+    expect(within(cable, find.text('From your Pull workout.')), findsOneWidget);
+    expect(find.text('2 exercises don\'t change. Within your 60 min.'), findsOneWidget);
+    expect(display(En.catchUpSection), findsNothing, reason: 'une seule section : pas de titre');
+    await expectNothingCreated(tester);
+  });
+
+  changesTest('E04-REQ-13.2 As planned, on the same screen: the template as it is', (tester) async {
+    await pumpApp(tester);
+    await tap(tester, key('start-today'));
+    await tap(tester, key('version:asPlanned'));
+    expect(find.byType(SessionChangesScreen), findsOneWidget);
+    expect(isSelected(tester, 'asPlanned'), isTrue);
+    expect(display('Upper, as planned'), findsOneWidget);
+    expect(tester.widgetList<Text>(within('change-sets', find.byType(Text))).map((t) => t.data), ['9', 'sets']);
+    expect(find.text('3 × 8–12 reps · 40 kg · rest 1:30'), findsOneWidget);
+    expect(find.text('Seated cable row'), findsNothing);
+    await tap(tester, key('version:suggested'));
+    expect(find.text('Seated cable row'), findsOneWidget);
+  });
+
+  changesTest('E04-REQ-13.1 not the last workout: « to catch up »', (tester) async {
+    clock.current = december(26);
+    await pumpApp(tester);
+    await tap(tester, key('start-today'));
+    expect(display('Upper, to catch up'), findsOneWidget);
+    expect(display('+1 set'), findsOneWidget);
+  });
+
+  changesTest('E04-REQ-12.2 short on time: the sets removed, and why', (tester) async {
+    await pumpApp(tester, minutes: 30);
+    await tap(tester, key('start-today'));
+    final raise = 'change:$raiseItem';
+    expect(within(raise, display('−2 sets')), findsOneWidget);
+    expect(within(raise, find.text('1 × 12–15 reps · 6 kg · 3 sets planned')), findsOneWidget);
+    expect(
+      within(raise, find.text('Shoulders are the least behind: fewer sets, to stay within your 30 min.')),
+      findsOneWidget,
+    );
+    expect(find.text('1 exercise doesn\'t change.'), findsOneWidget, reason: 'sans la phrase sur le temps');
+  });
+
+  test('E04-REQ-12.2 the reason follows the muscle', () {
+    expect(En.fewerSets(Muscle.back, 45, least: true), startsWith('Back is the least behind: '));
+    expect(En.fewerSets(Muscle.biceps, 45, least: false), startsWith('Biceps are less behind: '));
+    expect([En.setsDelta(1), En.setsDelta(-1)], ['+1 set', '−1 set']);
+    expect(En.setsMissing(Muscle.chest, 1), 'Chest: 1 set missing this week.');
+  });
+
+  changesTest('E04-REQ-15.1, INV-2 Start with Suggested: the copy is adapted, the templates are untouched', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final before = await read(tester, () => templateRows(db));
+    await tap(tester, key('start-today'));
+    await tap(tester, key('start-version'));
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+    expect(await runningSets(tester), [(benchItem, 3), (rowItem, 5), (raiseItem, 3), (cableRowItem, 3)]);
+    expect(await read(tester, () => templateRows(db)), before);
+  });
+
+  changesTest('E04-REQ-16.1 Start with As planned: the workout as it is', (tester) async {
+    await pumpApp(tester);
+    await tap(tester, key('start-today'));
+    await tap(tester, key('version:asPlanned'));
+    await tap(tester, key('start-version'));
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+    expect(await runningSets(tester), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
+  });
+
+  changesTest('E04-REQ-16.2 back: Today, no workout created', (tester) async {
+    await pumpApp(tester);
+    await tap(tester, key('start-today'));
+    await tester.tap(find.byType(RoundButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(SessionChangesScreen), findsNothing);
+    await expectNothingCreated(tester);
+  });
+
+  changesTest('E04-REQ-13.1 nothing changes: the workout starts at once', (tester) async {
+    await pumpApp(tester, backTarget: 6);
+    await tap(tester, key('start-today'));
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+    expect(await runningSets(tester), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
+  });
+
+  changesTest('E04-REQ-13.1 Start on Change: the same rule, and back leads to Today', (tester) async {
+    await pumpApp(tester);
+    await tap(tester, key('change'));
+    await tap(tester, key('start:$pullTemplate'));
+    expect(find.byType(SessionChangesScreen), findsOneWidget);
+    expect(display('Pull, last of the week'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(ChangeScreen), findsNothing);
+    await expectNothingCreated(tester);
+  });
+
+  changesTest('the launch fails: a message above Start, no workout', (tester) async {
+    await pumpApp(tester);
+    await tap(tester, key('start-today'));
+    await tester.runAsync(
+      () =>
+          db.customStatement("CREATE TRIGGER no_session BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'x'); END"),
+    );
+    await tap(tester, key('start-version'));
+    expect(find.byType(SessionChangesScreen), findsOneWidget);
+    expect(find.text(En.launchError).hitTestable(), findsOneWidget);
+    expect(tester.getRect(key('launch-error')).bottom, lessThanOrEqualTo(tester.getRect(key('start-version')).top));
+    await expectNothingCreated(tester);
+  });
+
+  group('8.7 the adaptation can\'t be worked out', () {
+    changesTest('on Today: the error in view, As planned and Try again instead of Start', (tester) async {
+      await pumpApp(tester, size: const Size(375, 667));
+      await tester.drag(key('today-list'), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await breakWeek(tester);
+      await tester.tap(key('start-today'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text(En.planError).hitTestable(), findsOneWidget, reason: 'la liste est revenue en haut');
+      expect(tester.getRect(key('plan-error')).top, greaterThan(tester.getRect(key('late-line')).top));
+      expect(tester.getRect(key('plan-error')).bottom, lessThan(tester.getRect(key('fact-sets')).top));
+      expect(key('start-today'), findsNothing);
+      expect(tester.getSize(key('as-planned')).height, 64);
+      expect(tester.getSize(key('try-again')).height, 64);
+      await expectNothingCreated(tester);
+
+      // Un nouvel essai raté garde l'erreur ; la lecture revenue, il mène à « ce qui change ».
+      await tap(tester, key('try-again'));
+      expect(find.text(En.planError), findsOneWidget);
+      await repairWeek(tester);
+      await tap(tester, key('try-again'));
+      expect(find.byType(SessionChangesScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(En.planError), findsNothing);
+      expect(key('start-today'), findsOneWidget);
+    });
+
+    changesTest('on Today, As planned starts the workout as it is', (tester) async {
+      await pumpApp(tester);
+      await breakWeek(tester);
+      await tap(tester, key('start-today'));
+      await tap(tester, key('as-planned'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(await runningSets(tester), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
+    });
+
+    changesTest('on Change: the workout is named, the same actions', (tester) async {
+      await pumpApp(tester);
+      await tap(tester, key('change'));
+      await breakWeek(tester);
+      await tap(tester, key('start:$pullTemplate'));
+      expect(find.byType(ChangeScreen), findsOneWidget);
+      expect(find.text(En.planError).hitTestable(), findsOneWidget);
+      await tap(tester, key('as-planned'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(await runningSets(tester), [(cableRowItem, 3), ('a-pull-up', 3)]);
+    });
+
+    changesTest('on « what changes »: Try again shows both versions', (tester) async {
+      await pumpApp(tester);
+      await breakWeek(tester);
+      GoRouter.of(tester.element(find.byType(HomeScreen))).push(Routes.sessionChanges(upperTemplate));
+      await tester.pumpAndSettle();
+      expect(find.text(En.planError), findsOneWidget);
+      expect(key('start-version'), findsNothing);
+      await repairWeek(tester);
+      await tap(tester, key('try-again'));
+      expect(find.text(En.planError), findsNothing);
+      expect(key('version:suggested'), findsOneWidget);
+    });
+  });
+
+  changesTest('no adaptation any more: no Suggested / As planned, the workout as it is', (tester) async {
+    await pumpApp(tester, backTarget: 6);
+    GoRouter.of(tester.element(find.byType(HomeScreen))).push(Routes.sessionChanges(upperTemplate));
+    await tester.pumpAndSettle();
+    expect(key('version:suggested'), findsNothing);
+    expect(display('Upper, as planned'), findsOneWidget);
+    expect(key('start-version'), findsOneWidget);
+  });
+
+  changesTest('320 px, text × 1.6: every version and the errors stay readable, nothing overflows', (tester) async {
+    await pumpApp(
+      tester,
+      minutes: 30,
+      size: const Size(320, 568),
+      text: 1.6,
+      seed: () => (db.update(
+        db.sessionTemplates,
+      )..where((t) => t.id.equals(upperTemplate))).write(const SessionTemplatesCompanion(name: Value('Upper and abs'))),
+    );
+    Future<void> scrollThrough(String list) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(key(list), const Offset(0, -240));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      await tester.drag(key(list), const Offset(0, 4000));
+      await tester.pumpAndSettle();
+    }
+
+    await breakWeek(tester);
+    await tester.tap(key('start-today'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(key('as-planned').hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(key('plan-error')).bottom,
+      lessThanOrEqualTo(tester.getRect(key('try-again')).top),
+      reason: 'la liste descend jusqu\'à l\'erreur',
+    );
+    await scrollThrough('today-list');
+    await tap(tester, key('change'));
+    await tester.scrollUntilVisible(
+      key('start:$pullTemplate'),
+      100,
+      scrollable: find.descendant(of: key('change-list'), matching: find.byType(Scrollable)).first,
+    );
+    await tap(tester, key('start:$pullTemplate'));
+    expect(tester.takeException(), isNull);
+    expect(key('as-planned').hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await repairWeek(tester);
+    await tester.tap(key('try-again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SessionChangesScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await scrollThrough('changes-list');
+    await tap(tester, key('version:asPlanned'));
+    await scrollThrough('changes-list');
+    expect(key('start-version').hitTestable(), findsOneWidget);
+  });
+}

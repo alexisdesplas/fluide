@@ -7,6 +7,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/data/repositories/session_plan_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
@@ -44,6 +45,10 @@ void main() {
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
+      sessionPlanRepository: SessionPlanRepository(
+        ProgramRepository(db, catalogue),
+        WeekRepository(db, catalogue, now: clock.now),
+      ),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );
@@ -159,6 +164,10 @@ void main() {
       workoutRepository: WorkoutRepository(db, catalogue, now: clock.now),
       weekRepository: WeekRepository(db, catalogue, now: clock.now),
       explanationRepository: ExplanationRepository(db),
+      sessionPlanRepository: SessionPlanRepository(
+        ProgramRepository(db, catalogue),
+        WeekRepository(db, catalogue, now: clock.now),
+      ),
       restAlarm: FakeRestAlarm(),
       now: clock.now,
     );

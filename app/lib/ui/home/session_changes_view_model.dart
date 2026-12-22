@@ -1,0 +1,95 @@
+// « Ce qui change » (E04-REQ-13 à 16) : la séance prévue face à sa version adaptée à la semaine, celle qui est montrée,
+// et son lancement. Rien n'est créé avant « Start ».
+
+import 'package:flutter/foundation.dart';
+
+import '../../data/models/program_overview.dart';
+import '../../data/models/session_plan.dart';
+import '../../data/repositories/session_plan_repository.dart';
+import '../../data/repositories/workout_repository.dart';
+import '../../data/services/rest_alarm.dart';
+import '../../utils/command.dart';
+import '../../utils/result.dart';
+import 'session_start.dart';
+
+enum SessionVersion { suggested, asPlanned }
+
+class SessionChangesViewModel extends ChangeNotifier {
+  SessionChangesViewModel({
+    required this.templateId,
+    required this._sessionPlanRepository,
+    required this._workoutRepository,
+    required RestAlarm restAlarm,
+  }) : _alarm = restAlarm {
+    load = Command0(_load)..addListener(notifyListeners);
+    launch = Command0(_launch)..addListener(notifyListeners);
+    load.execute();
+  }
+
+  final String templateId;
+  final SessionPlanRepository _sessionPlanRepository;
+  final WorkoutRepository _workoutRepository;
+  final RestAlarm _alarm;
+
+  SessionPlan? _plan;
+  bool _failed = false;
+  SessionVersion _version = SessionVersion.suggested;
+  String? _message;
+
+  /// Compare la séance à la semaine ; « Try again » le refait.
+  late final Command0<SessionPlan> load;
+
+  /// Lance la version montrée ; telle que prévue si l'adaptation n'a pas pu être calculée. Renvoie l'id de la Séance.
+  late final Command0<String> launch;
+
+  /// null tant que le calcul n'a pas réussi.
+  SessionPlan? get plan => _plan;
+
+  /// Le calcul a échoué (maquette 8.7).
+  bool get failed => _failed;
+  bool get busy => load.running || launch.running;
+
+  /// Deux versions à comparer ; sans adaptation, la séance est montrée telle quelle.
+  bool get hasSuggestion => _plan?.adapted != null;
+
+  /// La version montrée, que « Start » lance (E04-REQ-15.1, 16.1).
+  SessionVersion get version => hasSuggestion ? _version : SessionVersion.asPlanned;
+
+  void show(SessionVersion version) {
+    _version = version;
+    notifyListeners();
+  }
+
+  /// La séance de la version montrée.
+  TemplateOverview? get shown => version == SessionVersion.suggested ? _plan?.adapted : _plan?.planned;
+
+  /// Message d'échec du lancement, tiré de `en.dart`.
+  String? get message => _message;
+
+  void clearMessage() {
+    _message = null;
+    notifyListeners();
+  }
+
+  Future<Result<SessionPlan>> _load() async {
+    final result = await _sessionPlanRepository.load(templateId);
+    // L'erreur reste en vue pendant un nouvel essai.
+    _failed = result is Error<SessionPlan>;
+    if (result case Ok(:final value)) _plan = value;
+    return result;
+  }
+
+  Future<Result<String>> _launch() async {
+    final adapted = version == SessionVersion.suggested ? _plan?.adapted : null;
+    final result = await launchTemplate(_workoutRepository, _alarm, templateId, adapted: adapted);
+    _message = launchMessageOf(result);
+    return result;
+  }
+
+  @override
+  void dispose() {
+    load.removeListener(notifyListeners);
+    launch.removeListener(notifyListeners);
+    super.dispose();
+  }
+}

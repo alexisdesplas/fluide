@@ -12,6 +12,7 @@ import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
 import '../catalogue/replacements.dart';
 import '../database/app_database.dart';
+import '../models/program_overview.dart';
 import '../models/workout.dart';
 import 'focus_repository.dart';
 import 'program_repository.dart';
@@ -94,7 +95,11 @@ class WorkoutRepository {
   /// faire progresser y passent en tête, avec leur superset, dans l'ordre de la séance type ; la séance type ne change
   /// pas (E03-REQ-17). Un exercice sans charge de référence part de sa charge de départ (E08-REQ-02). Renvoie
   /// l'id de la Séance.
-  Future<Result<String>> launch(String templateId) => _guard(
+  ///
+  /// [adapted] : la séance adaptée du jour (INV-2), dont seule la copie prend les exercices, leur ordre, leurs séries et
+  /// leur superset ; tout le reste est relu dans la ligne de séance type de chacun, celle d'une autre séance type pour un
+  /// exercice ajouté. Une ligne disparue : rien n'est créé.
+  Future<Result<String>> launch(String templateId, {TemplateOverview? adapted}) => _guard(
     () => _db.transaction(() async {
       if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
       final template = await (_db.select(
@@ -103,10 +108,12 @@ class WorkoutRepository {
       if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
       final focus = await _focusIds();
       final items = focusFirst(
-        await (_db.select(_db.templateItems)
-              ..where((i) => i.templateId.equals(templateId))
-              ..orderBy([(i) => OrderingTerm(expression: i.position)]))
-            .get(),
+        adapted == null
+            ? await (_db.select(_db.templateItems)
+                    ..where((i) => i.templateId.equals(templateId))
+                    ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+                  .get()
+            : await _adaptedItems(adapted),
         groupKeyOf: (i) => i.groupKey,
         isFocus: (i) => focus.contains(i.exerciseId),
       );
@@ -171,6 +178,23 @@ class WorkoutRepository {
       return sessionId;
     }),
   );
+
+  /// Les lignes de séance type d'une séance adaptée, avec ses séries et ses supersets (INV-2 : rien n'est écrit).
+  Future<List<TemplateItem>> _adaptedItems(TemplateOverview adapted) async {
+    final rows = {
+      for (final row in await (_db.select(
+        _db.templateItems,
+      )..where((i) => i.id.isIn([for (final item in adapted.items) ?item.id]))).get())
+        row.id: row,
+    };
+    return [
+      for (final item in adapted.items)
+        (rows[item.id] ?? (throw const WorkoutException(WorkoutFailure.templateNotFound))).copyWith(
+          sets: Value(item.sets),
+          groupKey: Value(item.groupKey),
+        ),
+    ];
+  }
 
   /// Les mouvements à faire progresser (story 3.3) : les exercices dont le réglage porte un instant de choix.
   Future<Set<String>> _focusIds() async => {

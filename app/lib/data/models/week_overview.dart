@@ -1,5 +1,5 @@
 // La semaine en cours face à ses cibles (E04) : ce qui manque à chaque muscle, les séances qui restent et la séance
-// type proposée. Les calculs viennent du moteur (AD-3) ; la story 4.2 y lira la part de chaque séance.
+// type proposée. Les calculs viennent du moteur (AD-3) ; l'adaptation au lancement (`SessionPlan`) y lit la suite.
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -11,6 +11,7 @@ class WeekOverview {
     required this.remainingSessions,
     required this.isDoneToday,
     this.isWeekOver = false,
+    this.minutesPerSession,
     this.proposal,
   });
 
@@ -32,6 +33,9 @@ class WeekOverview {
   /// Plus aucun jour d'entraînement cette semaine (dimanche, séance faite) : rien n'est proposé avant lundi
   /// (E04-REQ-06.3).
   final bool isWeekOver;
+
+  /// Temps par séance de Ta semaine ; null sans Ta semaine.
+  final int? minutesPerSession;
 
   /// La séance type à faire ; null sans séance type à lancer.
   final SessionProposal? proposal;

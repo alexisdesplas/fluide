@@ -458,6 +458,33 @@ abstract final class En {
   static const launchError = 'The workout couldn\'t be started. Nothing was created, try again.';
   static const launchEmptyTemplate = 'This workout template has no exercises.';
 
+  // ——— Séance adaptée à la semaine (E04, story 2)
+  static const suggested = 'Suggested';
+  static const asPlanned = 'As planned';
+  static const tryAgain = 'Try again';
+  static const planError = 'The workout couldn\'t be adapted. Nothing was created. Try again, or start it as planned.';
+  static String catchUpTitle(String name) => '$name, to catch up';
+  static String lastOfWeekTitle(String name) => '$name, last of the week';
+  static String asPlannedTitle(String name) => '$name, as planned';
+  static const catchUpSection = 'To catch up';
+
+  /// Séries en plus ou en moins : « +2 sets », « −1 set ».
+  static String setsDelta(int n) => '${n < 0 ? '−' : '+'}${_count(n.abs(), 'set', 'sets')}';
+  static const newExercise = 'New';
+  static String setsPlanned(int n) => '${_count(n, 'set', 'sets')} planned';
+  static String setsMissing(Muscle m, int n) => '${muscleName(m)}: ${_count(n, 'set', 'sets')} missing this week.';
+  static String fromTemplate(String template) => 'From your $template workout.';
+
+  /// Pourquoi un exercice perd des séries. [least] : aucun muscle de la séance n'est moins en retard.
+  static String fewerSets(Muscle m, int minutes, {required bool least}) =>
+      '${muscleName(m)} ${_isPlural(m) ? 'are' : 'is'} ${least ? 'the least' : 'less'} behind: '
+      'fewer sets, to stay within your $minutes min.';
+  static String unchangedExercises(int n) => n == 1 ? '1 exercise doesn\'t change.' : '$n exercises don\'t change.';
+  static String withinTime(int minutes) => 'Within your $minutes min.';
+
+  /// Lu par le lecteur d'écran sur un chiffre qui change : « 19 sets instead of 15 ».
+  static String factChange(int before, int after, String unit) => '$after $unit instead of $before';
+
   // ——— Séance : série à faire
   static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';
   static String exercisesOf(String workout, int first, int last, int total) => first + 1 == last
@@ -616,6 +643,11 @@ abstract final class En {
     Muscle.forearms => 'Forearms',
     Muscle.warmup => 'Warm-up',
     Muscle.mobility => 'Mobility',
+  };
+
+  static bool _isPlural(Muscle m) => switch (m) {
+    Muscle.chest || Muscle.back || Muscle.warmup || Muscle.mobility => false,
+    _ => true,
   };
 
   /// Le muscle dans une phrase : « chest », « back », « warm-up ».

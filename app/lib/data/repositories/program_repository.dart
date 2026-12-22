@@ -273,6 +273,9 @@ class ProgramRepository {
         offSeconds: item.offSeconds ?? circuit?.restSeconds,
         timeSeconds: item.timeSeconds,
         restSeconds: item.restSeconds,
+        muscle: exercise?.muscle ?? circuit?.muscle,
+        isFocus: setting?.focusedAt != null,
+        isDiscarded: setting != null && (setting.preference == Preference.pain || setting.isAbsentAtGym),
       );
     }
 

@@ -13,14 +13,15 @@ import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
 import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/program_repository.dart';
+import '../../data/repositories/session_plan_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/repositories/week_repository.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../data/services/rest_alarm.dart';
-import '../../l10n/en.dart';
 import '../../utils/command.dart';
 import '../../utils/clock.dart';
 import '../../utils/result.dart';
+import 'session_start.dart';
 
 class HomeViewModel extends ChangeNotifier {
   HomeViewModel({
@@ -29,12 +30,16 @@ class HomeViewModel extends ChangeNotifier {
     required WorkoutRepository workoutRepository,
     required this._weekRepository,
     required this._explanationRepository,
+    required SessionPlanRepository sessionPlanRepository,
     required RestAlarm restAlarm,
     Now? now,
   }) : _now = now ?? DateTime.now,
-       _workoutRepository = workoutRepository,
-       _alarm = restAlarm {
-    launch = Command1(_launch)..addListener(notifyListeners);
+       _starter = SessionStarter(
+         sessionPlanRepository: sessionPlanRepository,
+         workoutRepository: workoutRepository,
+         restAlarm: restAlarm,
+       ) {
+    _starter.addListener(notifyListeners);
     _recorded = _recordWeeks();
     _subscription = programRepository.watchActiveProgram().listen((result) {
       _loading = false;
@@ -60,8 +65,7 @@ class HomeViewModel extends ChangeNotifier {
   final WeekRepository _weekRepository;
   final ExplanationRepository _explanationRepository;
   final Now _now;
-  final WorkoutRepository _workoutRepository;
-  final RestAlarm _alarm;
+  final SessionStarter _starter;
   late final StreamSubscription<Result<ProgramOverview?>> _subscription;
   late final StreamSubscription<Result<CurrentWorkout?>> _workoutSubscription;
   late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
@@ -120,7 +124,6 @@ class HomeViewModel extends ChangeNotifier {
   ProgramOverview? _program;
   CurrentWorkout? _activeWorkout;
   WeekOverview? _week;
-  String? _message;
 
   /// La semaine, la séance en cours et la phrase déjà vue ou non sont attendues aussi : une séance n'est jamais proposée pendant une autre, et rien
   /// ne se déplace sous le doigt.
@@ -178,22 +181,21 @@ class HomeViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// « Start » : lance la séance type, ou laisse voir ce qui change (E04-REQ-13.1).
+  Command1<StartStep, String> get start => _starter.start;
+
+  /// Lance la séance type dont l'id est passé telle quelle (« As planned ») ; renvoie l'id de la Séance créée.
+  Command1<String, String> get launch => _starter.launch;
+
+  /// Un lancement ou son calcul est en cours.
+  bool get starting => _starter.running;
+
+  /// La séance type dont l'adaptation n'a pas pu être calculée (maquette 8.7) ; null sinon.
+  String? get failedTemplateId => _starter.failedTemplateId;
+
   /// Message d'échec du lancement, tiré de `en.dart`.
-  String? get message => _message;
-
-  void clearMessage() {
-    _message = null;
-    notifyListeners();
-  }
-
-  /// Lance la séance type dont l'id est passé ; renvoie l'id de la Séance créée.
-  late final Command1<String, String> launch;
-
-  Future<Result<String>> _launch(String templateId) async {
-    final result = await launchTemplate(_workoutRepository, _alarm, templateId);
-    _message = launchMessageOf(result);
-    return result;
-  }
+  String? get message => _starter.message;
+  void clearMessage() => _starter.clearMessage();
 
   @override
   void dispose() {
@@ -201,23 +203,9 @@ class HomeViewModel extends ChangeNotifier {
     _subscription.cancel();
     _workoutSubscription.cancel();
     _weekSubscription.cancel();
-    launch.removeListener(notifyListeners);
+    _starter
+      ..removeListener(notifyListeners)
+      ..dispose();
     super.dispose();
   }
 }
-
-/// Lance la séance type [templateId] (E02-REQ-01) ; sur le geste qui la lance, demande les notifications dont le bip de
-/// fin de repos a besoin (E02-REQ-11).
-Future<Result<String>> launchTemplate(WorkoutRepository repository, RestAlarm alarm, String templateId) async {
-  final result = await repository.launch(templateId);
-  if (result is Ok<String>) await alarm.requestPermission();
-  return result;
-}
-
-/// Le message d'un lancement en échec, tiré de `en.dart` ; null s'il a réussi.
-String? launchMessageOf(Result<String> result) => switch (result) {
-  Ok() => null,
-  Error(:final error) when error is WorkoutException && error.failure == WorkoutFailure.emptyTemplate =>
-    En.launchEmptyTemplate,
-  Error() => En.launchError,
-};

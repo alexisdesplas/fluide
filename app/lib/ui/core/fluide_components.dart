@@ -307,9 +307,11 @@ class FluideTile extends StatelessWidget {
 }
 
 /// Un échec à lire tout de suite, en rouge : lancement raté, lecture impossible. [onClose] : une croix le ferme.
+/// [icon] : porte le rouge à la place du texte.
 class ErrorTile extends StatelessWidget {
-  const ErrorTile(this.message, {super.key, this.onClose});
+  const ErrorTile(this.message, {super.key, this.icon, this.onClose});
   final String message;
+  final FluideIcons? icon;
   final VoidCallback? onClose;
 
   @override
@@ -321,9 +323,13 @@ class ErrorTile extends StatelessWidget {
         color: accents.dangerSoft,
         padding: EdgeInsets.fromLTRB(16, onClose == null ? 12 : 4, onClose == null ? 16 : 4, onClose == null ? 12 : 4),
         child: Row(
+          crossAxisAlignment: icon == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
+            if (icon case final icon?) ...[FluideIcon(icon, color: accents.danger), const SizedBox(width: 8)],
             Expanded(
-              child: Text(message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: accents.danger)),
+              child: icon == null
+                  ? Text(message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: accents.danger))
+                  : NoteText(message),
             ),
             if (onClose case final onClose?)
               IconButton(
