@@ -260,88 +260,115 @@ void main() {
     });
   });
 
-  group('E03-REQ-19 withFocusMovements (regeneration, decision of 2026-12-22)', () {
-    GeneratedItem item(String id, Muscle muscle, {int sets = 4}) =>
-        GeneratedItem(exerciseId: id, muscle: muscle, sets: sets, repsMin: 6, repsMax: 10, restSeconds: 150);
-    GeneratedProgram program(List<List<GeneratedItem>> sessions) {
-      final s = [
-        for (final (i, items) in sessions.indexed)
-          GeneratedSession(kind: SessionKind.fullBody, letter: null, weekday: i, items: items),
-      ];
-      return GeneratedProgram(
-        split: SplitKind.fullBody,
-        sessions: s,
-        targets: const {Muscle.chest: 10},
-        planned: plannedVolume(s),
-        lowered: const [Muscle.chest],
-        belowRange: const [],
-        score: 42,
-      );
+  group('E03-REQ-19 focus movements in a regeneration (decision of 2026-12-22)', () {
+    ProgramInput withFocus(ProgramInput i, List<(String, Muscle)> focus) => ProgramInput(
+      sessionsPerWeek: i.sessionsPerWeek,
+      minutesPerSession: i.minutesPerSession,
+      muscles: i.muscles,
+      exercises: i.exercises,
+      focus: focus,
+    );
+    List<String> idsOf(GeneratedProgram p) => [
+      for (final s in p.sessions)
+        for (final it in s.items) it.exerciseId,
+    ];
+
+    /// Un exercice de [muscle] que [p] ne contient pas, le plus courant d'abord.
+    (String, Muscle) missing(GeneratedProgram p, Muscle muscle, {Set<String> besides = const {}}) {
+      final e = catalogue.firstWhere((e) => e.muscle == muscle && !idsOf(p).contains(e.id) && !besides.contains(e.id));
+      return (e.id, e.muscle);
     }
 
-    test('movements already in the program: the program itself', () {
-      final p = program([
-        [item('bench', Muscle.chest)],
-      ]);
-      expect(identical(withFocusMovements(p, [('bench', Muscle.chest)]), p), isTrue);
-      expect(identical(withFocusMovements(p, const []), p), isTrue);
+    test('no focus: the same program as before', () {
+      final i = input(3, 60, GlobalGoal.muscleGain, strong: {Muscle.calves}, weak: {Muscle.shoulders});
+      final p = generateProgram(i), q = generateProgram(withFocus(i, const []));
+      expect(idsOf(q), idsOf(p));
+      expect(q.score, p.score);
     });
 
-    test('a missing movement goes first in the session that works its muscle most, with its prescription', () {
-      final p = program([
-        [item('row', Muscle.back), item('fly', Muscle.chest, sets: 2)],
-        [item('bench', Muscle.chest, sets: 3), item('dips', Muscle.chest)],
-      ]);
-      final next = withFocusMovements(p, [('incline', Muscle.chest)]);
-      expect([for (final it in next.sessions[1].items) it.exerciseId], ['incline', 'bench', 'dips']);
-      final added = next.sessions[1].items.first;
-      expect(
-        (added.muscle, added.sets, added.repsMin, added.repsMax, added.restSeconds),
-        (Muscle.chest, 3, 6, 10, 150),
-      );
-      expect(next.sessions[0].items, p.sessions[0].items);
-      expect(next.planned, plannedVolume(next.sessions));
-      expect(next.planned[Muscle.chest], p.planned[Muscle.chest]! + 3);
-      expect((next.split, next.targets, next.score), (p.split, p.targets, p.score));
-      expect(next.lowered, p.lowered);
-      expect([for (final s in next.sessions) s.weekday], [0, 1]);
+    test('a movement already generated is not added twice', () {
+      final i = input(4, 60, GlobalGoal.muscleGain);
+      final p = generateProgram(i);
+      final present = p.sessions.first.items.first;
+      final q = generateProgram(withFocus(i, [(present.exerciseId, present.muscle)]));
+      expect(idsOf(q).where((id) => id == present.exerciseId), hasLength(1));
+    });
+
+    test('a missing movement goes first in the session that works its muscle most, with its reps', () {
+      final i = input(4, 90, GlobalGoal.muscleGain);
+      final focus = missing(generateProgram(i), Muscle.chest);
+      final q = generateProgram(withFocus(i, [focus]));
+      final host = q.sessions.singleWhere((s) => s.items.any((it) => it.exerciseId == focus.$1));
+      expect(host.items.first.exerciseId, focus.$1);
+      final model = host.items.skip(1).firstWhere((it) => it.muscle == Muscle.chest);
+      expect((host.items.first.repsMin, host.items.first.repsMax), (model.repsMin, model.repsMax));
+      final counts = [for (final s in q.sessions) s.items.where((it) => it.muscle == Muscle.chest).length];
+      expect(host.items.where((it) => it.muscle == Muscle.chest).length, counts.reduce((a, b) => a > b ? a : b));
+      expect(q.planned, plannedVolume(q.sessions));
     });
 
     test('no session works its muscle: the first session, 3 × 8-12, 90 s', () {
-      final p = program([
-        [item('row', Muscle.back)],
-        [item('squat', Muscle.quads)],
-      ]);
-      final added = withFocusMovements(p, [('press', Muscle.shoulders)]).sessions.first.items.first;
+      final i = input(3, 90, GlobalGoal.muscleGain);
+      final noCalves = ProgramInput(
+        sessionsPerWeek: 3,
+        minutesPerSession: 90,
+        muscles: {...i.muscles}..remove(Muscle.calves),
+        exercises: catalogue,
+        focus: [missing(generateProgram(i), Muscle.calves)],
+      );
+      final added = generateProgram(noCalves).sessions.first.items.first;
       expect(
-        (added.exerciseId, added.sets, added.repsMin, added.repsMax, added.restSeconds),
-        ('press', focusDefaultSets, focusDefaultRepsMin, focusDefaultRepsMax, focusDefaultRestSeconds),
+        (added.muscle, added.sets, added.repsMin, added.repsMax),
+        (Muscle.calves, focusDefaultSets, focusDefaultRepsMin, focusDefaultRepsMax),
       );
       expect((focusDefaultSets, focusDefaultRepsMin, focusDefaultRepsMax, focusDefaultRestSeconds), (3, 8, 12, 90));
     });
 
     test('from the oldest choice to the newest: the newest ends first', () {
-      final p = program([
-        [item('row', Muscle.back)],
-      ]);
-      final next = withFocusMovements(p, [('press', Muscle.shoulders), ('curl', Muscle.biceps), ('row', Muscle.back)]);
-      expect([for (final it in next.sessions.single.items) it.exerciseId], ['curl', 'press', 'row']);
+      final i = input(4, 90, GlobalGoal.muscleGain);
+      final p = generateProgram(i);
+      final older = missing(p, Muscle.shoulders);
+      final newer = missing(p, Muscle.shoulders, besides: {older.$1});
+      final q = generateProgram(withFocus(i, [older, newer]));
+      final host = q.sessions.singleWhere((s) => s.items.any((it) => it.exerciseId == older.$1));
+      expect([for (final it in host.items.take(2)) it.exerciseId], [newer.$1, older.$1]);
     });
 
-    test('every option of a regeneration gets the movement, on a generated program', () {
-      for (final option in programOptions(input(4, 60, GlobalGoal.muscleGain))) {
-        final missing = catalogue.firstWhere(
-          (e) =>
-              e.muscle == Muscle.shoulders && !option.sessions.any((s) => s.items.any((it) => it.exerciseId == e.id)),
-        );
-        final next = withFocusMovements(option, [(missing.id, missing.muscle)]);
-        expect(
-          next.sessions.where((s) => s.items.first.exerciseId == missing.id),
-          hasLength(1),
-          reason: '${option.split}',
-        );
-        expect(next.planned, plannedVolume(next.sessions));
+    test('every session keeps to the time of Ta semaine, every week from 2 × 30 to 6 × 90, three movements added', () {
+      for (final goal in GlobalGoal.values) {
+        for (var n = minSessionsPerWeek; n <= maxSessionsPerWeek; n++) {
+          for (var min = minMinutesPerSession; min <= maxMinutesPerSession; min += minutesStep) {
+            final i = input(n, min, goal, strong: {Muscle.glutes}, weak: {Muscle.shoulders});
+            final p = generateProgram(i);
+            final focus = [missing(p, Muscle.chest), missing(p, Muscle.shoulders), missing(p, Muscle.abs)];
+            for (final q in programOptions(withFocus(i, focus))) {
+              final why = '$n × $min, $goal, ${q.split}';
+              for (final s in q.sessions) {
+                expect(s.estimatedMinutes, lessThanOrEqualTo(min), reason: why);
+              }
+              for (final (id, _) in focus) {
+                expect(idsOf(q).where((x) => x == id), hasLength(1), reason: '$why : $id');
+              }
+              expect(q.planned, plannedVolume(q.sessions), reason: why);
+            }
+          }
+        }
       }
+    });
+
+    test('it copies its muscle once fitted to the time; the other exercises give way first', () {
+      final i = input(3, 60, GlobalGoal.muscleGain, strong: {Muscle.calves}, weak: {Muscle.shoulders});
+      final focus = missing(generateProgram(i), Muscle.shoulders);
+      final q = generateProgram(withFocus(i, [focus]));
+      final host = q.sessions.singleWhere((s) => s.items.any((it) => it.exerciseId == focus.$1));
+      final model = generateProgram(i).sessions[q.sessions.indexOf(host)].items
+          .firstWhere((it) => it.muscle == Muscle.shoulders);
+      expect(
+        (host.items.first.sets, host.items.first.restSeconds),
+        (model.sets, model.restSeconds),
+        reason: 'la prescription du muscle une fois ajustée ; les autres exercices cèdent d\'abord',
+      );
+      expect(host.estimatedMinutes, lessThanOrEqualTo(60));
     });
   });
 

@@ -229,6 +229,11 @@ class OnboardingViewModel extends ChangeNotifier {
       for (final e in _catalogue.exercises)
         if (e.muscle.isTracked) ExerciseOption(id: e.id, muscle: e.muscle, equipment: e.equipment, rank: e.rank),
     ],
+    // Regénération : les mouvements à faire progresser entrent dans chaque proposition, dans le temps de la séance.
+    focus: [
+      for (final id in _focusIds)
+        if (_catalogue.byId(id) case final e?) (id, e.muscle),
+    ],
   );
 
   /// Génère le programme pour les réglages en cours (sans rien écrire) et le garde jusqu'au refus ou à la validation.
@@ -237,15 +242,7 @@ class OnboardingViewModel extends ChangeNotifier {
     if (!regenerating) return _proposal ??= generateProgram(_input());
     // L'avertissement « pas d'autre répartition » répond à un refus, pas à un nouvel affichage de l'aperçu.
     _noOtherOption = false;
-    return _proposal ??= (_options ??= _withFocus(programOptions(_input())))[_optionIndex];
-  }
-
-  List<GeneratedProgram> _withFocus(List<GeneratedProgram> options) {
-    final focus = [
-      for (final id in _focusIds)
-        if (_catalogue.byId(id) case final e?) (id, e.muscle),
-    ];
-    return [for (final p in options) withFocusMovements(p, focus)];
+    return _proposal ??= (_options ??= programOptions(_input()))[_optionIndex];
   }
 
   /// Séances types proposées, pour l'aperçu (E01-REQ-09.1).

@@ -797,7 +797,9 @@ class WorkoutRepository {
   /// reps de la prochaine fois de chaque exercice fait en séries, calculées par le moteur pour chaque élément de séance
   /// type qui le fait en séries, et écrites sans rien demander (E03-REQ-01, 13, 14, INV-7). Le RPE de la dernière série
   /// est retenu avec elles (E02-REQ-22). La charge d'un mouvement à faire progresser monte dès qu'une série touche le
-  /// haut de la fourchette (E03-REQ-18). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
+  /// haut de la fourchette (E03-REQ-18) ; une charge qui casse un rapport du physique visé laisse l'ancienne, pour ces
+  /// mouvements aussi (E03-REQ-11, INV-8). Une écriture coupée ne change rien : la séance reste en cours
+  /// (E03-REQ-13.1).
   Future<Result<FinishedWorkout>> finish() => _guard(
     () => _db.transaction(() async {
       final active = await _requireActive();
@@ -840,21 +842,43 @@ class WorkoutRepository {
         done.putIfAbsent(exerciseId, () => []).addAll(e.sets);
         lastEntry[exerciseId] = e;
       }
+      // Rapports du physique visé (E03-REQ-10, 11, INV-8) : charges des groupes avant toute écriture, séance comprise ;
+      // chaque montée est jugée contre elles, sans enchaînement entre les montées de la séance.
+      final physique = (await _db.select(_db.profiles).getSingleOrNull())?.physiqueTarget;
+      final referenceSets = physique == null ? const <ReferenceSet>[] : await _referenceSets(endedAt);
+      final loads = groupLoads(referenceSets, at: endedAt);
       for (final MapEntry(key: exerciseId, value: sets) in done.entries) {
         final entry = lastEntry[exerciseId]!;
+        // Squat d'abord : la presse et le hack squat ne sont pas contrôlés quand un squat compte (E03-REQ-10.4).
+        final reference = countedReference(
+          referenceMovement(exerciseId, entry.muscle, entry.equipment),
+          referenceSets,
+          at: endedAt,
+        );
         final items = await (_db.select(
           _db.templateItems,
         )..where((i) => i.exerciseId.equals(exerciseId) & i.format.equalsValue(ExerciseFormat.series))).get();
         for (final item in items) {
-          final next = nextLoadFor(
-            sets,
-            plannedSets: item.sets,
-            repsMin: item.repsMin,
-            repsMax: item.repsMax,
+          final next = balancedNextLoad(
+            nextLoadFor(
+              sets,
+              plannedSets: item.sets,
+              repsMin: item.repsMin,
+              repsMax: item.repsMax,
+              equipment: entry.equipment,
+              stack: entry.stack,
+              pulleyRatio: entry.pulleyRatio,
+              focus: focus.contains(exerciseId),
+            ),
+            physique: physique,
+            groupLoads: loads,
+            reference: reference,
+            previousWeightKg: item.referenceWeightKg,
+            repsMin: item.repsMin ?? item.repsMax ?? defaultReps,
+            repsMax: item.repsMax ?? item.repsMin ?? defaultReps,
             equipment: entry.equipment,
             stack: entry.stack,
-            pulleyRatio: entry.pulleyRatio,
-            focus: focus.contains(exerciseId),
+            pulleyRatio: entry.pulleyRatio ?? 1,
           );
           written[item.id] = next;
           itemExercise[item.id] = exerciseId;
@@ -908,6 +932,45 @@ class WorkoutRepository {
       );
     }),
   );
+
+  /// Les séries qui font la charge des groupes à [at] (moteur, E03-REQ-10) : mouvements de référence faits en séries dans
+  /// les séances terminées des [ratioWindow] avant [at], datées par leur séance. Matériel : celui choisi sur l'entrée,
+  /// sinon celui réglé sur l'exercice, sinon celui du catalogue (comme `_readEntries`).
+  Future<List<ReferenceSet>> _referenceSets(DateTime at) async {
+    final rows =
+        await (_db.select(_db.workoutSets).join([
+              innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
+              innerJoin(_db.sessions, _db.sessions.id.equalsExp(_db.sessionEntries.sessionId)),
+            ])..where(
+              _db.sessions.endedAt.isNotNull() &
+                  _db.sessions.startedAt.isBiggerOrEqualValue(at.subtract(ratioWindow).millisecondsSinceEpoch) &
+                  _db.sessions.startedAt.isSmallerOrEqualValue(at.millisecondsSinceEpoch) &
+                  _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
+                  _db.sessionEntries.circuitId.isNull() &
+                  _db.sessionEntries.exerciseId.isNotNull(),
+            ))
+            .get();
+    final settings = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s};
+    final sets = <ReferenceSet>[];
+    for (final row in rows) {
+      final entry = row.readTable(_db.sessionEntries);
+      final exerciseId = entry.exerciseId!;
+      final exercise = _catalogue.byId(exerciseId);
+      if (exercise == null) continue;
+      final equipment = entry.equipmentOverride ?? settings[exerciseId]?.equipment ?? exercise.equipment;
+      final movement = referenceMovement(exerciseId, exercise.muscle, equipment);
+      if (movement == null) continue;
+      final set = row.readTable(_db.workoutSets);
+      sets.add(
+        ReferenceSet(
+          movement: movement,
+          set: DoneSet(weightKg: set.weightKg, reps: set.reps, pulleyRatio: set.pulleyRatio),
+          doneAt: DateTime.fromMillisecondsSinceEpoch(row.readTable(_db.sessions).startedAt),
+        ),
+      );
+    }
+    return sets;
+  }
 
   /// Supprime la séance en cours et ses séries ; séances types et charges ne bougent pas (E02-REQ-24).
   Future<Result<void>> abandon() => _guard(

@@ -463,7 +463,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 }
 
 /// Exercice du bilan : son nom, une ligne par série (charge × reps, RPE), puis la charge et les reps de la prochaine
-/// fois pour un exercice fait en séries (E03-REQ-15).
+/// fois pour un exercice fait en séries (E03-REQ-15), et le rapport du physique visé qui a gardé la charge
+/// (E03-REQ-12.1).
 class SummaryEntry extends StatelessWidget {
   const SummaryEntry({super.key, required this.entry, this.next, this.nextRoundReps});
   final WorkoutEntry entry;
@@ -496,6 +497,7 @@ class SummaryEntry extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
               ),
             ),
+          if (next?.ratioGroup case final group?) Text(Fr.ratioKept(group), style: theme.textTheme.bodySmall),
           if (nextRoundReps case final reps?)
             Padding(
               padding: const EdgeInsets.only(top: 4),

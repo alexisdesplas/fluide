@@ -16,6 +16,7 @@
 
 import 'enums.dart';
 import 'loads.dart';
+import 'physique.dart';
 
 /// 1RM estimé (Epley) : une série de 1 rep (ou moins) vaut sa charge.
 double estimatedOneRepMax(double kg, int reps) => reps <= 1 ? kg : kg * (1 + reps / 30);
@@ -51,6 +52,10 @@ enum ProgressionHint {
 
   /// La montée était due, mais une série de travail était à RPE 10 : même charge, haut de la fourchette.
   held,
+
+  /// La nouvelle charge sortait un rapport du physique visé (E03-REQ-11, INV-8) : l'ancienne charge de la séance type,
+  /// haut de la fourchette. [NextLoad.ratioGroup] nomme le rapport.
+  ratio,
 }
 
 /// Charge et reps de la prochaine fois.
@@ -62,6 +67,7 @@ class NextLoad {
     required this.fromWeightKg,
     required this.fromReps,
     required this.fromSets,
+    this.ratioGroup,
   });
 
   /// Charge à afficher (valeur de la pile pour une poulie), en kg.
@@ -74,8 +80,11 @@ class NextLoad {
   final int fromReps;
   final int fromSets;
 
+  /// Le groupe dont le rapport aux pecs a gardé la charge ([ProgressionHint.ratio]) ; null sinon (E03-REQ-12).
+  final MuscleGroup? ratioGroup;
+
   @override
-  String toString() => 'NextLoad($weightKg × $reps, ${hint.name})';
+  String toString() => 'NextLoad($weightKg × $reps, ${hint.name}${ratioGroup == null ? '' : ' ${ratioGroup!.name}'})';
 }
 
 /// Charge et reps de la prochaine fois d'après les séries [sets] d'un exercice fait en séries, pour une prescription
