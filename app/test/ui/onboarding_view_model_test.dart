@@ -234,65 +234,63 @@ void main() {
       expect(await db.select(db.programs).get(), hasLength(2));
     });
 
-    test(
-      'E03-REQ-19 every proposal carries the focus movements it lacks; validated, they are in the program',
-      () async {
-        // Un mouvement d'épaules pas encore au programme, choisi à faire progresser, et un autre déjà au programme.
-        final items = await db.select(db.templateItems).get();
-        final inProgram = {for (final i in items) i.exerciseId};
-        final missing = catalogue.exercises.firstWhere(
-          (e) => e.muscle == Muscle.shoulders && !inProgram.contains(e.id),
-        );
-        final kept = items.firstWhere((i) => i.exerciseId != null).exerciseId!;
-        for (final (id, at) in [(missing.id, 100), (kept, 200)]) {
-          await db
-              .into(db.exerciseSettings)
-              .insert(ExerciseSettingsCompanion.insert(exerciseId: id, focusedAt: Value(at)));
+    test('E03-REQ-19 every proposal carries the focus movements it lacks, within the session time; validated, they are in the program', () async {
+      // Un mouvement d'épaules pas encore au programme, choisi à faire progresser, et un autre déjà au programme.
+      final items = await db.select(db.templateItems).get();
+      final inProgram = {for (final i in items) i.exerciseId};
+      final missing = catalogue.exercises.firstWhere((e) => e.muscle == Muscle.shoulders && !inProgram.contains(e.id));
+      final kept = items.firstWhere((i) => i.exerciseId != null).exerciseId!;
+      for (final (id, at) in [(missing.id, 100), (kept, 200)]) {
+        await db
+            .into(db.exerciseSettings)
+            .insert(ExerciseSettingsCompanion.insert(exerciseId: id, focusedAt: Value(at)));
+      }
+      final vm = await regenerating();
+      vm.addSession();
+      final generated = generateProgram(
+        ProgramInput(
+          sessionsPerWeek: 4,
+          minutesPerSession: 60,
+          muscles: vm.muscles,
+          exercises: catalogueOptions(catalogue),
+        ),
+      );
+      expect(
+        generated.sessions.expand((s) => s.items).map((it) => it.exerciseId),
+        isNot(contains(missing.id)),
+        reason: 'la première proposition le reçoit bien en plus',
+      );
+      for (final proposal in [vm.propose(), (vm..refuse()).proposal!]) {
+        final ids = [
+          for (final s in proposal.sessions)
+            for (final it in s.items) it.exerciseId,
+        ];
+        expect(ids.where((id) => id == missing.id), hasLength(1), reason: '${proposal.split}');
+        // Absent de la génération, il y entre en tête (tests du moteur) ; un split qui le choisit déjà le garde.
+        expect(proposal.planned, plannedVolume(proposal.sessions));
+        for (final session in proposal.sessions) {
+          expect(session.estimatedMinutes, lessThanOrEqualTo(60), reason: 'dans le temps de Ta semaine');
         }
-        final vm = await regenerating();
-        vm.addSession();
-        final generated = generateProgram(
-          ProgramInput(
-            sessionsPerWeek: 4,
-            minutesPerSession: 60,
-            muscles: vm.muscles,
-            exercises: catalogueOptions(catalogue),
-          ),
-        );
-        expect(
-          generated.sessions.expand((s) => s.items).map((it) => it.exerciseId),
-          isNot(contains(missing.id)),
-          reason: 'la première proposition le reçoit bien en plus',
-        );
-        for (final proposal in [vm.propose(), (vm..refuse()).proposal!]) {
-          final ids = [
-            for (final s in proposal.sessions)
-              for (final it in s.items) it.exerciseId,
-          ];
-          expect(ids.where((id) => id == missing.id), hasLength(1), reason: '${proposal.split}');
-          // Absent de la génération, il y entre en tête (tests du moteur) ; un split qui le choisit déjà le garde.
-          expect(proposal.planned, plannedVolume(proposal.sessions));
-        }
-        expect(
-          vm.proposedTemplates.expand((t) => t.items).where((i) => i.name == missing.name),
-          isNotEmpty,
-          reason: 'visible dans l\'aperçu avant de valider',
-        );
-        await vm.adopt.execute();
-        final active = (await db.select(db.programs).get()).singleWhere((p) => p.isActive);
-        final templates = await (db.select(db.sessionTemplates)..where((t) => t.programId.equals(active.id))).get();
-        final written = await (db.select(
-          db.templateItems,
-        )..where((i) => i.templateId.isIn([for (final t in templates) t.id]))).get();
-        expect(written.where((i) => i.exerciseId == missing.id), hasLength(1));
-        final focus = await db.select(db.exerciseSettings).get();
-        expect(
-          {for (final f in focus) f.exerciseId: f.focusedAt},
-          {missing.id: 100, kept: 200},
-          reason: 'choix inchangés',
-        );
-      },
-    );
+      }
+      expect(
+        vm.proposedTemplates.expand((t) => t.items).where((i) => i.name == missing.name),
+        isNotEmpty,
+        reason: 'visible dans l\'aperçu avant de valider',
+      );
+      await vm.adopt.execute();
+      final active = (await db.select(db.programs).get()).singleWhere((p) => p.isActive);
+      final templates = await (db.select(db.sessionTemplates)..where((t) => t.programId.equals(active.id))).get();
+      final written = await (db.select(
+        db.templateItems,
+      )..where((i) => i.templateId.isIn([for (final t in templates) t.id]))).get();
+      expect(written.where((i) => i.exerciseId == missing.id), hasLength(1));
+      final focus = await db.select(db.exerciseSettings).get();
+      expect(
+        {for (final f in focus) f.exerciseId: f.focusedAt},
+        {missing.id: 100, kept: 200},
+        reason: 'choix inchangés',
+      );
+    });
 
     test('a changed global goal recomputes every target (E01-REQ-07)', () async {
       await (db.update(

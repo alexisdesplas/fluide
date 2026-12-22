@@ -133,6 +133,7 @@ class ProgramInput {
     required this.minutesPerSession,
     required this.muscles,
     required this.exercises,
+    this.focus = const [],
   }) {
     RangeError.checkValueInInterval(sessionsPerWeek, minSessionsPerWeek, maxSessionsPerWeek, 'sessionsPerWeek');
     RangeError.checkValueInInterval(minutesPerSession, minMinutesPerSession, maxMinutesPerSession, 'minutesPerSession');
@@ -146,6 +147,10 @@ class ProgramInput {
   /// Réglages Fluide des muscles suivis ; un muscle absent n'est pas travaillé.
   final Map<Muscle, MuscleTarget> muscles;
   final List<ExerciseOption> exercises;
+
+  /// Mouvements à faire progresser (E03-REQ-16), du plus ancien choix au plus récent. Une regénération les passe
+  /// (E03-REQ-19, décision d'Alexis du 2026-12-22) ; vide pour l'onboarding.
+  final List<(String id, Muscle muscle)> focus;
 }
 
 /// Exercice d'une séance type proposée, en séries classiques.
@@ -260,52 +265,6 @@ List<GeneratedProgram> programOptions(ProgramInput input) {
   return List.unmodifiable([first, for (final (_, p) in rest) p]);
 }
 
-/// [program] avec les mouvements à faire progresser [focus] qu'il ne contient pas (E03-REQ-19, appliqué à une
-/// regénération, décision d'Alexis du 2026-12-22) : chacun entre en tête de la séance qui travaille le plus son
-/// muscle (la première à égalité), avec les séries, la fourchette et le repos du premier élément de ce muscle dans
-/// cette séance, sinon 3 × 8-12, 90 s. [focus] va du plus ancien choix au plus récent : le plus récent finit en tête.
-/// Le volume prévu est recompté ; le score et les muscles nommés restent ceux de la génération.
-GeneratedProgram withFocusMovements(GeneratedProgram program, List<(String id, Muscle muscle)> focus) {
-  final sessions = [
-    for (final s in program.sessions) [...s.items],
-  ];
-  var changed = false;
-  for (final (id, muscle) in focus) {
-    if (sessions.any((items) => items.any((it) => it.exerciseId == id))) continue;
-    final index = templateForMuscle([
-      for (final items in sessions) [for (final it in items) it.muscle],
-    ], muscle);
-    if (index == null) break;
-    final model = sessions[index].where((it) => it.muscle == muscle).firstOrNull;
-    sessions[index].insert(
-      0,
-      GeneratedItem(
-        exerciseId: id,
-        muscle: muscle,
-        sets: model?.sets ?? focusDefaultSets,
-        repsMin: model?.repsMin ?? focusDefaultRepsMin,
-        repsMax: model?.repsMax ?? focusDefaultRepsMax,
-        restSeconds: model?.restSeconds ?? focusDefaultRestSeconds,
-      ),
-    );
-    changed = true;
-  }
-  if (!changed) return program;
-  final next = [
-    for (final (i, s) in program.sessions.indexed)
-      GeneratedSession(kind: s.kind, letter: s.letter, weekday: s.weekday, items: List.unmodifiable(sessions[i])),
-  ];
-  return GeneratedProgram(
-    split: program.split,
-    sessions: List.unmodifiable(next),
-    targets: program.targets,
-    planned: plannedVolume(next),
-    lowered: program.lowered,
-    belowRange: program.belowRange,
-    score: program.score,
-  );
-}
-
 /// Génère les séances types d'un split pour Ta semaine.
 GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   final kinds = split.sessionsFor(input.sessionsPerWeek);
@@ -390,8 +349,41 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
       s.where((it) => it.muscle == m).fold(0, (a, it) => a + countedSets(ExerciseFormat.series, it.sets));
   int total(Muscle m) => sessions.fold(0, (a, s) => a + setsIn(s, m));
   bool canCut(Muscle m, List<_Item> s) => total(m) > low(m) && setsIn(s, m) > low(m) ~/ freq[m]!;
+  // Séances dont les repos ont déjà été raccourcis : un second ajustement ne les raccourcit pas deux fois.
+  final shortened = <int>{};
   for (var i = 0; i < sessions.length; i++) {
-    sessions[i] = _fitTime(sessions[i], input, canCut);
+    if (estimateMinutes(sessions[i].map((it) => it.freeze())) > input.minutesPerSession) shortened.add(i);
+    sessions[i] = _fitTime(sessions[i], input, canCut, const {});
+  }
+
+  // Mouvements à faire progresser (E03-REQ-19, décision d'Alexis du 2026-12-22) : chacun qui manque entre en tête de
+  // la séance qui travaille le plus son muscle (la première à égalité), avec les séries, la fourchette et le repos du
+  // premier élément de ce muscle dans cette séance une fois ajustée au temps, sinon 3 × 8-12, 90 s. Du plus ancien
+  // choix au plus récent : le plus récent finit en tête. La séance qui le reçoit est réajustée au temps ; les autres
+  // exercices cèdent d'abord, un mouvement à faire progresser ne perd de séries qu'en dernier.
+  final focusIds = {for (final (id, _) in input.focus) id};
+  final hosts = <int>{};
+  for (final (id, muscle) in input.focus) {
+    if (sessions.isEmpty || sessions.any((items) => items.any((it) => it.exerciseId == id))) continue;
+    final index = templateForMuscle([
+      for (final items in sessions) [for (final it in items) it.muscle],
+    ], muscle)!;
+    final model = sessions[index].where((it) => it.muscle == muscle).firstOrNull;
+    sessions[index].insert(
+      0,
+      _Item(
+        id,
+        muscle,
+        model?.sets ?? focusDefaultSets,
+        model?.repsMin ?? focusDefaultRepsMin,
+        model?.repsMax ?? focusDefaultRepsMax,
+        model?.rest ?? focusDefaultRestSeconds,
+      ),
+    );
+    hosts.add(index);
+  }
+  for (final i in hosts) {
+    sessions[i] = _fitTime(sessions[i], input, canCut, focusIds, shortenRests: !shortened.contains(i));
   }
 
   final letters = <SessionKind, int>{};
@@ -441,19 +433,32 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
 
 /// Séance trop longue : repos raccourcis d'abord, puis une série en moins sur les exercices les moins prioritaires
 /// (maintenir avant progresser avant point faible, isolation avant gros muscles). On reste d'abord dans la
-/// fourchette de chaque muscle ([canCut]) ; on n'en sort que si le temps ne suffit vraiment pas.
-List<_Item> _fitTime(List<_Item> items, ProgramInput input, bool Function(Muscle, List<_Item>) canCut) {
+/// fourchette de chaque muscle ([canCut]) ; on n'en sort que si le temps ne suffit vraiment pas. Les mouvements à
+/// faire progresser ([focus]) ne perdent de séries qu'en dernier, et jamais leur dernière. [shortenRests] : faux
+/// quand les repos de la séance ont déjà été raccourcis.
+List<_Item> _fitTime(
+  List<_Item> items,
+  ProgramInput input,
+  bool Function(Muscle, List<_Item>) canCut,
+  Set<String> focus, {
+  bool shortenRests = true,
+}) {
   final minutes = input.minutesPerSession;
   int estimate() => estimateMinutes(items.map((it) => it.freeze()));
   if (estimate() <= minutes) return items;
-  for (final it in items) {
-    final shorter = it.rest - 30;
-    final floor = it.rest < 60 ? it.rest : 60;
-    it.rest = shorter > floor ? shorter : floor;
+  if (shortenRests) {
+    for (final it in items) {
+      final shorter = it.rest - 30;
+      final floor = it.rest < 60 ? it.rest : 60;
+      it.rest = shorter > floor ? shorter : floor;
+    }
   }
   const priority = {MuscleStatus.maintain: 0, MuscleStatus.progress: 1, MuscleStatus.weakPoint: 2};
   int score(_Item it) =>
-      priority[input.muscles[it.muscle]!.status]! * 10 + (bigMuscles.contains(it.muscle) ? 5 : 0) - it.sets;
+      // Un mouvement à faire progresser d'un muscle non suivi compte comme Progresser.
+      priority[input.muscles[it.muscle]?.status ?? MuscleStatus.progress]! * 10 +
+      (bigMuscles.contains(it.muscle) ? 5 : 0) -
+      it.sets;
   void trim(bool Function(_Item) ok) {
     while (estimate() > minutes) {
       final cut = items.where(ok).toList();
@@ -463,9 +468,11 @@ List<_Item> _fitTime(List<_Item> items, ProgramInput input, bool Function(Muscle
     }
   }
 
-  trim((it) => it.sets > 1 && canCut(it.muscle, items));
+  bool kept(_Item it) => focus.contains(it.exerciseId);
+  trim((it) => !kept(it) && it.sets > 1 && canCut(it.muscle, items));
+  trim((it) => !kept(it) && it.sets > 1);
+  trim((it) => !kept(it));
   trim((it) => it.sets > 1);
-  trim((_) => true);
   return items;
 }
 
