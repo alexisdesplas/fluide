@@ -2,12 +2,15 @@
 // chiffres, ses exercices numérotés, et « Start » fixé au-dessus de la barre d'onglets, sous le pouce (E02-REQ-47 à 50,
 // 75). Les autres séances types attendent derrière « Change » (E02-REQ-51). Les lignes d'exercice ne réagissent qu'en
 // mode « Edit » : un défilement fini sur l'une d'elles n'ouvre rien (E02-REQ-76). Rien de ce que l'app ne sait pas
-// encore faire n'y est montré : ni lieu, ni échauffement (E02-REQ-53).
+// encore faire n'y est montré : ni Progrès, ni échauffement (E02-REQ-53).
+// Le lieu du jour se choisit sous le retard (E05-REQ-06). Les chiffres et les exercices restent ceux prévus : ce que le
+// lieu change est annoncé, et se voit avant de lancer.
 // Face à la date, la pastille du bloc ouvre sa feuille ; pendant un deload, les séries montrées sont celles que le
 // lancement copiera (E06-REQ-04).
 // La séance proposée suit les règles d'E04 story 1 : séance déjà faite, dimanche, aucun retard, phrase la première fois.
 // Sous le retard, la semaine qui ne peut plus être complète : le message une fois par semaine, puis la jauge (E04-REQ-17).
 
+import 'package:fluide_engine/fluide_engine.dart' show PlaceKind;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,10 +22,12 @@ import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../core/template_list.dart';
+import '../places/ensure_place_described.dart';
 import '../workout/workout_widgets.dart' show FactTile;
 import 'block_sheets.dart';
 import 'home_view_model.dart';
 import 'late_reasons.dart';
+import 'place_picker.dart';
 import 'plan_failure.dart';
 import 'session_start.dart';
 import 'week_aim_tile.dart';
@@ -52,6 +57,18 @@ class _HomeScreenState extends State<HomeScreen> {
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Un lieu jamais décrit se décrit d'abord ; sans « Save », celui d'avant reste (maquette 7.6).
+  Future<void> _pickPlace(PlaceKind current, PlaceKind kind) async {
+    if (kind == current) return;
+    final described = await viewModel.isPlaceDescribed(kind);
+    if (described == null || !mounted) return;
+    if (!described) {
+      if (!await askToSetUpPlace(context, kind, current: current) || !mounted) return;
+      if (!await ensurePlaceDescribed(context, kind)) return;
+    }
+    await viewModel.choosePlace.execute(kind);
   }
 
   final _scroll = ScrollController();
@@ -166,6 +183,27 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   );
 
+  /// Le lieu du jour, et ce qu'il change à la séance proposée s'il y en a une.
+  List<Widget> _place({TemplateOverview? proposed}) {
+    final place = viewModel.place, adaptation = viewModel.adaptation;
+    if (place == null) {
+      return [PlaceAlert(En.placesUnreadable(proposed?.name), key: const ValueKey('places-unreadable'), isError: true)];
+    }
+    return [
+      PlacePicker(selected: place, onSelect: (kind) => _pickPlace(place, kind)),
+      if (adaptation != null && adaptation.isNothingFeasible) ...[
+        const SizedBox(height: 8),
+        PlaceAlert(
+          En.nothingFeasible(adaptation.planned.name, place, hasOthers: viewModel.canChange),
+          key: const ValueKey('nothing-feasible'),
+        ),
+      ] else if (adaptation != null && adaptation.isChanged) ...[
+        const SizedBox(height: 12),
+        PlaceChangesNote(key: const ValueKey('place-changes'), count: adaptation.changedCount, place: place),
+      ],
+    ];
+  }
+
   // ——— États
 
   ({List<Widget> children, Widget? action}) _proposal(BuildContext context, TemplateOverview proposed) {
@@ -181,7 +219,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     final accents = FluideAccents.of(context);
-    final planFailed = viewModel.failedTemplateId == proposed.id;
+    // Rien de faisable au lieu : l'adaptation est connue, il n'y a rien à réessayer.
+    final isNothingFeasible = viewModel.adaptation?.isNothingFeasible ?? false;
+    final planFailed = !isNothingFeasible && viewModel.failedTemplateId == proposed.id;
     final aim = viewModel.weekAim;
     return (
       children: [
@@ -229,11 +269,13 @@ class _HomeScreenState extends State<HomeScreen> {
           WeekGauge(aim: aim),
           const SizedBox(height: 16),
         ],
-        if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
         if (planFailed) ...[
           KeyedSubtree(key: _planFailure, child: const PlanFailureTile()),
           const SizedBox(height: 16),
         ],
+        ..._place(proposed: proposed),
+        const SizedBox(height: 16),
+        if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
         _Facts(template: proposed),
         const SizedBox(height: 24),
         _Overline(
@@ -251,16 +293,27 @@ class _HomeScreenState extends State<HomeScreen> {
           onItemTap: viewModel.editing ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
         ),
       ],
-      action: planFailed
-          ? PlanFailureActions(
-              onAsPlanned: viewModel.starting ? null : () => _launchAsPlanned(proposed.id),
-              onTryAgain: viewModel.starting ? null : () => _start(proposed.id),
-            )
-          : PrimaryButton(
-              key: const ValueKey('start-today'),
-              label: En.launchTemplate(proposed.name),
-              onPressed: viewModel.starting || proposed.items.isEmpty ? null : () => _start(proposed.id),
-            ),
+      action: switch (planFailed) {
+        // Rien ne se fait au lieu : une autre séance type, s'il y en a une (maquette 7.5).
+        _ when isNothingFeasible =>
+          viewModel.canChange
+              ? FlatActionButton(
+                  key: const ValueKey('choose-another'),
+                  label: En.chooseAnotherWorkout,
+                  icon: FluideIcons.swap,
+                  onPressed: _change,
+                )
+              : null,
+        true => PlanFailureActions(
+          onAsPlanned: viewModel.starting ? null : () => _launchAsPlanned(proposed.id),
+          onTryAgain: viewModel.starting ? null : () => _start(proposed.id),
+        ),
+        false => PrimaryButton(
+          key: const ValueKey('start-today'),
+          label: En.launchTemplate(proposed.name),
+          onPressed: viewModel.starting || proposed.items.isEmpty ? null : () => _start(proposed.id),
+        ),
+      },
     );
   }
 
@@ -276,6 +329,8 @@ class _HomeScreenState extends State<HomeScreen> {
       DisplayText(En.sundayDone, size: 20, color: FluideAccents.of(context).done),
       const SizedBox(height: 4),
       NoteText(En.nextTomorrow),
+      // « Change » suit le lieu : il se choisit ici aussi, sinon une séance de plus partirait au dernier lieu.
+      if (viewModel.canChange) ...[const SizedBox(height: 16), ..._place()],
     ],
     action: viewModel.canChange
         ? FlatActionButton(
@@ -297,6 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
       DisplayTitle(programName, size: 56, color: Theme.of(context).colorScheme.primary),
       const SizedBox(height: 8),
       NoteText(En.noWorkoutToday),
+      if (viewModel.canChange) ...[const SizedBox(height: 16), ..._place()],
     ],
     action: viewModel.canChange
         ? PrimaryButton(key: const ValueKey('choose-workout'), label: En.chooseWorkout, onPressed: _change)

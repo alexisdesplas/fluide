@@ -13,6 +13,9 @@ enum Explanation {
   /// Comment la séance du jour est choisie.
   sessionProposal('session_proposal'),
 
+  /// Pourquoi la séance change au lieu du jour, et que la séance type reste la même (E05-REQ-24.1).
+  placeAdaptation('place_adaptation'),
+
   /// La semaine ne peut plus être complète : une fois par semaine, sous la clé `week_incomplete:<lundi>`.
   weekIncomplete('week_incomplete');
 
