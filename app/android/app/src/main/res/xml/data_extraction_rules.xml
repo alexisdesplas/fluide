@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 et plus : rien ne part dans la sauvegarde Google Drive (INV-6, E01-REQ-25). Le manifeste la coupe déjà
+     (allowBackup) ; ces règles le redisent, car selon la documentation d'Android l'effet dépend du constructeur.
+     Pas de section device-transfer : le transfert direct vers un téléphone neuf reste celui d'Android. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="."/>
+        <exclude domain="file" path="."/>
+        <exclude domain="database" path="."/>
+        <exclude domain="sharedpref" path="."/>
+        <exclude domain="external" path="."/>
+        <exclude domain="device_root" path="."/>
+        <exclude domain="device_file" path="."/>
+        <exclude domain="device_database" path="."/>
+        <exclude domain="device_sharedpref" path="."/>
+    </cloud-backup>
+</data-extraction-rules>

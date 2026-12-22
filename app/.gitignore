@@ -51,3 +51,4 @@ app.*.map.json
 /packages/*/pubspec.lock
 # Exports de données personnelles : jamais dans le dépôt public
 fluide-export*.json
+fluide-sauvegarde*.json

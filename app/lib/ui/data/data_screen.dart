@@ -1,5 +1,6 @@
 // Écran « Mes données » : exporter toutes les données (feuille de partage), ou importer un fichier
-// (sauvegarde Fluide ou export de la PWA). Rien ne quitte le téléphone sans le choix de l'utilisateur (INV-6).
+// (sauvegarde Fluide ou export de la PWA). L'écran dit où vont les données (INV-6) : sur iPhone, la sauvegarde iCloud du
+// téléphone les garde aussi ; sur Android, elles restent sur le téléphone tant que l'utilisateur n'exporte pas.
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,6 +49,11 @@ class DataScreen extends StatelessWidget {
                     ),
                   ),
                 Text(Fr.exportBody, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 8),
+                Text(
+                  theme.platform == TargetPlatform.iOS ? Fr.storageOnIphone : Fr.storageOnAndroid,
+                  style: theme.textTheme.bodyLarge,
+                ),
                 const SizedBox(height: 16),
                 // Builder : le contexte du bouton donne sa zone, d'où part la feuille de partage sur iPad.
                 Builder(

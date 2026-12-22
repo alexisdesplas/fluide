@@ -8270,6 +8270,229 @@ class SeenExplanationsCompanion extends UpdateCompanion<SeenExplanation> {
   }
 }
 
+class $OriginalMuscleTargetsTable extends OriginalMuscleTargets
+    with TableInfo<$OriginalMuscleTargetsTable, OriginalMuscleTarget> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OriginalMuscleTargetsTable(this.attachedDatabase, [this._alias]);
+  @override
+  late final GeneratedColumnWithTypeConverter<Muscle, String> muscle =
+      GeneratedColumn<String>(
+        'muscle',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Muscle>($OriginalMuscleTargetsTable.$convertermuscle);
+  static const VerificationMeta _targetSetsMeta = const VerificationMeta(
+    'targetSets',
+  );
+  @override
+  late final GeneratedColumn<int> targetSets = GeneratedColumn<int>(
+    'target_sets',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [muscle, targetSets];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'original_muscle_targets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OriginalMuscleTarget> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('target_sets')) {
+      context.handle(
+        _targetSetsMeta,
+        targetSets.isAcceptableOrUnknown(data['target_sets']!, _targetSetsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetSetsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {muscle};
+  @override
+  OriginalMuscleTarget map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OriginalMuscleTarget(
+      muscle: $OriginalMuscleTargetsTable.$convertermuscle.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}muscle'],
+        )!,
+      ),
+      targetSets: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target_sets'],
+      )!,
+    );
+  }
+
+  @override
+  $OriginalMuscleTargetsTable createAlias(String alias) {
+    return $OriginalMuscleTargetsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Muscle, String> $convertermuscle =
+      const EnumKeyConverter(Muscle.values);
+}
+
+class OriginalMuscleTarget extends DataClass
+    implements Insertable<OriginalMuscleTarget> {
+  final Muscle muscle;
+  final int targetSets;
+  const OriginalMuscleTarget({required this.muscle, required this.targetSets});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['muscle'] = Variable<String>(
+        $OriginalMuscleTargetsTable.$convertermuscle.toSql(muscle),
+      );
+    }
+    map['target_sets'] = Variable<int>(targetSets);
+    return map;
+  }
+
+  OriginalMuscleTargetsCompanion toCompanion(bool nullToAbsent) {
+    return OriginalMuscleTargetsCompanion(
+      muscle: Value(muscle),
+      targetSets: Value(targetSets),
+    );
+  }
+
+  factory OriginalMuscleTarget.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OriginalMuscleTarget(
+      muscle: serializer.fromJson<Muscle>(json['muscle']),
+      targetSets: serializer.fromJson<int>(json['targetSets']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'muscle': serializer.toJson<Muscle>(muscle),
+      'targetSets': serializer.toJson<int>(targetSets),
+    };
+  }
+
+  OriginalMuscleTarget copyWith({Muscle? muscle, int? targetSets}) =>
+      OriginalMuscleTarget(
+        muscle: muscle ?? this.muscle,
+        targetSets: targetSets ?? this.targetSets,
+      );
+  OriginalMuscleTarget copyWithCompanion(OriginalMuscleTargetsCompanion data) {
+    return OriginalMuscleTarget(
+      muscle: data.muscle.present ? data.muscle.value : this.muscle,
+      targetSets: data.targetSets.present
+          ? data.targetSets.value
+          : this.targetSets,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OriginalMuscleTarget(')
+          ..write('muscle: $muscle, ')
+          ..write('targetSets: $targetSets')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(muscle, targetSets);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OriginalMuscleTarget &&
+          other.muscle == this.muscle &&
+          other.targetSets == this.targetSets);
+}
+
+class OriginalMuscleTargetsCompanion
+    extends UpdateCompanion<OriginalMuscleTarget> {
+  final Value<Muscle> muscle;
+  final Value<int> targetSets;
+  final Value<int> rowid;
+  const OriginalMuscleTargetsCompanion({
+    this.muscle = const Value.absent(),
+    this.targetSets = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OriginalMuscleTargetsCompanion.insert({
+    required Muscle muscle,
+    required int targetSets,
+    this.rowid = const Value.absent(),
+  }) : muscle = Value(muscle),
+       targetSets = Value(targetSets);
+  static Insertable<OriginalMuscleTarget> custom({
+    Expression<String>? muscle,
+    Expression<int>? targetSets,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (muscle != null) 'muscle': muscle,
+      if (targetSets != null) 'target_sets': targetSets,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OriginalMuscleTargetsCompanion copyWith({
+    Value<Muscle>? muscle,
+    Value<int>? targetSets,
+    Value<int>? rowid,
+  }) {
+    return OriginalMuscleTargetsCompanion(
+      muscle: muscle ?? this.muscle,
+      targetSets: targetSets ?? this.targetSets,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (muscle.present) {
+      map['muscle'] = Variable<String>(
+        $OriginalMuscleTargetsTable.$convertermuscle.toSql(muscle.value),
+      );
+    }
+    if (targetSets.present) {
+      map['target_sets'] = Variable<int>(targetSets.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OriginalMuscleTargetsCompanion(')
+          ..write('muscle: $muscle, ')
+          ..write('targetSets: $targetSets, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8297,6 +8520,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SeenExplanationsTable seenExplanations = $SeenExplanationsTable(
     this,
   );
+  late final $OriginalMuscleTargetsTable originalMuscleTargets =
+      $OriginalMuscleTargetsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8318,6 +8543,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     profiles,
     plannedWeeks,
     seenExplanations,
+    originalMuscleTargets,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -15604,6 +15830,183 @@ typedef $$SeenExplanationsTableProcessedTableManager =
       SeenExplanation,
       PrefetchHooks Function()
     >;
+typedef $$OriginalMuscleTargetsTableCreateCompanionBuilder =
+    OriginalMuscleTargetsCompanion Function({
+      required Muscle muscle,
+      required int targetSets,
+      Value<int> rowid,
+    });
+typedef $$OriginalMuscleTargetsTableUpdateCompanionBuilder =
+    OriginalMuscleTargetsCompanion Function({
+      Value<Muscle> muscle,
+      Value<int> targetSets,
+      Value<int> rowid,
+    });
+
+class $$OriginalMuscleTargetsTableFilterComposer
+    extends Composer<_$AppDatabase, $OriginalMuscleTargetsTable> {
+  $$OriginalMuscleTargetsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Muscle, Muscle, String> get muscle =>
+      $composableBuilder(
+        column: $table.muscle,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OriginalMuscleTargetsTableOrderingComposer
+    extends Composer<_$AppDatabase, $OriginalMuscleTargetsTable> {
+  $$OriginalMuscleTargetsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get muscle => $composableBuilder(
+    column: $table.muscle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OriginalMuscleTargetsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OriginalMuscleTargetsTable> {
+  $$OriginalMuscleTargetsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Muscle, String> get muscle =>
+      $composableBuilder(column: $table.muscle, builder: (column) => column);
+
+  GeneratedColumn<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => column,
+  );
+}
+
+class $$OriginalMuscleTargetsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OriginalMuscleTargetsTable,
+          OriginalMuscleTarget,
+          $$OriginalMuscleTargetsTableFilterComposer,
+          $$OriginalMuscleTargetsTableOrderingComposer,
+          $$OriginalMuscleTargetsTableAnnotationComposer,
+          $$OriginalMuscleTargetsTableCreateCompanionBuilder,
+          $$OriginalMuscleTargetsTableUpdateCompanionBuilder,
+          (
+            OriginalMuscleTarget,
+            BaseReferences<
+              _$AppDatabase,
+              $OriginalMuscleTargetsTable,
+              OriginalMuscleTarget
+            >,
+          ),
+          OriginalMuscleTarget,
+          PrefetchHooks Function()
+        > {
+  $$OriginalMuscleTargetsTableTableManager(
+    _$AppDatabase db,
+    $OriginalMuscleTargetsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OriginalMuscleTargetsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$OriginalMuscleTargetsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$OriginalMuscleTargetsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<Muscle> muscle = const Value.absent(),
+                Value<int> targetSets = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OriginalMuscleTargetsCompanion(
+                muscle: muscle,
+                targetSets: targetSets,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required Muscle muscle,
+                required int targetSets,
+                Value<int> rowid = const Value.absent(),
+              }) => OriginalMuscleTargetsCompanion.insert(
+                muscle: muscle,
+                targetSets: targetSets,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $OriginalMuscleTargetsTable,
+                    OriginalMuscleTarget
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $OriginalMuscleTargetsTable,
+                    OriginalMuscleTarget
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OriginalMuscleTargetsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OriginalMuscleTargetsTable,
+      OriginalMuscleTarget,
+      $$OriginalMuscleTargetsTableFilterComposer,
+      $$OriginalMuscleTargetsTableOrderingComposer,
+      $$OriginalMuscleTargetsTableAnnotationComposer,
+      $$OriginalMuscleTargetsTableCreateCompanionBuilder,
+      $$OriginalMuscleTargetsTableUpdateCompanionBuilder,
+      (
+        OriginalMuscleTarget,
+        BaseReferences<
+          _$AppDatabase,
+          $OriginalMuscleTargetsTable,
+          OriginalMuscleTarget
+        >,
+      ),
+      OriginalMuscleTarget,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15640,4 +16043,6 @@ class $AppDatabaseManager {
       $$PlannedWeeksTableTableManager(_db, _db.plannedWeeks);
   $$SeenExplanationsTableTableManager get seenExplanations =>
       $$SeenExplanationsTableTableManager(_db, _db.seenExplanations);
+  $$OriginalMuscleTargetsTableTableManager get originalMuscleTargets =>
+      $$OriginalMuscleTargetsTableTableManager(_db, _db.originalMuscleTargets);
 }

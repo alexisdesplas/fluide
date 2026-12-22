@@ -145,7 +145,7 @@ abstract final class Fr {
   static const welcomeTitle = 'Bienvenue dans Fluide';
   static const welcomeBody =
       'Fluide construit ton programme à partir de ta semaine, de ton objectif et de tes muscles. '
-      'Tout reste sur ton téléphone, même sans connexion.';
+      'Tout marche sans connexion.';
   static const createProgram = 'Créer mon programme';
   static const welcomeImportHint =
       'Tu as une sauvegarde Fluide, ou tu utilisais la PWA ? Reprends tes données au lieu de repartir de zéro.';
@@ -293,9 +293,11 @@ abstract final class Fr {
   // ——— Mes données : export et import (E01-REQ-20, INV-6)
   static const myData = 'Mes données';
   static const exportData = 'Exporter mes données';
-  static const exportBody =
-      'Toutes tes données dans un seul fichier, que tu enregistres ou envoies où tu veux. '
-      'Rien ne quitte ton téléphone sans ton choix.';
+  static const exportBody = 'Toutes tes données dans un seul fichier, que tu enregistres ou envoies où tu veux.';
+
+  /// Où vont les données hors export, selon le téléphone (E01-REQ-25.4).
+  static const storageOnIphone = 'La sauvegarde iCloud de ton téléphone, si elle est active, garde aussi tes données.';
+  static const storageOnAndroid = 'Sans export, tes données restent seulement sur ce téléphone.';
   static const exporting = 'Préparation du fichier…';
   static const exportError = 'L\'export n\'a pas pu aller au bout. Rien n\'a été envoyé.';
   static const importFile = 'Importer un fichier';
@@ -309,7 +311,7 @@ abstract final class Fr {
   static const importTitle = 'Importer mes données';
   static const importIntro =
       'Choisis une sauvegarde Fluide, ou le fichier exporté depuis la PWA (Réglages › Exporter mes données). '
-      'Rien n\'est remplacé avant ta confirmation, et rien ne quitte ton téléphone.';
+      'Rien n\'est remplacé avant ta confirmation.';
   static const chooseFile = 'Choisir le fichier';
   static const chooseAnotherFile = 'Choisir un autre fichier';
   static const reading = 'Lecture du fichier…';
