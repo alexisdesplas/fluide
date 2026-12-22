@@ -1,5 +1,5 @@
 // Repos (maquettes 2.3 et 3.3) : le temps restant en très grand et sa règle graduée, la série à venir à préparer dans
-// la carte « Up next » juste dessous, puis les séries faites à corriger (E02-REQ-43, 44, 62).
+// la carte « Up next » juste dessous, son mouvement, puis les séries faites à corriger (E02-REQ-43, 44, 62).
 
 import 'package:material_ui/material_ui.dart';
 
@@ -75,7 +75,6 @@ class RestPanel extends StatelessWidget {
                 ], rest: En.restAfterRound(rest)),
           trailing: favoriteButton(context, vm),
         ),
-        if (movement != null) ...[const SizedBox(height: 12), Align(alignment: Alignment.centerLeft, child: movement)],
         SizedBox(height: gap),
         ClockBlock(
           label: En.rest,
@@ -86,6 +85,9 @@ class RestPanel extends StatelessWidget {
           compact: isShort,
         ),
         if (next != null) ...[const SizedBox(height: 16), _upNext(next, superset, isShort: isShort)],
+        // « Movement » parle de l'exercice qui vient, que la carte nomme : dessous, il ne repousse plus la carte sous la
+        // barre d'action (iPhone SE, 393 × 852).
+        if (movement != null) ...[const SizedBox(height: 12), Align(alignment: Alignment.centerLeft, child: movement)],
         if (_rows(next, superset, restedRound) case final rows when rows.isNotEmpty) ...[
           SizedBox(height: gap),
           FluideTile(

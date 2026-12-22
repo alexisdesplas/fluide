@@ -1373,6 +1373,52 @@ void main() {
       expect(key('edit-back'), findsNothing);
     });
 
+    testWidgets('a rest before an AMRAP: the card names the format, without weight nor tap', (tester) async {
+      // Développé couché, une série, puis tractions en AMRAP de 10 min.
+      const template = 't-amrap-next';
+      await pumpApp(
+        tester,
+        template: template,
+        before: (_) async {
+          await db
+              .into(db.sessionTemplates)
+              .insert(SessionTemplatesCompanion.insert(id: template, programId: 'prog', name: 'AMRAP', position: 5));
+          for (final (i, (exercise, format)) in [
+            (bench, ExerciseFormat.series),
+            (pullUp, ExerciseFormat.amrap),
+          ].indexed) {
+            await db
+                .into(db.templateItems)
+                .insert(
+                  TemplateItemsCompanion.insert(
+                    id: 'an$i',
+                    templateId: template,
+                    position: i,
+                    exerciseId: Value(exercise),
+                    format: format,
+                    sets: const Value(1),
+                    repsMin: const Value(8),
+                    repsMax: const Value(10),
+                    restSeconds: const Value(90),
+                    referenceWeightKg: const Value(0),
+                    timeSeconds: Value(format == ExerciseFormat.amrap ? 600 : null),
+                  ),
+                );
+          }
+        },
+      );
+      await tapAndSettle(tester, key('note-set'));
+      expect(key('rest-clock'), findsOneWidget);
+      expect(upNext(En.upNextOverline(null).toUpperCase()), findsOneWidget);
+      expect(upNext(En.formatName(ExerciseFormat.amrap)), findsOneWidget);
+      expect(upNext('Pull-up'), findsNothing);
+      expect(find.descendant(of: key('next-set'), matching: key('up-next-value')), findsNothing);
+      expect(find.descendant(of: key('next-set'), matching: find.byType(FluideIcon)), findsNothing);
+      await tapAndSettle(tester, key('next-set'));
+      expect(key('rest-clock'), findsOneWidget, reason: 'nothing to prepare here');
+      expect(key('edit-back'), findsNothing);
+    });
+
     testWidgets('the values of the next rounds are set during a clock, which keeps going', (tester) async {
       await pumpApp(tester, template: formatsId, formats: true);
       await tapAndSettle(tester, key('start-clock'));

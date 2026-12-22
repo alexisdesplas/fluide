@@ -435,6 +435,7 @@ void main() {
   ]) {
     testWidgets('E02-REQ-62.1, 63.1, 63.2 rest at $label, a name on two lines: « Up next » whole without scrolling, '
         'exits at the top, « Start set » in the bar', (tester) async {
+      // Comme dans le catalogue livré, le développé couché a ses photos (`benchPhoto`) : « Movement » s'affiche au repos.
       final phone = await pumpApp(tester, upperId, size: size, padding: padding);
       expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 80, reason: 'two lines of 40 on the set');
       await phone.tap(find.byTooltip(En.heavier));
@@ -453,6 +454,10 @@ void main() {
       final cardRect = tester.getRect(card), contentRect = tester.getRect(scrollable);
       expect(cardRect.top, greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('rest-clock'))).bottom));
       expect(cardRect.bottom, lessThanOrEqualTo(contentRect.bottom), reason: 'the whole card above the bar');
+      // « Movement » de l'exercice qui vient, sous la carte : il ne la repousse plus sous la barre.
+      final movement = find.byKey(const ValueKey('movement'));
+      expect(movement, findsOneWidget);
+      expect(tester.getRect(movement).top, greaterThanOrEqualTo(cardRect.bottom));
 
       // 63.1 : « Finish » et toute sortie hors du tiers bas.
       final finish = find.byKey(const ValueKey('finish'));
