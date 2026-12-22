@@ -140,6 +140,24 @@ void main() {
     expect(vm.draft!.rpe, isNull);
   });
 
+  test('E02-REQ-44.2 preparing: ignored during the 700 ms lock, left without keeping changes nothing', () async {
+    final vm = await open();
+    await vm.noteSet.execute();
+    await pumpEventQueue();
+    vm.startPreparing();
+    expect(vm.mode, WorkoutMode.rest, reason: 'the row falls under the finger right after « Set done »');
+    clock.advance(const Duration(seconds: 1));
+    vm.startPreparing();
+    expect(vm.mode, WorkoutMode.prepare);
+    vm.heavier();
+    vm.moreReps();
+    expect((vm.preparing!.weightKg, vm.preparing!.reps), (62.5, 11));
+    expect((vm.draft!.weightKg, vm.draft!.reps), (60, 10));
+    vm.cancelPreparing();
+    expect(vm.mode, WorkoutMode.rest);
+    expect((vm.draft!.weightKg, vm.draft!.reps), (60, 10));
+  });
+
   test('E02-REQ-05, 06 the set is written with the pulley ratio; the next one is proposed from it', () async {
     final vm = await open();
     await vm.goToEntry.execute(1);
@@ -518,10 +536,7 @@ void main() {
       final vm = await open();
       await vm.replace.execute(choice(dumbbellBench, 'Dumbbell bench press', SwapReason.preferred));
       await pumpEventQueue();
-      expect(
-        vm.confirmation,
-        En.replacedInTemplate('Dumbbell bench press', 'Barbell bench press', 'Haut'),
-      );
+      expect(vm.confirmation, En.replacedInTemplate('Dumbbell bench press', 'Barbell bench press', 'Haut'));
       expect(vm.entry!.isKeptInTemplate, isTrue);
       clock.advance(const Duration(seconds: 1));
       await vm.replace.execute(choice(bench, 'Barbell bench press', SwapReason.machineTaken));

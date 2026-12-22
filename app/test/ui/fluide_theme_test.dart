@@ -14,7 +14,7 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  final scheme = fluideTheme.colorScheme;
+  final scheme = fluideTheme.colorScheme, accents = fluideTheme.extension<FluideAccents>()!;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +35,16 @@ void main() {
       'error on raised': (scheme.error, scheme.surfaceContainerHighest),
       'error container': (scheme.onErrorContainer, scheme.errorContainer),
       'on error': (scheme.onError, scheme.error),
+      'muted on card': (accents.textMuted, scheme.surfaceContainerLow),
+      'done on page': (accents.done, scheme.surface),
+      'done on its soft background': (accents.done, accents.doneSoft),
+      'done on card': (accents.done, scheme.surfaceContainerLow),
+      'effort on page': (accents.effort, scheme.surface),
+      'chosen effort': (scheme.surface, accents.effort),
+      'number in the current badge': (scheme.surface, scheme.primary),
+      'delete on page': (accents.danger, scheme.surface),
+      'delete on a sheet': (accents.danger, scheme.surfaceContainerLow),
+      'message': (accents.danger, accents.dangerSoft),
     };
     for (final MapEntry(key: name, value: (text, background)) in pairs.entries) {
       expect(_contrast(text, background), greaterThanOrEqualTo(4.5), reason: name);
@@ -65,8 +75,9 @@ void main() {
     expect(path.contains(const Offset(186, 46)), isTrue);
   });
 
-  // Le chrono le plus large : EMOM à intervalles de 10 minutes.
-  for (final (width, textScale, shrinks) in [(390.0, 1.0, false), (320.0, 1.0, false), (320.0, 2.0, true)]) {
+  // Le chrono le plus large : EMOM à intervalles de 10 minutes. Il fait 168 px et rétrécit sur un petit écran ; la taille
+  // de texte du téléphone ne l'agrandit pas.
+  for (final (width, textScale, shrinks) in [(390.0, 1.0, false), (320.0, 1.0, true), (320.0, 2.0, true)]) {
     testWidgets('« 10:00 » stays on one line, inside $width px at text scale $textScale', (tester) async {
       tester.view
         ..devicePixelRatio = 1
@@ -90,8 +101,8 @@ void main() {
       final onScreen = tester.getRect(find.byKey(key));
       expect(onScreen.left, greaterThanOrEqualTo(16));
       expect(onScreen.right, lessThanOrEqualTo(width - 16));
-      expect(tester.getSize(find.byKey(key)).height, 112 * textScale);
-      expect(tester.getSize(find.byKey(key)).width > width - 32, shrinks);
+      expect(tester.getSize(find.byKey(key)).height, 140);
+      expect(onScreen.height < 140, shrinks);
     });
   }
 }

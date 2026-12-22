@@ -12,6 +12,11 @@ String formatNumber(num value) {
   return text;
 }
 
+extension EquipmentDisplay on Equipment {
+  /// Au poids du corps, les reps passent devant : la charge n'est qu'un lest.
+  bool get isBodyweight => this == Equipment.bodyweight;
+}
+
 /// Charge stockée en kg, affichée comme sur le matériel : lbs pour les piles, kg pour le reste.
 /// Au poids du corps, la charge notée est le lest.
 String formatLoad(double kg, Equipment equipment) => switch (equipment) {
@@ -80,25 +85,33 @@ String formatItemLoad(TemplateItemOverview item) {
 /// Charge affichée, suivie du rapport de la poulie s'il y en a un (« 80 lbs · poulie ½ »).
 String formatLoadWithPulley(double kg, Equipment equipment, double? pulleyRatio) {
   final load = formatLoad(kg, equipment);
-  return pulleyRatio == null ? load : '$load · ${En.pulley(pulleyRatio == 0.5 ? '½' : formatNumber(pulleyRatio))}';
+  return pulleyRatio == null ? load : '$load · ${formatPulley(pulleyRatio)}';
+}
+
+String formatPulley(double ratio) => En.pulley(ratio == 0.5 ? '½' : formatNumber(ratio));
+
+/// La charge sans son unité, pour l'afficher en grand : « 62.5 ».
+String formatLoadValue(double kg, Equipment equipment) => equipment.readsInLbs ? '${kgToLbs(kg)}' : formatNumber(kg);
+
+/// L'unité sous la charge en grand, avec le rapport de la poulie : « lbs · pulley ½ ».
+String formatLoadUnit(Equipment equipment, double? pulleyRatio) {
+  final unit = equipment.readsInLbs ? En.lbs : En.kg;
+  return pulleyRatio == null ? unit : '$unit · ${formatPulley(pulleyRatio)}';
+}
+
+/// Charge et reps, ou les reps seules au poids du corps sans lest : « 62.5 kg × 10 », « 8 reps ».
+String formatSet(double kg, int reps, Equipment equipment, double? pulleyRatio) => equipment.isBodyweight && kg == 0
+    ? En.reps('$reps')
+    : En.setLine(formatLoadWithPulley(kg, equipment, pulleyRatio), reps, null);
+
+/// Fourchette de reps prévue : « 8–12 reps » ; null si la séance type n'en dit rien.
+String? formatRepRange(WorkoutEntry entry) {
+  final lo = entry.repsMin, hi = entry.repsMax;
+  if (lo == null && hi == null) return null;
+  return En.reps(lo == null || hi == null || lo == hi ? '${lo ?? hi}' : '$lo–$hi');
 }
 
 /// Temps d'un chrono : « 1:30 », « 0:05 ».
 String formatClock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-
-/// Une série notée : « 40 kg × 10 · RPE 8 ».
-String formatNotedSet(NotedSet set, Equipment equipment) =>
-    En.setLine(formatLoadWithPulley(set.weightKg, equipment, set.pulleyRatio), set.reps, set.rpe);
-
-/// Ce que prévoit la séance type pour un exercice de séance : « 3 × 8–12 reps ».
-String formatEntryPrescription(WorkoutEntry entry) {
-  final lo = entry.repsMin, hi = entry.repsMax;
-  final reps = lo == null && hi == null
-      ? null
-      : (lo == null || hi == null || lo == hi)
-      ? En.reps('${lo ?? hi}')
-      : En.reps('$lo–$hi');
-  return reps == null ? En.summarySets(entry.targetSets) : '${entry.targetSets} × $reps';
-}
 
 String formatWeekdays(List<int> days) => days.map((d) => En.weekdays[d]).join(', ');

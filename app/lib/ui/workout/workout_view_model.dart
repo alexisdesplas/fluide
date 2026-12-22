@@ -5,6 +5,7 @@
 // l'utilisateur note chaque exercice, le suivant s'enchaîne sans repos.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart';
@@ -38,6 +39,9 @@ enum WorkoutMode {
 
   /// Corriger une série notée.
   correct,
+
+  /// Préparer la série à venir pendant le repos, ou les prochains rounds pendant un chrono.
+  prepare,
 
   /// Toutes les séries prévues sont notées.
   allDone,
@@ -95,8 +99,8 @@ class RoundTile {
   final int reps;
 }
 
-/// RPE proposés en puces.
-const rpeChoices = [6, 7, 8, 9, 10];
+/// RPE proposés en puces (E02-REQ-42) ; une série déjà notée à 6 garde son effort.
+const rpeChoices = [7, 8, 9, 10];
 
 /// Choix fait dans la feuille Remplacer : l'exercice, puis la raison (E02-REQ-15).
 class ReplaceChoice {
@@ -161,11 +165,18 @@ class WorkoutViewModel extends ChangeNotifier {
   SetDraft? _draft;
   String? _correctingSetId;
   SetDraft? _correction;
+  SetDraft? _preparing;
+
+  /// Valeurs gardées pour la série à venir [key] : elles passent avant la proposition (E02-REQ-44.2).
+  ({String key, double weightKg, int reps})? _prepared;
   String? _lastNotedEntryId;
 
   /// Brouillon de chaque EMOM, Tabata ou exercice d'AMRAP, par id d'entrée : il ne suit pas les rounds notés,
   /// corriger un round ne change pas les suivants.
   final _intervalDrafts = <String, SetDraft>{};
+
+  /// Le dernier chrono arrêté à la main (id de l'entrée qui le portait) : son temps n'était pas écoulé.
+  String? _stoppedClockId;
 
   /// Heure de fin du chrono dont les bips sont programmés ; null sans bips.
   DateTime? _beepsFor;
@@ -223,6 +234,7 @@ class WorkoutViewModel extends ChangeNotifier {
     if (_loading || (w == null && (finish.running || abandon.running))) return WorkoutMode.loading;
     if (w == null) return WorkoutMode.gone;
     if (correctingSet != null) return WorkoutMode.correct;
+    if (_preparing != null) return WorkoutMode.prepare;
     // Repos écoulé (fini à l'écran, ou app rouverte plus tard) : la série à faire, avec « À toi » (E02-REQ-25.1).
     if (w.restEndsAt != null && restRemaining > 0) return WorkoutMode.rest;
     if (w.allSetsDone) return WorkoutMode.allDone;
@@ -274,7 +286,10 @@ class WorkoutViewModel extends ChangeNotifier {
         '${e.id}:${e.exerciseId}:${e.plannedWeightKg}:${e.plannedReps}:${e.sets.length}:${last?.weightKg}:${last?.reps}';
     if (key != _draftKey || _draft == null) {
       _draftKey = key;
-      _draft = _proposed(e);
+      _draft = switch (_prepared) {
+        (:final key, :final weightKg, :final reps) when key == _setKey(e) => SetDraft(weightKg: weightKg, reps: reps),
+        _ => _proposed(e),
+      };
     }
     return _draft;
   }
@@ -316,6 +331,9 @@ class WorkoutViewModel extends ChangeNotifier {
     return e.sets.isEmpty ? IntervalStage.before : IntervalStage.after;
   }
 
+  /// Le chrono de l'exercice à l'écran a été arrêté avant la fin de son temps.
+  bool get clockWasStopped => _stoppedClockId != null && _stoppedClockId == (amrap?.lead ?? entry)?.id;
+
   /// La phrase qui explique le format à l'écran ne s'affiche qu'avant sa première fois (E07-REQ-30.2, 30.3).
   bool get explainsFormat => !(_workout?.ledFormats.contains(entry?.format) ?? true);
 
@@ -324,13 +342,6 @@ class WorkoutViewModel extends ChangeNotifier {
     final w = _workout, e = entry, plan = e?.intervalPlan, end = w?.clockEndsAt;
     if (!clockRunsHere || plan == null || end == null) return null;
     return intervalStateAt(plan, end, _now());
-  }
-
-  /// Part de la phase qui reste, de 1 à 0.
-  double get phaseProgress {
-    final st = intervalState;
-    if (st == null || st.phaseSeconds <= 0) return 0;
-    return (st.secondsLeft / st.phaseSeconds).clamp(0, 1);
   }
 
   // ——— AMRAP (E07-REQ-12, 13)
@@ -431,6 +442,7 @@ class WorkoutViewModel extends ChangeNotifier {
     final result = await _repository.stopClock();
     if (result is Ok) {
       _lock();
+      _stoppedClockId = w.clockEntryId;
       // _beepsFor garde l'heure de fin arrêtée : une relecture encore en route ne reprogramme pas ses bips.
       await _cancelAlarm(keepRest: true);
     } else {
@@ -592,7 +604,11 @@ class WorkoutViewModel extends ChangeNotifier {
 
   // ——— Brouillon : charge, reps, RPE (série à faire ou correction)
 
-  SetDraft? get _editing => mode == WorkoutMode.correct ? _correction : draft;
+  SetDraft? get _editing => switch (mode) {
+    WorkoutMode.correct => _correction,
+    WorkoutMode.prepare => _preparing,
+    _ => draft,
+  };
 
   WorkoutEntry? get _editingEntry => mode == WorkoutMode.correct ? correctingEntry : entry;
 
@@ -625,6 +641,40 @@ class WorkoutViewModel extends ChangeNotifier {
     final d = _editing;
     if (d == null) return;
     d.rpe = d.rpe == rpe ? null : rpe.toDouble();
+    notifyListeners();
+  }
+
+  // ——— Préparer la série à venir, ou les prochains rounds d'un chrono (E02-REQ-44.2)
+
+  /// La copie réglée par l'écran Préparer ; null ailleurs.
+  SetDraft? get preparing => mode == WorkoutMode.prepare ? _preparing : null;
+
+  String _setKey(WorkoutEntry e) => '${e.id}:${e.exerciseId}:${e.sets.length}';
+
+  // La rangée tombe sous le doigt juste après « Série faite » : ignorée pendant le verrou (E02-REQ-07).
+  void startPreparing() {
+    final d = draft;
+    if (_locked || d == null) return;
+    _preparing = SetDraft(weightKg: d.weightKg, reps: d.reps);
+    notifyListeners();
+  }
+
+  /// Garde les valeurs réglées : la série s'ouvrira avec elles, les prochains rounds se noteront avec elles.
+  void keepPrepared() {
+    final p = _preparing, d = draft, e = entry;
+    _preparing = null;
+    if (p != null && d != null && e != null) {
+      d
+        ..weightKg = p.weightKg
+        ..reps = p.reps;
+      if (!e.isTimed) _prepared = (key: _setKey(e), weightKg: p.weightKg, reps: p.reps);
+      _keepClockDraft(d);
+    }
+    notifyListeners();
+  }
+
+  void cancelPreparing() {
+    _preparing = null;
     notifyListeners();
   }
 
@@ -911,6 +961,18 @@ class WorkoutViewModel extends ChangeNotifier {
   }
 
   // ——— Fin (E02-REQ-21 à 24)
+
+  /// Minutes passées depuis le début de la séance en cours.
+  int get elapsedMinutes => _workout == null ? 0 : _now().difference(_workout!.startedAt).inMinutes;
+
+  /// Séries que « Terminer » enregistre : un tour d'AMRAP commencé et pas fini ne compte pas.
+  int get savedSetCount => [
+    for (final e in _workout?.entries ?? const <WorkoutEntry>[])
+      min(e.sets.length, _workout!.amrapOf(e)?.roundsDone ?? e.sets.length),
+  ].fold(0, (sum, n) => sum + n);
+
+  /// Toutes les séries écrites, que « Abandonner » supprime.
+  int get loggedSetCount => (_workout?.entries ?? const <WorkoutEntry>[]).fold(0, (sum, e) => sum + e.sets.length);
 
   Future<Result<void>> _finish() async {
     // Terminer pendant un chrono : les rounds finis jusqu'ici comptent, sans attendre la seconde suivante.

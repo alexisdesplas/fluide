@@ -1,0 +1,246 @@
+// Terminer (maquettes 5.1 à 5.5) : toutes les séries faites, le bilan, et les feuilles qui enregistrent ou abandonnent.
+// C'est la seule sortie d'une séance (E02-REQ-46).
+
+import 'package:fluide_engine/fluide_engine.dart' show NextLoad;
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/models/workout.dart';
+import '../../l10n/en.dart';
+import '../core/fluide_components.dart';
+import '../core/fluide_theme.dart';
+import '../core/formatters.dart';
+import 'workout_view_model.dart';
+import 'workout_widgets.dart';
+
+/// Tout est fait : chaque série se corrige encore, puis la séance s'enregistre sans autre question (E02-REQ-46.4).
+class AllDonePanel extends StatelessWidget {
+  const AllDonePanel({super.key, required this.vm, required this.onFinish});
+  final WorkoutViewModel vm;
+  final VoidCallback onFinish;
+
+  @override
+  Widget build(BuildContext context) => WorkoutFrame(
+    vm: vm,
+    scrollId: 'all-done',
+    header: WorkoutHeader(vm: vm, onFinish: onFinish),
+    actions: SizedBox(
+      width: double.infinity,
+      child: PrimaryButton(
+        key: const ValueKey('save-workout'),
+        label: En.saveWorkout,
+        onPressed: vm.finish.running ? null : vm.finish.execute,
+      ),
+    ),
+    children: [
+      const ResultValue(En.allSetsDone, textKey: ValueKey('all-done')),
+      NoteText(En.allSetsDoneBody(vm.savedSetCount, vm.elapsedMinutes), align: TextAlign.center),
+      const SizedBox(height: 20),
+      for (final e in vm.workout!.entries)
+        if (e.sets.isNotEmpty) ...[
+          Text(e.name, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          ChipGrid(
+            columns: 3,
+            chips: [
+              for (final (i, set) in e.sets.indexed)
+                NotedSetChip(vm: vm, entry: e, set: set, number: i + 1, showsLoad: true),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+    ],
+  );
+}
+
+/// Bilan de la séance enregistrée (E02-REQ-23).
+class SummaryPanel extends StatelessWidget {
+  const SummaryPanel({super.key, required this.vm, required this.onHome});
+  final WorkoutViewModel vm;
+  final VoidCallback onHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), summary = vm.summary!;
+    final sets = summary.entries.fold(0, (sum, e) => sum + e.sets.length), exercises = summary.entries.length;
+    final minutes = summary.endedAt.difference(summary.startedAt).inMinutes;
+    final isLarge = usesLargeText(context);
+    final facts = [
+      FactTile(value: '$sets', caption: En.setsUnit(sets), size: 40, color: FluideAccents.of(context).done),
+      FactTile(value: '$exercises', caption: En.exercisesUnit(exercises), size: 40),
+      FactTile(value: '$minutes', caption: En.minutesUnit(minutes), size: 40),
+    ];
+    return WorkoutFrame(
+      vm: vm,
+      scrollId: 'summary',
+      gap: 4,
+      header: Text(En.summaryOverline(summary.startedAt), style: theme.textTheme.bodySmall),
+      actions: SizedBox(
+        width: double.infinity,
+        child: PrimaryButton(key: const ValueKey('back-home'), label: En.backHome, onPressed: onHome),
+      ),
+      children: [
+        DisplayTitle(summary.name, size: 56),
+        const SizedBox(height: 16),
+        // Texte agrandi : une tuile par ligne.
+        Flex(
+          key: const ValueKey('summary-facts'),
+          direction: isLarge ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: isLarge ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, fact) in facts.indexed) ...[
+              if (i > 0) const SizedBox(width: 8, height: 8),
+              if (isLarge) fact else Expanded(child: fact),
+            ],
+          ],
+        ),
+        const SizedBox(height: 20),
+        FluideTile(
+          radius: 20,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, e) in summary.entries.indexed) ...[
+                if (i > 0) const SizedBox(height: 12),
+                SummaryEntry(
+                  entry: e,
+                  next: summary.nextLoads[e.id],
+                  nextRoundReps: summary.nextRoundReps[e.id],
+                  nextAmrap: summary.nextAmraps[e.id],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Exercice du bilan : son nom et ses séries, puis la charge et les reps de la prochaine fois (E03-REQ-15), et le
+/// rapport du physique visé qui a gardé la charge (E03-REQ-12.1).
+class SummaryEntry extends StatelessWidget {
+  const SummaryEntry({super.key, required this.entry, this.next, this.nextRoundReps, this.nextAmrap});
+  final WorkoutEntry entry;
+
+  /// null : circuit ou format chronométré, dont la charge ne progresse pas ici.
+  final NextLoad? next;
+
+  /// Reps par round de la prochaine fois d'un EMOM ou d'un Tabata (E07-REQ-19) ; null sinon.
+  final int? nextRoundReps;
+
+  /// Tours visés et charge de la prochaine fois pour un exercice fait en AMRAP (E07-REQ-20) ; null sinon.
+  final NextAmrap? nextAmrap;
+
+  /// Ce qui est prévu la prochaine fois ; null si rien ne se calcule.
+  String? get _nextTime {
+    String load(double kg) => formatLoad(kg, entry.equipment);
+    if (next case final next?) return En.nextTime(load(next.weightKg), next.reps);
+    if (nextAmrap case (:final rounds, :final weightKg)) {
+      return En.nextAmrap(rounds, weightKg == null ? null : load(weightKg));
+    }
+    // La charge de la séance type, qui ne bouge pas (E07-REQ-18), même si les rounds ont été faits plus lourd.
+    final planned = entry.plannedWeightKg;
+    return nextRoundReps == null ? null : En.nextRoundReps(nextRoundReps!, planned == null ? null : load(planned));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    final count = entry.isTimed ? En.rounds(entry.sets.length) : En.summarySets(entry.sets.length);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: Text(entry.name, style: theme.textTheme.titleMedium)),
+            const SizedBox(width: 12),
+            Text(count, style: theme.textTheme.bodySmall),
+          ],
+        ),
+        if (_nextTime case final text?) Text(text, style: theme.textTheme.bodySmall?.copyWith(color: accents.done)),
+        if (next?.ratioGroup case final group?) Text(En.ratioKept(group), style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+/// « Finish » (5.3, 5.5) : enregistrer, continuer ou abandonner ; sans série, il n'y a rien à enregistrer. Le chrono ou
+/// le repos continue derrière la feuille, et elle suit les rounds qui se notent (E02-REQ-46.2).
+Future<void> showFinishSheet(BuildContext context, WorkoutViewModel vm) async {
+  final choice = await showFluideSheet<_FinishChoice>(
+    context,
+    builder: (context) => ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        void choose(_FinishChoice? choice) => Navigator.of(context).pop(choice);
+        final hasSets = vm.workout?.hasSets ?? false;
+        final discard = OutlineActionButton(
+          key: const ValueKey('discard'),
+          label: En.abandon,
+          height: 48,
+          isDanger: true,
+          onPressed: () => choose(_FinishChoice.discard),
+        );
+        return FluideSheet(
+          title: En.finishTitle,
+          actions: hasSets
+              ? [
+                  PrimaryButton(
+                    key: const ValueKey('save-workout'),
+                    label: En.saveWorkout,
+                    onPressed: () => choose(_FinishChoice.save),
+                  ),
+                  FlatActionButton(
+                    key: const ValueKey('keep-going'),
+                    label: En.keepGoing,
+                    onPressed: () => choose(null),
+                  ),
+                  discard,
+                ]
+              : [
+                  PrimaryButton(key: const ValueKey('keep-going'), label: En.keepGoing, onPressed: () => choose(null)),
+                  discard,
+                ],
+          children: [NoteText(hasSets ? En.finishBody(vm.savedSetCount) : En.finishNoSets)],
+        );
+      },
+    ),
+  );
+  if (choice == _FinishChoice.save) await vm.finish.execute();
+  if (choice != _FinishChoice.discard || !context.mounted) return;
+  // Sans aucune série, il n'y a rien à perdre ; avec, l'abandon se confirme (E02-REQ-46.3).
+  if (vm.loggedSetCount == 0 || await _confirmDiscard(context, vm)) await vm.abandon.execute();
+}
+
+enum _FinishChoice { save, discard }
+
+Future<bool> _confirmDiscard(BuildContext context, WorkoutViewModel vm) async =>
+    await showFluideSheet<bool>(
+      context,
+      builder: (context) => ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) => FluideSheet(
+          title: En.abandonTitle,
+          actions: [
+            PrimaryButton(
+              key: const ValueKey('keep-going'),
+              label: En.keepGoing,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+            OutlineActionButton(
+              key: const ValueKey('confirm-discard'),
+              label: En.abandonConfirm,
+              height: 48,
+              isDanger: true,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+          ],
+          children: [NoteText(En.abandonBody(vm.loggedSetCount))],
+        ),
+      ),
+    ) ??
+    false;

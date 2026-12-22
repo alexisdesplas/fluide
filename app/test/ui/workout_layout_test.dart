@@ -1,0 +1,401 @@
+// Mise en page de la Séance (story 4, maquettes 2.1 à 5.5), avec les vraies polices : ce qui tient sans défiler sur un
+// iPhone de 390 × 844, et aucun débordement à 320 px de large avec un texte agrandi (E02-REQ-36 à 39).
+
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:fluide/app/app.dart';
+import 'package:fluide/app/routes.dart';
+import 'package:fluide/data/catalogue/catalogue.dart';
+import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/repositories/workout_repository.dart';
+import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/core/fluide_components.dart';
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../fixtures/fakes.dart';
+import '../fixtures/fonts.dart';
+import '../fixtures/workout_fixtures.dart';
+
+/// Un parcours : une séance type, puis des étapes ; chaque étape est un écran à vérifier.
+typedef _Journey = ({String name, String template, List<(String screen, Future<void> Function(_Phone) act)> steps});
+
+class _Phone {
+  _Phone(this.tester, this.clock);
+  final WidgetTester tester;
+  final TestClock clock;
+
+  Future<void> settle() async {
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+  }
+
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.tap(finder);
+    await settle();
+    clock.advance(const Duration(seconds: 1));
+  }
+
+  Future<void> tapKey(String key) => tap(find.byKey(ValueKey(key)));
+  Future<void> next() => tap(find.byTooltip(En.nextExercise));
+
+  Future<void> wait(int seconds) async {
+    clock.advance(Duration(seconds: seconds));
+    await tester.pump(const Duration(seconds: 1));
+    await settle();
+  }
+
+  Finder keyStarting(String prefix) =>
+      find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix));
+
+  /// Note une série et saute son repos.
+  Future<void> doSet() async {
+    await tapKey('note-set');
+    if (find.byKey(const ValueKey('start-set')).evaluate().isNotEmpty) await tapKey('start-set');
+  }
+}
+
+Future<void> _nothing(_Phone p) async {}
+
+final _journeys = <_Journey>[
+  (
+    name: 'sets',
+    template: layoutId,
+    steps: [
+      (
+        '2.1 first set',
+        (p) async {
+          await p.doSet();
+        },
+      ),
+      (
+        '2.2 next set',
+        (p) async {
+          await p.doSet();
+          await p.tapKey('rpe:8');
+        },
+      ),
+      (
+        '2.3 rest',
+        (p) async {
+          await p.tapKey('note-set');
+          await p.wait(35);
+        },
+      ),
+      ('2.6 correct', (p) => p.tap(p.keyStarting('set:').first)),
+      (
+        '2.7 prepare',
+        (p) async {
+          await p.tapKey('edit-back');
+          await p.tapKey('next-set');
+        },
+      ),
+      (
+        '2.4 rest over',
+        (p) async {
+          await p.tapKey('edit-back');
+          await p.wait(120);
+        },
+      ),
+      ('2.9 replace', (p) => p.tapKey('replace')),
+      ('2.10 why', (p) => p.tap(p.keyStarting('replacement:').first)),
+      (
+        '2.8 movement',
+        (p) async {
+          await p.tap(find.byTooltip('Close'));
+          await p.tapKey('movement');
+        },
+      ),
+      (
+        '5.3 finish',
+        (p) async {
+          await p.tap(find.byTooltip('Close'));
+          await p.tapKey('finish');
+        },
+      ),
+      ('5.4 discard', (p) => p.tapKey('discard')),
+      (
+        '2.5 bodyweight',
+        (p) async {
+          await p.tapKey('keep-going');
+          await p.next();
+        },
+      ),
+      ('longest name', (p) => p.next()),
+      ('tabata before', (p) => p.next()),
+      (
+        'tabata work',
+        (p) async {
+          await p.tapKey('start-clock');
+          await p.wait(65);
+        },
+      ),
+      ('prepare rounds', (p) => p.tapKey('coming-round:3')),
+      (
+        '4.9 correct round',
+        (p) async {
+          await p.tapKey('edit-back');
+          await p.tap(p.keyStarting('set:').first);
+        },
+      ),
+      (
+        'tabata rest',
+        (p) async {
+          await p.tapKey('edit-back');
+          await p.wait(17);
+        },
+      ),
+      ('4.5 stop', (p) => p.tapKey('stop-clock')),
+      ('tabata after', (p) => p.tapKey('confirm-stop')),
+      (
+        '5.2 summary',
+        (p) async {
+          await p.tapKey('finish');
+          await p.tapKey('save-workout');
+        },
+      ),
+    ],
+  ),
+  (
+    name: 'superset',
+    template: layoutSupersetId,
+    steps: [
+      ('3.1 first round', (p) => p.doSet()),
+      (
+        '3.1 second round',
+        (p) async {
+          await p.doSet();
+          await p.doSet();
+        },
+      ),
+      ('3.2 second exercise', (p) => p.tapKey('note-set')),
+      (
+        '3.3 rest',
+        (p) async {
+          await p.tapKey('rpe:8');
+          await p.tapKey('note-set');
+        },
+      ),
+    ],
+  ),
+  (
+    name: 'triset',
+    template: layoutTrisetId,
+    steps: [
+      (
+        '3.4 last round',
+        (p) async {
+          for (var i = 0; i < 7; i++) {
+            await p.doSet();
+          }
+        },
+      ),
+      ('3.4 longest name', (p) => p.doSet()),
+    ],
+  ),
+  (
+    name: 'formats',
+    template: formatsId,
+    steps: [
+      ('4.6 emom before', _nothing),
+      ('5.5 nothing logged', (p) => p.tapKey('finish')),
+      (
+        '4.7 emom running',
+        (p) async {
+          await p.tapKey('keep-going');
+          await p.tapKey('start-clock');
+          await p.wait(202);
+        },
+      ),
+      ('4.8 emom after', (p) => p.wait(600)),
+      ('4.1 tabata before', (p) => p.tapKey('interval-next')),
+      (
+        '4.2 tabata work',
+        (p) async {
+          await p.tapKey('start-clock');
+          await p.wait(130);
+        },
+      ),
+      ('4.3 tabata rest', (p) => p.wait(30)),
+      ('4.4 tabata after', (p) => p.wait(600)),
+      ('amrap alone before', (p) => p.tapKey('interval-next')),
+      (
+        'amrap alone running',
+        (p) async {
+          await p.tapKey('start-clock');
+          await p.tapKey('note-set');
+        },
+      ),
+    ],
+  ),
+  (
+    name: 'amrap',
+    template: amrapId,
+    steps: [
+      ('4.10 before', _nothing),
+      (
+        '4.11 running',
+        (p) async {
+          await p.tapKey('start-clock');
+          for (var i = 0; i < 4; i++) {
+            await p.tapKey('note-set');
+          }
+        },
+      ),
+      ('4.12 end of round', (p) => p.tapKey('note-set')),
+      ('4.13 after', (p) => p.wait(900)),
+      (
+        '5.3 after the amrap',
+        (p) async {
+          await p.tapKey('interval-next');
+          await p.tapKey('finish');
+        },
+      ),
+      (
+        '5.1 all done',
+        (p) async {
+          await p.tapKey('keep-going');
+          await p.tapKey('note-set');
+        },
+      ),
+    ],
+  ),
+];
+
+void main() {
+  late Catalogue catalogue;
+  late AppDatabase db;
+  late TestClock clock;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await loadAppFonts();
+    catalogue = loadWorkoutCatalogue(photos: {romanianDeadlift: 'Romanian_Deadlift', pullUp: 'Pullups'});
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    clock = TestClock();
+  });
+  tearDown(() => db.close());
+
+  Future<_Phone> pumpApp(
+    WidgetTester tester,
+    String template, {
+    Size size = const Size(390, 844),
+    FakeViewPadding padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3),
+    double textScale = 1,
+  }) async {
+    tester.view
+      ..devicePixelRatio = 3
+      ..physicalSize = size * 3
+      ..padding = padding
+      ..viewPadding = padding;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.runAsync(() async {
+      await seedProgram(db);
+      await seedFormats(db);
+      await seedAmrap(db);
+      await seedLayout(db);
+      await db
+          .into(db.profiles)
+          .insert(
+            ProfilesCompanion.insert(
+              id: const Value(1),
+              globalGoal: GlobalGoal.muscleGain,
+              physiqueTarget: PhysiqueTarget.gymnast,
+              updatedAt: 0,
+            ),
+          );
+      okValue(await WorkoutRepository(db, catalogue, now: clock.now).launch(template));
+    });
+    await tester.pumpWidget(
+      FluideApp(
+        database: db,
+        catalogue: catalogue,
+        restAlarm: FakeRestAlarm(),
+        now: clock.now,
+        initialLocation: Routes.workout,
+      ),
+    );
+    final phone = _Phone(tester, clock);
+    await phone.settle();
+    return phone;
+  }
+
+  for (final journey in _journeys) {
+    for (final (label, size, padding, scale) in [
+      ('390 × 844', const Size(390, 844), const FakeViewPadding(top: 47 * 3, bottom: 34 * 3), 1.0),
+      ('320 × 568, text × 1.6', const Size(320, 568), const FakeViewPadding(top: 20 * 3), 1.6),
+    ]) {
+      testWidgets('E02-REQ-37.1 ${journey.name} at $label: no overflow, the actions stay visible', (tester) async {
+        final phone = await pumpApp(tester, journey.template, size: size, padding: padding, textScale: scale);
+        for (final (screen, act) in journey.steps) {
+          await act(phone);
+          expect(tester.takeException(), isNull, reason: screen);
+          // Une action principale, ou l'arrêt d'un chrono, est toujours touchable sans défiler.
+          final actions = [
+            for (final e in find.byType(PrimaryButton).hitTestable().evaluate()) e,
+            for (final e in find.byType(OutlineActionButton).hitTestable().evaluate()) e,
+            for (final e in find.byType(FlatActionButton).hitTestable().evaluate()) e,
+            for (final e in find.byTooltip('Close').hitTestable().evaluate()) e,
+          ];
+          expect(actions, isNotEmpty, reason: screen);
+        }
+      });
+    }
+
+    testWidgets('${journey.name}: every action has a name and 44 px to touch', (tester) async {
+      final handle = tester.ensureSemantics();
+      final phone = await pumpApp(tester, journey.template);
+      for (final (screen, act) in journey.steps) {
+        await act(phone);
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline), reason: screen);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: screen);
+      }
+      handle.dispose();
+    });
+  }
+
+  /// Rien à défiler : tout le contenu tient au-dessus des actions.
+  void expectFits(WidgetTester tester, String reason) {
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    expect(scroll.maxScrollExtent, 0, reason: reason);
+    expect(find.byKey(const ValueKey('note-set')).hitTestable(), findsOneWidget, reason: reason);
+  }
+
+  testWidgets('E02-REQ-36.1, 38.1 at 390 × 844, a name on two lines and the reminder: nothing to scroll', (
+    tester,
+  ) async {
+    final phone = await pumpApp(tester, upperId);
+    await phone.tap(find.byTooltip(En.heavier));
+    expect(find.text('62.5'), findsOneWidget);
+    // « Barbell bench press » prend deux lignes de 40.
+    expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 80);
+    expectFits(tester, 'first set');
+    await phone.doSet();
+    expect(find.byKey(const ValueKey('previous-set')), findsOneWidget);
+    expectFits(tester, 'with the reminder');
+  });
+
+  testWidgets('E02-REQ-37.1, 40.1 superset at 390 × 844: the reminder and what follows, nothing to scroll', (
+    tester,
+  ) async {
+    final phone = await pumpApp(tester, layoutSupersetId);
+    await phone.doSet();
+    expectFits(tester, 'first exercise');
+    await phone.doSet();
+    await phone.doSet();
+    for (final next in [En.chainWith('Seated cable row'), En.restThenRound('2:00', 3)]) {
+      expect(find.byKey(const ValueKey('previous-set')), findsOneWidget);
+      expect(find.text(next).hitTestable(), findsOneWidget);
+      expectFits(tester, next);
+      await phone.tapKey('note-set');
+    }
+  });
+}

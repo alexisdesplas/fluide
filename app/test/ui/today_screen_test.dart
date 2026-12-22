@@ -128,7 +128,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(WorkoutScreen), findsOneWidget);
-    await tester.tap(find.byTooltip(En.workoutClose));
+    // La séance n'a pas de sortie vers l'accueil (E02-REQ-46.1) : l'app rouverte propose de la reprendre.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now),
+    );
     await tester.pumpAndSettle();
     expect(find.text(En.workoutInProgress), findsOneWidget);
     expect(find.text(En.todaySession), findsNothing);

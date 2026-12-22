@@ -314,3 +314,69 @@ Future<void> seedAmrap(AppDatabase db, {int sets = 3, int? timeSeconds}) async {
         ),
       );
 }
+
+/// Séance type « Legs » des tests de mise en page (E02-REQ-36 à 44) : un exercice d'une série, un nom sur deux lignes à
+/// 62,5 kg (3 séries, repos 2:00), un exercice au poids du corps, puis le nom le plus long du catalogue.
+const layoutId = 't-layout';
+const layoutSupersetId = 't-layout-superset';
+const layoutTrisetId = 't-layout-triset';
+const romanianDeadlift = 'souleve-de-terre-roumain';
+const longestName = 'rowing-avec-haltere-sur-banc-jambe-opposee-tendue';
+
+typedef LayoutItem = ({String exercise, int sets, double weight, String? group, ExerciseFormat format});
+
+LayoutItem _layoutItem(
+  String exercise, {
+  int sets = 3,
+  double weight = 0,
+  String? group,
+  ExerciseFormat format = ExerciseFormat.series,
+}) => (exercise: exercise, sets: sets, weight: weight, group: group, format: format);
+
+Future<void> seedLayout(AppDatabase db) async {
+  final templates = <String, List<LayoutItem>>{
+    layoutId: [
+      _layoutItem(bench, sets: 1, weight: 80),
+      _layoutItem(romanianDeadlift, weight: 62.5),
+      _layoutItem(pullUp),
+      _layoutItem(longestName, weight: 24),
+      _layoutItem(pullUp, format: ExerciseFormat.tabata),
+    ],
+    layoutSupersetId: [
+      _layoutItem(bench, sets: 1, weight: 80),
+      _layoutItem(romanianDeadlift, weight: 62.5, group: 'g'),
+      _layoutItem(row, weight: 40, group: 'g'),
+      _layoutItem(pullUp),
+    ],
+    layoutTrisetId: [
+      _layoutItem(romanianDeadlift, weight: 62.5, group: 'g'),
+      _layoutItem(cableCrunch, weight: lbsToKg(75), group: 'g'),
+      _layoutItem(longestName, weight: 24, group: 'g'),
+      _layoutItem(pullUp),
+    ],
+  };
+  for (final (t, MapEntry(key: template, value: items)) in templates.entries.indexed) {
+    await db
+        .into(db.sessionTemplates)
+        .insert(SessionTemplatesCompanion.insert(id: template, programId: 'prog', name: 'Legs', position: 10 + t));
+    for (final (i, item) in items.indexed) {
+      await db
+          .into(db.templateItems)
+          .insert(
+            TemplateItemsCompanion.insert(
+              id: '$template-$i',
+              templateId: template,
+              position: i,
+              exerciseId: Value(item.exercise),
+              format: item.format,
+              sets: Value(item.sets),
+              repsMin: const Value(8),
+              repsMax: const Value(12),
+              restSeconds: const Value(120),
+              referenceWeightKg: Value(item.weight),
+              groupKey: Value(item.group),
+            ),
+          );
+    }
+  }
+}
