@@ -22,9 +22,10 @@ import '../../data/services/rest_alarm.dart';
 import '../../utils/command.dart';
 import '../../utils/clock.dart';
 import '../../utils/result.dart';
+import 'block_controller.dart';
 import 'session_start.dart';
 
-class HomeViewModel extends ChangeNotifier {
+class HomeViewModel extends ChangeNotifier implements BlockController {
   HomeViewModel({
     required ProgramRepository programRepository,
     required this._settingsRepository,
@@ -154,12 +155,14 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   /// La semaine dans son bloc ; null avant tout bloc, ou semaine illisible.
+  @override
   BlockPosition? get block => _week?.block;
 
   /// Semaine de deload (E06-REQ-04).
   bool get isDeload => _week?.isDeload ?? false;
 
   /// Séances faites cette semaine : avancer le deload ne les change pas (E06-REQ-30.3).
+  @override
   int get doneSessions => _week?.doneSessions ?? 0;
 
   /// Les séances types à montrer sous la proposition : toutes les autres, qui se lancent aussi.
@@ -184,6 +187,7 @@ class HomeViewModel extends ChangeNotifier {
   DateTime get today => _now();
 
   /// Dimanche, séance faite : la semaine est finie, rien n'est proposé avant lundi (E04-REQ-06.3).
+  @override
   bool get isWeekFinished => _week?.isWeekOver ?? false;
 
   /// « Change » mène à d'autres séances types : il y en a au moins une à part la proposée (E02-REQ-51.3).
@@ -216,6 +220,7 @@ class HomeViewModel extends ChangeNotifier {
   void clearMessage() => _starter.clearMessage();
 
   /// Fait de cette semaine le deload du bloc (E06-REQ-30) ; la semaine et la proposition sont relues avec la base.
+  @override
   late final Command0<void> advanceDeload;
 
   @override

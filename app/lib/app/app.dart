@@ -12,6 +12,7 @@ import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
 import '../data/repositories/places_repository.dart';
 import '../data/repositories/program_repository.dart';
+import '../data/repositories/progress_repository.dart';
 import '../data/repositories/session_plan_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/week_repository.dart';
@@ -106,6 +107,10 @@ class _FluideAppState extends State<FluideApp> {
         Provider(create: (_) => PlacesRepository(widget.database)),
         Provider.value(value: _workoutRepository),
         Provider(create: (_) => WeekRepository(widget.database, widget.catalogue, now: widget.now)),
+        Provider(
+          create: (context) =>
+              ProgressRepository(widget.database, widget.catalogue, context.read<WeekRepository>(), now: widget.now),
+        ),
         Provider(
           create: (context) => SessionPlanRepository(context.read<ProgramRepository>(), context.read<WeekRepository>()),
         ),

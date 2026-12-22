@@ -454,23 +454,24 @@ void main() {
 
   // ——— Onglets et séance en cours (E02-REQ-52)
 
-  todayTest('E02-REQ-52.1 two tabs: Today keeps its state without a loading flash; none on the workout', (
-    tester,
-  ) async {
-    await pumpHome(tester, seed: legsLate);
-    await tap(tester, key('late-line'));
-    await tap(tester, key('tab-settings'));
-    expect(find.byType(SettingsScreen), findsOneWidget);
-    expect(find.byType(FluideTabBar), findsOneWidget);
-    await tester.tap(key('tab-today'));
-    await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('Quads 6 / 12 · Hamstrings 3 / 6'), findsOneWidget, reason: 'l\'état de l\'onglet est gardé');
-    await tester.pumpAndSettle();
-    await tap(tester, key('start-today'));
-    expect(find.byType(WorkoutScreen), findsOneWidget);
-    expect(find.byType(FluideTabBar), findsNothing);
-  });
+  todayTest(
+    'E02-REQ-52.1 from one tab to another: Today keeps its state without a loading flash; none on the workout',
+    (tester) async {
+      await pumpHome(tester, seed: legsLate);
+      await tap(tester, key('late-line'));
+      await tap(tester, key('tab-settings'));
+      expect(find.byType(SettingsScreen), findsOneWidget);
+      expect(find.byType(FluideTabBar), findsOneWidget);
+      await tester.tap(key('tab-today'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Quads 6 / 12 · Hamstrings 3 / 6'), findsOneWidget, reason: 'l\'état de l\'onglet est gardé');
+      await tester.pumpAndSettle();
+      await tap(tester, key('start-today'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(find.byType(FluideTabBar), findsNothing);
+    },
+  );
 
   todayTest('E02-REQ-52.2 a workout running: the app reopened on Today, or `/` opened, shows the workout', (
     tester,

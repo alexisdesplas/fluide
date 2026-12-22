@@ -59,6 +59,9 @@ enum FluideIcons {
     path: 'M 0 2 L 15 2 M 0 9 L 15 9 M 10 0 L 10 4 M 5 7 L 5 11',
   ),
 
+  /// Progress, dans la barre d'onglets : une courbe et ses axes.
+  chart(box: 24, offset: Offset(3, 4.5), stroke: 2, path: 'M 18 15 L 0 15 L 0 0 M 18 4.5 L 12 9.75 L 6 5.25 L 0 10.5'),
+
   /// Avancer le deload à cette semaine.
   calendar(
     box: 20,
