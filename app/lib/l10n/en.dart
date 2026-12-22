@@ -586,12 +586,16 @@ abstract final class En {
   static const shortenRest = 'Shorten rest by 15 seconds';
   static const extendRest = 'Extend rest by 15 seconds';
   static String startSet(int n) => 'Start set $n';
-  static const upNext = 'up next';
+  static const upNext = 'Up next';
 
-  /// La série à venir : « 62.5 kg · aim for 10 reps », ou « aim for 8 reps » sans charge.
-  /// [isShort] : sans « reps », quand le nom de l'exercice suit.
-  static String upcomingSet(String? load, int n, {bool isShort = false}) =>
-      '${load == null ? '' : '$load · '}aim for ${isShort ? n : reps('$n')}';
+  /// La carte « Up next » sous le chrono (E02-REQ-62) : « Up next · Set 2 / 3 ».
+  static String upNextOverline(String? rank) => rank == null ? upNext : '$upNext · $rank';
+
+  /// Sa valeur en grand : « 62.5 kg × 10 », ou « 8 reps » sans charge.
+  static String upNextValue(String? load, int n) => load == null ? reps('$n') : setLine(load, n, null);
+
+  /// Ce que lit le lecteur d'écran : « Up next: Barbell bench press, Set 2 / 3, 62.5 kg × 10 ».
+  static String upNextLabel(String name, {String? rank, String? value}) => ['$upNext: $name', ?rank, ?value].join(', ');
   static const restOverTitle = 'Rest over';
   static const restOverBody = 'Your turn: next set.';
 

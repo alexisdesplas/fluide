@@ -797,15 +797,98 @@ class NextCard extends StatelessWidget {
   );
 }
 
+/// La série à venir sous le chrono du repos : l'exercice, son rang, sa charge × reps en grand et en bleu, pour préparer
+/// ses disques d'un coup d'œil (E02-REQ-62). Un tap la prépare, sauf pour un format chronométré, réglé sur son écran.
+class UpNextCard extends StatelessWidget {
+  const UpNextCard({super.key, required this.name, this.rank, this.value, this.onTap, this.compact = false});
+
+  final String name;
+
+  /// « Set 2 / 3 », « Round 2 / 3 », ou le format d'un chrono.
+  final String? rank;
+
+  /// « 62.5 kg × 10 » ; rien pour un format chronométré.
+  final String? value;
+  final VoidCallback? onTap;
+
+  /// La valeur en 32 au lieu de 40, sur un écran court.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), scheme = theme.colorScheme, valueSize = compact ? 32.0 : 40.0;
+    final overline = En.upNextOverline(rank);
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: En.upNextLabel(name, rank: rank, value: value),
+      child: FluideTile(
+        radius: 20,
+        padding: const EdgeInsets.all(16),
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      overline.toUpperCase(),
+                      key: const ValueKey('up-next-rank'),
+                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      name,
+                      key: const ValueKey('up-next-name'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    if (value case final value?) ...[
+                      const SizedBox(height: 8),
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: DisplayTitle.maxTextScale,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: DisplayText(
+                            value,
+                            key: const ValueKey('up-next-value'),
+                            size: valueSize,
+                            lineHeight: valueSize,
+                            color: scheme.primary,
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (onTap != null) ...[const SizedBox(width: 8), FluideIcon(FluideIcons.pencil, color: scheme.onSurface)],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Chrono en très grand, sur une ligne : il rétrécit si la place manque (petit écran, grande taille de texte).
 class BigClock extends StatelessWidget {
-  const BigClock(this.text, {super.key, required this.textKey, required this.color});
+  const BigClock(this.text, {super.key, required this.textKey, required this.color, this.compact = false});
   final String text;
   final Key textKey;
   final Color color;
 
+  /// Plus petit, sur un écran court : la suite tient dessous (E02-REQ-62.1).
+  final bool compact;
+
   @override
-  Widget build(BuildContext context) => _LargeValue(text, textKey: textKey, size: 168, lineHeight: 140, color: color);
+  Widget build(BuildContext context) =>
+      _LargeValue(text, textKey: textKey, size: compact ? 112 : 168, lineHeight: compact ? 96 : 140, color: color);
 }
 
 /// Le chrono et sa règle graduée : étiquette, temps restant, part qui reste.
@@ -818,6 +901,7 @@ class ClockBlock extends StatelessWidget {
     required this.remainingSeconds,
     required this.totalSeconds,
     required this.color,
+    this.compact = false,
   });
 
   final String label;
@@ -826,12 +910,15 @@ class ClockBlock extends StatelessWidget {
   final int remainingSeconds, totalSeconds;
   final Color color;
 
+  /// Le chrono en plus petit, sur un écran court.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       ValueLabel(label, key: labelKey, color: color),
-      BigClock(formatClock(remainingSeconds), textKey: clockKey, color: color),
+      BigClock(formatClock(remainingSeconds), textKey: clockKey, color: color, compact: compact),
       const SizedBox(height: 12),
       GraduatedRuler(
         totalSeconds: totalSeconds,

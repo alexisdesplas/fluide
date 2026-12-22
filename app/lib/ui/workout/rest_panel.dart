@@ -1,5 +1,5 @@
-// Repos (maquettes 2.3 et 3.3) : le temps restant en très grand et sa règle graduée, les séries faites à corriger, la
-// série à venir à préparer (E02-REQ-43, 44).
+// Repos (maquettes 2.3 et 3.3) : le temps restant en très grand et sa règle graduée, la série à venir à préparer dans
+// la carte « Up next » juste dessous, puis les séries faites à corriger (E02-REQ-43, 44, 62).
 
 import 'package:material_ui/material_ui.dart';
 
@@ -15,10 +15,14 @@ class RestPanel extends StatelessWidget {
   final WorkoutViewModel vm;
   final VoidCallback onFinish;
 
+  /// Sous cette hauteur (iPhone SE), titre, chrono et écarts se resserrent : la carte « Up next » tient sans défiler.
+  static const shortScreen = 720.0;
+
   @override
   Widget build(BuildContext context) {
     final next = vm.entry, superset = vm.superset;
-    // Entre deux tours, la carte montre le tour qui vient de finir ; sinon les séries de l'exercice fait, même quand la
+    final isShort = MediaQuery.sizeOf(context).height < shortScreen, gap = isShort ? 12.0 : 20.0;
+    // Entre deux tours, la liste montre le tour qui vient de finir ; sinon les séries de l'exercice fait, même quand la
     // suite est un superset déjà commencé.
     final isBetweenRounds =
         superset != null && superset.round > 1 && superset.members.any((m) => m.entry.id == vm.restedEntry?.id);
@@ -33,6 +37,7 @@ class RestPanel extends StatelessWidget {
     return WorkoutFrame(
       vm: vm,
       scrollId: 'rest:${next?.id}',
+      gap: gap,
       header: WorkoutHeader(vm: vm, onFinish: onFinish, restedRound: restedRound),
       actions: Row(
         children: [
@@ -58,6 +63,7 @@ class RestPanel extends StatelessWidget {
       children: [
         WorkoutTitle(
           name,
+          compact: isShort,
           subtitle: restedRound == null
               ? subtitleSpan(
                   context,
@@ -70,24 +76,29 @@ class RestPanel extends StatelessWidget {
           trailing: favoriteButton(context, vm),
         ),
         if (movement != null) ...[const SizedBox(height: 12), Align(alignment: Alignment.centerLeft, child: movement)],
-        const SizedBox(height: 20),
+        SizedBox(height: gap),
         ClockBlock(
           label: En.rest,
           clockKey: const ValueKey('rest-clock'),
           remainingSeconds: vm.restRemaining,
           totalSeconds: vm.workout!.restSeconds ?? vm.restRemaining,
           color: Theme.of(context).colorScheme.tertiary,
+          compact: isShort,
         ),
-        const SizedBox(height: 20),
-        FluideTile(
-          radius: 20,
-          padding: const EdgeInsets.all(4),
-          child: Column(children: _rows(next, superset, restedRound)),
-        ),
+        if (next != null) ...[const SizedBox(height: 16), _upNext(next, superset, isShort: isShort)],
+        if (_rows(next, superset, restedRound) case final rows when rows.isNotEmpty) ...[
+          SizedBox(height: gap),
+          FluideTile(
+            radius: 20,
+            padding: const EdgeInsets.all(4),
+            child: Column(children: rows),
+          ),
+        ],
       ],
     );
   }
 
+  /// Les séries faites, à corriger : celles du tour qui vient de finir, sinon celles de l'exercice fait.
   List<Widget> _rows(WorkoutEntry? next, Superset? superset, int? restedRound) {
     final rested = vm.restedEntry;
     return [
@@ -103,8 +114,6 @@ class RestPanel extends StatelessWidget {
             name: rested.id == next?.id ? null : rested.name,
             onTap: () => vm.startCorrection(set.id),
           ),
-      if (next != null)
-        _upcoming(next, superset, showName: restedRound != null || (rested != null && rested.id != next.id)),
     ];
   }
 
@@ -115,33 +124,26 @@ class RestPanel extends StatelessWidget {
     return index < 0 ? null : sets.elementAtOrNull(index);
   }
 
-  /// La série à venir, avec les valeurs qui s'ouvriront : un tap les prépare. Un format chronométré se règle sur son
-  /// écran, avant son chrono.
-  Widget _upcoming(WorkoutEntry next, Superset? superset, {required bool showName}) {
+  /// La série à venir, avec les valeurs qui s'ouvriront : un tap les prépare (E02-REQ-44). Un format chronométré se
+  /// règle sur son écran, avant son chrono : la carte le nomme, sans charge ni tap.
+  Widget _upNext(WorkoutEntry next, Superset? superset, {required bool isShort}) {
     const key = ValueKey('next-set');
     if (next.isTimed) {
-      return SetRow(
-        key: key,
-        stage: StepStage.current,
-        number: 1,
-        text: next.isAmrap ? En.formatName(next.format) : next.name,
-        detail: En.upNext,
-        isHighlighted: true,
-      );
+      return next.isAmrap
+          ? UpNextCard(key: key, name: En.formatName(next.format))
+          : UpNextCard(key: key, name: next.name, rank: En.formatName(next.format));
     }
     final draft = vm.draft!;
     final load = draft.weightKg == 0 && next.equipment.isBodyweight
         ? null
         : formatLoadWithPulley(draft.weightKg, next.equipment, next.pulleyRatio);
-    final position = superset?.members.indexWhere((m) => m.entry.id == next.id);
-    return SetRow(
+    return UpNextCard(
       key: key,
-      stage: StepStage.current,
-      number: (position ?? vm.setNumber - 1) + 1,
-      text: En.upcomingSet(load, draft.reps, isShort: showName),
-      detail: showName ? next.name : En.upNext,
-      isHighlighted: true,
+      name: next.name,
+      rank: superset == null ? En.setOf(vm.setNumber, next.targetSets) : En.roundOf(superset.round, superset.rounds),
+      value: En.upNextValue(load, draft.reps),
       onTap: vm.startPreparing,
+      compact: isShort,
     );
   }
 }
