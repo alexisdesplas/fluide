@@ -119,17 +119,18 @@ void main() {
     expect([for (final w in await db.select(db.plannedWeeks).get()) w.weekStart], ['2026-12-21', '2026-12-28']);
   });
 
-  test('E04-REQ-20.1 explained with the first reason shown, not before; gone the next day', () async {
+  test('E04-REQ-20.1 explained until shown once; gone the next day', () async {
     await seedWeek(db);
     await done(23, [bench, pullUp, squat, legCurl]);
     final upToDate = open();
     await pumpEventQueue();
-    expect((upToDate.proposedTemplate != null, upToDate.showExplanation), (true, false), reason: 'aucune raison');
+    expect((upToDate.proposedTemplate != null, upToDate.lateMuscles.isEmpty), (true, true), reason: 'aucune raison');
 
     clock.current = december(28);
     final first = open();
     await pumpEventQueue();
     expect(first.showExplanation, isTrue);
+    await first.explanationShown();
     await first.refresh();
     expect(first.showExplanation, isTrue, reason: 'le même jour, la phrase ne disparaît pas sous les yeux');
     clock.current = december(29);

@@ -191,7 +191,9 @@ class ImportRepository {
     PwaImportFile(:final pwa) => replaceAll(pwa.data),
     BackupImportFile(:final rows) => _replaceInTransaction((b) {
       for (final table in _db.userTablesLeavesFirst.reversed) {
-        if (rows[table] case final tableRows? when tableRows.isNotEmpty) b.insertAll(table, tableRows);
+        if (rows[table] case final tableRows? when tableRows.isNotEmpty) {
+          b.insertAll(table, tableRows, mode: table == _db.seenExplanations ? InsertMode.insertOrIgnore : null);
+        }
       }
     }),
   };
@@ -218,6 +220,8 @@ class ImportRepository {
     try {
       await _db.transaction(() async {
         for (final table in _db.userTablesLeavesFirst) {
+          // Une explication déjà vue le reste : elle ne revient pas après un import (E04-REQ-20.1).
+          if (table == _db.seenExplanations) continue;
           await _db.delete(table).go();
         }
         await _db.batch(insert);

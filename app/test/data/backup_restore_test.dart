@@ -474,7 +474,7 @@ void main() {
     expect([week.plannedSessions, week.fluideGoal, week.isComplete, week.isAssumed], [4, 0.8125, true, true]);
   });
 
-  test('E04-REQ-20.1 a backup carries the explanations already seen; an older one has none', () async {
+  test('E04-REQ-20.1 a backup carries the explanations already seen; an import never brings them back', () async {
     await importPwa(fullExport());
     final explanations = ExplanationRepository(db);
     expect(await explanations.markSeen(Explanation.sessionProposal), isA<Ok<void>>());
@@ -492,7 +492,9 @@ void main() {
     (root['tables'] as Map).remove('seen_explanations');
     withoutWeekMeasure(root);
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
-    expect(await seen(), isFalse);
+    expect(await seen(), isTrue, reason: 'sauvegarde sans la table');
+    expect(await restoring.replaceAll(translatePwaExport(fullExport(), catalogue).data), isA<Ok<void>>());
+    expect(await seen(), isTrue, reason: 'import de la PWA');
   });
 
   test('a backup made while a clock runs carries it: entry, end time, load and reps (E07)', () async {

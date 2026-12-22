@@ -44,13 +44,13 @@ class HomeViewModel extends ChangeNotifier {
         case Error():
           _failed = true;
       }
-      _update();
+      notifyListeners();
     });
     _workoutSubscription = workoutRepository.watchActive().listen((result) {
       _workoutRead = true;
       _workoutKnown = result is Ok<CurrentWorkout?>;
       if (result case Ok(:final value)) _activeWorkout = value;
-      _update();
+      notifyListeners();
     });
     _weekSubscription = _weekRepository.watch().listen(_showWeek);
     _readExplanation();
@@ -84,7 +84,7 @@ class HomeViewModel extends ChangeNotifier {
     await _recordWeeks();
     final week = await _weekRepository.load();
     if (_disposed) return;
-    if (_explainedAt case final at? when !isSameDay(at, _now())) _explainedAt = null;
+    if (_explainedAt case final at? when !isSameDay(at, _now())) _explanationSeen = true;
     _showWeek(week);
   }
 
@@ -92,7 +92,7 @@ class HomeViewModel extends ChangeNotifier {
   void _showWeek(Result<WeekOverview> result) {
     _weekRead = true;
     _week = result is Ok<WeekOverview> ? result.value : null;
-    _update();
+    notifyListeners();
   }
 
   /// Illisible : la phrase d'explication n'est pas montrée.
@@ -100,18 +100,15 @@ class HomeViewModel extends ChangeNotifier {
     final seen = await _explanationRepository.isSeen(Explanation.sessionProposal);
     if (_disposed) return;
     _explanationSeen = seen is Ok<bool> ? seen.value : true;
-    _update();
+    notifyListeners();
   }
 
-  /// La première fois qu'une raison s'affiche, sa phrase d'explication aussi : elle est marquée vue aussitôt et reste
-  /// jusqu'à ce qu'on quitte l'accueil ou que le jour change (E04-REQ-20.1).
-  void _update() {
-    if (_explanationSeen == false && !loading && proposedTemplate != null && lateMuscles.isNotEmpty) {
-      _explanationSeen = true;
-      _explainedAt = _now();
-      unawaited(_explanationRepository.markSeen(Explanation.sessionProposal));
-    }
-    notifyListeners();
+  /// La phrase d'explication vient de s'afficher : marquée vue, elle reste jusqu'à ce qu'on quitte l'accueil ou que le
+  /// jour change (E04-REQ-20.1). C'est l'écran qui le dit : l'accueil peut être relu sous un autre écran.
+  Future<void> explanationShown() async {
+    if (_explainedAt != null) return;
+    _explainedAt = _now();
+    await _explanationRepository.markSeen(Explanation.sessionProposal);
   }
 
   bool _loading = true;
@@ -158,7 +155,7 @@ class HomeViewModel extends ChangeNotifier {
   List<MuscleGap> get lateMuscles => _week?.proposal?.lateMuscles ?? const [];
 
   /// Montrer la phrase qui explique le choix : la première fois seulement (E04-REQ-20.1).
-  bool get showExplanation => _explainedAt != null;
+  bool get showExplanation => _explanationSeen == false;
 
   /// Une séance est déjà faite aujourd'hui : la proposée est la prochaine.
   bool get isDoneToday => _week?.isDoneToday ?? false;

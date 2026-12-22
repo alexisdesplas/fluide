@@ -88,6 +88,20 @@ void main() {
     expect(find.text(Fr.proposalExplained), findsNothing);
   });
 
+  testWidgets('E04-REQ-20.1 a reason that appears under another screen is not marked as seen', (tester) async {
+    Future<int> seen() async => (await tester.runAsync(() => db.select(db.seenExplanations).get()))!.length;
+    await pumpHome(tester, seed: () => done(22, [bench, pullUp, squat, legCurl]));
+    await tester.tap(find.byTooltip(Fr.settingsTitle));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => db.delete(db.workoutSets).go());
+    await tester.pumpAndSettle();
+    expect(await seen(), 0);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text(Fr.proposalExplained), findsOneWidget);
+    expect(await seen(), 1);
+  });
+
   testWidgets('E04-REQ-06.3 Sunday, session done: nothing proposed, the list still launches', (tester) async {
     clock.current = december(27, 20);
     await pumpHome(tester, seed: () => done(27, [bench, pullUp]));

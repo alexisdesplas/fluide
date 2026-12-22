@@ -83,6 +83,10 @@ class _HomeScreenState extends State<HomeScreen> {
           final canLaunch = active == null && !viewModel.launch.running;
           final proposed = viewModel.proposedTemplate;
           final others = viewModel.otherTemplates;
+          final explain = proposed != null && viewModel.lateMuscles.isNotEmpty && viewModel.showExplanation;
+          if (explain && (ModalRoute.isCurrentOf(context) ?? false)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => viewModel.explanationShown());
+          }
           TemplateCard card(TemplateOverview t, {({String overline, Widget reason})? highlight}) => TemplateCard(
             template: t,
             highlight: highlight,
@@ -118,7 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   proposed,
                   highlight: (
                     overline: viewModel.isDoneToday ? Fr.nextSession : Fr.todaySession,
-                    reason: LateReasons(lateMuscles: viewModel.lateMuscles, explain: viewModel.showExplanation),
+                    reason: LateReasons(lateMuscles: viewModel.lateMuscles, explain: explain),
                   ),
                 ),
               if (proposed != null && others.isNotEmpty) ...[
