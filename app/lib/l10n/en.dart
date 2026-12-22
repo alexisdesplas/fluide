@@ -460,6 +460,10 @@ abstract final class En {
   static const setDone = 'Set done';
   static const previousExercise = 'Previous exercise';
   static const nextExercise = 'Next exercise';
+
+  /// La pastille entre ‹ et › : « 2 / 5 », lue « Exercise 2 of 5 ».
+  static String exercisePosition(int n, int total) => '$n / $total';
+  static String exercisePositionLabel(int n, int total) => 'Exercise $n of $total';
   static const doneSetsTitle = 'Logged sets';
   static const tapToCorrect = 'Tap a set to correct it.';
   static const noteError = 'The set couldn\'t be logged. It is still here, try again.';
