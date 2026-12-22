@@ -58,6 +58,12 @@ class FakeRestAlarm implements RestAlarm {
   /// L'heure du bip programmé, ou null.
   DateTime? pending;
 
+  /// Bips du chrono en attente (E07), dans l'ordre ; vide sans chrono.
+  List<Beep> pendingBeeps = const [];
+
+  /// Chaque suite de bips programmée.
+  final scheduledBeeps = <List<Beep>>[];
+
   @override
   Future<bool> requestPermission() async {
     permissionRequests++;
@@ -72,9 +78,18 @@ class FakeRestAlarm implements RestAlarm {
   }
 
   @override
+  Future<void> scheduleBeeps(List<Beep> beeps) async {
+    if (failing) throw StateError('notifications refusées');
+    final capped = cappedBeeps(beeps);
+    scheduledBeeps.add(capped);
+    pendingBeeps = capped;
+  }
+
+  @override
   Future<void> cancel() async {
     if (failing) throw StateError('notifications refusées');
     cancels++;
     pending = null;
+    pendingBeeps = const [];
   }
 }

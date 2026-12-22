@@ -58,6 +58,11 @@ class WorkoutEntry {
     this.isKeptInTemplate = false,
     this.isFavorite = false,
     this.isTempo = false,
+    this.rounds,
+    this.everySeconds,
+    this.workSeconds,
+    this.offSeconds,
+    this.moves = const [],
   });
 
   final String id;
@@ -91,7 +96,7 @@ class WorkoutEntry {
   /// Séries notées, dans l'ordre.
   final List<NotedSet> sets;
 
-  /// Muscle de l'exercice dans le catalogue ; null pour un circuit ou un exercice inconnu.
+  /// Muscle de l'exercice dans le catalogue, ou celui du circuit ; null pour un exercice inconnu.
   final Muscle? muscle;
 
   /// L'élément de séance type copié au lancement ; null pour une séance importée.
@@ -109,6 +114,34 @@ class WorkoutEntry {
 
   /// Tempo lent (charge trop légère pour le lieu, séances importées) : ses séries ne font pas progresser la charge.
   final bool isTempo;
+
+  // Réglages d'un EMOM ou d'un Tabata copiés au lancement (E07), sinon ceux du circuit ; null : défaut du format.
+  final int? rounds;
+  final int? everySeconds;
+  final int? workSeconds;
+  final int? offSeconds;
+
+  /// Mouvements d'un Tabata d'exercices variés, un par round, dans l'ordre ; vide sinon.
+  final List<String> moves;
+
+  /// EMOM ou Tabata, exercice ou circuit : mené au chrono d'intervalles (E07). L'AMRAP et les autres circuits
+  /// attendent leur story.
+  bool get isInterval => format == ExerciseFormat.emom || format == ExerciseFormat.tabata;
+
+  /// Le chrono de l'EMOM ou du Tabata, réglages absents remplacés par les défauts ; null pour un autre format.
+  IntervalPlan? get intervalPlan => IntervalPlan.of(
+    format,
+    rounds: rounds,
+    everySeconds: everySeconds,
+    workSeconds: workSeconds,
+    offSeconds: offSeconds,
+  );
+
+  /// Reps visées par round d'un EMOM ou d'un Tabata : celles de la séance type, sinon le défaut du format.
+  int get roundReps => plannedReps ?? repsMin ?? repsMax ?? intervalPlan?.defaultReps ?? defaultReps;
+
+  /// Mouvement du round [round] (à partir de 1) d'un Tabata d'exercices variés ; null sans mouvement.
+  String? moveOf(int round) => moves.isEmpty || round < 1 ? null : moves[(round - 1) % moves.length];
 
   /// Exercice pris à la place d'un autre pendant la séance.
   bool get isReplacement => swappedFromExerciseId != null;
@@ -131,6 +164,8 @@ class CurrentWorkout {
     this.currentEntryId,
     this.restEndsAt,
     this.restSeconds,
+    this.clockEntryId,
+    this.clockEndsAt,
   });
 
   final String sessionId;
@@ -142,6 +177,13 @@ class CurrentWorkout {
   /// Heure de fin du repos en cours (AD-10) ; null sans repos.
   final DateTime? restEndsAt;
   final int? restSeconds;
+
+  /// L'EMOM ou le Tabata dont le chrono tourne, et l'heure de fin de ce chrono (AD-10) ; null sans chrono.
+  final String? clockEntryId;
+  final DateTime? clockEndsAt;
+
+  /// L'entrée qui porte le chrono ; null sans chrono.
+  WorkoutEntry? get clockEntry => clockEntryId == null ? null : entries.where((e) => e.id == clockEntryId).firstOrNull;
 
   int? get currentIndex {
     final i = entries.indexWhere((e) => e.id == currentEntryId);
@@ -181,6 +223,7 @@ class FinishedWorkout {
     required this.endedAt,
     required this.entries,
     this.nextLoads = const {},
+    this.nextRoundReps = const {},
   });
 
   final String name;
@@ -192,6 +235,10 @@ class FinishedWorkout {
 
   /// Charge et reps de la prochaine fois de chaque exercice fait en séries, par id d'entrée (E03-REQ-15).
   final Map<String, NextLoad> nextLoads;
+
+  /// Reps visées par round la prochaine fois de chaque EMOM ou Tabata fait, par id d'entrée (E07-REQ-18, 19) :
+  /// une de plus quand tous les rounds ont atteint la cible ; la charge ne change pas.
+  final Map<String, int> nextRoundReps;
 }
 
 /// La dernière fois qu'un exercice a été fait, dans une séance terminée.

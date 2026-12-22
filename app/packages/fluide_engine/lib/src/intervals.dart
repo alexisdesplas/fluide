@@ -35,13 +35,7 @@ class IntervalPlan {
 
   /// Le plan d'un exercice en [format], d'après ses réglages copiés ; une valeur absente ou invalide prend le défaut.
   /// null : ni EMOM ni Tabata.
-  static IntervalPlan? of(
-    ExerciseFormat format, {
-    int? rounds,
-    int? everySeconds,
-    int? workSeconds,
-    int? offSeconds,
-  }) {
+  static IntervalPlan? of(ExerciseFormat format, {int? rounds, int? everySeconds, int? workSeconds, int? offSeconds}) {
     int pick(int? value, int fallback, {int min = 1}) => value == null || value < min ? fallback : value;
     return switch (format) {
       ExerciseFormat.emom => IntervalPlan.emom(

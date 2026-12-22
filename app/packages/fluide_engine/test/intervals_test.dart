@@ -37,7 +37,10 @@ void main() {
       const plan = IntervalPlan.tabata();
       final end = t0.add(s(plan.totalSeconds));
       final st = intervalStateAt(plan, end, t0.add(s(47)));
-      expect((st.round, st.phase, st.secondsLeft, st.roundsDone, st.isFinished), (2, IntervalPhase.effort, 3, 1, false));
+      expect(
+        (st.round, st.phase, st.secondsLeft, st.roundsDone, st.isFinished),
+        (2, IntervalPhase.effort, 3, 1, false),
+      );
       final rest = intervalStateAt(plan, end, t0.add(s(57)));
       expect((rest.round, rest.phase, rest.secondsLeft, rest.roundsDone), (2, IntervalPhase.rest, 3, 2));
       expect(rest.phaseSeconds, 10);

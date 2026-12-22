@@ -1,6 +1,7 @@
 // Écran de séance (E02) : série à faire, repos, correction d'une série, fin et bilan, sur une seule route.
 // Les séries sont écrites par le dépôt dès qu'elles sont notées (INV-3) ; le ViewModel garde seulement le brouillon
-// de la série à l'écran.
+// de la série à l'écran. EMOM et Tabata (E07) : chrono ancré sur son heure de fin (AD-10), rounds notés tout seuls à
+// chaque seconde et à chaque relecture, bips programmés en notifications.
 
 import 'dart:async';
 
@@ -22,8 +23,11 @@ enum WorkoutMode {
   /// Série à faire : photo, numéro de série, charge et reps.
   toDo,
 
-  /// Format chronométré ou circuit, mené plus tard (E07) : « Format à venir » et Suivant.
+  /// Format chronométré ou circuit pas encore mené (AMRAP, story 7.2 ; autres circuits) : « Format à venir » et Suivant.
   timed,
+
+  /// EMOM ou Tabata (E07) : avant le chrono, pendant, puis ses rounds et Suivant.
+  interval,
 
   /// Repos ancré sur son heure de fin.
   rest,
@@ -47,6 +51,18 @@ class SetDraft {
   double weightKg;
   int reps;
   double? rpe;
+}
+
+/// Où en est un EMOM ou un Tabata à l'écran.
+enum IntervalStage {
+  /// Pas encore lancé : explication, réglages, Lancer le chrono.
+  before,
+
+  /// Le chrono tourne sur cet exercice.
+  running,
+
+  /// Arrêté ou fini : ses rounds et Suivant.
+  after,
 }
 
 /// RPE proposés en puces.
@@ -85,6 +101,8 @@ class WorkoutViewModel extends ChangeNotifier {
     loadReplacements = Command0(_loadReplacements)..addListener(notifyListeners);
     replace = Command1(_replace)..addListener(notifyListeners);
     toggleFavorite = Command0(_toggleFavorite)..addListener(notifyListeners);
+    startClock = Command0(_startClock)..addListener(notifyListeners);
+    stopClock = Command0(_stopClock)..addListener(notifyListeners);
     _subscription = _repository.watchActive().listen(_onWorkout);
   }
 
@@ -92,7 +110,7 @@ class WorkoutViewModel extends ChangeNotifier {
   final RestAlarm _alarm;
   final Now _now;
 
-  /// Cadence de redessin du temps restant pendant un repos.
+  /// Cadence de redessin du temps restant pendant un repos ou un chrono, et du rattrapage des rounds.
   final Duration tick;
   late final StreamSubscription<Result<CurrentWorkout?>> _subscription;
   Timer? _ticker;
@@ -114,6 +132,15 @@ class WorkoutViewModel extends ChangeNotifier {
   SetDraft? _correction;
   String? _lastNotedEntryId;
 
+  /// Brouillon de chaque EMOM ou Tabata, par id d'entrée : il ne suit pas les rounds notés, corriger un round ne
+  /// change pas les suivants.
+  final _intervalDrafts = <String, SetDraft>{};
+
+  /// Heure de fin du chrono dont les bips sont programmés ; null sans bips.
+  DateTime? _beepsFor;
+  bool _catchingUp = false;
+  bool _disposed = false;
+
   late final Command0<void> noteSet;
   late final Command0<void> startSet;
   late final Command0<void> skipRest;
@@ -133,6 +160,12 @@ class WorkoutViewModel extends ChangeNotifier {
 
   /// Étoile : pose ou retire le favori de l'exercice à faire.
   late final Command0<void> toggleFavorite;
+
+  /// Lance le chrono de l'EMOM ou du Tabata à l'écran.
+  late final Command0<void> startClock;
+
+  /// Arrête le chrono en cours, après confirmation ; les rounds finis restent notés.
+  late final Command0<void> stopClock;
 
   CurrentWorkout? get workout => _workout;
   FinishedWorkout? get summary => _summary;
@@ -159,7 +192,9 @@ class WorkoutViewModel extends ChangeNotifier {
     // Repos écoulé (fini à l'écran, ou app rouverte plus tard) : la série à faire, avec « À toi » (E02-REQ-25.1).
     if (w.restEndsAt != null && restRemaining > 0) return WorkoutMode.rest;
     if (w.allSetsDone) return WorkoutMode.allDone;
-    return (entry?.isTimed ?? false) ? WorkoutMode.timed : WorkoutMode.toDo;
+    final e = entry;
+    if (e?.isInterval ?? false) return WorkoutMode.interval;
+    return (e?.isTimed ?? false) ? WorkoutMode.timed : WorkoutMode.toDo;
   }
 
   /// L'exercice à l'écran : celui à faire, sinon le premier resté incomplet.
@@ -185,6 +220,7 @@ class WorkoutViewModel extends ChangeNotifier {
   /// sa fourchette de reps.
   SetDraft? get draft {
     final e = entry;
+    if (e != null && e.isInterval) return _intervalDraftOf(e);
     if (e == null || e.isTimed) return null;
     final last = e.lastSet;
     // La correction de la dernière série change aussi la proposition.
@@ -199,6 +235,170 @@ class WorkoutViewModel extends ChangeNotifier {
       );
     }
     return _draft;
+  }
+
+  // ——— EMOM et Tabata (E07)
+
+  /// Brouillon de l'EMOM ou du Tabata [e] : créé une fois, depuis le dernier round noté (reprise après fermeture),
+  /// sinon la charge prévue calée sur le matériel et les reps visées par round.
+  SetDraft _intervalDraftOf(WorkoutEntry e) => _intervalDrafts.putIfAbsent(e.id, () {
+    final last = e.lastSet, planned = e.plannedWeightKg;
+    return SetDraft(
+      weightKg: last?.weightKg ?? (planned == null ? 0 : nearestWeight(e.equipment, planned, stack: e.stack)),
+      reps: last?.reps ?? e.roundReps,
+    );
+  });
+
+  /// Le chrono tourne-t-il sur l'exercice à l'écran ?
+  bool get clockRunsHere {
+    final w = _workout, e = entry;
+    return w != null && e != null && w.clockEntryId == e.id && w.clockEndsAt != null;
+  }
+
+  /// Le chrono d'un autre exercice tourne : on ne lance pas un second chrono.
+  WorkoutEntry? get otherClockEntry {
+    final w = _workout, e = w?.clockEntry;
+    return e == null || e.id == entry?.id || w!.clockEndsAt == null ? null : e;
+  }
+
+  IntervalStage? get intervalStage {
+    final e = entry;
+    if (e == null || !e.isInterval) return null;
+    if (clockRunsHere) return IntervalStage.running;
+    return e.sets.isEmpty ? IntervalStage.before : IntervalStage.after;
+  }
+
+  /// Round, phase et temps restant du chrono à l'écran, recalculés sur son heure de fin (AD-10) ; null sans chrono.
+  IntervalState? get intervalState {
+    final w = _workout, e = entry, plan = e?.intervalPlan, end = w?.clockEndsAt;
+    if (!clockRunsHere || plan == null || end == null) return null;
+    return intervalStateAt(plan, end, _now());
+  }
+
+  /// Part de la phase qui reste, de 1 à 0.
+  double get phaseProgress {
+    final st = intervalState;
+    if (st == null || st.phaseSeconds <= 0) return 0;
+    return (st.secondsLeft / st.phaseSeconds).clamp(0, 1);
+  }
+
+  /// Un round se retire, sauf pendant son chrono : il serait noté à nouveau à la seconde suivante.
+  bool get canRemoveCorrectedSet {
+    final e = correctingEntry, w = _workout;
+    return e == null || w == null || !(e.isInterval && w.clockEntryId == e.id);
+  }
+
+  Future<Result<void>> _startClock() async {
+    final e = entry;
+    if (_locked || e == null || !e.isInterval) return const Result.ok(null);
+    final result = await _repository.startClock(e.id);
+    switch (result) {
+      case Ok(value: final endsAt):
+        _lock();
+        _message = null;
+        // Le repos en cours s'arrête avec le lancement du chrono : son bip aussi.
+        await _quietly(_alarm.cancel);
+        _beepsFor = null;
+        await _scheduleBeeps(e, endsAt);
+        return const Result.ok(null);
+      case Error(:final error):
+        _message = error is WorkoutException && error.failure == WorkoutFailure.clockRunning
+            ? Fr.clockRunningError
+            : Fr.saveError;
+        return Result.error(error);
+    }
+  }
+
+  Future<Result<void>> _stopClock() async {
+    final w = _workout;
+    if (w == null || w.clockEntryId == null) return const Result.ok(null);
+    // Les rounds finis jusqu'ici restent notés ; le round en cours ne l'est pas (E07-REQ-10).
+    await _catchUp(force: true);
+    final result = await _repository.stopClock();
+    if (result is Ok) {
+      _lock();
+      // _beepsFor garde l'heure de fin arrêtée : une relecture encore en route ne reprogramme pas ses bips.
+      await _cancelAlarm(keepRest: true);
+    } else {
+      _message = Fr.saveError;
+    }
+    return result;
+  }
+
+  /// Note les rounds finis du chrono en cours (idempotent). Une écriture ratée laisse un message ; la seconde suivante
+  /// réessaie (E07-REQ-08.1).
+  Future<void> _catchUp({bool force = false}) async {
+    if (_catchingUp && !force) return;
+    final w = _workout, e = w?.clockEntry, end = w?.clockEndsAt, plan = e?.intervalPlan;
+    if (e == null || end == null || plan == null) return;
+    final st = intervalStateAt(plan, end, _now());
+    if (st.roundsDone <= e.sets.length && !st.isFinished) return;
+    _catchingUp = true;
+    try {
+      final d = _intervalDraftOf(e);
+      final result = await _repository.noteRounds(e.id, upTo: st.roundsDone, weightKg: d.weightKg, reps: d.reps);
+      if (result is Error) {
+        _message = Fr.roundsError;
+        if (!_disposed) notifyListeners();
+      } else if (_message == Fr.roundsError) {
+        _message = null;
+      }
+    } finally {
+      _catchingUp = false;
+    }
+  }
+
+  /// À chaque relecture : rounds écoulés notés, bips reprogrammés pour un chrono qui n'en a pas encore (reprise).
+  Future<void> _resumeClock() async {
+    final w = _workout, e = w?.clockEntry, end = w?.clockEndsAt;
+    if (e == null || end == null) {
+      if (w != null && w.clockEndsAt == null) _beepsFor = null;
+      return;
+    }
+    if (end != _beepsFor && end.isAfter(_now())) await _scheduleBeeps(e, end);
+    await _catchUp();
+  }
+
+  /// Programme les bips qui restent du chrono de [e] qui finit à [endsAt] : fin de chaque effort et de chaque repos,
+  /// puis la fin (E07-REQ-07). Sans notification, le chrono s'affiche quand même.
+  Future<void> _scheduleBeeps(WorkoutEntry e, DateTime endsAt) async {
+    final plan = e.intervalPlan;
+    if (plan == null || endsAt == _beepsFor) return;
+    _beepsFor = endsAt;
+    final now = _now();
+    final beeps = [
+      for (final p in plan.phaseEnds(endsAt))
+        if (p.at.isAfter(now)) _beepOf(e, plan, p),
+    ];
+    await _quietly(() => _alarm.scheduleBeeps(beeps));
+  }
+
+  Beep _beepOf(WorkoutEntry e, IntervalPlan plan, PhaseEnd p) => switch (p.next) {
+    null => Beep(at: p.at, title: Fr.clockOverTitle, body: Fr.clockOverBody(e.name, plan.rounds)),
+    IntervalPhase.rest => Beep(
+      at: p.at,
+      title: Fr.restPhase,
+      body: Fr.restBeepBody(p.round, plan.rounds, e.moveOf(p.round + 1)),
+    ),
+    IntervalPhase.effort => Beep(
+      at: p.at,
+      title: Fr.effortPhase,
+      body: Fr.effortBeepBody(p.round + 1, plan.rounds, e.moveOf(p.round + 1) ?? e.name),
+    ),
+  };
+
+  /// Annule les bips ; garde celui du repos en cours ([keepRest]) ou ceux du chrono en cours ([keepClock]).
+  Future<void> _cancelAlarm({bool keepRest = false, bool keepClock = false}) async {
+    await _quietly(_alarm.cancel);
+    final w = _workout, now = _now();
+    if (keepRest && w?.restEndsAt != null && w!.restEndsAt!.isAfter(now)) {
+      await _quietly(() => _alarm.schedule(w.restEndsAt!));
+    }
+    if (keepClock) {
+      _beepsFor = null;
+      final e = w?.clockEntry, end = w?.clockEndsAt;
+      if (e != null && end != null && end.isAfter(now)) await _scheduleBeeps(e, end);
+    }
   }
 
   // ——— Brouillon : charge, reps, RPE (série à faire ou correction)
@@ -312,7 +512,7 @@ class WorkoutViewModel extends ChangeNotifier {
     final result = await _repository.clearRest();
     if (result is Ok) {
       _lock();
-      await _quietly(_alarm.cancel);
+      await _cancelAlarm(keepClock: true);
     } else {
       _message = Fr.saveError;
     }
@@ -327,7 +527,7 @@ class WorkoutViewModel extends ChangeNotifier {
         if (endsAt.isAfter(_now())) {
           await _quietly(() => _alarm.schedule(endsAt));
         } else {
-          await _quietly(_alarm.cancel);
+          await _cancelAlarm(keepClock: true);
         }
         return const Result.ok(null);
       case Error(:final error):
@@ -532,14 +732,26 @@ class WorkoutViewModel extends ChangeNotifier {
     }
     _syncTicker();
     notifyListeners();
+    // Reprise (app rouverte, séance relue) : les rounds écoulés sont notés, les bips qui restent reprogrammés.
+    unawaited(_resumeClock());
   }
 
-  /// Le temps restant se redessine chaque seconde pendant un repos, et seulement là.
+  /// Une seconde du ticker : l'écran se redessine et les rounds finis sont notés. Les tests l'appellent à la main.
+  @visibleForTesting
+  Future<void> tickNow() async {
+    if (_disposed) return;
+    notifyListeners();
+    await _catchUp();
+  }
+
+  /// Le temps restant se redessine chaque seconde pendant un repos ou un chrono, et seulement là ; pendant un chrono,
+  /// chaque seconde note aussi les rounds finis.
   void _syncTicker() {
-    final resting = _workout?.restEndsAt != null && _summary == null;
-    if (resting && _ticker == null) {
-      _ticker = Timer.periodic(tick, (_) => notifyListeners());
-    } else if (!resting) {
+    final w = _workout;
+    final running = w != null && (w.restEndsAt != null || w.clockEndsAt != null) && _summary == null;
+    if (running && _ticker == null) {
+      _ticker = Timer.periodic(tick, (_) => unawaited(tickNow()));
+    } else if (!running) {
       _ticker?.cancel();
       _ticker = null;
     }
@@ -547,6 +759,7 @@ class WorkoutViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _ticker?.cancel();
     _subscription.cancel();
     for (final c in [
@@ -563,6 +776,8 @@ class WorkoutViewModel extends ChangeNotifier {
       loadReplacements,
       replace,
       toggleFavorite,
+      startClock,
+      stopClock,
     ]) {
       c.removeListener(notifyListeners);
     }

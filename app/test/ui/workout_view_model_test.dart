@@ -1,5 +1,5 @@
 // ViewModel de séance : charge proposée et pas du matériel, bip programmé, ±15 s, Passer, enchaînement,
-// double tap, correction, fin et abandon ; remplacer et favori (story 2.2).
+// double tap, correction, fin et abandon ; remplacer et favori (story 2.2) ; EMOM et Tabata (story 7.1).
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -31,6 +31,18 @@ class _FailingNoteRepository extends WorkoutRepository {
     double? pulleyRatio,
     double? rpe,
   }) async => Result.error(StateError('disque plein'));
+}
+
+/// Dépôt dont l'écriture des rounds échoue tant que [failing] est vrai.
+class _FailingRoundsRepository extends WorkoutRepository {
+  _FailingRoundsRepository(super.db, super.catalogue, {super.now});
+  bool failing = false;
+
+  @override
+  Future<Result<int>> noteRounds(String entryId, {required int upTo, required double weightKg, required int reps}) =>
+      failing
+      ? Future.value(Result.error(StateError('disque plein')))
+      : super.noteRounds(entryId, upTo: upTo, weightKg: weightKg, reps: reps);
 }
 
 void main() {
@@ -288,13 +300,14 @@ void main() {
     expect(alarm.scheduled, hasLength(8), reason: 'no rest after the last set');
   });
 
-  test('a timed format shows « format à venir », Suivant passes it', () async {
+  test('a Tabata comes after the sets; « Passer ce format » passes it', () async {
     final vm = await open(template: fullBodyId);
     for (var i = 0; i < 3; i++) {
       await note(vm);
       await skip(vm);
     }
-    expect(vm.mode, WorkoutMode.timed);
+    expect(vm.mode, WorkoutMode.interval);
+    expect(vm.intervalStage, IntervalStage.before);
     expect(vm.entry!.format, ExerciseFormat.tabata);
     await vm.passTimed.execute();
     await pumpEventQueue();
@@ -408,7 +421,7 @@ void main() {
       expect(vm.canReplace, isTrue);
       await vm.goToEntry.execute(1);
       await pumpEventQueue();
-      expect(vm.mode, WorkoutMode.timed);
+      expect(vm.mode, WorkoutMode.interval);
       expect(vm.canReplace, isFalse);
     });
 
@@ -550,6 +563,220 @@ void main() {
       expect(home.launch.error, isTrue);
       expect(home.message, Fr.launchEmptyTemplate);
       expect(alarm.permissionRequests, 0);
+    });
+  });
+
+  group('story 7.1 EMOM and Tabata (E07)', () {
+    setUp(() => seedFormats(db));
+
+    /// Une seconde du ticker, et la relecture de la base qui suit.
+    Future<void> tick(WorkoutViewModel vm, [Duration by = const Duration(seconds: 1)]) async {
+      clock.advance(by);
+      await vm.tickNow();
+      await pumpEventQueue();
+    }
+
+    test('before the clock: interval mode, the planned load and the reps per round', () async {
+      final vm = await open(template: formatsId);
+      expect(vm.mode, WorkoutMode.interval);
+      expect(vm.intervalStage, IntervalStage.before);
+      expect((vm.draft!.weightKg, vm.draft!.reps), (20, 5));
+      expect(vm.intervalState, isNull);
+    });
+
+    test(
+      'E07-REQ-06.1, 07.1 Tabata 8 × 20/10: anchored clock, a beep at each end of effort and rest and at the end',
+      () async {
+        final vm = await open(template: fullBodyId);
+        await vm.goToEntry.execute(1);
+        await pumpEventQueue();
+        clock.advance(const Duration(seconds: 1));
+        expect(vm.entry!.format, ExerciseFormat.tabata);
+        final start = clock.current;
+        await vm.startClock.execute();
+        await pumpEventQueue();
+        expect(vm.intervalStage, IntervalStage.running);
+        expect(alarm.pendingBeeps, hasLength(15));
+        expect(alarm.pendingBeeps.first.at, start.add(const Duration(seconds: 20)));
+        expect(alarm.pendingBeeps.first.title, Fr.restPhase);
+        expect(alarm.pendingBeeps[1].title, Fr.effortPhase);
+        expect(
+          (alarm.pendingBeeps.last.at, alarm.pendingBeeps.last.title),
+          (start.add(const Duration(seconds: 230)), Fr.clockOverTitle),
+        );
+        clock.current = start.add(const Duration(seconds: 47));
+        final st = vm.intervalState!;
+        expect((st.round, st.phase, st.secondsLeft), (2, IntervalPhase.effort, 3));
+      },
+    );
+
+    test('E07-REQ-07.1 notifications refused: the clock shows anyway', () async {
+      alarm.failing = true;
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      expect(vm.startClock.completed, isTrue);
+      expect(vm.intervalStage, IntervalStage.running);
+      expect(vm.intervalState!.round, 1);
+      expect(vm.message, isNull);
+    });
+
+    test(
+      'E07-REQ-08.1, 09.1 EMOM 10 × 5 reps at 20 kg: rounds noted alone; round 3 corrected to 4 leaves the rest',
+      () async {
+        final vm = await open(template: formatsId);
+        await vm.startClock.execute();
+        await pumpEventQueue();
+        final start = clock.current;
+        await tick(vm, const Duration(seconds: 59));
+        expect(vm.entry!.sets, isEmpty);
+        await tick(vm);
+        expect(vm.entry!.sets, hasLength(1));
+        clock.current = start.add(const Duration(seconds: 185));
+        await tick(vm, Duration.zero);
+        expect(vm.entry!.sets.map((s) => (s.weightKg, s.reps)), [(20.0, 5), (20.0, 5), (20.0, 5)]);
+
+        vm.startCorrection(vm.entry!.sets[2].id);
+        expect(vm.mode, WorkoutMode.correct);
+        expect(vm.canRemoveCorrectedSet, isFalse, reason: 'it would be noted again at the next second');
+        vm.fewerReps();
+        await vm.saveCorrection.execute();
+        await pumpEventQueue();
+        expect(vm.mode, WorkoutMode.interval);
+        expect(vm.draft!.reps, 5, reason: 'the draft does not follow the corrected round');
+
+        clock.current = start.add(const Duration(seconds: 600));
+        await tick(vm, Duration.zero);
+        expect(vm.entry!.sets.map((s) => s.reps), [5, 5, 4, 5, 5, 5, 5, 5, 5, 5]);
+        expect(vm.workout!.clockEndsAt, isNull);
+        expect(vm.intervalStage, IntervalStage.after);
+      },
+    );
+
+    test('the reps set during the clock go to the next rounds', () async {
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      await tick(vm, const Duration(seconds: 60));
+      vm.moreReps();
+      vm.heavier();
+      await tick(vm, const Duration(seconds: 60));
+      expect(vm.entry!.sets.map((s) => (s.weightKg, s.reps)), [(20.0, 5), (22.5, 6)]);
+    });
+
+    test('E07-REQ-08.1 a failed round write: message, written at the next tick', () async {
+      final failing = _FailingRoundsRepository(db, catalogue, now: clock.now);
+      final vm = await open(template: formatsId, repo: failing);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      failing.failing = true;
+      await tick(vm, const Duration(seconds: 61));
+      expect(vm.message, Fr.roundsError);
+      expect(vm.entry!.sets, isEmpty);
+      failing.failing = false;
+      await tick(vm);
+      expect(vm.entry!.sets, hasLength(1));
+      expect(vm.message, isNull);
+    });
+
+    test('E07-REQ-10.1 stop during round 6: 5 rounds kept, clock cleared, beeps cancelled; relaunch refused', () async {
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      final start = clock.current;
+      await tick(vm, const Duration(seconds: 60));
+      // App en arrière-plan : aucun tick entre la minute 1 et la minute 5.
+      clock.current = start.add(const Duration(seconds: 330));
+      expect(vm.intervalState!.round, 6);
+      expect(alarm.pendingBeeps, isNotEmpty);
+      await vm.stopClock.execute();
+      await pumpEventQueue();
+      expect(vm.entry!.sets, hasLength(5));
+      expect((vm.workout!.clockEntryId, vm.workout!.clockEndsAt), (null, null));
+      expect(alarm.pendingBeeps, isEmpty);
+      expect(vm.intervalStage, IntervalStage.after);
+      clock.advance(const Duration(seconds: 1));
+      await vm.startClock.execute();
+      expect(vm.message, Fr.saveError);
+      expect(vm.workout!.clockEndsAt, isNull);
+    });
+
+    test('E07-REQ-29.1 app killed in round 4 (EMOM 60 s), reopened 50 s later: round 4 noted, round 5 shown, '
+        'beeps rescheduled from now', () async {
+      okValue(await repository.launch(formatsId));
+      final first = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      await pumpEventQueue();
+      await first.startClock.execute();
+      await pumpEventQueue();
+      final start = clock.current;
+      await first.tickNow();
+      clock.current = start.add(const Duration(seconds: 200));
+      await first.tickNow();
+      await pumpEventQueue();
+      expect(first.entry!.sets, hasLength(3));
+      first.dispose();
+
+      clock.current = start.add(const Duration(seconds: 250));
+      final vm = WorkoutViewModel(workoutRepository: repository, restAlarm: alarm, now: clock.now);
+      addTearDown(vm.dispose);
+      await pumpEventQueue();
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.interval);
+      expect(vm.entry!.sets, hasLength(4));
+      final st = vm.intervalState!;
+      expect((st.round, st.secondsLeft), (5, 50));
+      expect(alarm.pendingBeeps.map((b) => b.at), [for (var m = 5; m <= 10; m++) start.add(Duration(seconds: 60 * m))]);
+    });
+
+    test('ending a rest does not cancel the beeps of a running clock', () async {
+      final vm = await open(template: fullBodyId);
+      await vm.goToEntry.execute(1);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await vm.goToEntry.execute(-1);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 1));
+      await note(vm);
+      expect(vm.mode, WorkoutMode.rest);
+      await skip(vm);
+      expect(alarm.pendingBeeps, isNotEmpty);
+      expect(vm.workout!.clockEndsAt, isNotNull);
+    });
+
+    test('E07-REQ-11.1 Tabata épaules: the move of each round, then the next one', () async {
+      final vm = await open(template: formatsId);
+      await vm.goToEntry.execute(1);
+      await pumpEventQueue();
+      final tabata = vm.entry!;
+      expect(tabata.moves, hasLength(10));
+      expect(tabata.moveOf(1), shoulderMoves.first);
+      expect(tabata.moveOf(2), shoulderMoves[1]);
+      expect((vm.draft!.weightKg, vm.draft!.reps), (5, 12));
+    });
+
+    test('an AMRAP and a circuit in AMRAP keep « format à venir »', () async {
+      final vm = await open(template: formatsId);
+      await vm.goToEntry.execute(2);
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.timed);
+      clock.advance(const Duration(seconds: 1));
+      await vm.goToEntry.execute(1);
+      await pumpEventQueue();
+      expect(vm.mode, WorkoutMode.timed);
+      expect(vm.entry!.format, ExerciseFormat.amrap);
+    });
+
+    test('the summary gives the reps per round of next time', () async {
+      final vm = await open(template: formatsId);
+      await vm.startClock.execute();
+      await pumpEventQueue();
+      await tick(vm, const Duration(seconds: 600));
+      await vm.finish.execute();
+      final entryId = vm.summary!.entries.single.id;
+      expect(vm.summary!.nextRoundReps, {entryId: 6});
     });
   });
 }

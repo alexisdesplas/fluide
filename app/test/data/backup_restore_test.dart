@@ -77,7 +77,7 @@ void main() {
     );
   }
 
-  /// Colonnes ajoutées après le schéma 1 (migrations 2 à 6 de la base) : absentes d'une sauvegarde du schéma 1.
+  /// Colonnes ajoutées après le schéma 1 (migrations 2 à 7 de la base) : absentes d'une sauvegarde du schéma 1.
   const addedAfterSchema1 = {
     'session_entries': [
       'planned_sets',
@@ -353,7 +353,7 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 6);
+    expect(db.schemaVersion, 7);
     await importPwa(fullExport());
     await launchWorkout();
     final settings = SettingsRepository(db);
@@ -372,12 +372,43 @@ void main() {
     for (final row in (root['tables'] as Map<String, dynamic>)['exercise_settings'] as List) {
       (row as Map).remove('focused_at');
     }
+    for (final row in (root['tables'] as Map<String, dynamic>)['active_workouts'] as List) {
+      (row as Map)
+        ..remove('clock_entry_id')
+        ..remove('clock_ends_at');
+    }
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
     final restoring = ImportRepository(other, catalogue);
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     // Profil, semaines prévues et séance en cours reviennent ; aucun mouvement choisi (focused_at null).
+    expect(await dump(other), before);
+  });
+
+  test('a schema 6 backup (story 3.3, before E07) restores its running Séance in schema 7, without a clock', () async {
+    expect(db.schemaVersion, 7);
+    await importPwa(fullExport());
+    await launchWorkout();
+    final workouts = WorkoutRepository(db, catalogue);
+    expect(await workouts.startRest(90), isA<Ok<DateTime>>());
+    final before = await dump(db);
+    expect(before['active_workouts'], hasLength(1));
+    expect(before['active_workouts']!.single['clock_ends_at'], isNull);
+    final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+    // Sauvegarde telle que l'écrivait main au schéma 6 : sans les colonnes du chrono des formats (E07).
+    root['schema'] = 6;
+    for (final row in (root['tables'] as Map<String, dynamic>)['active_workouts'] as List) {
+      (row as Map)
+        ..remove('clock_entry_id')
+        ..remove('clock_ends_at');
+    }
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    // La séance en cours et son repos reviennent ; pas de chrono (colonnes nulles).
     expect(await dump(other), before);
   });
 

@@ -1,6 +1,6 @@
 // Écran de séance : photo, pas de la pile, double tap, exercice suivant, sans photo sans cadre,
 // correction, fin et abandon ; feuille Remplacer et favori (story 2.2) ; sans quitter la route /workout
-// (E02-REQ-02.1).
+// (E02-REQ-02.1) ; EMOM et Tabata (story 7.1).
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -70,12 +70,18 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pumpApp(WidgetTester tester, {bool running = true, String template = upperId}) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    bool running = true,
+    String template = upperId,
+    bool formats = false,
+  }) async {
     tester.view.physicalSize = const Size(1170, 6000);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await seedProgram(db);
+      if (formats) await seedFormats(db);
       // Profil renseigné (E08) : sans lui, l'accueil demanderait l'objectif et le physique visé.
       await db
           .into(db.profiles)
@@ -445,6 +451,121 @@ void main() {
       await tester.pumpAndSettle();
       expect(closed, isTrue);
       expect(picked, isNull);
+    });
+  });
+
+  group('story 7.1 EMOM and Tabata (E07)', () {
+    Future<void> tick(WidgetTester tester, int seconds) async {
+      clock.advance(Duration(seconds: seconds));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+    }
+
+    testWidgets('E07-REQ-30.1 before the clock: what an EMOM is, its settings, then « Lancer le chrono »', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: formatsId, formats: true);
+      expect(find.text(Fr.formatComingTitle), findsNothing);
+      expect(find.text(Fr.emomSettings(10, '1 min')), findsOneWidget);
+      final explained = find.text(Fr.emomExplained(5, '1 min'));
+      expect(explained, findsOneWidget);
+      final start = find.byKey(const ValueKey('start-clock'));
+      expect(start, findsOneWidget);
+      expect(tester.getTopLeft(explained).dy, lessThan(tester.getTopLeft(start).dy));
+      expect(find.text('20 kg'), findsOneWidget);
+      expect(find.text(Fr.roundReps), findsOneWidget);
+      expectOnWorkoutRoute();
+    });
+
+    testWidgets('an AMRAP keeps « Format à venir »', (tester) async {
+      await pumpApp(tester, template: formatsId, formats: true);
+      await tapAndSettle(tester, find.byTooltip(Fr.nextExercise));
+      clock.advance(const Duration(seconds: 1));
+      await tapAndSettle(tester, find.byTooltip(Fr.nextExercise));
+      expect(find.text(Fr.formatComingTitle), findsOneWidget);
+    });
+
+    testWidgets('E07-REQ-06.1, 08.1, 10.1 EMOM: clock, rounds noted alone, Arrêter asks first, then Suivant', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: formatsId, formats: true);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      expect(find.text(Fr.minuteOf(1, 10)), findsOneWidget);
+      expect(find.byKey(const ValueKey('interval-clock')), findsOneWidget);
+      expect(alarm.pendingBeeps, hasLength(10));
+      await tick(tester, 60);
+      expect(find.text(Fr.minuteOf(2, 10)), findsOneWidget);
+      expect(find.text(Fr.roundsNoted(1)), findsOneWidget);
+      expect(find.text('20 kg × 5'), findsOneWidget);
+      expect(await setCount(tester), 1);
+
+      await tester.tap(find.byKey(const ValueKey('stop-clock')));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.stopClockTitle), findsOneWidget);
+      await tester.tap(find.text(Fr.continueClock));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('interval-clock')), findsOneWidget);
+
+      await tick(tester, 70);
+      await tester.tap(find.byKey(const ValueKey('stop-clock')));
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.stopClockBody(2)), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, Fr.stopClock));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('interval-clock')), findsNothing);
+      expect(find.text(Fr.roundsDoneTitle(2, 10)), findsOneWidget);
+      expect(find.byKey(const ValueKey('interval-next')), findsOneWidget);
+      expect(alarm.pendingBeeps, isEmpty);
+      expect(await setCount(tester), 2);
+      expectOnWorkoutRoute();
+    });
+
+    testWidgets('E07-REQ-09.1 a noted round is corrected; it cannot be removed while the clock runs', (tester) async {
+      await pumpApp(tester, template: formatsId, formats: true);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      await tick(tester, 60);
+      await tapAndSettle(tester, find.text('20 kg × 5'));
+      expect(find.text(Fr.correctRoundSubtitle('Développé couché avec barre', 1)), findsOneWidget);
+      expect(find.text(Fr.removeRound), findsNothing);
+      await tester.tap(find.byTooltip(Fr.fewerReps));
+      await tester.pump();
+      await tapAndSettle(tester, find.text(Fr.save));
+      expect(find.text('20 kg × 4'), findsOneWidget);
+      expect(find.byKey(const ValueKey('interval-clock')), findsOneWidget);
+    });
+
+    testWidgets('E07-REQ-11.1 Tabata épaules: the move of the round in large, then the next one during the rest', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: formatsId, formats: true);
+      await tapAndSettle(tester, find.byTooltip(Fr.nextExercise));
+      expect(find.text(Fr.tabataMovesExplained(10, '30 s', '30 s')), findsOneWidget);
+      expect(find.text(shoulderMoves[3]), findsOneWidget, reason: 'the list of moves before the clock');
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      expect(find.text('${Fr.effortPhase} · ${Fr.roundOf(1, 10)}'), findsOneWidget);
+      expect(find.text(Fr.nowMove), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('interval-move'))).data, shoulderMoves.first);
+      await tick(tester, 30);
+      expect(find.text('${Fr.restPhase} · ${Fr.roundOf(1, 10)}'), findsOneWidget);
+      expect(find.text(Fr.nextMove), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const ValueKey('interval-move'))).data, shoulderMoves[1]);
+      expect(find.text('5 kg × 12'), findsOneWidget);
+    });
+
+    testWidgets('E07-REQ-19.1 the summary gives the reps per round of next time', (tester) async {
+      await pumpApp(tester, template: formatsId, formats: true);
+      await tapAndSettle(tester, find.byKey(const ValueKey('start-clock')));
+      await tick(tester, 600);
+      expect(find.text(Fr.roundsDoneTitle(10, 10)), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, Fr.finish));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, Fr.finish));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(Fr.summaryTitle), findsOneWidget);
+      expect(find.text(Fr.roundsNoted(10)), findsOneWidget);
+      expect(find.text(Fr.nextRoundReps(6)), findsOneWidget);
     });
   });
 }
