@@ -275,6 +275,33 @@ void main() {
     await expectNothingCreated(tester);
   });
 
+  changesTest('back to the app in another week: the changes are worked out again', (tester) async {
+    // Un deload jusqu'à dimanche : la copie entière préparée ne vaut plus rien lundi.
+    await pumpApp(tester, backTarget: 24, seed: () => seedDeload(db));
+    GoRouter.of(tester.element(find.byType(HomeScreen))).push(Routes.sessionChanges(upperTemplate));
+    await tester.pumpAndSettle();
+    expect(display('Upper, last of the week'), findsOneWidget);
+    clock.current = december(28);
+    Future<void> leaveAndReturn() async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    await leaveAndReturn();
+    expect(display('Upper, to catch up'), findsOneWidget);
+    // Lundi, 4 séances : 24 séries de Dos à faire, 6 par séance, 3 prévues.
+    expect(within('change:$rowItem', find.text('5 × 8–12 reps · 40 kg · 3 sets planned')), findsOneWidget);
+
+    // Relecture impossible : l'ancienne adaptation s'efface, « As planned » lance la séance telle quelle.
+    await breakWeek(tester);
+    await leaveAndReturn();
+    expect(find.text(En.planError), findsOneWidget);
+    expect(key('version:suggested'), findsNothing);
+    await tap(tester, key('as-planned'));
+    expect(await runningSets(tester), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
+  });
+
   changesTest('the launch fails: a message above Start, no workout', (tester) async {
     await pumpApp(tester);
     await tap(tester, key('start-today'));

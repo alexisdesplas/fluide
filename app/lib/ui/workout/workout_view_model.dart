@@ -956,7 +956,11 @@ class WorkoutViewModel extends ChangeNotifier {
             ? En.replacedBack(choice.name)
             : switch (choice.reason) {
                 SwapReason.machineTaken => En.replacedForSession(choice.name),
-                SwapReason.preferred => En.replacedInTemplate(choice.name, choice.originName, w.name),
+                SwapReason.preferred => En.replacedInTemplate(
+                  choice.name,
+                  choice.originName,
+                  e.originTemplateName ?? w.name,
+                ),
               };
         return const Result.ok(null);
       case Error(:final error):
@@ -977,9 +981,9 @@ class WorkoutViewModel extends ChangeNotifier {
       case Ok():
         _message = null;
         _confirmation = favorite
-            ? (e.isReplacement ? En.favoriteKept(e.name, w.name) : En.favoriteOn(e.name))
+            ? (e.isReplacement ? En.favoriteKept(e.name, e.originTemplateName ?? w.name) : En.favoriteOn(e.name))
             : (e.isReplacement && e.swapReason != SwapReason.preferred && otherPreferred == null
-                  ? En.favoriteOffNotKept(e.name, w.name)
+                  ? En.favoriteOffNotKept(e.name, e.originTemplateName ?? w.name)
                   : En.favoriteOff(e.name));
         return const Result.ok(null);
       case Error(:final error):

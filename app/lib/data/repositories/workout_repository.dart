@@ -318,9 +318,16 @@ class WorkoutRepository {
     final circuits = {for (final c in await _db.select(_db.circuits).get()) c.id: c};
     final settings = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s};
     final itemIds = {for (final e in entries) ?e.templateItemId};
-    final origins = {
-      for (final i in await (_db.select(_db.templateItems)..where((i) => i.id.isIn(itemIds))).get()) i.id: i.exerciseId,
+    final templateItems = await (_db.select(_db.templateItems)..where((i) => i.id.isIn(itemIds))).get();
+    final origins = {for (final i in templateItems) i.id: i.exerciseId};
+    final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(sessionId))).getSingleOrNull();
+    final otherTemplates = {
+      for (final t in await (_db.select(
+        _db.sessionTemplates,
+      )..where((t) => t.id.isIn([for (final i in templateItems) i.templateId]))).get())
+        if (t.id != session?.templateId) t.id: t.name,
     };
+    final originTemplates = {for (final i in templateItems) i.id: otherTemplates[i.templateId]};
     final doneBefore = await _doneElsewhere(sessionId, {for (final e in entries) ?e.exerciseId});
 
     WorkoutEntry entryOf(SessionEntry e) {
@@ -351,6 +358,7 @@ class WorkoutRepository {
         photoAssets: exercise?.photoAssets ?? const [],
         muscle: exercise?.muscle ?? circuit?.muscle,
         templateItemId: e.templateItemId,
+        originTemplateName: originTemplates[e.templateItemId],
         originExerciseId: origins[e.templateItemId] ?? e.swappedFromExerciseId ?? e.exerciseId,
         swappedFromExerciseId: e.swappedFromExerciseId,
         swapReason: e.swapReason,
@@ -864,7 +872,7 @@ class WorkoutRepository {
       originExerciseId: originId,
       originName: _catalogue.byId(originId)?.name ?? originId,
       preferredExerciseId: preferredReplacementOf(entries, entry),
-      templateName: session.name,
+      templateName: entry.originTemplateName ?? session.name,
       muscle: muscle,
       sameMovement: [for (final e in lists.sameMovement) toReplacement(e)],
       sameMuscle: [for (final e in lists.sameMuscle) toReplacement(e)],

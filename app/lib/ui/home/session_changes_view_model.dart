@@ -36,7 +36,8 @@ class SessionChangesViewModel extends ChangeNotifier {
   SessionVersion _version = SessionVersion.suggested;
   String? _message;
 
-  /// Compare la séance à la semaine ; « Try again » le refait.
+  /// Compare la séance à la semaine ; « Try again » le refait, et le retour dans l'app aussi : la semaine ou le deload ont
+  /// pu changer depuis.
   late final Command0<SessionPlan> load;
 
   /// Lance la version montrée ; telle que prévue si l'adaptation n'a pas pu être calculée. Renvoie l'id de la Séance.
@@ -76,9 +77,12 @@ class SessionChangesViewModel extends ChangeNotifier {
 
   Future<Result<SessionPlan>> _load() async {
     final result = await _sessionPlanRepository.load(templateId);
-    // L'erreur reste en vue pendant un nouvel essai.
+    // L'erreur reste en vue pendant un nouvel essai. Une adaptation d'avant l'échec n'est plus sûre : elle s'efface.
     _failed = result is Error<SessionPlan>;
-    if (result case Ok(:final value)) _plan = value;
+    _plan = switch (result) {
+      Ok(:final value) => value,
+      Error() => null,
+    };
     return result;
   }
 
