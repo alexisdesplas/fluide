@@ -9,8 +9,18 @@ import 'fluide_theme.dart';
 import 'formatters.dart';
 
 class TemplateCard extends StatelessWidget {
-  const TemplateCard({super.key, required this.template, this.onLaunch, this.showLaunch = false, this.onItemTap});
+  const TemplateCard({
+    super.key,
+    required this.template,
+    this.onLaunch,
+    this.showLaunch = false,
+    this.onItemTap,
+    this.highlight,
+  });
   final TemplateOverview template;
+
+  /// Séance mise en avant : son titre au-dessus du nom, sa raison, puis le bouton principal.
+  final ({String overline, Widget reason})? highlight;
 
   /// Lance la séance (E02-REQ-01) ; null : bouton inactif (séance déjà en cours).
   final VoidCallback? onLaunch;
@@ -25,6 +35,7 @@ class TemplateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final items = template.items;
+    final launchLabel = Text(Fr.launch, semanticsLabel: Fr.launchTemplate(template.name));
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       clipBehavior: Clip.antiAlias,
@@ -39,21 +50,35 @@ class TemplateCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(template.name, style: theme.textTheme.titleMedium),
+                      if (highlight case final highlight?) ...[
+                        Text(
+                          highlight.overline,
+                          style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
+                        ),
+                        Text(template.name, style: theme.textTheme.headlineSmall),
+                      ] else
+                        Text(template.name, style: theme.textTheme.titleMedium),
                       if (template.weekdays.isNotEmpty)
                         Text(formatWeekdays(template.weekdays), style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ),
-                if (showLaunch)
-                  FilledButton(
-                    style: compactFilledButton,
-                    onPressed: onLaunch,
-                    child: Text(Fr.launch, semanticsLabel: Fr.launchTemplate(template.name)),
-                  ),
+                if (showLaunch && highlight == null)
+                  FilledButton(style: compactFilledButton, onPressed: onLaunch, child: launchLabel),
               ],
             ),
             const SizedBox(height: 8),
+            if (highlight case final highlight?) ...[
+              highlight.reason,
+              const SizedBox(height: 16),
+              if (showLaunch) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(onPressed: onLaunch, child: launchLabel),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ],
             if (items.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

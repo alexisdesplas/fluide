@@ -11,6 +11,7 @@ import '../database/app_database.dart';
 import '../models/program_adoption.dart';
 import '../models/program_overview.dart';
 import 'settings_repository.dart';
+import 'week_repository.dart';
 
 class ProgramRepository {
   ProgramRepository(this._db, this._catalogue);
@@ -56,6 +57,8 @@ class ProgramRepository {
     try {
       await _db.transaction(() async {
         final loads = await _activeProgramLoads();
+        // Avant les nouvelles cibles : les semaines passées jamais mesurées gardent les anciennes (E04-REQ-19).
+        await recordDueMeasures(_db, _catalogue, adoption.now);
         await _db
             .into(_db.weekSettings)
             .insertOnConflictUpdate(
@@ -136,6 +139,8 @@ class ProgramRepository {
                 plannedSessions: adoption.sessionsPerWeek,
               ),
             );
+        // Nouvelles cibles, nouvelles séances prévues : la mesure de la semaine suit (E04-REQ-19).
+        await recordWeekMeasure(_db, _catalogue, adoption.now);
       });
       return const Result.ok(null);
     } on Object catch (e) {

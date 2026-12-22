@@ -28,13 +28,14 @@ part 'app_database.g.dart';
     ActiveWorkouts,
     Profiles,
     PlannedWeeks,
+    SeenExplanations,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +83,14 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(activeWorkouts, activeWorkouts.clockWeightKg);
         await m.addColumn(activeWorkouts, activeWorkouts.clockReps);
       }
+      if (from < 8 && from >= 5) {
+        // v8 (E04, story 1) : la semaine mesurée, et les explications déjà montrées. Avant v5, `planned_weeks` vient d'être créée plus haut avec toutes ses
+        // colonnes.
+        await m.addColumn(plannedWeeks, plannedWeeks.fluideGoal);
+        await m.addColumn(plannedWeeks, plannedWeeks.isComplete);
+        await m.addColumn(plannedWeeks, plannedWeeks.isAssumed);
+      }
+      if (from < 8) await m.createTable(seenExplanations);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -105,6 +114,7 @@ class AppDatabase extends _$AppDatabase {
     weekSettings,
     profiles,
     plannedWeeks,
+    seenExplanations,
   ];
 
   /// L'app contient-elle déjà des données de l'utilisateur ? (confirmation avant un import, E01-REQ-18.1)

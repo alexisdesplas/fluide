@@ -1,5 +1,5 @@
-// Migrations de la base v1 (E01), v2 (E02, story 2.1), v3 (story 2.2), v4 (E03), v5 (E08) et v6 (E03, story 3.3) vers
-// v7 (E07, story 7.1) : les données gardées, les nouvelles colonnes et tables vides, le même schéma qu'une base neuve
+// Migrations de la base v1 (E01), v2 (E02, story 2.1), v3 (story 2.2), v4 (E03), v5 (E08), v6 (E03, story 3.3) et
+// v7 (E07, story 7.1) vers v8 (E04, story 1) : les données gardées, les nouvelles colonnes et tables vides, le même schéma qu'une base neuve
 // (AD-12).
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -14,6 +14,7 @@ import '../fixtures/schema_v3.dart';
 import '../fixtures/schema_v4.dart';
 import '../fixtures/schema_v5.dart';
 import '../fixtures/schema_v6.dart';
+import '../fixtures/schema_v7.dart';
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
 void _seedV1(dynamic raw) {
@@ -187,6 +188,26 @@ void _seedV6(dynamic raw) {
   raw.execute('PRAGMA user_version = 6');
 }
 
+/// Une base v7 : deux semaines prévues, jamais mesurées, et une séance en cours avec un chrono.
+void _seedV7(dynamic raw) {
+  for (final statement in schemaV7) {
+    raw.execute(statement);
+  }
+  raw.execute('''INSERT INTO places VALUES ('p1', 'gym', '["barbell"]', NULL, NULL, NULL, '[]')''');
+  raw.execute("INSERT INTO planned_weeks VALUES ('2026-12-14', 4)");
+  raw.execute("INSERT INTO planned_weeks VALUES ('2026-12-21', 3)");
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at) "
+    "VALUES ('s1', NULL, 'Full body A', 'p1', 1000, NULL)",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, rounds) "
+    "VALUES ('e1', 's1', 0, 'traction', 'tabata', 8)",
+  );
+  raw.execute("INSERT INTO active_workouts VALUES (1, 's1', 'e1', NULL, NULL, 'e1', 9000, 5, 10)");
+  raw.execute('PRAGMA user_version = 7');
+}
+
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
   final tables = await db
       .customSelect("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -203,12 +224,12 @@ Future<Map<String, List<String>>> _columns(AppDatabase db) async {
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
-  test('v1 → v7 keeps the data and adds the workout columns and table', () async {
+  test('v1 → v8 keeps the data and adds the workout columns and table', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV1));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 7);
+    expect(version.read<int>('user_version'), 8);
 
     final item = await db.select(db.templateItems).getSingle();
     expect(item.referenceWeightKg, 10);
@@ -233,12 +254,12 @@ void main() {
     );
   });
 
-  test('v2 → v7 keeps the running Séance and adds the replacement columns, empty', () async {
+  test('v2 → v8 keeps the running Séance and adds the replacement columns, empty', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV2));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 7);
+    expect(version.read<int>('user_version'), 8);
     final entry = await db.select(db.sessionEntries).getSingle();
     expect([entry.exerciseId, entry.plannedSets, entry.plannedWeightKg], ['traction', 3, 10]);
     expect([entry.swappedFromExerciseId, entry.templateItemId, entry.swapReason], [null, null, null]);
@@ -250,12 +271,12 @@ void main() {
     expect((await db.select(db.workoutSets).getSingle()).rpe, 8.5);
   });
 
-  test('v3 → v7 keeps the running Séance and its kept replacement; next reps empty until the next finish', () async {
+  test('v3 → v8 keeps the running Séance and its kept replacement; next reps empty until the next finish', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV3));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 7);
+    expect(version.read<int>('user_version'), 8);
     final entry = await db.select(db.sessionEntries).getSingle();
     expect(
       [entry.exerciseId, entry.templateItemId, entry.swapReason, entry.isKeptInTemplate, entry.plannedReps],
@@ -272,12 +293,12 @@ void main() {
     expect((await db.select(db.templateItems).getSingle()).referenceReps, 9);
   });
 
-  test('v4 → v7 keeps everything main recorded and adds an empty profile and planned weeks', () async {
+  test('v4 → v8 keeps everything main recorded and adds an empty profile and planned weeks', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV4));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 7);
+    expect(version.read<int>('user_version'), 8);
     final week = await db.select(db.weekSettings).getSingle();
     expect([week.sessionsPerWeek, week.minutesPerSession], [4, 75]);
     final muscle = await db.select(db.muscleSettings).getSingle();
@@ -310,13 +331,13 @@ void main() {
   });
 
   test(
-    'v5 → v7 keeps the settings, the profile, the planned week and the running Séance; nothing chosen to progress',
+    'v5 → v8 keeps the settings, the profile, the planned week and the running Séance; nothing chosen to progress',
     () async {
       final db = AppDatabase(NativeDatabase.memory(setup: _seedV5));
       addTearDown(db.close);
 
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 7);
+      expect(version.read<int>('user_version'), 8);
       final setting = await db.select(db.exerciseSettings).getSingle();
       expect(
         [setting.exerciseId, setting.preference, setting.pulleyRatio, setting.stackFromLbs, setting.focusedAt],
@@ -342,12 +363,12 @@ void main() {
     },
   );
 
-  test('v6 → v7 keeps the running Séance, its rest, its round and the focused movement; no clock yet', () async {
+  test('v6 → v8 keeps the running Séance, its rest, its round and the focused movement; no clock yet', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV6));
     addTearDown(db.close);
 
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.read<int>('user_version'), 7);
+    expect(version.read<int>('user_version'), 8);
     final active = await db.select(db.activeWorkouts).getSingle();
     expect([active.sessionId, active.currentEntryId, active.restEndsAt, active.restSeconds], ['s1', 'e1', 5000, 90]);
     expect([active.clockEntryId, active.clockEndsAt, active.clockWeightKg, active.clockReps], [null, null, null, null]);
@@ -376,6 +397,27 @@ void main() {
     expect((await db.select(db.activeWorkouts).getSingle()).clockEntryId, isNull);
   });
 
+  test('v7 → v8 keeps the planned weeks, not measured yet, and the running clock (E04-REQ-19)', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: _seedV7));
+    addTearDown(db.close);
+
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.read<int>('user_version'), 8);
+    final weeks = await db.select(db.plannedWeeks).get();
+    expect(
+      [for (final w in weeks) (w.weekStart, w.plannedSessions, w.fluideGoal, w.isComplete, w.isAssumed)],
+      [('2026-12-14', 4, null, null, false), ('2026-12-21', 3, null, null, false)],
+    );
+    final active = await db.select(db.activeWorkouts).getSingle();
+    expect([active.clockEntryId, active.clockEndsAt, active.clockWeightKg, active.clockReps], ['e1', 9000, 5, 10]);
+
+    await (db.update(db.plannedWeeks)..where((w) => w.weekStart.equals('2026-12-14'))).write(
+      const PlannedWeeksCompanion(fluideGoal: Value(0.75), isComplete: Value(true)),
+    );
+    final measured = await (db.select(db.plannedWeeks)..where((w) => w.weekStart.equals('2026-12-14'))).getSingle();
+    expect([measured.fluideGoal, measured.isComplete], [0.75, true]);
+  });
+
   test('v3 columns work after the migration: swap reason, kept flag, template item set to null on delete', () async {
     final db = AppDatabase(NativeDatabase.memory(setup: _seedV2));
     addTearDown(db.close);
@@ -393,13 +435,14 @@ void main() {
     expect(entry.templateItemId, isNull);
   });
 
-  test('a base migrated from v1, v2, v3, v4, v5 or v6 has the same schema as a new one', () async {
+  test('a base migrated from v1 to v7 has the same schema as a new one', () async {
     final fromV1 = AppDatabase(NativeDatabase.memory(setup: _seedV1));
     final fromV2 = AppDatabase(NativeDatabase.memory(setup: _seedV2));
     final fromV3 = AppDatabase(NativeDatabase.memory(setup: _seedV3));
     final fromV4 = AppDatabase(NativeDatabase.memory(setup: _seedV4));
     final fromV5 = AppDatabase(NativeDatabase.memory(setup: _seedV5));
     final fromV6 = AppDatabase(NativeDatabase.memory(setup: _seedV6));
+    final fromV7 = AppDatabase(NativeDatabase.memory(setup: _seedV7));
     final fresh = AppDatabase(NativeDatabase.memory());
     addTearDown(fromV1.close);
     addTearDown(fromV2.close);
@@ -407,6 +450,7 @@ void main() {
     addTearDown(fromV4.close);
     addTearDown(fromV5.close);
     addTearDown(fromV6.close);
+    addTearDown(fromV7.close);
     addTearDown(fresh.close);
     final expected = await _columns(fresh);
     expect(await _columns(fromV1), expected);
@@ -415,6 +459,7 @@ void main() {
     expect(await _columns(fromV4), expected);
     expect(await _columns(fromV5), expected);
     expect(await _columns(fromV6), expected);
+    expect(await _columns(fromV7), expected);
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

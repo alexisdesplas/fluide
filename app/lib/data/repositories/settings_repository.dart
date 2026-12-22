@@ -90,7 +90,8 @@ class SettingsRepository {
   }
 
   /// À l'ouverture : complète les semaines sans ligne, jusqu'à celle de [now], avec Ta semaine (E01-REQ-24.1).
-  /// Sans Ta semaine, rien n'est écrit. Une semaine déjà enregistrée ne change pas.
+  /// Sans Ta semaine, rien n'est écrit. Une semaine déjà enregistrée ne change pas. Les semaines supposées de la PWA ne
+  /// comptent pas : les trous entre elles n'ont rien de prévu (E04-REQ-19.2).
   Future<Result<void>> recordPlannedWeeks(DateTime now) async {
     try {
       await _db.transaction(() async {
@@ -98,6 +99,7 @@ class SettingsRepository {
         if (week == null) return;
         final last =
             await (_db.select(_db.plannedWeeks)
+                  ..where((w) => w.isAssumed.not())
                   ..orderBy([(w) => OrderingTerm.desc(w.weekStart)])
                   ..limit(1))
                 .getSingleOrNull();

@@ -9,6 +9,7 @@ import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
+import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
@@ -19,6 +20,16 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/pwa_export.dart';
+
+/// Les semaines prévues telles que les écrivaient les schémas 5 à 7 : sans leur mesure ni leur origine (E04).
+void withoutWeekMeasure(Map<String, dynamic> root) {
+  for (final row in (root['tables'] as Map<String, dynamic>)['planned_weeks'] as List) {
+    (row as Map)
+      ..remove('fluide_goal')
+      ..remove('is_complete')
+      ..remove('is_assumed');
+  }
+}
 
 void main() {
   late Catalogue catalogue;
@@ -115,7 +126,7 @@ void main() {
   test('E01-REQ-20.1, 21.1 round trip: every table, row by row, identical; re-export identical but exported_at', () async {
     await importPwa(fullExport());
     await launchWorkout();
-    // Profil et séances prévues (E08) : l'import PWA ne les remplit pas.
+    // Profil, séances prévues (E08) et explications vues (E04) : l'import PWA ne les remplit pas.
     final settings = SettingsRepository(db);
     final at = DateTime(2026, 12, 21, 9);
     expect(
@@ -127,6 +138,7 @@ void main() {
       isA<Ok<void>>(),
     );
     expect(await settings.recordPlannedWeeks(at), isA<Ok<void>>());
+    expect(await ExplanationRepository(db).markSeen(Explanation.sessionProposal), isA<Ok<void>>());
     final before = await dump(db);
     expect(
       before['active_workouts'],
@@ -354,9 +366,11 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 7);
+    expect(db.schemaVersion, 8);
     await importPwa(fullExport());
     await launchWorkout();
+    // Au schéma 5, l'import ne mesurait pas encore les semaines de la PWA.
+    await db.delete(db.plannedWeeks).go();
     final settings = SettingsRepository(db);
     final at = DateTime(2026, 12, 21, 9);
     expect(
@@ -373,6 +387,7 @@ void main() {
     for (final row in (root['tables'] as Map<String, dynamic>)['exercise_settings'] as List) {
       (row as Map).remove('focused_at');
     }
+    withoutWeekMeasure(root);
     for (final row in (root['tables'] as Map<String, dynamic>)['active_workouts'] as List) {
       (row as Map)
         ..remove('clock_entry_id')
@@ -389,8 +404,8 @@ void main() {
     expect(await dump(other), before);
   });
 
-  test('a schema 6 backup (story 3.3, before E07) restores its running Séance in schema 7, without a clock', () async {
-    expect(db.schemaVersion, 7);
+  test('a schema 6 backup (story 3.3, before E07) restores its running Séance, without a clock', () async {
+    expect(db.schemaVersion, 8);
     await importPwa(fullExport());
     await launchWorkout();
     final workouts = WorkoutRepository(db, catalogue);
@@ -415,6 +430,71 @@ void main() {
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     // La séance en cours et son repos reviennent ; pas de chrono (colonnes nulles).
     expect(await dump(other), before);
+  });
+
+  test('a schema 7 backup (E07, before E04) keeps its planned weeks, not measured yet', () async {
+    await importPwa(fullExport());
+    // Au schéma 7, l'import ne mesurait pas encore les semaines de la PWA.
+    await db.delete(db.plannedWeeks).go();
+    await db
+        .into(db.plannedWeeks)
+        .insert(PlannedWeeksCompanion.insert(weekStart: '2026-12-21', plannedSessions: 4));
+    final before = await dump(db);
+    final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+    root['schema'] = 7;
+    withoutWeekMeasure(root);
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    expect(await dump(other), before);
+  });
+
+  test('E04-REQ-19.1 a backup carries the measured weeks', () async {
+    await importPwa(fullExport());
+    await db.delete(db.plannedWeeks).go();
+    await db
+        .into(db.plannedWeeks)
+        .insert(
+          PlannedWeeksCompanion.insert(
+            weekStart: '2026-12-14',
+            plannedSessions: 4,
+            fluideGoal: const Value(0.8125),
+            isComplete: const Value(true),
+            isAssumed: const Value(true),
+          ),
+        );
+    final json = await exportOf(repository);
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    expect(await restoring.replaceWith(read(restoring, json)), isA<Ok<void>>());
+    final week = await other.select(other.plannedWeeks).getSingle();
+    expect([week.plannedSessions, week.fluideGoal, week.isComplete, week.isAssumed], [4, 0.8125, true, true]);
+  });
+
+  test('E04-REQ-20.1 a backup carries the explanations already seen; an import never brings them back', () async {
+    await importPwa(fullExport());
+    final explanations = ExplanationRepository(db);
+    expect(await explanations.markSeen(Explanation.sessionProposal), isA<Ok<void>>());
+    final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue);
+    Future<bool> seen() async => switch (await ExplanationRepository(other).isSeen(Explanation.sessionProposal)) {
+      Ok(:final value) => value,
+      Error(:final error) => throw error,
+    };
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    expect(await seen(), isTrue);
+    root['schema'] = 7;
+    (root['tables'] as Map).remove('seen_explanations');
+    withoutWeekMeasure(root);
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    expect(await seen(), isTrue, reason: 'sauvegarde sans la table');
+    expect(await restoring.replaceAll(translatePwaExport(fullExport(), catalogue).data), isA<Ok<void>>());
+    expect(await seen(), isTrue, reason: 'import de la PWA');
   });
 
   test('a backup made while a clock runs carries it: entry, end time, load and reps (E07)', () async {

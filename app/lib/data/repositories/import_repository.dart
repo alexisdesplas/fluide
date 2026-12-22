@@ -13,6 +13,7 @@ import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/import_summary.dart';
 import '../models/imported_data.dart';
+import 'week_repository.dart';
 
 /// Fichier lu en entier et validé, prêt à remplacer les données de l'app.
 sealed class ImportFile {
@@ -190,13 +191,16 @@ class ImportRepository {
     PwaImportFile(:final pwa) => replaceAll(pwa.data),
     BackupImportFile(:final rows) => _replaceInTransaction((b) {
       for (final table in _db.userTablesLeavesFirst.reversed) {
-        if (rows[table] case final tableRows? when tableRows.isNotEmpty) b.insertAll(table, tableRows);
+        if (rows[table] case final tableRows? when tableRows.isNotEmpty) {
+          b.insertAll(table, tableRows, mode: table == _db.seenExplanations ? InsertMode.insertOrIgnore : null);
+        }
       }
     }),
   };
 
   /// Efface toutes les données de l'utilisateur et écrit celles de l'import, dans une seule transaction :
-  /// si une écriture échoue, la base reste celle d'avant.
+  /// si une écriture échoue, la base reste celle d'avant. Les semaines passées de la PWA sont mesurées aussitôt, avec Ta
+  /// semaine et les cibles du fichier (E04-REQ-19.2).
   Future<Result<void>> replaceAll(ImportedData data) => _replaceInTransaction((b) {
     if (data.weekSetting case final week?) b.insert(_db.weekSettings, week);
     b.insertAll(_db.places, data.places);
@@ -210,15 +214,18 @@ class ImportRepository {
     b.insertAll(_db.sessions, data.sessions);
     b.insertAll(_db.sessionEntries, data.sessionEntries);
     b.insertAll(_db.workoutSets, data.sets);
-  });
+  }, then: () => recordDueMeasures(_db, _catalogue, _now()));
 
-  Future<Result<void>> _replaceInTransaction(void Function(Batch batch) insert) async {
+  Future<Result<void>> _replaceInTransaction(void Function(Batch batch) insert, {Future<void> Function()? then}) async {
     try {
       await _db.transaction(() async {
         for (final table in _db.userTablesLeavesFirst) {
+          // Une explication déjà vue le reste : elle ne revient pas après un import (E04-REQ-20.1).
+          if (table == _db.seenExplanations) continue;
           await _db.delete(table).go();
         }
         await _db.batch(insert);
+        await then?.call();
       });
       return const Result.ok(null);
     } on Object catch (e) {

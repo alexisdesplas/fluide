@@ -7,8 +7,10 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
+import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
+import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/l10n/fr.dart';
 import 'package:fluide/ui/home/home_view_model.dart';
@@ -555,6 +557,8 @@ void main() {
         programRepository: ProgramRepository(db, catalogue),
         settingsRepository: SettingsRepository(db),
         workoutRepository: repository,
+        weekRepository: WeekRepository(db, catalogue, now: clock.now),
+        explanationRepository: ExplanationRepository(db),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);
@@ -572,6 +576,8 @@ void main() {
         programRepository: ProgramRepository(db, catalogue),
         settingsRepository: SettingsRepository(db),
         workoutRepository: repository,
+        weekRepository: WeekRepository(db, catalogue, now: clock.now),
+        explanationRepository: ExplanationRepository(db),
         restAlarm: alarm,
       );
       addTearDown(home.dispose);

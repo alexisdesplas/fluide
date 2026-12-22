@@ -15,6 +15,19 @@ abstract final class Fr {
       'Reprends tes données depuis une sauvegarde Fluide, ou depuis la PWA : dans la PWA, '
       'Réglages › Exporter mes données, puis choisis ce fichier ici.';
   static const importMyData = 'Importer mes données';
+  // Séance du jour (E04, story 1)
+  static const todaySession = 'Séance du jour';
+  static const nextSession = 'Prochaine séance';
+  static const otherSessions = 'Autres séances';
+  static const legs = 'Jambes';
+
+  /// « Jambes : 12 séries manquent cette semaine ».
+  static String missingSets(String what, int n) =>
+      '$what : ${_count(n, 'série', 'séries')} ${n > 1 ? 'manquent' : 'manque'} cette semaine';
+  static const proposalExplained =
+      'Fluide choisit la séance qui rattrape le plus de séries manquantes de ta semaine. Tu peux en lancer une autre.';
+  static const nothingToCatchUp =
+      'Tes séances n\'ont plus de retard à rattraper cette semaine. Voici la moins récente.';
   static const homeLoadError = 'Tes séances types n\'ont pas pu être lues.';
   static String otherPrograms(int n) => n == 1 ? '1 autre programme enregistré' : '$n autres programmes enregistrés';
   static const editProgram = 'Modifier mon programme';

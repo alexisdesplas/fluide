@@ -7695,8 +7695,54 @@ class $PlannedWeeksTable extends PlannedWeeks
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _fluideGoalMeta = const VerificationMeta(
+    'fluideGoal',
+  );
   @override
-  List<GeneratedColumn> get $columns => [weekStart, plannedSessions];
+  late final GeneratedColumn<double> fluideGoal = GeneratedColumn<double>(
+    'fluide_goal',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isCompleteMeta = const VerificationMeta(
+    'isComplete',
+  );
+  @override
+  late final GeneratedColumn<bool> isComplete = GeneratedColumn<bool>(
+    'is_complete',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_complete" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _isAssumedMeta = const VerificationMeta(
+    'isAssumed',
+  );
+  @override
+  late final GeneratedColumn<bool> isAssumed = GeneratedColumn<bool>(
+    'is_assumed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_assumed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    weekStart,
+    plannedSessions,
+    fluideGoal,
+    isComplete,
+    isAssumed,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -7728,6 +7774,24 @@ class $PlannedWeeksTable extends PlannedWeeks
     } else if (isInserting) {
       context.missing(_plannedSessionsMeta);
     }
+    if (data.containsKey('fluide_goal')) {
+      context.handle(
+        _fluideGoalMeta,
+        fluideGoal.isAcceptableOrUnknown(data['fluide_goal']!, _fluideGoalMeta),
+      );
+    }
+    if (data.containsKey('is_complete')) {
+      context.handle(
+        _isCompleteMeta,
+        isComplete.isAcceptableOrUnknown(data['is_complete']!, _isCompleteMeta),
+      );
+    }
+    if (data.containsKey('is_assumed')) {
+      context.handle(
+        _isAssumedMeta,
+        isAssumed.isAcceptableOrUnknown(data['is_assumed']!, _isAssumedMeta),
+      );
+    }
     return context;
   }
 
@@ -7745,6 +7809,18 @@ class $PlannedWeeksTable extends PlannedWeeks
         DriftSqlType.int,
         data['${effectivePrefix}planned_sessions'],
       )!,
+      fluideGoal: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}fluide_goal'],
+      ),
+      isComplete: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_complete'],
+      ),
+      isAssumed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_assumed'],
+      )!,
     );
   }
 
@@ -7757,12 +7833,35 @@ class $PlannedWeeksTable extends PlannedWeeks
 class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
   final String weekStart;
   final int plannedSessions;
-  const PlannedWeek({required this.weekStart, required this.plannedSessions});
+
+  /// Objectif Fluide de la semaine, de 0 à 1, chaque muscle plafonné à sa cible.
+  final double? fluideGoal;
+
+  /// Toutes les séances prévues sont faites.
+  final bool? isComplete;
+
+  /// Séances prévues supposées, pas enregistrées à l'époque : une semaine reprise de la PWA, mesurée avec Ta semaine et
+  /// les cibles du moment de la mesure (E04-REQ-19.2, 19.3).
+  final bool isAssumed;
+  const PlannedWeek({
+    required this.weekStart,
+    required this.plannedSessions,
+    this.fluideGoal,
+    this.isComplete,
+    required this.isAssumed,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['week_start'] = Variable<String>(weekStart);
     map['planned_sessions'] = Variable<int>(plannedSessions);
+    if (!nullToAbsent || fluideGoal != null) {
+      map['fluide_goal'] = Variable<double>(fluideGoal);
+    }
+    if (!nullToAbsent || isComplete != null) {
+      map['is_complete'] = Variable<bool>(isComplete);
+    }
+    map['is_assumed'] = Variable<bool>(isAssumed);
     return map;
   }
 
@@ -7770,6 +7869,13 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     return PlannedWeeksCompanion(
       weekStart: Value(weekStart),
       plannedSessions: Value(plannedSessions),
+      fluideGoal: fluideGoal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fluideGoal),
+      isComplete: isComplete == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isComplete),
+      isAssumed: Value(isAssumed),
     );
   }
 
@@ -7781,6 +7887,9 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     return PlannedWeek(
       weekStart: serializer.fromJson<String>(json['weekStart']),
       plannedSessions: serializer.fromJson<int>(json['plannedSessions']),
+      fluideGoal: serializer.fromJson<double?>(json['fluideGoal']),
+      isComplete: serializer.fromJson<bool?>(json['isComplete']),
+      isAssumed: serializer.fromJson<bool>(json['isAssumed']),
     );
   }
   @override
@@ -7789,20 +7898,38 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     return <String, dynamic>{
       'weekStart': serializer.toJson<String>(weekStart),
       'plannedSessions': serializer.toJson<int>(plannedSessions),
+      'fluideGoal': serializer.toJson<double?>(fluideGoal),
+      'isComplete': serializer.toJson<bool?>(isComplete),
+      'isAssumed': serializer.toJson<bool>(isAssumed),
     };
   }
 
-  PlannedWeek copyWith({String? weekStart, int? plannedSessions}) =>
-      PlannedWeek(
-        weekStart: weekStart ?? this.weekStart,
-        plannedSessions: plannedSessions ?? this.plannedSessions,
-      );
+  PlannedWeek copyWith({
+    String? weekStart,
+    int? plannedSessions,
+    Value<double?> fluideGoal = const Value.absent(),
+    Value<bool?> isComplete = const Value.absent(),
+    bool? isAssumed,
+  }) => PlannedWeek(
+    weekStart: weekStart ?? this.weekStart,
+    plannedSessions: plannedSessions ?? this.plannedSessions,
+    fluideGoal: fluideGoal.present ? fluideGoal.value : this.fluideGoal,
+    isComplete: isComplete.present ? isComplete.value : this.isComplete,
+    isAssumed: isAssumed ?? this.isAssumed,
+  );
   PlannedWeek copyWithCompanion(PlannedWeeksCompanion data) {
     return PlannedWeek(
       weekStart: data.weekStart.present ? data.weekStart.value : this.weekStart,
       plannedSessions: data.plannedSessions.present
           ? data.plannedSessions.value
           : this.plannedSessions,
+      fluideGoal: data.fluideGoal.present
+          ? data.fluideGoal.value
+          : this.fluideGoal,
+      isComplete: data.isComplete.present
+          ? data.isComplete.value
+          : this.isComplete,
+      isAssumed: data.isAssumed.present ? data.isAssumed.value : this.isAssumed,
     );
   }
 
@@ -7810,44 +7937,71 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
   String toString() {
     return (StringBuffer('PlannedWeek(')
           ..write('weekStart: $weekStart, ')
-          ..write('plannedSessions: $plannedSessions')
+          ..write('plannedSessions: $plannedSessions, ')
+          ..write('fluideGoal: $fluideGoal, ')
+          ..write('isComplete: $isComplete, ')
+          ..write('isAssumed: $isAssumed')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(weekStart, plannedSessions);
+  int get hashCode => Object.hash(
+    weekStart,
+    plannedSessions,
+    fluideGoal,
+    isComplete,
+    isAssumed,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is PlannedWeek &&
           other.weekStart == this.weekStart &&
-          other.plannedSessions == this.plannedSessions);
+          other.plannedSessions == this.plannedSessions &&
+          other.fluideGoal == this.fluideGoal &&
+          other.isComplete == this.isComplete &&
+          other.isAssumed == this.isAssumed);
 }
 
 class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
   final Value<String> weekStart;
   final Value<int> plannedSessions;
+  final Value<double?> fluideGoal;
+  final Value<bool?> isComplete;
+  final Value<bool> isAssumed;
   final Value<int> rowid;
   const PlannedWeeksCompanion({
     this.weekStart = const Value.absent(),
     this.plannedSessions = const Value.absent(),
+    this.fluideGoal = const Value.absent(),
+    this.isComplete = const Value.absent(),
+    this.isAssumed = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PlannedWeeksCompanion.insert({
     required String weekStart,
     required int plannedSessions,
+    this.fluideGoal = const Value.absent(),
+    this.isComplete = const Value.absent(),
+    this.isAssumed = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : weekStart = Value(weekStart),
        plannedSessions = Value(plannedSessions);
   static Insertable<PlannedWeek> custom({
     Expression<String>? weekStart,
     Expression<int>? plannedSessions,
+    Expression<double>? fluideGoal,
+    Expression<bool>? isComplete,
+    Expression<bool>? isAssumed,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (weekStart != null) 'week_start': weekStart,
       if (plannedSessions != null) 'planned_sessions': plannedSessions,
+      if (fluideGoal != null) 'fluide_goal': fluideGoal,
+      if (isComplete != null) 'is_complete': isComplete,
+      if (isAssumed != null) 'is_assumed': isAssumed,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7855,11 +8009,17 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
   PlannedWeeksCompanion copyWith({
     Value<String>? weekStart,
     Value<int>? plannedSessions,
+    Value<double?>? fluideGoal,
+    Value<bool?>? isComplete,
+    Value<bool>? isAssumed,
     Value<int>? rowid,
   }) {
     return PlannedWeeksCompanion(
       weekStart: weekStart ?? this.weekStart,
       plannedSessions: plannedSessions ?? this.plannedSessions,
+      fluideGoal: fluideGoal ?? this.fluideGoal,
+      isComplete: isComplete ?? this.isComplete,
+      isAssumed: isAssumed ?? this.isAssumed,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7873,6 +8033,15 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     if (plannedSessions.present) {
       map['planned_sessions'] = Variable<int>(plannedSessions.value);
     }
+    if (fluideGoal.present) {
+      map['fluide_goal'] = Variable<double>(fluideGoal.value);
+    }
+    if (isComplete.present) {
+      map['is_complete'] = Variable<bool>(isComplete.value);
+    }
+    if (isAssumed.present) {
+      map['is_assumed'] = Variable<bool>(isAssumed.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7884,6 +8053,217 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     return (StringBuffer('PlannedWeeksCompanion(')
           ..write('weekStart: $weekStart, ')
           ..write('plannedSessions: $plannedSessions, ')
+          ..write('fluideGoal: $fluideGoal, ')
+          ..write('isComplete: $isComplete, ')
+          ..write('isAssumed: $isAssumed, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SeenExplanationsTable extends SeenExplanations
+    with TableInfo<$SeenExplanationsTable, SeenExplanation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SeenExplanationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seenAtMeta = const VerificationMeta('seenAt');
+  @override
+  late final GeneratedColumn<int> seenAt = GeneratedColumn<int>(
+    'seen_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, seenAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'seen_explanations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SeenExplanation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('seen_at')) {
+      context.handle(
+        _seenAtMeta,
+        seenAt.isAcceptableOrUnknown(data['seen_at']!, _seenAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_seenAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  SeenExplanation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SeenExplanation(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      seenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seen_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SeenExplanationsTable createAlias(String alias) {
+    return $SeenExplanationsTable(attachedDatabase, alias);
+  }
+}
+
+class SeenExplanation extends DataClass implements Insertable<SeenExplanation> {
+  final String key;
+  final int seenAt;
+  const SeenExplanation({required this.key, required this.seenAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['seen_at'] = Variable<int>(seenAt);
+    return map;
+  }
+
+  SeenExplanationsCompanion toCompanion(bool nullToAbsent) {
+    return SeenExplanationsCompanion(key: Value(key), seenAt: Value(seenAt));
+  }
+
+  factory SeenExplanation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SeenExplanation(
+      key: serializer.fromJson<String>(json['key']),
+      seenAt: serializer.fromJson<int>(json['seenAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'seenAt': serializer.toJson<int>(seenAt),
+    };
+  }
+
+  SeenExplanation copyWith({String? key, int? seenAt}) =>
+      SeenExplanation(key: key ?? this.key, seenAt: seenAt ?? this.seenAt);
+  SeenExplanation copyWithCompanion(SeenExplanationsCompanion data) {
+    return SeenExplanation(
+      key: data.key.present ? data.key.value : this.key,
+      seenAt: data.seenAt.present ? data.seenAt.value : this.seenAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SeenExplanation(')
+          ..write('key: $key, ')
+          ..write('seenAt: $seenAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, seenAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SeenExplanation &&
+          other.key == this.key &&
+          other.seenAt == this.seenAt);
+}
+
+class SeenExplanationsCompanion extends UpdateCompanion<SeenExplanation> {
+  final Value<String> key;
+  final Value<int> seenAt;
+  final Value<int> rowid;
+  const SeenExplanationsCompanion({
+    this.key = const Value.absent(),
+    this.seenAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SeenExplanationsCompanion.insert({
+    required String key,
+    required int seenAt,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       seenAt = Value(seenAt);
+  static Insertable<SeenExplanation> custom({
+    Expression<String>? key,
+    Expression<int>? seenAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (seenAt != null) 'seen_at': seenAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SeenExplanationsCompanion copyWith({
+    Value<String>? key,
+    Value<int>? seenAt,
+    Value<int>? rowid,
+  }) {
+    return SeenExplanationsCompanion(
+      key: key ?? this.key,
+      seenAt: seenAt ?? this.seenAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (seenAt.present) {
+      map['seen_at'] = Variable<int>(seenAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SeenExplanationsCompanion(')
+          ..write('key: $key, ')
+          ..write('seenAt: $seenAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7914,6 +8294,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ActiveWorkoutsTable activeWorkouts = $ActiveWorkoutsTable(this);
   late final $ProfilesTable profiles = $ProfilesTable(this);
   late final $PlannedWeeksTable plannedWeeks = $PlannedWeeksTable(this);
+  late final $SeenExplanationsTable seenExplanations = $SeenExplanationsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7934,6 +8317,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     activeWorkouts,
     profiles,
     plannedWeeks,
+    seenExplanations,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -14851,12 +15235,18 @@ typedef $$PlannedWeeksTableCreateCompanionBuilder =
     PlannedWeeksCompanion Function({
       required String weekStart,
       required int plannedSessions,
+      Value<double?> fluideGoal,
+      Value<bool?> isComplete,
+      Value<bool> isAssumed,
       Value<int> rowid,
     });
 typedef $$PlannedWeeksTableUpdateCompanionBuilder =
     PlannedWeeksCompanion Function({
       Value<String> weekStart,
       Value<int> plannedSessions,
+      Value<double?> fluideGoal,
+      Value<bool?> isComplete,
+      Value<bool> isAssumed,
       Value<int> rowid,
     });
 
@@ -14876,6 +15266,21 @@ class $$PlannedWeeksTableFilterComposer
 
   ColumnFilters<int> get plannedSessions => $composableBuilder(
     column: $table.plannedSessions,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fluideGoal => $composableBuilder(
+    column: $table.fluideGoal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isComplete => $composableBuilder(
+    column: $table.isComplete,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isAssumed => $composableBuilder(
+    column: $table.isAssumed,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -14898,6 +15303,21 @@ class $$PlannedWeeksTableOrderingComposer
     column: $table.plannedSessions,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get fluideGoal => $composableBuilder(
+    column: $table.fluideGoal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isComplete => $composableBuilder(
+    column: $table.isComplete,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isAssumed => $composableBuilder(
+    column: $table.isAssumed,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlannedWeeksTableAnnotationComposer
@@ -14916,6 +15336,19 @@ class $$PlannedWeeksTableAnnotationComposer
     column: $table.plannedSessions,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get fluideGoal => $composableBuilder(
+    column: $table.fluideGoal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isComplete => $composableBuilder(
+    column: $table.isComplete,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isAssumed =>
+      $composableBuilder(column: $table.isAssumed, builder: (column) => column);
 }
 
 class $$PlannedWeeksTableTableManager
@@ -14951,20 +15384,32 @@ class $$PlannedWeeksTableTableManager
               ({
                 Value<String> weekStart = const Value.absent(),
                 Value<int> plannedSessions = const Value.absent(),
+                Value<double?> fluideGoal = const Value.absent(),
+                Value<bool?> isComplete = const Value.absent(),
+                Value<bool> isAssumed = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion(
                 weekStart: weekStart,
                 plannedSessions: plannedSessions,
+                fluideGoal: fluideGoal,
+                isComplete: isComplete,
+                isAssumed: isAssumed,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String weekStart,
                 required int plannedSessions,
+                Value<double?> fluideGoal = const Value.absent(),
+                Value<bool?> isComplete = const Value.absent(),
+                Value<bool> isAssumed = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion.insert(
                 weekStart: weekStart,
                 plannedSessions: plannedSessions,
+                fluideGoal: fluideGoal,
+                isComplete: isComplete,
+                isAssumed: isAssumed,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -15001,6 +15446,164 @@ typedef $$PlannedWeeksTableProcessedTableManager =
       PlannedWeek,
       PrefetchHooks Function()
     >;
+typedef $$SeenExplanationsTableCreateCompanionBuilder =
+    SeenExplanationsCompanion Function({
+      required String key,
+      required int seenAt,
+      Value<int> rowid,
+    });
+typedef $$SeenExplanationsTableUpdateCompanionBuilder =
+    SeenExplanationsCompanion Function({
+      Value<String> key,
+      Value<int> seenAt,
+      Value<int> rowid,
+    });
+
+class $$SeenExplanationsTableFilterComposer
+    extends Composer<_$AppDatabase, $SeenExplanationsTable> {
+  $$SeenExplanationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seenAt => $composableBuilder(
+    column: $table.seenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SeenExplanationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SeenExplanationsTable> {
+  $$SeenExplanationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seenAt => $composableBuilder(
+    column: $table.seenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SeenExplanationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SeenExplanationsTable> {
+  $$SeenExplanationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<int> get seenAt =>
+      $composableBuilder(column: $table.seenAt, builder: (column) => column);
+}
+
+class $$SeenExplanationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SeenExplanationsTable,
+          SeenExplanation,
+          $$SeenExplanationsTableFilterComposer,
+          $$SeenExplanationsTableOrderingComposer,
+          $$SeenExplanationsTableAnnotationComposer,
+          $$SeenExplanationsTableCreateCompanionBuilder,
+          $$SeenExplanationsTableUpdateCompanionBuilder,
+          (
+            SeenExplanation,
+            BaseReferences<
+              _$AppDatabase,
+              $SeenExplanationsTable,
+              SeenExplanation
+            >,
+          ),
+          SeenExplanation,
+          PrefetchHooks Function()
+        > {
+  $$SeenExplanationsTableTableManager(
+    _$AppDatabase db,
+    $SeenExplanationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SeenExplanationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SeenExplanationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SeenExplanationsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<int> seenAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SeenExplanationsCompanion(
+                key: key,
+                seenAt: seenAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String key,
+                required int seenAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SeenExplanationsCompanion.insert(
+                key: key,
+                seenAt: seenAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SeenExplanationsTable, SeenExplanation>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SeenExplanationsTable,
+                    SeenExplanation
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SeenExplanationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SeenExplanationsTable,
+      SeenExplanation,
+      $$SeenExplanationsTableFilterComposer,
+      $$SeenExplanationsTableOrderingComposer,
+      $$SeenExplanationsTableAnnotationComposer,
+      $$SeenExplanationsTableCreateCompanionBuilder,
+      $$SeenExplanationsTableUpdateCompanionBuilder,
+      (
+        SeenExplanation,
+        BaseReferences<_$AppDatabase, $SeenExplanationsTable, SeenExplanation>,
+      ),
+      SeenExplanation,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15035,4 +15638,6 @@ class $AppDatabaseManager {
       $$ProfilesTableTableManager(_db, _db.profiles);
   $$PlannedWeeksTableTableManager get plannedWeeks =>
       $$PlannedWeeksTableTableManager(_db, _db.plannedWeeks);
+  $$SeenExplanationsTableTableManager get seenExplanations =>
+      $$SeenExplanationsTableTableManager(_db, _db.seenExplanations);
 }

@@ -127,7 +127,8 @@ void main() {
     test('after an import (Ta semaine, no planned week): the current week is recorded at opening', () async {
       await ImportRepository(db, catalogue).replaceAll(translatePwaExport(sampleExport(), catalogue).data);
       await settings.recordPlannedWeeks(DateTime(2026, 12, 23));
-      expect(await weeks(), [('2026-12-21', 4)]);
+      // La séance de l'export est d'une semaine passée : supposée dès l'import (E04-REQ-19.2), sans remplir le trou.
+      expect(await weeks(), [('2026-11-02', 4), ('2026-12-21', 4)]);
     });
   });
 }
