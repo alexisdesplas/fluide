@@ -241,4 +241,32 @@ void main() {
       expect(estimateMinutes(accepted), lessThanOrEqualTo(minutes));
     });
   });
+
+  group('E06-REQ-26.1 a template that may have changed since the review', () {
+    const bench = TestItem('bench', Muscle.chest, 3);
+    bool fits(List<TestItem> items, {int sets = 5, int? minutes}) =>
+        fitsLimits(items: items, id: 'lateral', sets: sets, minutes: minutes);
+
+    test('ten sets of the muscle at most, all exercises and formats counted, not the other muscles', () {
+      expect(fits(const [lateral, bench, TestItem('press', Muscle.shoulders, 5)]), isTrue);
+      expect(fits(const [lateral, bench, TestItem('press', Muscle.shoulders, 6)]), isFalse);
+      const circuit = TestItem(
+        'circuit',
+        Muscle.shoulders,
+        3,
+        format: ExerciseFormat.emom,
+        rounds: 30,
+        everySeconds: 60,
+        isCircuit: true,
+      );
+      expect(fits(const [lateral, circuit]), isFalse);
+    });
+
+    test('the time per workout, to the minute; none set: no limit', () {
+      final minutes = estimateMinutes(const [TestItem('lateral', Muscle.shoulders, 5), bench]);
+      expect(fits(const [lateral, bench], minutes: minutes), isTrue);
+      expect(fits(const [lateral, bench], minutes: minutes - 1), isFalse);
+      expect(fits(const [lateral, bench]), isTrue);
+    });
+  });
 }

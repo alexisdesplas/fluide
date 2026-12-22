@@ -194,3 +194,12 @@ AdjustmentPlan blockAdjustments({
     musclesWithMissedWorkouts: missedWorkouts,
   );
 }
+
+/// La séance type [items] tient-elle encore les limites d'E06-REQ-26 si l'exercice [id] passe à [sets] séries :
+/// [maxAdaptedSetsPerMuscle] séries de son muscle, et [minutes] (null : sans limite) ?
+bool fitsLimits({required List<AdaptableItem> items, required String id, required int sets, int? minutes}) {
+  final slots = [for (final item in items) ItemSlot(item, item.id == id ? sets : item.sets)];
+  final muscle = items.firstWhere((item) => item.id == id).muscle;
+  return (countedByMuscle(slots)[muscle] ?? 0) <= maxAdaptedSetsPerMuscle &&
+      (minutes == null || estimateMinutes(slots) <= minutes);
+}

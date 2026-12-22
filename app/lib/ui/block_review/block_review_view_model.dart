@@ -23,7 +23,7 @@ class BlockReviewViewModel extends ChangeNotifier {
   BlockReview? _review;
   bool _isOver = false;
   bool? _isExplained;
-  bool _isShown = false;
+  BlockReview? _shown;
   Map<Muscle, bool> _choices = const {};
 
   /// Lit le bilan ; au retour dans l'app, le relit à la date du moment, sans perdre les choix.
@@ -67,12 +67,12 @@ class BlockReviewViewModel extends ChangeNotifier {
     save.clearResult();
   }
 
-  /// Le contenu vient de s'afficher : le bilan ne s'ouvrira plus seul, et la phrase est vue. Un échec ici ne gêne pas
-  /// l'écran.
+  /// Le contenu vient de s'afficher, à l'ouverture ou après une relecture : le bilan ne s'ouvrira plus seul, les choix
+  /// qu'il ne propose plus s'effacent, et la phrase est vue. Un échec ici ne gêne pas l'écran.
   Future<void> contentShown() async {
     final review = _review;
-    if (_isShown || review == null) return;
-    _isShown = true;
+    if (review == null || identical(review, _shown)) return;
+    _shown = review;
     await _blockReviewRepository.markOpened(review);
     if (showExplanation) await _explanationRepository.markSeen(Explanation.blockReview);
   }

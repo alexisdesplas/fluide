@@ -48,8 +48,16 @@ class BlockReviewRepository {
   /// Le bilan du bloc dont c'est le deload ; null hors deload, ou sans semaine finie.
   Future<Result<BlockReview?>> load() => _guard(() => _read(_now()));
 
-  /// Le bilan vient de s'afficher : il ne s'ouvrira plus de lui-même. Déjà ouvert, il garde sa première date.
+  /// [review] vient de s'afficher : il ne s'ouvrira plus de lui-même. Déjà ouvert, il garde sa première date. Un choix
+  /// enregistré pour une proposition qu'il ne montre plus est abandonné : il ne s'appliquera pas lundi à l'insu de
+  /// l'utilisateur (E06-REQ-27, INV-1).
   Future<Result<void>> markOpened(BlockReview review) => _guard(() async {
+    final saved = await _choicesOf(review.block);
+    for (final row in saved) {
+      if (row.appliedAt == null && !review.adjustments.any((a) => a.muscle == row.muscle && _isFor(a, saved))) {
+        await _db.delete(_db.blockAdjustments).delete(row);
+      }
+    }
     await _db
         .into(_db.blockReviews)
         .insert(
@@ -87,7 +95,7 @@ class BlockReviewRepository {
       }
     }
     // Écran resté ouvert jusqu'au lundi : ce qui vient d'être accepté est déjà dû.
-    await applyDueAdjustments(_db, now);
+    await applyDueAdjustments(_db, _catalogue, now);
   });
 
   Future<Result<T>> _guard<T>(Future<T> Function() action) async {
@@ -213,24 +221,27 @@ class BlockReviewRepository {
     );
   }
 
+  Future<List<BlockAdjustmentRow>> _choicesOf(BlockPosition block) =>
+      (_db.select(_db.blockAdjustments)..where((a) => a.startWeek.equals(plannedWeekKey(block.start)))).get();
+
+  /// Les lignes de [saved] sur ce muscle portent sur la même proposition : mêmes exercices, mêmes séries.
+  static bool _isFor(ProposedAdjustment adjustment, List<BlockAdjustmentRow> saved) {
+    final rows = {
+      for (final r in saved)
+        if (r.muscle == adjustment.muscle) r.templateItemId: r,
+    };
+    return rows.length == adjustment.lines.length &&
+        adjustment.lines.every((l) {
+          final r = rows[l.itemId];
+          return r != null && r.exerciseId == l.exerciseId && r.setsFrom == l.setsFrom && r.setsTo == l.setsTo;
+        });
+  }
+
   /// Les propositions avec le choix déjà enregistré, s'il portait sur la même.
   Future<List<ProposedAdjustment>> _withChoices(BlockPosition block, List<ProposedAdjustment> proposed) async {
-    final saved = await (_db.select(
-      _db.blockAdjustments,
-    )..where((a) => a.startWeek.equals(plannedWeekKey(block.start)))).get();
-    bool? choiceOf(ProposedAdjustment adjustment) {
-      final rows = {
-        for (final r in saved)
-          if (r.muscle == adjustment.muscle) r.templateItemId: r,
-      };
-      final isSame =
-          rows.length == adjustment.lines.length &&
-          adjustment.lines.every((l) {
-            final r = rows[l.itemId];
-            return r != null && r.exerciseId == l.exerciseId && r.setsFrom == l.setsFrom && r.setsTo == l.setsTo;
-          });
-      return isSame ? rows.values.first.isAccepted : null;
-    }
+    final saved = await _choicesOf(block);
+    bool? choiceOf(ProposedAdjustment adjustment) =>
+        _isFor(adjustment, saved) ? saved.firstWhere((r) => r.muscle == adjustment.muscle).isAccepted : null;
 
     return [
       for (final a in proposed)
@@ -245,12 +256,15 @@ T _valueOf<T>(Result<T> result) => switch (result) {
 };
 
 /// Écrit dans les séances types les ajustements acceptés dont le lundi est arrivé, une seule fois (E06-REQ-28). Si le
-/// programme n'est plus actif, si l'exercice a été remplacé ou si ses séries ont changé depuis, l'accord ne vaut plus :
-/// l'ajustement est abandonné et sa ligne s'efface, pour ne pas revenir en cours de bloc. À appeler dans une transaction.
-Future<void> applyDueAdjustments(AppDatabase db, DateTime now) async {
+/// programme n'est plus actif, si l'exercice a été remplacé, si ses séries ont changé ou si la séance type dépasserait
+/// ses limites (E06-REQ-26), l'accord ne vaut plus : l'ajustement est abandonné et sa ligne s'efface, pour ne pas revenir
+/// en cours de bloc. À appeler dans une transaction.
+Future<void> applyDueAdjustments(AppDatabase db, Catalogue catalogue, DateTime now) async {
   final due = await (db.select(
     db.blockAdjustments,
   )..where((a) => a.isAccepted & a.appliedAt.isNull() & a.appliesOn.isSmallerOrEqualValue(plannedWeekKey(now)))).get();
+  if (due.isEmpty) return;
+  final minutes = (await db.select(db.weekSettings).getSingleOrNull())?.minutesPerSession;
   for (final a in due) {
     final item =
         await (db.select(db.templateItems).join([
@@ -259,7 +273,10 @@ Future<void> applyDueAdjustments(AppDatabase db, DateTime now) async {
             ])..where(db.templateItems.id.equals(a.templateItemId) & db.programs.isActive))
             .map((row) => row.readTable(db.templateItems))
             .getSingleOrNull();
-    if (item == null || item.exerciseId != a.exerciseId || (item.sets ?? defaultPlannedSets) != a.setsFrom) {
+    if (item == null ||
+        item.exerciseId != a.exerciseId ||
+        (item.sets ?? defaultPlannedSets) != a.setsFrom ||
+        !await _fitsTemplate(db, catalogue, item, a.setsTo, minutes)) {
       await db.delete(db.blockAdjustments).delete(a);
       continue;
     }
@@ -268,4 +285,12 @@ Future<void> applyDueAdjustments(AppDatabase db, DateTime now) async {
     )..where((i) => i.id.equals(item.id))).write(TemplateItemsCompanion(sets: Value(a.setsTo)));
     await db.update(db.blockAdjustments).replace(a.copyWith(appliedAt: Value(now.millisecondsSinceEpoch)));
   }
+}
+
+/// La séance type de [item] tient encore ses limites avec [sets] séries. Relue à chaque ligne : elle a pu changer depuis
+/// le bilan, et les ajustements déjà écrits comptent.
+Future<bool> _fitsTemplate(AppDatabase db, Catalogue catalogue, TemplateItem item, int sets, int? minutes) async {
+  final program = _valueOf(await ProgramRepository(db, catalogue).loadActiveProgram());
+  final template = program!.templates.firstWhere((t) => t.id == item.templateId);
+  return fitsLimits(items: [for (final i in template.items) i.adaptable], id: item.id, sets: sets, minutes: minutes);
 }

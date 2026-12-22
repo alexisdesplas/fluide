@@ -184,10 +184,10 @@ class BlockReviewScreen extends StatelessWidget {
       ),
     if (review.musclesWithoutRoom.isNotEmpty)
       _Note(
-        key: const ValueKey('review-full'),
+        key: const ValueKey('review-no-room'),
         icon: FluideIcons.warning,
         color: accents.late,
-        text: En.underTargetFull(review.musclesWithoutRoom),
+        text: En.underTargetNoRoom(review.musclesWithoutRoom),
       ),
     if (review.adjustments.isEmpty && review.musclesWithMissedWorkouts.isEmpty && review.musclesWithoutRoom.isEmpty)
       _Note(

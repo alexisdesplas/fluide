@@ -45,7 +45,8 @@ class BlockReview {
   /// Ce qui est proposé, muscle par muscle ; vide : rien à ajuster.
   final List<ProposedAdjustment> adjustments;
 
-  /// Restés sous leur cible, toutes séances faites, mais les séances types sont pleines.
+  /// Restés sous leur cible, toutes séances faites, mais aucun exercice ne peut recevoir de série en plus : limites
+  /// atteintes, ou rien en séries pour ce muscle.
   final List<Muscle> musclesWithoutRoom;
 
   /// Restés sous leur cible alors que des séances manquaient : rien n'est proposé (E06-REQ-25).

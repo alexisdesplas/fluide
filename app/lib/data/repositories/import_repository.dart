@@ -235,7 +235,7 @@ class ImportRepository {
         }
         await _db.batch(insert);
         await ensureBlockStarted(_db, _now());
-        await applyDueAdjustments(_db, _now());
+        await applyDueAdjustments(_db, _catalogue, _now());
         await then?.call();
       });
       return const Result.ok(null);

@@ -123,6 +123,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   /// L'app revient au premier plan, peut-être un autre jour : la semaine et la séance proposée sont relues à la date
   /// du moment, sans attendre un changement de la base.
   Future<void> refresh() async {
+    _weeksAreRecorded = false;
     final recorded = await _recordWeeks();
     final week = await _weekRepository.load();
     if (_disposed) return;
@@ -156,6 +157,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   bool get isReviewDue {
     final openedAt = _reviewOpenedAt;
     return _reviewDue &&
+        _weeksAreRecorded &&
         !loading &&
         !starting &&
         _activeWorkout == null &&

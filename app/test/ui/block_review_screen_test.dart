@@ -196,6 +196,41 @@ void main() {
       expect(find.byType(WorkoutScreen), findsOneWidget);
       expect(review, findsNothing);
       expect(await openedCount(tester), 0);
+
+      // Séance arrêtée sans série : Aujourd'hui, et le bilan s'ouvre, une fois.
+      await tap(tester, key('finish'));
+      await tap(tester, display(En.abandon));
+      expect(find.byType(WorkoutScreen), findsNothing);
+      expect(review, findsOneWidget);
+      expect(await openedCount(tester), 1);
+      await tap(tester, key('close-review'));
+      expect(today, findsOneWidget);
+      expect(review, findsNothing);
+      await resume(tester);
+      expect(review, findsNothing);
+    });
+
+    reviewTest('back on the deload Monday, the past weeks can\'t be measured: no review until they are', (
+      tester,
+    ) async {
+      clock.current = DateTime(2026, 11, 8, 20);
+      await pumpApp(tester);
+      await tester.runAsync(
+        () =>
+            db.customStatement("CREATE TRIGGER cut BEFORE UPDATE ON planned_weeks BEGIN SELECT RAISE(ABORT, 'x'); END"),
+      );
+      clock.current = reviewDay;
+      await resume(tester);
+      expect(
+        (await read(tester, () => db.select(db.plannedWeeks).get())).map((w) => w.weekStart),
+        contains('2026-11-09'),
+        reason: 'la semaine a changé en base : Aujourd\'hui a été relu',
+      );
+      expect(review, findsNothing);
+      expect(today, findsOneWidget);
+      await tester.runAsync(() => db.customStatement('DROP TRIGGER cut'));
+      await resume(tester);
+      expect(review, findsOneWidget);
     });
 
     reviewTest('the weeks not recorded: no review with wrong figures', (tester) async {
@@ -326,7 +361,10 @@ void main() {
         },
       );
       await scrollToEnd(tester);
-      expect(find.text('Shoulders stayed under target, but your workouts are already full.'), findsOneWidget);
+      expect(
+        find.text('Shoulders stayed under target, but no exercise in your workouts can take more sets.'),
+        findsOneWidget,
+      );
       expect(display('See 1 adjustment'), findsOneWidget);
       expect(find.text(En.nothingToAdjust), findsNothing);
     });
@@ -417,6 +455,30 @@ void main() {
       await tap(tester, key('save-choices'));
       expect(today, findsOneWidget);
       expect(await stored(tester), {reviewLateralItem: false, reviewCalfItem: true});
+    });
+
+    reviewTest('the proposal changes while the review is open again: its old choice doesn\'t wait for Monday', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tap(tester, key('review-next'));
+      await tap(tester, card(Muscle.shoulders, key('accept')));
+      await tap(tester, card(Muscle.calves, key('accept')));
+      await tap(tester, key('save-choices'));
+      await tap(tester, key('block'));
+      await tap(tester, display(En.seeBlockReview));
+      await tap(tester, key('review-next'));
+      expect(await stored(tester), {reviewLateralItem: true, reviewCalfItem: true});
+      await tester.runAsync(
+        () => (db.update(db.muscleSettings)..where((m) => m.muscle.equalsValue(Muscle.shoulders))).write(
+          const MuscleSettingsCompanion(targetSets: Value(7)),
+        ),
+      );
+      await resume(tester);
+      expect(card(Muscle.shoulders, display('Shoulders: +1 set')), findsOneWidget);
+      expect(tester.widget<PrimaryButton>(key('save-choices')).label, '1 left to decide');
+      expect(card(Muscle.calves, display(En.accepted)), findsOneWidget);
+      expect(await stored(tester), {reviewCalfItem: true});
     });
 
     reviewTest('back from the choices, then on again: they are still there; nothing is saved', (tester) async {

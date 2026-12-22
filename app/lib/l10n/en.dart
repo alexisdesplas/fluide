@@ -195,8 +195,8 @@ abstract final class En {
   static const nothingToAdjust = 'Nothing to adjust: your next block keeps the same program.';
   static String underTargetMissed(List<Muscle> muscles) =>
       '${_muscles(muscles)} stayed under target, but workouts were missed. Fluide doesn\'t add sets for that.';
-  static String underTargetFull(List<Muscle> muscles) =>
-      '${_muscles(muscles)} stayed under target, but your workouts are already full.';
+  static String underTargetNoRoom(List<Muscle> muscles) =>
+      '${_muscles(muscles)} stayed under target, but no exercise in your workouts can take more sets.';
 
   /// « Shoulders and calves », en début de phrase.
   static String _muscles(List<Muscle> muscles) =>

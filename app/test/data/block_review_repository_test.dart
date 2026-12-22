@@ -9,6 +9,7 @@ import 'package:fluide/data/models/block_review.dart';
 import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/block_review_repository.dart';
+import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
@@ -296,6 +297,7 @@ void main() {
   });
 
   group('E06-REQ-27.1, 28.1 decisions', () {
+    const adjusted = [Muscle.shoulders, Muscle.calves];
     setUp(() async {
       await seedReviewProgram(db, calfTarget: 4);
       await seedReviewedBlock(db);
@@ -403,6 +405,100 @@ void main() {
         final before = await templateSets();
         await monday();
         expect(await templateSets(), before);
+      });
+
+      group('E06-REQ-26.1 its workout filled up since', () {
+        Future<void> focus(String exercise) async =>
+            okValue(await FocusRepository(db, catalogue, now: clock.now).choose(exercise));
+        Future<Map<String, int?>> knownSets() async => {
+          for (final MapEntry(:key, :value) in (await templateSets()).entries)
+            if (whole.containsKey(key)) key: value,
+        };
+        Future<void> setMinutes(int? minutes) async => minutes == null
+            ? await db.delete(db.weekSettings).go()
+            : await db.update(db.weekSettings).write(WeekSettingsCompanion(minutesPerSession: Value(minutes)));
+
+        test('a focus lift that leaves room: still applied', () async {
+          await accept();
+          await focus('elevation-laterale-a-la-machine');
+          await monday();
+          expect(await knownSets(), {...whole, reviewLateralItem: 5, reviewCalfItem: 4});
+        });
+
+        test('focus lifts that would bring the muscle to 11 sets: dropped, the other workout still changes', () async {
+          await accept();
+          await focus('elevation-laterale-a-la-machine');
+          await focus('elevation-laterale-a-la-poulie');
+          await monday();
+          expect(await knownSets(), {...whole, reviewCalfItem: 4});
+          expect((await stored()).map((a) => a.$1), [reviewCalfItem], reason: 'abandonné pour de bon');
+        });
+
+        for (final hasTime in [true, false]) {
+          test(
+            'a focus lift that takes the time per workout, ${hasTime ? 'set: dropped' : 'not set: applied'}',
+            () async {
+              // 30 min avec les deux séries acceptées ; 3 séries de plus avec le mouvement choisi.
+              await setMinutes(31);
+              await accept();
+              await focus('elevation-laterale-a-la-machine');
+              if (!hasTime) await setMinutes(null);
+              await monday();
+              expect(await knownSets(), {...whole, reviewLateralItem: hasTime ? 3 : 5, reviewCalfItem: 4});
+            },
+          );
+        }
+
+        test('two adjustments in one workout: the second counts the first', () async {
+          await setMinutes(31);
+          await accept();
+          await db
+              .into(db.blockAdjustments)
+              .insert(
+                BlockAdjustmentsCompanion.insert(
+                  startWeek: reviewStart,
+                  templateItemId: reviewBenchItem,
+                  exerciseId: bench,
+                  muscle: Muscle.chest,
+                  setsFrom: 3,
+                  setsTo: 5,
+                  isAccepted: true,
+                  appliesOn: '2026-11-16',
+                ),
+              );
+          await monday();
+          final after = await templateSets();
+          expect([after[reviewLateralItem], after[reviewBenchItem]], unorderedEquals([3, 5]));
+        });
+      });
+    });
+
+    group('E06-REQ-27.1 a review opened again, left without Done', () {
+      /// Une autre cible d'épaules : 5 est toujours atteinte, 7 ne demande plus qu'une série.
+      Future<void> reopenWithTarget(int target) async {
+        await (db.update(db.muscleSettings)..where((m) => m.muscle.equalsValue(Muscle.shoulders))).write(
+          MuscleSettingsCompanion(targetSets: Value(target)),
+        );
+        okValue(await reviews.markOpened(await load()));
+        clock.current = nextBlockDay;
+        okValue(await blocks.ensureStarted());
+      }
+
+      setUp(() async => okValue(await reviews.saveDecisions(await load(), {for (final m in adjusted) m: true})));
+
+      test('the same proposals: the choices still apply on Monday', () async {
+        await reopenWithTarget(8);
+        expect(await templateSets(), {...whole, reviewLateralItem: 5, reviewCalfItem: 4});
+      });
+
+      test('no longer proposed: its choice is gone, the other one still applies', () async {
+        await reopenWithTarget(5);
+        expect(await templateSets(), {...whole, reviewCalfItem: 4});
+      });
+
+      test('another number of sets: its choice is gone, the other one still applies', () async {
+        await reopenWithTarget(7);
+        expect(await templateSets(), {...whole, reviewCalfItem: 4});
       });
     });
 

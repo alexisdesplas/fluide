@@ -26,7 +26,7 @@ class BlockRepository {
       await _db.transaction(() async {
         final now = _now();
         await ensureBlockStarted(_db, now);
-        await applyDueAdjustments(_db, now);
+        await applyDueAdjustments(_db, _catalogue, now);
       });
       return const Result.ok(null);
     } on Object catch (e) {
