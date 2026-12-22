@@ -94,6 +94,46 @@ void main() {
       expect(focus.format, ExerciseFormat.series);
       expect(focus.groupKey, isNull);
     });
+    test('a focus movement the generator places itself is never linked nor timed (supersets and mix)', () {
+      var checked = 0;
+      for (final goal in GlobalGoal.values) {
+        for (final sessions in [3, 4]) {
+          for (final endurance in [false, true]) {
+            final goals = endurance
+                ? {
+                    Muscle.quads: TrainingGoal.endurance,
+                    Muscle.abs: TrainingGoal.endurance,
+                    Muscle.back: TrainingGoal.endurance,
+                  }
+                : const <Muscle, TrainingGoal>{};
+            for (final formats in [FormatStyle.supersets, FormatStyle.mix]) {
+              final base = input(sessions, 60, goal, formats: formats, goals: goals);
+              final placed = {
+                for (final p in programOptions(base)) ...itemsOf(p).map((it) => (it.exerciseId, it.muscle)),
+              };
+              for (final (id, muscle) in placed) {
+                final i = ProgramInput(
+                  sessionsPerWeek: base.sessionsPerWeek,
+                  minutesPerSession: base.minutesPerSession,
+                  muscles: base.muscles,
+                  exercises: base.exercises,
+                  focus: [(id, muscle)],
+                  goal: goal,
+                  formats: formats,
+                );
+                for (final p in programOptions(i)) {
+                  for (final it in itemsOf(p).where((it) => it.exerciseId == id)) {
+                    expect((it.format, it.groupKey), (ExerciseFormat.series, null), reason: '$id $formats $goal');
+                    checked++;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(checked, greaterThan(100));
+    });
   });
 
   group('E08-REQ-05.2 hypertrophy', () {

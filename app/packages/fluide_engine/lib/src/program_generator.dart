@@ -526,6 +526,8 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   // Premier exercice d'un gros muscle pris à la barre ou à la Smith.
   bool free(ExerciseOption e) => e.equipment == Equipment.barbell || e.equipment == Equipment.smith;
 
+  // Mouvements à faire progresser : jamais liés ni chronométrés, même placés par le générateur (E08-REQ-05.1).
+  final focusIds = {for (final (id, _) in input.focus) id};
   final seen = <Muscle, int>{};
   final sessions = <List<_Item>>[];
   for (final kind in kinds) {
@@ -551,7 +553,8 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
         final p = prescription(m, goal, heavy: heavy);
         // Mélange : un muscle en endurance passe en Tabata (petit muscle) ou en EMOM, sauf l'ouverture lourde
         // (E08-REQ-05.1, 05.3).
-        final format = input.formats == FormatStyle.mix && goal == TrainingGoal.endurance && !heavy
+        final format =
+            input.formats == FormatStyle.mix && goal == TrainingGoal.endurance && !heavy && !focusIds.contains(ex.id)
             ? (smallMuscles.contains(m) ? ExerciseFormat.tabata : ExerciseFormat.emom)
             : ExerciseFormat.series;
         items.add(_Item(ex.id, m, n, p.repsMin, p.repsMax, p.restSeconds, format: format, heavy: heavy));
@@ -572,9 +575,11 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   final shortened = <int>{};
   for (var i = 0; i < sessions.length; i++) {
     // Supersets d'emblée : tout ce qui peut l'être, ou l'hypertrophie du mélange en perte de poids (E08-REQ-05.2).
-    if (input.formats == FormatStyle.supersets) _pair(sessions[i], input, const {}, endurance: true);
-    if (input.formats == FormatStyle.mix && input.goal == GlobalGoal.weightLoss) _pair(sessions[i], input, const {});
-    if (_fitTime(sessions[i], input, canCut, const {})) shortened.add(i);
+    // Un mouvement à faire progresser déjà placé par le générateur reste seul (E08-REQ-05.1) ; ses séries, elles, se
+    // coupent comme avant à ce premier ajustement (Séries seules identique).
+    if (input.formats == FormatStyle.supersets) _pair(sessions[i], input, focusIds, endurance: true);
+    if (input.formats == FormatStyle.mix && input.goal == GlobalGoal.weightLoss) _pair(sessions[i], input, focusIds);
+    if (_fitTime(sessions[i], input, canCut, const {}, keepAlone: focusIds)) shortened.add(i);
   }
 
   // Mouvements à faire progresser (E03-REQ-19, décision d'Alexis du 2026-12-22) : chacun qui manque entre en tête de
@@ -582,7 +587,6 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
   // premier élément de ce muscle dans cette séance une fois ajustée au temps, sinon 3 × 8-12, 90 s. Du plus ancien
   // choix au plus récent : le plus récent finit en tête. La séance qui le reçoit est réajustée au temps ; les autres
   // exercices cèdent d'abord, un mouvement à faire progresser ne perd de séries qu'en dernier.
-  final focusIds = {for (final (id, _) in input.focus) id};
   final hosts = <int>{};
   for (final (id, muscle) in input.focus) {
     if (sessions.isEmpty || sessions.any((items) => items.any((it) => it.exerciseId == id))) continue;
@@ -658,19 +662,21 @@ GeneratedProgram generateSplit(SplitKind split, ProgramInput input) {
 /// (maintenir avant progresser avant point faible, isolation avant gros muscles). On reste d'abord dans la
 /// fourchette de chaque muscle ([canCut]) ; on n'en sort que si le temps ne suffit vraiment pas. Les mouvements à
 /// faire progresser ([focus]) ne perdent de séries qu'en dernier, et jamais leur dernière. [shortenRests] : faux
-/// quand les repos de la séance ont déjà été raccourcis. Vrai si les repos ont été raccourcis ici.
+/// quand les repos de la séance ont déjà été raccourcis. [keepAlone] : exercices jamais liés, sans être protégés de
+/// la coupe. Vrai si les repos ont été raccourcis ici.
 bool _fitTime(
   List<_Item> items,
   ProgramInput input,
   bool Function(Muscle, List<_Item>) canCut,
   Set<String> focus, {
   bool shortenRests = true,
+  Set<String> keepAlone = const {},
 }) {
   final minutes = input.minutesPerSession;
   int estimate() => estimateMinutes(_freeze(items));
   if (estimate() <= minutes) return false;
   if (input.formats == FormatStyle.mix) {
-    _pair(items, input, focus);
+    _pair(items, input, {...focus, ...keepAlone});
     if (estimate() <= minutes) return false;
   }
   if (shortenRests) {
