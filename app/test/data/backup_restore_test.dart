@@ -8,6 +8,7 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
@@ -36,6 +37,14 @@ void withoutWeekMeasure(Map<String, dynamic> root) {
 /// Une sauvegarde d'un schéma antérieur au 9 : les cibles d'origine n'y étaient pas (E01-REQ-26).
 void withoutOriginalTargets(Map<String, dynamic> root) =>
     (root['tables'] as Map<String, dynamic>).remove('original_muscle_targets');
+
+/// Une sauvegarde d'un schéma antérieur au 10 : ni bloc, ni séance de deload (E06). Le bloc y revient à la restauration.
+void withoutBlocks(Map<String, dynamic> root) {
+  final tables = root['tables'] as Map<String, dynamic>..remove('blocks');
+  for (final row in tables['sessions'] as List) {
+    (row as Map).remove('is_deload');
+  }
+}
 
 void main() {
   late Catalogue catalogue;
@@ -90,7 +99,7 @@ void main() {
     final templateId =
         (await db.select(db.templateItems).get()).first.templateId;
     expect(
-      await WorkoutRepository(db, catalogue).launch(templateId),
+      await WorkoutRepository(db, catalogue, now: () => exportedAt).launch(templateId),
       isA<Ok<String>>(),
     );
   }
@@ -227,7 +236,7 @@ void main() {
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(await restoring.replaceWith(read(restoring, backup)), isA<Ok<void>>());
     final restored = await FocusRepository(other, catalogue).loadFocus();
     expect([for (final m in (restored as Ok).value.movements) m.exerciseId], ids);
@@ -287,6 +296,7 @@ void main() {
         catalogue,
         backupSchema: 2,
         backupMigrations: {1: renameLoad},
+        now: () => exportedAt,
       );
       final file = read(migrating, json);
       expect(await migrating.replaceWith(file), isA<Ok<void>>());
@@ -311,6 +321,10 @@ void main() {
         reason: 'le fixture laisse une table absente',
       );
       final restored = await dump(db);
+      // Aucun bloc dans le fichier : il commence la semaine de la restauration (E06-REQ-02).
+      expect(restored.remove('blocks'), [
+        {'start_week': '2026-12-21', 'deload_week': null},
+      ]);
       expect(restored.keys.toSet(), containsAll(fixture.keys));
       for (final MapEntry(key: table, value: rows) in restored.entries) {
         // Colonnes du fichier : égales ; colonnes ajoutées depuis (vraies migrations de la base) : comparées ailleurs.
@@ -354,6 +368,7 @@ void main() {
     final tables = root['tables'] as Map<String, dynamic>
       ..remove('active_workouts');
     withoutOriginalTargets(root);
+    withoutBlocks(root);
     for (final MapEntry(key: table, value: columns)
         in addedAfterSchema1.entries) {
       for (final row in tables[table] as List) {
@@ -363,7 +378,7 @@ void main() {
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(
       await restoring.replaceWith(read(restoring, jsonEncode(root))),
       isA<Ok<void>>(),
@@ -373,7 +388,7 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 9);
+    expect(db.schemaVersion, 10);
     await importPwa(fullExport());
     await launchWorkout();
     // Au schéma 5, l'import ne mesurait pas encore les semaines de la PWA.
@@ -396,6 +411,7 @@ void main() {
     }
     withoutWeekMeasure(root);
     withoutOriginalTargets(root);
+    withoutBlocks(root);
     for (final row in (root['tables'] as Map<String, dynamic>)['active_workouts'] as List) {
       (row as Map)
         ..remove('clock_entry_id')
@@ -406,14 +422,14 @@ void main() {
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     // Profil, semaines prévues et séance en cours reviennent ; aucun mouvement choisi (focused_at null).
     expect(await dump(other), before);
   });
 
   test('a schema 6 backup (story 3.3, before E07) restores its running Séance, without a clock', () async {
-    expect(db.schemaVersion, 9);
+    expect(db.schemaVersion, 10);
     await importPwa(fullExport());
     await launchWorkout();
     final workouts = WorkoutRepository(db, catalogue);
@@ -425,6 +441,7 @@ void main() {
     // Sauvegarde telle que l'écrivait main au schéma 6 : sans les colonnes du chrono des formats (E07).
     root['schema'] = 6;
     withoutOriginalTargets(root);
+    withoutBlocks(root);
     for (final row in (root['tables'] as Map<String, dynamic>)['active_workouts'] as List) {
       (row as Map)
         ..remove('clock_entry_id')
@@ -435,7 +452,7 @@ void main() {
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     // La séance en cours et son repos reviennent ; pas de chrono (colonnes nulles).
     expect(await dump(other), before);
@@ -453,10 +470,11 @@ void main() {
     root['schema'] = 7;
     withoutWeekMeasure(root);
     withoutOriginalTargets(root);
+    withoutBlocks(root);
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     expect(await dump(other), before);
   });
@@ -478,7 +496,7 @@ void main() {
     final json = await exportOf(repository);
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(await restoring.replaceWith(read(restoring, json)), isA<Ok<void>>());
     final week = await other.select(other.plannedWeeks).getSingle();
     expect([week.plannedSessions, week.fluideGoal, week.isComplete, week.isAssumed], [4, 0.8125, true, true]);
@@ -491,7 +509,7 @@ void main() {
     final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     Future<bool> seen() async => switch (await ExplanationRepository(other).isSeen(Explanation.sessionProposal)) {
       Ok(:final value) => value,
       Error(:final error) => throw error,
@@ -502,6 +520,7 @@ void main() {
     (root['tables'] as Map).remove('seen_explanations');
     withoutWeekMeasure(root);
     withoutOriginalTargets(root);
+    withoutBlocks(root);
     expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
     expect(await seen(), isTrue, reason: 'sauvegarde sans la table');
     expect(await restoring.replaceAll(translatePwaExport(fullExport(), catalogue).data), isA<Ok<void>>());
@@ -513,9 +532,10 @@ void main() {
       final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
       root['schema'] = 8;
       withoutOriginalTargets(root);
+      withoutBlocks(root);
       final other = AppDatabase(NativeDatabase.memory());
       addTearDown(other.close);
-      final restoring = ImportRepository(other, catalogue);
+      final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
       expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
       return (await dump(other))['original_muscle_targets']!;
     }
@@ -546,7 +566,7 @@ void main() {
     ]);
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(await restoring.replaceWith(read(restoring, await exportOf(repository))), isA<Ok<void>>());
     expect(await dump(other), before);
   });
@@ -570,10 +590,46 @@ void main() {
 
     final other = AppDatabase(NativeDatabase.memory());
     addTearDown(other.close);
-    final restoring = ImportRepository(other, catalogue);
+    final restoring = ImportRepository(other, catalogue, now: () => exportedAt);
     expect(await restoring.replaceWith(read(restoring, await exportOf(repository))), isA<Ok<void>>());
     expect(await dump(other), before);
     expect((await other.select(other.activeWorkouts).getSingle()).clockReps, 6);
+  });
+
+  test('INV-1 a schema 9 backup with an active program starts its block the week of the restore', () async {
+    await importPwa(fullExport());
+    final before = await dump(db);
+    final root = jsonDecode(await exportOf(repository)) as Map<String, dynamic>;
+    root['schema'] = 9;
+    withoutBlocks(root);
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue, now: () => DateTime(2027, 1, 13, 18));
+    expect(await restoring.replaceWith(read(restoring, jsonEncode(root))), isA<Ok<void>>());
+    expect(await dump(other), {
+      ...before,
+      'blocks': [
+        {'start_week': '2027-01-11', 'deload_week': null},
+      ],
+    });
+  });
+
+  test('AD-12 a schema 10 backup brings back the same block and its advanced deload, even weeks later', () async {
+    await importPwa(fullExport());
+    expect(await BlockRepository(db, catalogue, now: () => exportedAt).advanceDeload(), isA<Ok<void>>());
+    await launchWorkout();
+    final before = await dump(db);
+    expect(before['blocks'], [
+      {'start_week': '2026-12-21', 'deload_week': '2026-12-21'},
+    ]);
+    expect(before['sessions']!.where((s) => s['is_deload'] == 1), hasLength(1));
+
+    final other = AppDatabase(NativeDatabase.memory());
+    addTearDown(other.close);
+    final restoring = ImportRepository(other, catalogue, now: () => DateTime(2027, 2, 10));
+    expect(await restoring.replaceWith(read(restoring, await exportOf(repository))), isA<Ok<void>>());
+    expect(await dump(other), before);
   });
 
   test('a PWA export is still read', () {

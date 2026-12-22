@@ -308,8 +308,11 @@ class FluideTile extends StatelessWidget {
 
 /// Un échec à lire tout de suite, en rouge : lancement raté, lecture impossible. [onClose] : une croix le ferme.
 class ErrorTile extends StatelessWidget {
-  const ErrorTile(this.message, {super.key, this.onClose});
+  const ErrorTile(this.message, {super.key, this.onClose, this.icon});
   final String message;
+
+  /// Devant le message, à hauteur de sa première ligne : elle porte le rouge, et le texte reste clair (maquette 9.7).
+  final FluideIcons? icon;
   final VoidCallback? onClose;
 
   @override
@@ -319,11 +322,20 @@ class ErrorTile extends StatelessWidget {
       liveRegion: true,
       child: FluideTile(
         color: accents.dangerSoft,
-        padding: EdgeInsets.fromLTRB(16, onClose == null ? 12 : 4, onClose == null ? 16 : 4, onClose == null ? 12 : 4),
+        padding: EdgeInsets.fromLTRB(
+          icon == null ? 16 : 12,
+          onClose == null ? 12 : 4,
+          onClose == null ? 16 : 4,
+          onClose == null ? 12 : 4,
+        ),
         child: Row(
+          crossAxisAlignment: icon == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
           children: [
+            if (icon case final icon?) ...[FluideIcon(icon, color: accents.danger), const SizedBox(width: 8)],
             Expanded(
-              child: Text(message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: accents.danger)),
+              child: icon == null
+                  ? Text(message, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: accents.danger))
+                  : NoteText(message),
             ),
             if (onClose case final onClose?)
               IconButton(
@@ -588,8 +600,22 @@ Future<T?> showFluideSheet<T>(BuildContext context, {required WidgetBuilder buil
 
 /// Contenu d'une feuille : poignée, titre et fermer, un contenu qui défile, puis des actions toujours visibles.
 class FluideSheet extends StatelessWidget {
-  const FluideSheet({super.key, required this.title, this.children = const [], this.actions = const [], this.listKey});
+  const FluideSheet({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.children = const [],
+    this.actions = const [],
+    this.gap = 16,
+    this.listKey,
+  });
   final String title;
+
+  /// Sous le titre, en 14.
+  final String? subtitle;
+
+  /// Écart avant le contenu, et avant les actions.
+  final double gap;
   final List<Widget> children;
 
   /// Empilées en bas, écart 8.
@@ -634,13 +660,14 @@ class FluideSheet extends StatelessWidget {
                 ),
               ],
             ),
+            if (subtitle case final subtitle?) ...[const SizedBox(height: 4), NoteText(subtitle)],
             if (children.isNotEmpty) ...[
-              const SizedBox(height: 16),
+              SizedBox(height: gap),
               Flexible(
                 child: ListView(key: listKey, shrinkWrap: true, padding: EdgeInsets.zero, children: children),
               ),
             ],
-            for (final (i, action) in actions.indexed) ...[SizedBox(height: i == 0 ? 16 : 8), action],
+            for (final (i, action) in actions.indexed) ...[SizedBox(height: i == 0 ? gap : 8), action],
           ],
         ),
       ),

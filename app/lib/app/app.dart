@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../data/catalogue/catalogue.dart';
 import '../data/database/app_database.dart';
+import '../data/repositories/block_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
@@ -104,6 +105,7 @@ class _FluideAppState extends State<FluideApp> {
         Provider(create: (_) => PlacesRepository(widget.database)),
         Provider.value(value: _workoutRepository),
         Provider(create: (_) => WeekRepository(widget.database, widget.catalogue, now: widget.now)),
+        Provider(create: (_) => BlockRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider(create: (_) => ExplanationRepository(widget.database, now: widget.now)),
         Provider(create: (_) => FocusRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider<RestAlarm>.value(value: _restAlarm),

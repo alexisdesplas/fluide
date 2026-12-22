@@ -4405,6 +4405,21 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _isDeloadMeta = const VerificationMeta(
+    'isDeload',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeload = GeneratedColumn<bool>(
+    'is_deload',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deload" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4415,6 +4430,7 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
     endedAt,
     feeling,
     note,
+    isDeload,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4475,6 +4491,12 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('is_deload')) {
+      context.handle(
+        _isDeloadMeta,
+        isDeload.isAcceptableOrUnknown(data['is_deload']!, _isDeloadMeta),
+      );
+    }
     return context;
   }
 
@@ -4518,6 +4540,10 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       )!,
+      isDeload: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deload'],
+      )!,
     );
   }
 
@@ -4541,6 +4567,9 @@ class Session extends DataClass implements Insertable<Session> {
   final int? endedAt;
   final Feeling? feeling;
   final String note;
+
+  /// Lancée pendant un deload (E06-REQ-05) : sa copie est divisée, et sa fin ne fait rien progresser (E06-REQ-07).
+  final bool isDeload;
   const Session({
     required this.id,
     this.templateId,
@@ -4550,6 +4579,7 @@ class Session extends DataClass implements Insertable<Session> {
     this.endedAt,
     this.feeling,
     required this.note,
+    required this.isDeload,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4570,6 +4600,7 @@ class Session extends DataClass implements Insertable<Session> {
       );
     }
     map['note'] = Variable<String>(note);
+    map['is_deload'] = Variable<bool>(isDeload);
     return map;
   }
 
@@ -4589,6 +4620,7 @@ class Session extends DataClass implements Insertable<Session> {
           ? const Value.absent()
           : Value(feeling),
       note: Value(note),
+      isDeload: Value(isDeload),
     );
   }
 
@@ -4606,6 +4638,7 @@ class Session extends DataClass implements Insertable<Session> {
       endedAt: serializer.fromJson<int?>(json['endedAt']),
       feeling: serializer.fromJson<Feeling?>(json['feeling']),
       note: serializer.fromJson<String>(json['note']),
+      isDeload: serializer.fromJson<bool>(json['isDeload']),
     );
   }
   @override
@@ -4620,6 +4653,7 @@ class Session extends DataClass implements Insertable<Session> {
       'endedAt': serializer.toJson<int?>(endedAt),
       'feeling': serializer.toJson<Feeling?>(feeling),
       'note': serializer.toJson<String>(note),
+      'isDeload': serializer.toJson<bool>(isDeload),
     };
   }
 
@@ -4632,6 +4666,7 @@ class Session extends DataClass implements Insertable<Session> {
     Value<int?> endedAt = const Value.absent(),
     Value<Feeling?> feeling = const Value.absent(),
     String? note,
+    bool? isDeload,
   }) => Session(
     id: id ?? this.id,
     templateId: templateId.present ? templateId.value : this.templateId,
@@ -4641,6 +4676,7 @@ class Session extends DataClass implements Insertable<Session> {
     endedAt: endedAt.present ? endedAt.value : this.endedAt,
     feeling: feeling.present ? feeling.value : this.feeling,
     note: note ?? this.note,
+    isDeload: isDeload ?? this.isDeload,
   );
   Session copyWithCompanion(SessionsCompanion data) {
     return Session(
@@ -4654,6 +4690,7 @@ class Session extends DataClass implements Insertable<Session> {
       endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
       feeling: data.feeling.present ? data.feeling.value : this.feeling,
       note: data.note.present ? data.note.value : this.note,
+      isDeload: data.isDeload.present ? data.isDeload.value : this.isDeload,
     );
   }
 
@@ -4667,7 +4704,8 @@ class Session extends DataClass implements Insertable<Session> {
           ..write('startedAt: $startedAt, ')
           ..write('endedAt: $endedAt, ')
           ..write('feeling: $feeling, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('isDeload: $isDeload')
           ..write(')'))
         .toString();
   }
@@ -4682,6 +4720,7 @@ class Session extends DataClass implements Insertable<Session> {
     endedAt,
     feeling,
     note,
+    isDeload,
   );
   @override
   bool operator ==(Object other) =>
@@ -4694,7 +4733,8 @@ class Session extends DataClass implements Insertable<Session> {
           other.startedAt == this.startedAt &&
           other.endedAt == this.endedAt &&
           other.feeling == this.feeling &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.isDeload == this.isDeload);
 }
 
 class SessionsCompanion extends UpdateCompanion<Session> {
@@ -4706,6 +4746,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
   final Value<int?> endedAt;
   final Value<Feeling?> feeling;
   final Value<String> note;
+  final Value<bool> isDeload;
   final Value<int> rowid;
   const SessionsCompanion({
     this.id = const Value.absent(),
@@ -4716,6 +4757,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     this.endedAt = const Value.absent(),
     this.feeling = const Value.absent(),
     this.note = const Value.absent(),
+    this.isDeload = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionsCompanion.insert({
@@ -4727,6 +4769,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     this.endedAt = const Value.absent(),
     this.feeling = const Value.absent(),
     this.note = const Value.absent(),
+    this.isDeload = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -4741,6 +4784,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     Expression<int>? endedAt,
     Expression<String>? feeling,
     Expression<String>? note,
+    Expression<bool>? isDeload,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4752,6 +4796,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
       if (endedAt != null) 'ended_at': endedAt,
       if (feeling != null) 'feeling': feeling,
       if (note != null) 'note': note,
+      if (isDeload != null) 'is_deload': isDeload,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4765,6 +4810,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     Value<int?>? endedAt,
     Value<Feeling?>? feeling,
     Value<String>? note,
+    Value<bool>? isDeload,
     Value<int>? rowid,
   }) {
     return SessionsCompanion(
@@ -4776,6 +4822,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
       endedAt: endedAt ?? this.endedAt,
       feeling: feeling ?? this.feeling,
       note: note ?? this.note,
+      isDeload: isDeload ?? this.isDeload,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4809,6 +4856,9 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (isDeload.present) {
+      map['is_deload'] = Variable<bool>(isDeload.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4826,6 +4876,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
           ..write('endedAt: $endedAt, ')
           ..write('feeling: $feeling, ')
           ..write('note: $note, ')
+          ..write('isDeload: $isDeload, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8493,6 +8544,230 @@ class OriginalMuscleTargetsCompanion
   }
 }
 
+class $BlocksTable extends Blocks with TableInfo<$BlocksTable, Block> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BlocksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _startWeekMeta = const VerificationMeta(
+    'startWeek',
+  );
+  @override
+  late final GeneratedColumn<String> startWeek = GeneratedColumn<String>(
+    'start_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deloadWeekMeta = const VerificationMeta(
+    'deloadWeek',
+  );
+  @override
+  late final GeneratedColumn<String> deloadWeek = GeneratedColumn<String>(
+    'deload_week',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [startWeek, deloadWeek];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'blocks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Block> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('start_week')) {
+      context.handle(
+        _startWeekMeta,
+        startWeek.isAcceptableOrUnknown(data['start_week']!, _startWeekMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startWeekMeta);
+    }
+    if (data.containsKey('deload_week')) {
+      context.handle(
+        _deloadWeekMeta,
+        deloadWeek.isAcceptableOrUnknown(data['deload_week']!, _deloadWeekMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {startWeek};
+  @override
+  Block map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Block(
+      startWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_week'],
+      )!,
+      deloadWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}deload_week'],
+      ),
+    );
+  }
+
+  @override
+  $BlocksTable createAlias(String alias) {
+    return $BlocksTable(attachedDatabase, alias);
+  }
+}
+
+class Block extends DataClass implements Insertable<Block> {
+  final String startWeek;
+
+  /// Semaine du deload avancé (E06-REQ-30) ; `null` : 4 semaines après [startWeek].
+  final String? deloadWeek;
+  const Block({required this.startWeek, this.deloadWeek});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['start_week'] = Variable<String>(startWeek);
+    if (!nullToAbsent || deloadWeek != null) {
+      map['deload_week'] = Variable<String>(deloadWeek);
+    }
+    return map;
+  }
+
+  BlocksCompanion toCompanion(bool nullToAbsent) {
+    return BlocksCompanion(
+      startWeek: Value(startWeek),
+      deloadWeek: deloadWeek == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deloadWeek),
+    );
+  }
+
+  factory Block.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Block(
+      startWeek: serializer.fromJson<String>(json['startWeek']),
+      deloadWeek: serializer.fromJson<String?>(json['deloadWeek']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'startWeek': serializer.toJson<String>(startWeek),
+      'deloadWeek': serializer.toJson<String?>(deloadWeek),
+    };
+  }
+
+  Block copyWith({
+    String? startWeek,
+    Value<String?> deloadWeek = const Value.absent(),
+  }) => Block(
+    startWeek: startWeek ?? this.startWeek,
+    deloadWeek: deloadWeek.present ? deloadWeek.value : this.deloadWeek,
+  );
+  Block copyWithCompanion(BlocksCompanion data) {
+    return Block(
+      startWeek: data.startWeek.present ? data.startWeek.value : this.startWeek,
+      deloadWeek: data.deloadWeek.present
+          ? data.deloadWeek.value
+          : this.deloadWeek,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Block(')
+          ..write('startWeek: $startWeek, ')
+          ..write('deloadWeek: $deloadWeek')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(startWeek, deloadWeek);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Block &&
+          other.startWeek == this.startWeek &&
+          other.deloadWeek == this.deloadWeek);
+}
+
+class BlocksCompanion extends UpdateCompanion<Block> {
+  final Value<String> startWeek;
+  final Value<String?> deloadWeek;
+  final Value<int> rowid;
+  const BlocksCompanion({
+    this.startWeek = const Value.absent(),
+    this.deloadWeek = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BlocksCompanion.insert({
+    required String startWeek,
+    this.deloadWeek = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : startWeek = Value(startWeek);
+  static Insertable<Block> custom({
+    Expression<String>? startWeek,
+    Expression<String>? deloadWeek,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (startWeek != null) 'start_week': startWeek,
+      if (deloadWeek != null) 'deload_week': deloadWeek,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BlocksCompanion copyWith({
+    Value<String>? startWeek,
+    Value<String?>? deloadWeek,
+    Value<int>? rowid,
+  }) {
+    return BlocksCompanion(
+      startWeek: startWeek ?? this.startWeek,
+      deloadWeek: deloadWeek ?? this.deloadWeek,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (startWeek.present) {
+      map['start_week'] = Variable<String>(startWeek.value);
+    }
+    if (deloadWeek.present) {
+      map['deload_week'] = Variable<String>(deloadWeek.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlocksCompanion(')
+          ..write('startWeek: $startWeek, ')
+          ..write('deloadWeek: $deloadWeek, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8522,6 +8797,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $OriginalMuscleTargetsTable originalMuscleTargets =
       $OriginalMuscleTargetsTable(this);
+  late final $BlocksTable blocks = $BlocksTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8544,6 +8820,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     plannedWeeks,
     seenExplanations,
     originalMuscleTargets,
+    blocks,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -12500,6 +12777,7 @@ typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
   Value<int?> endedAt,
   Value<Feeling?> feeling,
   Value<String> note,
+  Value<bool> isDeload,
   Value<int> rowid,
 });
 typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
@@ -12511,6 +12789,7 @@ typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
   Value<int?> endedAt,
   Value<Feeling?> feeling,
   Value<String> note,
+  Value<bool> isDeload,
   Value<int> rowid,
 });
 
@@ -12627,6 +12906,11 @@ class $$SessionsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeload => $composableBuilder(
+    column: $table.isDeload,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12766,6 +13050,11 @@ class $$SessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isDeload => $composableBuilder(
+    column: $table.isDeload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionTemplatesTableOrderingComposer get templateId {
     final $$SessionTemplatesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -12839,6 +13128,9 @@ class $$SessionsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeload =>
+      $composableBuilder(column: $table.isDeload, builder: (column) => column);
 
   $$SessionTemplatesTableAnnotationComposer get templateId {
     final $$SessionTemplatesTableAnnotationComposer composer = $composerBuilder(
@@ -12978,6 +13270,7 @@ class $$SessionsTableTableManager
                 Value<int?> endedAt = const Value.absent(),
                 Value<Feeling?> feeling = const Value.absent(),
                 Value<String> note = const Value.absent(),
+                Value<bool> isDeload = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionsCompanion(
                 id: id,
@@ -12988,6 +13281,7 @@ class $$SessionsTableTableManager
                 endedAt: endedAt,
                 feeling: feeling,
                 note: note,
+                isDeload: isDeload,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -13000,6 +13294,7 @@ class $$SessionsTableTableManager
                 Value<int?> endedAt = const Value.absent(),
                 Value<Feeling?> feeling = const Value.absent(),
                 Value<String> note = const Value.absent(),
+                Value<bool> isDeload = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionsCompanion.insert(
                 id: id,
@@ -13010,6 +13305,7 @@ class $$SessionsTableTableManager
                 endedAt: endedAt,
                 feeling: feeling,
                 note: note,
+                isDeload: isDeload,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -16007,6 +16303,152 @@ typedef $$OriginalMuscleTargetsTableProcessedTableManager =
       OriginalMuscleTarget,
       PrefetchHooks Function()
     >;
+typedef $$BlocksTableCreateCompanionBuilder = BlocksCompanion Function({
+  required String startWeek,
+  Value<String?> deloadWeek,
+  Value<int> rowid,
+});
+typedef $$BlocksTableUpdateCompanionBuilder = BlocksCompanion Function({
+  Value<String> startWeek,
+  Value<String?> deloadWeek,
+  Value<int> rowid,
+});
+
+class $$BlocksTableFilterComposer
+    extends Composer<_$AppDatabase, $BlocksTable> {
+  $$BlocksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get startWeek => $composableBuilder(
+    column: $table.startWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deloadWeek => $composableBuilder(
+    column: $table.deloadWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BlocksTableOrderingComposer
+    extends Composer<_$AppDatabase, $BlocksTable> {
+  $$BlocksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get startWeek => $composableBuilder(
+    column: $table.startWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deloadWeek => $composableBuilder(
+    column: $table.deloadWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BlocksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BlocksTable> {
+  $$BlocksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get startWeek =>
+      $composableBuilder(column: $table.startWeek, builder: (column) => column);
+
+  GeneratedColumn<String> get deloadWeek => $composableBuilder(
+    column: $table.deloadWeek,
+    builder: (column) => column,
+  );
+}
+
+class $$BlocksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BlocksTable,
+          Block,
+          $$BlocksTableFilterComposer,
+          $$BlocksTableOrderingComposer,
+          $$BlocksTableAnnotationComposer,
+          $$BlocksTableCreateCompanionBuilder,
+          $$BlocksTableUpdateCompanionBuilder,
+          (Block, BaseReferences<_$AppDatabase, $BlocksTable, Block>),
+          Block,
+          PrefetchHooks Function()
+        > {
+  $$BlocksTableTableManager(_$AppDatabase db, $BlocksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BlocksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BlocksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BlocksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> startWeek = const Value.absent(),
+                Value<String?> deloadWeek = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlocksCompanion(
+                startWeek: startWeek,
+                deloadWeek: deloadWeek,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String startWeek,
+                Value<String?> deloadWeek = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlocksCompanion.insert(
+                startWeek: startWeek,
+                deloadWeek: deloadWeek,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BlocksTable, Block>(table),
+                  BaseReferences<_$AppDatabase, $BlocksTable, Block>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BlocksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BlocksTable,
+      Block,
+      $$BlocksTableFilterComposer,
+      $$BlocksTableOrderingComposer,
+      $$BlocksTableAnnotationComposer,
+      $$BlocksTableCreateCompanionBuilder,
+      $$BlocksTableUpdateCompanionBuilder,
+      (Block, BaseReferences<_$AppDatabase, $BlocksTable, Block>),
+      Block,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16045,4 +16487,6 @@ class $AppDatabaseManager {
       $$SeenExplanationsTableTableManager(_db, _db.seenExplanations);
   $$OriginalMuscleTargetsTableTableManager get originalMuscleTargets =>
       $$OriginalMuscleTargetsTableTableManager(_db, _db.originalMuscleTargets);
+  $$BlocksTableTableManager get blocks =>
+      $$BlocksTableTableManager(_db, _db.blocks);
 }

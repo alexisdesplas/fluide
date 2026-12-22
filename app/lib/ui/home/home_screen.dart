@@ -2,9 +2,12 @@
 // chiffres, ses exercices numérotés, et « Start » fixé au-dessus de la barre d'onglets, sous le pouce (E02-REQ-47 à 50,
 // 75). Les autres séances types attendent derrière « Change » (E02-REQ-51). Les lignes d'exercice ne réagissent qu'en
 // mode « Edit » : un défilement fini sur l'une d'elles n'ouvre rien (E02-REQ-76). Rien de ce que l'app ne sait pas
-// encore faire n'y est montré : ni lieu, ni bloc, ni Progrès, ni échauffement (E02-REQ-53).
+// encore faire n'y est montré : ni lieu, ni Progrès, ni échauffement (E02-REQ-53).
+// Face à la date, la pastille du bloc ouvre sa feuille ; pendant un deload, les séries montrées sont celles que le
+// lancement copiera (E06-REQ-04).
 // La séance proposée suit les règles d'E04 story 1 : séance déjà faite, dimanche, aucun retard, phrase la première fois.
 
+import 'package:fluide_engine/fluide_engine.dart' show blockTrainingWeeks;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +19,7 @@ import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../core/template_list.dart';
 import '../workout/workout_widgets.dart' show FactTile;
+import 'block_sheets.dart';
 import 'home_view_model.dart';
 import 'late_reasons.dart';
 
@@ -132,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        _Date(viewModel.today),
+        _DayLine(viewModel: viewModel),
         const SizedBox(height: 8),
         _Overline(
           viewModel.isDoneToday ? En.nextSession : En.todaySession,
@@ -150,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 4),
         LateReasons(lateMuscles: viewModel.lateMuscles, explain: explain),
         const SizedBox(height: 16),
+        if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
         _Facts(template: proposed),
         const SizedBox(height: 24),
         _Overline(
@@ -178,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Dimanche, séance faite : la semaine est finie (E04-REQ-06.3). Une séance se choisit quand même.
   ({List<Widget> children, Widget? action}) _weekFinished(BuildContext context) => (
     children: [
-      _Date(viewModel.today),
+      _DayLine(viewModel: viewModel),
       const SizedBox(height: 8),
       const _Overline(En.weekDone),
       const SizedBox(height: 8),
@@ -201,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Ni proposition ni semaine finie : semaine illisible, ou aucune séance type à lancer.
   ({List<Widget> children, Widget? action}) _noProposal(BuildContext context, String programName) => (
     children: [
-      _Date(viewModel.today),
+      _DayLine(viewModel: viewModel),
       const SizedBox(height: 8),
       const _Overline(En.today),
       const SizedBox(height: 8),
@@ -253,6 +258,89 @@ class _Date extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(En.todayDate(day), style: Theme.of(context).textTheme.bodySmall);
+}
+
+/// La date et, à droite, la pastille du bloc ; texte agrandi, la pastille passe dessous. Avant tout bloc, la date seule.
+class _DayLine extends StatelessWidget {
+  const _DayLine({required this.viewModel});
+  final HomeViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = _Date(viewModel.today), block = viewModel.block;
+    if (block == null) return date;
+    final badge = _BlockBadge(
+      label: block.isDeload ? En.deload : En.blockWeek(block.week, blockTrainingWeeks),
+      onPressed: () => showBlockSheet(context, viewModel),
+    );
+    if (usesLargeText(context)) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [date, badge]);
+    }
+    return Row(
+      children: [
+        Expanded(child: date),
+        const SizedBox(width: 8),
+        badge,
+      ],
+    );
+  }
+}
+
+/// « Week 3 / 4 » ou « Deload », en violet : 44 de haut, 48 au toucher.
+class _BlockBadge extends StatelessWidget {
+  const _BlockBadge({required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final accents = FluideAccents.of(context);
+    return Semantics(
+      hint: En.openBlock,
+      child: FilledButton(
+        key: const ValueKey('block'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+          backgroundColor: accents.blockSoft,
+          foregroundColor: accents.block,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
+        ),
+        onPressed: onPressed,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: DisplayText(label, size: 20, color: accents.block, maxLines: 1),
+              ),
+            ),
+            const SizedBox(width: 4),
+            FluideIcon(FluideIcons.caretRight, size: 16, color: accents.block),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pourquoi les chiffres sont plus bas cette semaine (E06-REQ-04).
+class _DeloadNote extends StatelessWidget {
+  const _DeloadNote();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const ValueKey('deload-note'),
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      FluideIcon(FluideIcons.trend, size: 20, color: FluideAccents.of(context).block),
+      const SizedBox(width: 8),
+      const Expanded(child: NoteText(En.deloadNote)),
+    ],
+  );
 }
 
 /// Titre de section en capitales, avec son action à droite.
