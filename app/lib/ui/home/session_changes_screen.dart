@@ -95,7 +95,7 @@ class SessionChangesScreen extends StatelessWidget {
   );
 
   List<Widget> _children(BuildContext context, SessionPlan plan) {
-    final name = plan.planned.name;
+    final name = plan.planned.name, planned = plan.asLaunched(plan.planned);
     final isSuggested = viewModel.version == SessionVersion.suggested;
     return [
       DisplayTitle(switch (isSuggested) {
@@ -108,9 +108,9 @@ class SessionChangesScreen extends StatelessWidget {
         _VersionPicker(version: viewModel.version, onPick: viewModel.show),
         const SizedBox(height: 16),
       ],
-      _Facts(planned: plan.planned, shown: viewModel.shown!),
+      _Facts(planned: planned, shown: viewModel.shown!),
       const SizedBox(height: 16),
-      if (isSuggested) ..._changes(context, plan) else ExerciseList(template: plan.planned),
+      if (isSuggested) ..._changes(context, plan) else ExerciseList(template: planned),
     ];
   }
 

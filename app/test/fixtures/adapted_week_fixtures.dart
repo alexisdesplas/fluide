@@ -83,5 +83,9 @@ Future<void> seedWeekToCatchUp(AppDatabase db, {int minutes = 60, int backTarget
   ]);
 }
 
+/// Fait de la semaine du lundi 21 décembre un deload : cibles et séries divisées par deux.
+Future<void> seedDeload(AppDatabase db) =>
+    db.into(db.blocks).insert(BlocksCompanion.insert(startWeek: '2026-11-30', deloadWeek: const Value('2026-12-21')));
+
 /// Toutes les lignes des séances types, champ par champ (INV-2).
 Future<List<TemplateItem>> templateRows(AppDatabase db) => db.select(db.templateItems).get();

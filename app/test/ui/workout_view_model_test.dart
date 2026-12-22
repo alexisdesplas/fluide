@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/workout.dart';
+import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/session_plan_repository.dart';
@@ -670,6 +671,7 @@ void main() {
         settingsRepository: SettingsRepository(db),
         workoutRepository: repository,
         weekRepository: WeekRepository(db, catalogue, now: clock.now),
+        blockRepository: BlockRepository(db, catalogue, now: clock.now),
         explanationRepository: ExplanationRepository(db),
         sessionPlanRepository: SessionPlanRepository(
           ProgramRepository(db, catalogue),
@@ -693,6 +695,7 @@ void main() {
         settingsRepository: SettingsRepository(db),
         workoutRepository: repository,
         weekRepository: WeekRepository(db, catalogue, now: clock.now),
+        blockRepository: BlockRepository(db, catalogue, now: clock.now),
         explanationRepository: ExplanationRepository(db),
         sessionPlanRepository: SessionPlanRepository(
           ProgramRepository(db, catalogue),

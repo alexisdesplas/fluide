@@ -225,6 +225,26 @@ void main() {
     expect(await runningSets(tester), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
   });
 
+  changesTest('E06-REQ-05, 09 in a deload, both versions show the sets the workout will have', (tester) async {
+    await pumpApp(tester, backTarget: 24, seed: () => seedDeload(db));
+    // Divisée, c'est Pull qui comble le plus de retard : Upper se lance depuis « Change ».
+    await tap(tester, key('change'));
+    await tap(tester, key('start:$upperTemplate'));
+    List<String?> facts(String fact) => [
+      for (final t in tester.widgetList<Text>(within(fact, find.byType(Text)))) t.data,
+    ];
+    expect(facts('change-sets'), ['6', '10', 'sets']);
+    expect(within('change:$rowItem', display('+2 sets')), findsOneWidget);
+    expect(within('change:$rowItem', find.text('4 × 8–12 reps · 40 kg · 2 sets planned')), findsOneWidget);
+    expect(within('change:$cableRowItem', find.text('2 × 10–12 reps · 80 lbs')), findsOneWidget);
+    await tap(tester, key('version:asPlanned'));
+    expect(facts('change-sets'), ['6', 'sets']);
+    expect(find.text('2 × 8–12 reps · 40 kg · rest 1:30'), findsOneWidget);
+    await tap(tester, key('version:suggested'));
+    await tap(tester, key('start-version'));
+    expect(await runningSets(tester), [(benchItem, 2), (rowItem, 4), (raiseItem, 2), (cableRowItem, 2)]);
+  });
+
   changesTest('E04-REQ-16.2 back: Today, no workout created', (tester) async {
     await pumpApp(tester);
     await tap(tester, key('start-today'));

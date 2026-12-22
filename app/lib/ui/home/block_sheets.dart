@@ -1,0 +1,195 @@
+// Les feuilles du bloc, ouvertes par la pastille d'Aujourd'hui (E06, story 1, maquettes 9.2 à 9.7) : la semaine dans son
+// bloc, puis la confirmation pour avancer le deload à cette semaine.
+
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/en.dart';
+import '../core/fluide_components.dart';
+import '../core/fluide_icon.dart';
+import '../core/fluide_theme.dart';
+import 'home_view_model.dart';
+
+/// La feuille du bloc ; « Deload this week instead » la remplace par sa confirmation.
+Future<void> showBlockSheet(BuildContext context, HomeViewModel viewModel) async {
+  final wantsDeload = await showFluideSheet<bool>(
+    context,
+    builder: (context) => ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) => switch (viewModel.block) {
+        final block? => _BlockSheet(block: block, canAdvance: !block.isDeload && !viewModel.isWeekFinished),
+        null => const SizedBox.shrink(),
+      },
+    ),
+  );
+  if (wantsDeload != true || !context.mounted) return;
+  await showFluideSheet<void>(context, builder: (context) => _AdvanceDeloadSheet(viewModel: viewModel));
+}
+
+/// Où en est le bloc (9.2), ou la semaine de deload (9.5).
+class _BlockSheet extends StatelessWidget {
+  const _BlockSheet({required this.block, required this.canAdvance});
+  final BlockPosition block;
+
+  /// Le deload peut encore alléger cette semaine : ni déjà en deload, ni finie. Le dimanche, séance faite, la prochaine
+  /// séance est pour lundi, dans un nouveau bloc : rien ne serait divisé.
+  final bool canAdvance;
+
+  @override
+  Widget build(BuildContext context) => FluideSheet(
+    title: block.isDeload ? En.deloadWeek : En.blockWeek(block.week, blockTrainingWeeks),
+    subtitle: En.weekDates(block.monday, block.sunday),
+    gap: 20,
+    listKey: const ValueKey('block-sheet'),
+    actions: [
+      if (canAdvance)
+        FlatActionButton(
+          key: const ValueKey('deload-now'),
+          label: En.deloadInstead,
+          icon: FluideIcons.calendar,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+    ],
+    children: [
+      _BlockBar(block: block),
+      const SizedBox(height: 20),
+      _Paragraph(
+        block.isDeload
+            ? En.deloadExplained(block.nextStart, isAdvanced: block.isDeloadAdvanced)
+            : En.blockExplained(block.deloadStart),
+      ),
+    ],
+  );
+}
+
+/// Les semaines du bloc : vertes une fois faites, violette pour celle-ci, éteintes à venir ou sautées.
+class _BlockBar extends StatelessWidget {
+  const _BlockBar({required this.block});
+  final BlockPosition block;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: En.blockWeeksDone(block.weeksDone, blockTrainingWeeks),
+    excludeSemantics: true,
+    child: Row(
+      children: [
+        for (var week = 1; week <= blockTrainingWeeks; week++) ...[
+          Expanded(
+            child: _WeekSegment(
+              label: '$week',
+              stage: week <= block.weeksDone
+                  ? StepStage.done
+                  : week == block.week && !block.isDeload
+                  ? StepStage.current
+                  : StepStage.upcoming,
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        Expanded(
+          child: _WeekSegment(label: En.deload, stage: block.isDeload ? StepStage.current : StepStage.upcoming),
+        ),
+      ],
+    ),
+  );
+}
+
+class _WeekSegment extends StatelessWidget {
+  const _WeekSegment({required this.label, required this.stage});
+  final String label;
+  final StepStage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme, accents = FluideAccents.of(context);
+    final (line, text) = switch (stage) {
+      StepStage.done => (accents.done, accents.done),
+      StepStage.current => (accents.block, accents.block),
+      StepStage.upcoming => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
+    };
+    final thickness = stage == StepStage.current ? 12.0 : 8.0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          height: thickness,
+          decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(thickness)),
+        ),
+        const SizedBox(height: 8),
+        // Même hauteur pour tous : « Deload », réduit quand le texte est agrandi, ne décale pas son trait.
+        SizedBox(
+          height: MediaQuery.textScalerOf(context).scale(20),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: DisplayText(label, size: 20, color: text, maxLines: 1),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// La confirmation (9.3) ; si l'écriture échoue, la même feuille le dit et propose de réessayer (9.7).
+class _AdvanceDeloadSheet extends StatefulWidget {
+  const _AdvanceDeloadSheet({required this.viewModel});
+  final HomeViewModel viewModel;
+
+  @override
+  State<_AdvanceDeloadSheet> createState() => _AdvanceDeloadSheetState();
+}
+
+class _AdvanceDeloadSheetState extends State<_AdvanceDeloadSheet> {
+  bool _failed = false;
+
+  Future<void> _start() async {
+    final command = widget.viewModel.advanceDeload;
+    if (command.running) return;
+    await command.execute();
+    // Feuille fermée pendant l'écriture : ne pas fermer l'écran dessous.
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    if (command.completed) return Navigator.of(context).pop();
+    setState(() => _failed = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.viewModel,
+    builder: (context, _) {
+      final block = widget.viewModel.block;
+      if (block == null) return const SizedBox.shrink();
+      return FluideSheet(
+        title: En.advanceDeloadTitle,
+        listKey: const ValueKey('advance-deload'),
+        actions: [
+          PrimaryButton(
+            key: const ValueKey('start-deload'),
+            label: _failed ? En.tryAgain : En.startDeload,
+            onPressed: _start,
+          ),
+          FlatActionButton(
+            key: const ValueKey('cancel-deload'),
+            label: En.cancel,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+        children: [
+          const _Paragraph(En.advanceDeloadBody),
+          const SizedBox(height: 8),
+          if (_failed)
+            ErrorTile(En.advanceDeloadError(block.week), icon: FluideIcons.warning)
+          else
+            _Paragraph(En.advanceDeloadEffect(widget.viewModel.doneSessions, block.nextStartIfAdvanced)),
+        ],
+      );
+    },
+  );
+}
+
+/// Texte de 16 d'une feuille.
+class _Paragraph extends StatelessWidget {
+  const _Paragraph(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(text, style: Theme.of(context).textTheme.bodyMedium);
+}

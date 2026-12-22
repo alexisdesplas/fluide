@@ -60,8 +60,11 @@ class SessionChangesViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// La séance de la version montrée.
-  TemplateOverview? get shown => version == SessionVersion.suggested ? _plan?.adapted : _plan?.planned;
+  /// La version montrée, avec les séries que « Start » copiera ; null tant que le calcul n'a pas réussi.
+  TemplateOverview? get shown => switch (_plan) {
+    final plan? => plan.asLaunched(version == SessionVersion.suggested ? plan.adapted! : plan.planned),
+    null => null,
+  };
 
   /// Message d'échec du lancement, tiré de `en.dart`.
   String? get message => _message;

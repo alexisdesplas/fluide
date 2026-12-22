@@ -32,13 +32,14 @@ part 'app_database.g.dart';
     PlannedWeeks,
     SeenExplanations,
     OriginalMuscleTargets,
+    Blocks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -110,6 +111,14 @@ class AppDatabase extends _$AppDatabase {
             )
         ''');
       }
+      if (from < 10) {
+        // v10 (E06, story 1) : les blocs, et les séances de deload. Le premier bloc d'un programme déjà là commence à
+        // l'ouverture de l'app, qui connaît la date (`ensureBlockStarted`).
+        await m.createTable(blocks);
+        // Comme en v9, une étape rejouée après une coupure n'échoue pas : ALTER TABLE n'a pas de IF NOT EXISTS.
+        final added = await customSelect("SELECT 1 FROM pragma_table_info('sessions') WHERE name = 'is_deload'").get();
+        if (added.isEmpty) await m.addColumn(sessions, sessions.isDeload);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -134,6 +143,7 @@ class AppDatabase extends _$AppDatabase {
     weekSettings,
     profiles,
     plannedWeeks,
+    blocks,
     seenExplanations,
   ];
 

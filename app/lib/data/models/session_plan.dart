@@ -11,15 +11,17 @@ class SessionPlan {
     this.changes = const [],
     required this.remainingSessions,
     this.minutesPerSession,
+    this.isDeload = false,
   });
 
-  /// La séance type, telle quelle.
+  /// La séance type, telle quelle, entière même pendant un deload.
   final TemplateOverview planned;
 
-  /// La même, adaptée à la semaine ; null s'il n'y a rien à adapter.
+  /// La même, adaptée à la semaine ; null s'il n'y a rien à adapter. Entière elle aussi : c'est elle que reçoit le
+  /// lancement, qui la divise une seule fois pendant un deload (E06-REQ-09).
   final TemplateOverview? adapted;
 
-  /// Ce que [adapted] change, dans l'ordre où le montrer ; vide sans adaptation.
+  /// Ce que [adapted] change, dans l'ordre où le montrer, avec les séries que la séance fera ; vide sans adaptation.
   final List<SessionChange> changes;
 
   /// Séances qui restent dans la semaine, celle-ci comprise.
@@ -27,6 +29,12 @@ class SessionPlan {
 
   /// Temps par séance de Ta semaine ; null sans Ta semaine.
   final int? minutesPerSession;
+
+  /// Semaine de deload : la séance lancée a la moitié des séries (E06-REQ-05).
+  final bool isDeload;
+
+  /// [template], [planned] ou [adapted], avec les séries que son lancement copiera : la version à montrer.
+  TemplateOverview asLaunched(TemplateOverview template) => isDeload ? template.inDeload() : template;
 
   /// La dernière séance de la semaine.
   bool get isLastSession => remainingSessions == 1;
@@ -51,7 +59,7 @@ class SessionChange {
   /// L'exercice avec ses séries du jour.
   final TemplateItemOverview item;
 
-  /// Séries de la séance type ; 0 pour un exercice ajouté.
+  /// Séries sans l'adaptation ; 0 pour un exercice ajouté.
   final int plannedSets;
 
   /// Son muscle face à la cible de la semaine (E04-REQ-14.1).

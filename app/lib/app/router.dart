@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/catalogue/catalogue.dart';
+import '../data/repositories/block_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
@@ -105,6 +106,7 @@ GoRouter createRouter({
                     settingsRepository: context.read<SettingsRepository>(),
                     workoutRepository: context.read<WorkoutRepository>(),
                     weekRepository: context.read<WeekRepository>(),
+                    blockRepository: context.read<BlockRepository>(),
                     explanationRepository: context.read<ExplanationRepository>(),
                     sessionPlanRepository: context.read<SessionPlanRepository>(),
                     restAlarm: context.read<RestAlarm>(),

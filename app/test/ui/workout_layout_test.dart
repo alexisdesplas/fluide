@@ -11,6 +11,8 @@ import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/core/fluide_components.dart';
+import 'package:fluide/ui/core/fluide_icon.dart';
+import 'package:fluide/ui/workout/workout_widgets.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +63,9 @@ class _Phone {
 
 Future<void> _nothing(_Phone p) async {}
 
+/// Photos du développé couché dans le catalogue des tests (`loadWorkoutCatalogue`).
+const benchPhoto = 'assets/photos/Barbell_Bench_Press_-_Medium_Grip';
+
 final _journeys = <_Journey>[
   (
     name: 'sets',
@@ -101,6 +106,8 @@ final _journeys = <_Journey>[
           await p.wait(120);
         },
       ),
+      // Favori et « Replace » dans le menu « ⋯ » du haut (E02-REQ-45.2).
+      ('2.9 menu', (p) => p.tapKey('workout-menu')),
       ('2.9 replace', (p) => p.tapKey('replace')),
       ('2.10 why', (p) => p.tap(p.keyStarting('replacement:').first)),
       (
@@ -347,6 +354,8 @@ void main() {
             for (final e in find.byType(OutlineActionButton).hitTestable().evaluate()) e,
             for (final e in find.byType(FlatActionButton).hitTestable().evaluate()) e,
             for (final e in find.byTooltip('Close').hitTestable().evaluate()) e,
+            // Menu « ⋯ » ouvert : ses entrées.
+            for (final e in find.byWidgetPredicate((w) => w is PopupMenuItem).hitTestable().evaluate()) e,
           ];
           expect(actions, isNotEmpty, reason: screen);
         }
@@ -372,17 +381,19 @@ void main() {
     expect(find.byKey(const ValueKey('note-set')).hitTestable(), findsOneWidget, reason: reason);
   }
 
-  testWidgets('E02-REQ-36.1, 38.1 at 390 × 844, a name on two lines and the reminder: nothing to scroll', (
+  testWidgets('E02-REQ-36.1, 38.1 at 390 × 844, the photos open, then folded with the reminder: nothing to scroll', (
     tester,
   ) async {
     final phone = await pumpApp(tester, upperId);
     await phone.tap(find.byTooltip(En.heavier));
     expect(find.text('62.5'), findsOneWidget);
-    // « Barbell bench press » prend deux lignes de 40.
-    expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 80);
-    expectFits(tester, 'first set');
+    // Sans l'étoile à côté, « Barbell bench press » tient sur une ligne de 40.
+    expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 40);
+    expect(find.byKey(const ValueKey('inline-photo:$benchPhoto-0.jpg')), findsOneWidget, reason: 'never done');
+    expectFits(tester, 'first set, photos open');
     await phone.doSet();
     expect(find.byKey(const ValueKey('previous-set')), findsOneWidget);
+    expect(find.byKey(const ValueKey('move-thumb:$benchPhoto-0.jpg')), findsOneWidget);
     expectFits(tester, 'with the reminder');
   });
 
@@ -402,18 +413,165 @@ void main() {
     }
   });
 
+  // ——— L'écran de série au strict nécessaire (E02-REQ-64 à 67, 45.2)
+
+  /// Les éléments de la série (E02-REQ-64.1). Règle de comptage : un élément est un contrôle tel qu'on le voit ; une
+  /// rangée − valeur + compte une fois, l'effort segmenté une fois, une tuile une fois, un bouton une fois. On compte
+  /// chaque enfant direct du contenu qui porte une cible touchable à l'écran, plus l'action de la barre. L'en-tête fixe
+  /// (« Finish », « ⋯ ») et la rangée ‹ n / N › sont le cadre de la Séance, le même au repos et pendant un chrono : ils
+  /// ne comptent pas, comme dans la maquette de l'audit (✕ ⋯ en haut, 6 dessous).
+  List<String> setElements(WidgetTester tester) {
+    bool isTarget(Widget w) => switch (w) {
+      InkWell(:final onTap) => onTap != null,
+      ButtonStyleButton(:final onPressed) => onPressed != null,
+      IconButton(:final onPressed) => onPressed != null,
+      _ => false,
+    };
+    final content = tester.widget<Column>(
+      find.descendant(of: find.byKey(const ValueKey('exercise-zone')), matching: find.byType(Column)).first,
+    );
+    return [
+      for (final child in content.children)
+        if (find
+            .descendant(of: find.byWidget(child), matching: find.byWidgetPredicate(isTarget))
+            .hitTestable()
+            .evaluate()
+            .isNotEmpty)
+          '${child.key ?? child.runtimeType}',
+      if (find.byKey(const ValueKey('note-set')).hitTestable().evaluate().isNotEmpty) 'note-set',
+    ];
+  }
+
+  testWidgets('E02-REQ-64.1, 45.2 at 393 × 852, set 2 with photos: six elements, no star nor Replace beside the name', (
+    tester,
+  ) async {
+    final phone = await pumpApp(
+      tester,
+      upperId,
+      size: const Size(393, 852),
+      padding: const FakeViewPadding(top: 59 * 3, bottom: 34 * 3),
+    );
+    expect(setElements(tester), hasLength(5), reason: 'set 1: no set before');
+    await phone.doSet();
+    expect(find.byKey(const ValueKey('previous-set')), findsOneWidget);
+    final elements = setElements(tester);
+    expect(elements, hasLength(lessThanOrEqualTo(6)));
+    expect(elements, hasLength(6), reason: 'movement, load, set before, reps, effort, Set done: $elements');
+    for (final key in ['favorite', 'replace']) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+    }
+    expect(find.byWidgetPredicate((w) => w is FluideIcon && w.icon == FluideIcons.star), findsNothing);
+    expect(find.byKey(const ValueKey('workout-menu')).hitTestable(), findsOneWidget);
+  });
+
+  for (final set in [1, 2]) {
+    testWidgets('E02-REQ-64.2 at 393 × 852, set $set: the load is the tallest thing on screen', (tester) async {
+      final phone = await pumpApp(
+        tester,
+        upperId,
+        size: const Size(393, 852),
+        padding: const FakeViewPadding(top: 59 * 3, bottom: 34 * 3),
+      );
+      if (set == 2) await phone.doSet();
+      expect(
+        find.byKey(ValueKey(set == 1 ? 'inline-photo:$benchPhoto-0.jpg' : 'move-thumb:$benchPhoto-0.jpg')),
+        findsOneWidget,
+      );
+      final mainValue = find.byKey(const ValueKey('main-value'));
+      final load = tester.getSize(find.descendant(of: mainValue, matching: find.byType(RichText))).height;
+      expect(load, 120);
+      final inLoad = find.descendant(of: mainValue, matching: find.byType(RichText)).evaluate().toSet();
+      for (final e in [...find.byType(RichText).evaluate(), ...find.byType(Image).evaluate()]) {
+        if (inLoad.contains(e)) continue;
+        expect(e.size!.height, lessThan(load), reason: '${e.widget}');
+      }
+    });
+  }
+
+  testWidgets(
+    'E02-REQ-65.1 exercise 2 / 5, set 1 / 3, scrolled to the end: rank and name stay put, out of the scroll',
+    (tester) async {
+      final phone = await pumpApp(
+        tester,
+        layoutId,
+        size: const Size(320, 568),
+        padding: const FakeViewPadding(top: 20 * 3),
+        textScale: 1.6,
+      );
+      await phone.next();
+      final rank = find.byKey(const ValueKey('set-label')), title = find.byType(WorkoutTitle);
+      expect(find.text('EXERCISE 2 / 5 · SET 1 / 3 · 8–12 REPS'), findsOneWidget);
+      for (final fixed in [rank, title]) {
+        expect(find.ancestor(of: fixed, matching: find.byType(Scrollable)), findsNothing);
+      }
+      final before = (tester.getRect(rank), tester.getRect(title));
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      expect(scroll.maxScrollExtent, greaterThan(0));
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await phone.settle();
+      expect(scroll.pixels, scroll.maxScrollExtent);
+      expect((tester.getRect(rank), tester.getRect(title)), before);
+      expect(rank.hitTestable(), findsOneWidget);
+    },
+  );
+
+  // Le développé couché, sur une ligne, puis le nom le plus long de `layoutId`, sur trois lignes de 32.
+  for (final (name, template, nexts, titleHeight) in [
+    ('bench', upperId, 0, 40.0),
+    ('longest name', layoutId, 3, 96.0),
+  ]) {
+    for (final set in [1, 2]) {
+      testWidgets('iPhone SE at 375 × 667, $name, set $set: load, reps and effort to touch without scrolling', (
+        tester,
+      ) async {
+        final phone = await pumpApp(
+          tester,
+          template,
+          size: const Size(375, 667),
+          padding: const FakeViewPadding(top: 60),
+        );
+        for (var i = 0; i < nexts; i++) {
+          await phone.next();
+        }
+        expect(tester.getSize(find.byType(WorkoutTitle)).height, titleHeight);
+        if (set == 2) await phone.doSet();
+        expect(find.byKey(const ValueKey('previous-set')), set == 2 ? findsOneWidget : findsNothing);
+        expect(tester.takeException(), isNull);
+        final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+        expect(scroll.pixels, 0);
+        for (final control in [
+          find.byTooltip(En.lighter),
+          find.byTooltip(En.heavier),
+          find.byTooltip(En.fewerReps),
+          find.byTooltip(En.moreReps),
+          for (final rpe in [7, 8, 9, 10]) find.byKey(ValueKey('rpe:$rpe')),
+        ]) {
+          expect(control.hitTestable(), findsOneWidget, reason: '$control');
+        }
+        final setDone = find.byKey(const ValueKey('note-set'));
+        expect(setDone.hitTestable(), findsOneWidget);
+        expect(
+          find.ancestor(of: setDone, matching: find.byType(Scrollable)),
+          findsNothing,
+          reason: 'in the bar',
+        );
+      });
+    }
+  }
+
   // ——— La barre d'action ne bouge plus (E02-REQ-58)
 
   for (final (label, size, padding) in [
     ('375 × 667, no home bar', const Size(375, 667), const FakeViewPadding(top: 20 * 3)),
     ('393 × 852, home bar', const Size(393, 852), const FakeViewPadding(top: 59 * 3, bottom: 34 * 3)),
   ]) {
-    testWidgets('E02-REQ-58.1, 58.3 at $label, a name on two lines: « Set done » in the lower 15 %, no scrolling', (
+    testWidgets('E02-REQ-58.1, 58.3 at $label, a long name: « Set done » in the lower 15 %, no scrolling', (
       tester,
     ) async {
       await pumpApp(tester, upperId, size: size, padding: padding);
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 80, reason: 'two lines of 40');
+      // Sans l'étoile à côté, le nom tient sur une ligne de 40.
+      expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 40);
       // Ni scrollUntilVisible ni ensureVisible : le bouton est touchable tel que l'écran s'ouvre.
       final setDone = find.byKey(const ValueKey('note-set'));
       expect(setDone.hitTestable(), findsOneWidget);
@@ -437,13 +595,14 @@ void main() {
         'exits at the top, « Start set » in the bar', (tester) async {
       // Comme dans le catalogue livré, le développé couché a ses photos (`benchPhoto`) : « Movement » s'affiche au repos.
       final phone = await pumpApp(tester, upperId, size: size, padding: padding);
-      expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, 80, reason: 'two lines of 40 on the set');
       await phone.tap(find.byTooltip(En.heavier));
       // Ni scrollUntilVisible ni ensureVisible : l'écran du repos tel qu'il s'ouvre.
       await tester.tap(find.byKey(const ValueKey('note-set')));
       await phone.settle();
       expect(tester.takeException(), isNull);
       expect(find.byKey(const ValueKey('rest-clock')), findsOneWidget);
+      // L'étoile reste à côté du nom au repos : deux lignes de 40, une de 32 sur un écran court.
+      expect(tester.getSize(find.text('BARBELL BENCH PRESS')).height, size.height < 720 ? 32 : 80);
 
       // 62.1 : la carte entière, sous le chrono, au-dessus de la barre.
       final card = find.byKey(const ValueKey('next-set'));
@@ -497,7 +656,7 @@ void main() {
       await phone.tapKey('start-set');
       await phone.next();
       await phone.next();
-      expect(find.text('Haut · exercise 3 / 3'), findsOneWidget);
+      expect(find.textContaining('EXERCISE 3 / 3 · '), findsOneWidget);
       expectAtCenter(tester, 'note-set', 'set of the last exercise');
       for (var i = 0; i < 20 && find.byKey(const ValueKey('save-workout')).evaluate().isEmpty; i++) {
         await phone.doSet();

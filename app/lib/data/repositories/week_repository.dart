@@ -14,6 +14,7 @@ import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/week_overview.dart';
 import '../models/workout.dart';
+import 'block_repository.dart';
 import 'settings_repository.dart';
 
 class WeekRepository {
@@ -43,6 +44,7 @@ class WeekRepository {
         _db.muscleSettings,
         _db.weekSettings,
         _db.plannedWeeks,
+        _db.blocks,
         _db.programs,
         _db.sessionTemplates,
         _db.templateItems,
@@ -72,6 +74,7 @@ class WeekRepository {
     // Dimanche, séance faite : la prochaine est pour lundi, où tout repart de zéro. Le retard de cette semaine ne la
     // choisit pas.
     final isWeekOver = trainingDaysLeft(sessions: progress.sessions, day: day) == 0;
+    final block = await readBlock(_db, day);
     return WeekOverview(
       gaps: progress.gaps,
       plannedSessions: planned,
@@ -80,13 +83,16 @@ class WeekRepository {
       isDoneToday: progress.sessions.any((s) => isSameDay(s, day)),
       isWeekOver: isWeekOver,
       minutesPerSession: settings?.minutesPerSession,
-      proposal: isWeekOver ? null : proposeSession(await _templateVolumes(), progress.gaps),
+      proposal: isWeekOver
+          ? null
+          : proposeSession(await _templateVolumes(isDeload: block?.isDeload ?? false), progress.gaps),
+      block: block,
     );
   }
 
   /// Séries prévues et dernière fois de chaque séance type du programme en cours qui a au moins un exercice, dans
-  /// l'ordre du programme.
-  Future<List<TemplateVolume>> _templateVolumes() async {
+  /// l'ordre du programme. [isDeload] : les séries que la séance ferait en deload (E06-REQ-05).
+  Future<List<TemplateVolume>> _templateVolumes({required bool isDeload}) async {
     final templates =
         await (_db.select(_db.sessionTemplates).join([
                 innerJoin(_db.programs, _db.programs.id.equalsExp(_db.sessionTemplates.programId)),
@@ -95,10 +101,20 @@ class WeekRepository {
               ..orderBy([OrderingTerm(expression: _db.sessionTemplates.position)]))
             .map((row) => row.readTable(_db.sessionTemplates))
             .get();
-    final items = await (_db.select(
-      _db.templateItems,
-    )..where((i) => i.templateId.isIn([for (final t in templates) t.id]))).get();
+    final items =
+        await (_db.select(_db.templateItems)
+              ..where((i) => i.templateId.isIn([for (final t in templates) t.id]))
+              ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+            .get();
     final circuits = await _circuits(_db);
+    List<TemplateItem> itemsOf(SessionTemplate t) {
+      final own = [
+        for (final i in items)
+          if (i.templateId == t.id) i,
+      ];
+      return isDeload ? deloadItems(own, circuits) : own;
+    }
+
     final lastDone = <String, DateTime>{};
     for (final s in await _doneSessions(_db)) {
       final id = s.templateId;
@@ -112,10 +128,7 @@ class WeekRepository {
           TemplateVolume(
             id: t.id,
             lastDoneAt: lastDone[t.id],
-            sets: volumeOf([
-              for (final i in items)
-                if (i.templateId == t.id) ?_plannedItem(i, circuits[i.circuitId]),
-            ]),
+            sets: volumeOf([for (final i in itemsOf(t)) ?_plannedItem(i, circuits[i.circuitId])]),
           ),
     ];
   }
@@ -199,7 +212,8 @@ Future<int?> _plannedSessions(AppDatabase db, DateTime day) async => (await (db.
   db.plannedWeeks,
 )..where((w) => w.weekStart.equals(plannedWeekKey(day)))).getSingleOrNull())?.plannedSessions;
 
-/// Les muscles face à leur cible et l'heure des séances faites, dans la semaine de [day].
+/// Les muscles face à leur cible et l'heure des séances faites, dans la semaine de [day]. Une semaine de deload a la
+/// moitié des cibles (E06-REQ-08).
 Future<({List<MuscleGap> gaps, List<DateTime> sessions})> _readProgress(
   AppDatabase db,
   Catalogue catalogue,
@@ -231,7 +245,11 @@ Future<({List<MuscleGap> gaps, List<DateTime> sessions})> _readProgress(
           workSeconds: e.workSeconds ?? circuits[e.circuitId]?.workSeconds,
         ),
   ];
-  final targets = {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m.targetSets};
+  final isDeload = (await readBlock(db, day))?.isDeload ?? false;
+  final targets = {
+    for (final m in await db.select(db.muscleSettings).get())
+      m.muscle: isDeload ? deloadTarget(m.targetSets) : m.targetSets,
+  };
   return (gaps: muscleGaps(targets: targets, done: weeklyVolume(items, day)), sessions: sessions.values.toList());
 }
 
