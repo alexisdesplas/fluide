@@ -117,10 +117,16 @@ class ProgramRepository {
                     position: j,
                     exerciseId: Value(item.exerciseId),
                     format: item.format,
-                    sets: Value(item.sets),
+                    // Un Tabata ou un EMOM prévoit ses rounds, pas des séries (E08-REQ-05.16).
+                    sets: Value(item.isTimed ? null : item.sets),
                     repsMin: Value(item.repsMin),
                     repsMax: Value(item.repsMax),
                     restSeconds: Value(item.restSeconds),
+                    groupKey: Value(item.groupKey),
+                    rounds: Value(item.rounds),
+                    everySeconds: Value(item.everySeconds),
+                    workSeconds: Value(item.workSeconds),
+                    offSeconds: Value(item.offSeconds),
                     referenceWeightKg: Value(
                       kept?.weightKg ?? await referenceOrStartingWeight(_db, _catalogue, item.exerciseId, null),
                     ),

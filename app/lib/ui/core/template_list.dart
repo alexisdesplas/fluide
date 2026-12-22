@@ -87,10 +87,8 @@ class TemplateCard extends StatelessWidget {
             for (final (i, item) in items.indexed)
               _ItemRow(
                 item: item,
-                linked:
-                    item.groupKey != null &&
-                    ((i > 0 && items[i - 1].groupKey == item.groupKey) ||
-                        (i + 1 < items.length && items[i + 1].groupKey == item.groupKey)),
+                linkedBefore: item.groupKey != null && i > 0 && items[i - 1].groupKey == item.groupKey,
+                linkedAfter: item.groupKey != null && i + 1 < items.length && items[i + 1].groupKey == item.groupKey,
                 onTap: switch (onItemTap) {
                   final onTap? when item.id != null && item.exerciseId != null => () => onTap(item),
                   _ => null,
@@ -104,16 +102,23 @@ class TemplateCard extends StatelessWidget {
 }
 
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item, required this.linked, this.onTap});
+  const _ItemRow({required this.item, required this.linkedBefore, required this.linkedAfter, this.onTap});
   final TemplateItemOverview item;
-  final bool linked;
+
+  /// Lié à l'exercice d'avant, ou à celui d'après, dans un superset.
+  final bool linkedBefore;
+  final bool linkedAfter;
   final VoidCallback? onTap;
+
+  bool get linked => linkedBefore || linkedAfter;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Un superset se détache des exercices voisins : 8 px de plus avant son premier et après son dernier exercice,
+    // pour que deux supersets qui se suivent ne se confondent pas.
     final row = Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(top: linked && !linkedBefore ? 8 : 0, bottom: linked && !linkedAfter ? 16 : 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
