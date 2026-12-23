@@ -564,6 +564,11 @@ class WorkoutViewModel extends ChangeNotifier {
 
   Beep _beepOf(WorkoutEntry e, IntervalPlan plan, PhaseEnd p) => switch (p.next) {
     null => Beep(at: p.at, title: En.clockOverTitle, body: En.clockOverBody(e.name, plan.rounds), isEnd: true),
+    IntervalPhase.rest when p.isBlockRest => Beep(
+      at: p.at,
+      title: En.restPhase,
+      body: En.blockRestBeepBody(plan.blockOf(p.round), plan.blocks, e.moveOf(p.round + 1)),
+    ),
     IntervalPhase.rest => Beep(
       at: p.at,
       title: En.restPhase,

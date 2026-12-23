@@ -2,11 +2,16 @@
 // sinon, un format qui n'a pas été fait depuis deux semaines. Au plus une proposition, qui garde les séries prévues de
 // chaque muscle (E07-REQ-25.1). Rien n'est écrit ici : l'app la propose, et seule la copie du jour change (INV-2), sauf
 // si l'utilisateur garde le format dans la séance type (INV-1).
+//
+// À la maison (E07, story 5), une règle passe avant : les exercices qui s'y prêtent vont en Tabata s'ils sont d'un
+// muscle en endurance, en AMRAP sinon, et ceux des quadriceps deviennent des burpees. Rien ne s'y garde dans la séance
+// type : la maison le propose à chaque fois.
 
 import 'dart:math' as math;
 
 import 'enums.dart';
 import 'program_generator.dart';
+import 'volume.dart' show burpeeExerciseId;
 
 /// Jours sans un format au-delà desquels la variété le propose (E07-REQ-24.1).
 const formatVarietyDays = 14;
@@ -21,6 +26,9 @@ enum FormatReason {
 
   /// Le format n'a pas été fait depuis [formatVarietyDays] jours (E07-REQ-24.1).
   variety,
+
+  /// La séance se fait à la maison : du rythme et peu de repos (E07-REQ-34.1).
+  home,
 }
 
 /// Un exercice que les supersets du temps court peuvent lier.
@@ -41,6 +49,10 @@ abstract interface class FormatItem implements PairableItem {
 
   /// Peut passer dans un autre format pour le jour : [canPair], et ses séries ne sont pas changées par la semaine.
   bool get canConvert;
+
+  /// Peut entrer dans un format de la maison (E07-REQ-34.3, 34.4) : en séries, seul, du catalogue, ni mouvement à faire
+  /// progresser, ni écarté, ni en tempo lent ; changé ou ajouté par la semaine ou le lieu, il entre aussi.
+  bool get fitsHomeFormat;
 }
 
 /// Une séance avec des supersets en plus : l'ordre des exercices (index dans la séance d'origine) et la clé de groupe de
@@ -140,6 +152,7 @@ class FormattedItem {
   const FormattedItem({
     required this.id,
     required this.format,
+    this.exerciseId,
     this.groupKey,
     this.rounds,
     this.everySeconds,
@@ -151,10 +164,14 @@ class FormattedItem {
   final String id;
   final ExerciseFormat format;
 
-  /// Superset ou circuit AMRAP ; null : seul.
+  /// L'exercice du catalogue qui prend sa place : le burpee d'un exercice de quadriceps à la maison (E07-REQ-36.4) ;
+  /// null : le même exercice.
+  final String? exerciseId;
+
+  /// Superset, circuit AMRAP ou Tabata de la maison ; null : seul.
   final String? groupKey;
 
-  /// EMOM et Tabata : leurs rounds et leur chrono, et les reps visées par round.
+  /// EMOM et Tabata : leurs rounds et leur chrono, et les reps visées par round. AMRAP de la maison : ses tours visés.
   final int? rounds;
   final int? everySeconds;
   final int? workSeconds;
@@ -191,20 +208,23 @@ class FormatProposal {
   final int minutesBefore;
   final int minutesAfter;
 
-  /// Les supersets ou le circuit AMRAP formés, chacun avec ses membres dans l'ordre ; vide pour un EMOM ou un Tabata.
+  /// Les supersets, le circuit AMRAP ou le Tabata de la maison formés, chacun avec ses membres dans l'ordre ; vide pour
+  /// un EMOM ou un Tabata de la variété.
   List<List<FormattedItem>> get groups => [
     for (final key in {for (final c in changed) ?c.groupKey}) [...changed.where((c) => c.groupKey == key)],
   ];
 }
 
-/// Le format à proposer au lancement de [session] (E07-REQ-22 à 25) ; null si aucune règle ne s'applique.
+/// Le format à proposer au lancement de [session] (E07-REQ-22 à 25, 34) ; null si aucune règle ne s'applique.
 ///
 /// [session] : la séance telle qu'elle sera faite, déjà adaptée à la semaine et au lieu. [minutes] : temps par séance ;
 /// null sans Ta semaine. [lastDone] : dernier jour où chaque format a été fait ; absent, jamais. [firstSession] : la
-/// première séance finie ; null, aucune. [allowVariety] : faux pendant un deload, semaine de récupération.
+/// première séance finie ; null, aucune. [allowVariety] : faux pendant un deload, semaine de récupération. [isHome] :
+/// la séance se fait à la maison ; [goals] : l'objectif de chaque muscle, absent : hypertrophie.
 ///
-/// Le temps passe d'abord (E07-REQ-22.2) : si la séance dépasse, des supersets, et rien d'autre. Sinon, le format le
-/// plus ancien parmi ceux pas faits depuis [formatVarietyDays] jours, si l'historique remonte assez loin pour le dire.
+/// À la maison, la règle de la maison passe avant tout, même quand le temps manque (E07-REQ-34.1, 34.2). Puis le temps
+/// (E07-REQ-22.2) : si la séance dépasse, des supersets, et rien d'autre. Sinon, le format le plus ancien parmi ceux
+/// pas faits depuis [formatVarietyDays] jours, si l'historique remonte assez loin pour le dire.
 FormatProposal? proposeFormat({
   required List<FormatItem> session,
   int? minutes,
@@ -212,8 +232,13 @@ FormatProposal? proposeFormat({
   DateTime? firstSession,
   required DateTime today,
   bool allowVariety = true,
+  bool isHome = false,
+  Map<Muscle, TrainingGoal> goals = const {},
 }) {
   final before = estimateMinutes(session);
+  if (isHome) {
+    if (_home(session, goals, before) case final home?) return home;
+  }
   if (minutes != null && before > minutes) {
     final plan = supersetsToFit(session, minutes);
     return plan == null ? null : _paired(session, plan, TrainingFormat.superset, FormatReason.time, before);
@@ -234,6 +259,123 @@ FormatProposal? proposeFormat({
     if (proposal != null && (minutes == null || proposal.minutesAfter <= minutes)) return proposal;
   }
   return null;
+}
+
+/// La règle de la maison (E07-REQ-34, 35.1, 36.4) : les exercices qui s'y prêtent ([FormatItem.fitsHomeFormat], d'un
+/// muscle suivi) vont en un Tabata s'ils sont d'un muscle en endurance (4 rounds par série, 20 s / 10 s), et en un
+/// circuit AMRAP sinon (tours visés = séries prévues, durée de E07-REQ-14). Pour garder les séries de chaque muscle,
+/// seuls les exercices au nombre de séries le plus fréquent entrent dans l'AMRAP, et il en faut deux ; les autres
+/// restent en séries. Un exercice de quadriceps pris devient un burpee, mêmes séries. Chaque groupe prend la place de
+/// son premier exercice ; le reste ne bouge pas. Null si rien ne s'y prête.
+FormatProposal? _home(List<FormatItem> session, Map<Muscle, TrainingGoal> goals, int before) {
+  final taken = [
+    for (final (i, item) in session.indexed)
+      if (item.fitsHomeFormat && (item.muscle?.isTracked ?? false)) i,
+  ];
+  bool isEndurance(int i) => goals[session[i].muscle] == TrainingGoal.endurance;
+  final tabata = [...taken.where(isEndurance)];
+  final others = [...taken.where((i) => !isEndurance(i))];
+  // Le nombre de séries le plus fréquent ; à égalité, celui du premier exercice.
+  final counts = <int, int>{};
+  for (final i in others) {
+    counts[session[i].sets] = (counts[session[i].sets] ?? 0) + 1;
+  }
+  final common = [for (final i in others) session[i].sets]
+      .fold<int?>(null, (best, sets) => best == null || counts[sets]! > counts[best]! ? sets : best);
+  var amrap = [...others.where((i) => session[i].sets == common)];
+  if (amrap.length < 2) amrap = [];
+  if (tabata.isEmpty && amrap.isEmpty) return null;
+
+  final tabataKey = tabata.isEmpty ? null : _freshKey(session, const []);
+  final amrapKey = amrap.isEmpty ? null : _freshKey(session, [?tabataKey]);
+  String? burpee(int i) => session[i].muscle == Muscle.quads ? burpeeExerciseId : null;
+  final byIndex = {
+    for (final i in tabata)
+      i: FormattedItem(
+        id: session[i].id,
+        format: ExerciseFormat.tabata,
+        exerciseId: burpee(i),
+        groupKey: tabataKey,
+        rounds: session[i].sets * tabataRoundsPerSet,
+        workSeconds: generatedTabataWorkSeconds,
+        offSeconds: generatedTabataOffSeconds,
+        reps: generatedRoundReps,
+      ),
+    for (final i in amrap)
+      i: FormattedItem(
+        id: session[i].id,
+        format: ExerciseFormat.amrap,
+        exerciseId: burpee(i),
+        groupKey: amrapKey,
+        rounds: session[i].sets,
+      ),
+  };
+  final order = <int>[];
+  final placed = <String>{};
+  for (var i = 0; i < session.length; i++) {
+    final key = byIndex[i]?.groupKey;
+    if (key == null) {
+      order.add(i);
+    } else if (placed.add(key)) {
+      order.addAll([
+        for (var j = i; j < session.length; j++)
+          if (byIndex[j]?.groupKey == key) j,
+      ]);
+    }
+  }
+  return FormatProposal(
+    format: tabata.isEmpty ? TrainingFormat.amrap : TrainingFormat.tabata,
+    reason: FormatReason.home,
+    order: [for (final i in order) session[i].id],
+    changed: [for (final i in order) ?byIndex[i]],
+    minutesBefore: before,
+    minutesAfter: estimateMinutes([
+      for (final i in order)
+        if (byIndex[i] case final change?) _Changed.of(session[i], change) else session[i],
+    ]),
+  );
+}
+
+/// L'ordre des rounds d'un Tabata de plusieurs mouvements (E07-REQ-35.2) : pour chaque round, l'index du mouvement
+/// dans [rounds] (les rounds de chacun) et [muscles] (le muscle de chacun ; sans muscle, un mouvement compte comme son
+/// propre muscle). À chaque round, le muscle qui a le plus de rounds restants parmi ceux autres que celui du round
+/// précédent, sinon le même ; puis son mouvement qui a le plus de rounds restants, autre que le précédent si possible.
+/// À égalité, le premier dans la séance. Deux mouvements de 12 rounds : A B A B…
+List<int> tabataOrder(List<Muscle?> muscles, List<int> rounds) {
+  final left = [for (final r in rounds) math.max(0, r)];
+  Object keyOf(int i) => muscles[i] ?? i;
+  int leftOf(Object key) => [
+    for (var i = 0; i < left.length; i++)
+      if (keyOf(i) == key) left[i],
+  ].fold(0, (sum, r) => sum + r);
+  final out = <int>[];
+  int? previous;
+  final total = left.fold(0, (sum, r) => sum + r);
+  for (var n = 0; n < total; n++) {
+    final keys = {
+      for (var i = 0; i < left.length; i++)
+        if (left[i] > 0) keyOf(i),
+    };
+    final others = [
+      for (final k in keys)
+        if (previous == null || k != keyOf(previous)) k,
+    ];
+    Object? muscle;
+    for (final k in others.isEmpty ? keys : others) {
+      if (muscle == null || leftOf(k) > leftOf(muscle)) muscle = k;
+    }
+    int? pick;
+    for (final allowed in <bool Function(int)>[(i) => i != previous, (_) => true]) {
+      for (var i = 0; i < left.length; i++) {
+        if (left[i] > 0 && keyOf(i) == muscle && allowed(i) && (pick == null || left[i] > left[pick])) pick = i;
+      }
+      if (pick != null) break;
+    }
+    out.add(pick!);
+    left[pick]--;
+    previous = pick;
+  }
+  return out;
 }
 
 /// Jours entiers de [from] à [to], au calendrier.
@@ -346,7 +488,7 @@ class _Changed implements EstimatedItem {
   _Changed.of(this._item, FormattedItem change)
     : format = change.format,
       groupKey = change.groupKey,
-      rounds = change.isTimed ? change.rounds : _item.rounds,
+      rounds = change.isTimed ? change.rounds : change.rounds ?? _item.rounds,
       everySeconds = change.isTimed ? change.everySeconds : _item.everySeconds,
       workSeconds = change.isTimed ? change.workSeconds : _item.workSeconds,
       offSeconds = change.isTimed ? change.offSeconds : _item.offSeconds;

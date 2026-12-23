@@ -1,6 +1,7 @@
 // La séance à lancer face à la semaine (E04, story 2), puis au lieu du jour (E05, story 2) : lit le programme en cours,
 // la semaine et le lieu, et laisse le moteur adapter la séance (AD-3), la semaine d'abord, puis proposer un format
-// (E07, story 4). N'écrit rien : c'est le lancement qui copie la version choisie (INV-1, INV-2, INV-5).
+// (E07, story 4), celui de la maison d'abord (E07, story 5). N'écrit rien : c'est le lancement qui copie la version
+// choisie (INV-1, INV-2, INV-5).
 //
 // Pendant un deload, les cibles de la semaine sont déjà divisées (E06-REQ-08) : le moteur les compare aux séries que la
 // séance fera vraiment. La séance rendue, elle, reste entière, car le lancement la divise (E06-REQ-09).
@@ -8,6 +9,7 @@
 import 'package:fluide_engine/fluide_engine.dart';
 
 import '../../utils/result.dart';
+import '../catalogue/catalogue.dart';
 import '../models/place_adaptation.dart';
 import '../models/program_overview.dart';
 import '../models/session_plan.dart';
@@ -25,12 +27,14 @@ class SessionPlanRepository {
     this._placesRepository,
     this._adaptationRepository,
     this._formatHistoryRepository,
+    this._catalogue,
   );
   final ProgramRepository _programRepository;
   final WeekRepository _weekRepository;
   final PlacesRepository _placesRepository;
   final PlaceAdaptationRepository _adaptationRepository;
   final FormatHistoryRepository _formatHistoryRepository;
+  final Catalogue _catalogue;
 
   /// Le lieu choisi sur Aujourd'hui ; illisible, la salle, comme Aujourd'hui l'annonce (maquette 7.7).
   Future<PlaceKind> placeOfTheDay() async => switch (await _placesRepository.loadChosen()) {
@@ -80,7 +84,7 @@ class SessionPlanRepository {
     // que d'en retirer à d'autres pour rien (E05-REQ-15.1).
     final impossible = <String?>{};
     while (true) {
-      final adaptation = _adaptToWeek(planned, others, week, impossible);
+      final adaptation = _adaptToWeek(planned, others, week, impossible, place: place);
       if (adaptation == null) {
         return SessionPlan(
           plannedAtPlace: plannedAtPlace,
@@ -128,8 +132,9 @@ class SessionPlanRepository {
     TemplateOverview planned,
     List<TemplateOverview> others,
     WeekOverview week,
-    Set<String?> impossible,
-  ) {
+    Set<String?> impossible, {
+    required PlaceKind place,
+  }) {
     AdaptableItem adaptable(TemplateItemOverview i) => (impossible.contains(i.id) ? i.withoutMoreSets() : i).adaptable;
     return adaptToWeek(
       session: [for (final i in _asDone(planned, week).items) adaptable(i)],
@@ -141,14 +146,19 @@ class SessionPlanRepository {
       remaining: week.remainingSessions,
       minutes: week.minutesPerSession,
       // Le temps se juge avec les supersets du format : des séries ne partent que s'ils ne suffisent pas (E07-REQ-33).
-      pairsToFit: true,
+      // À la maison, pas de supersets : ses formats passent avant (E07-REQ-34.2).
+      pairsToFit: place != PlaceKind.home,
     );
   }
 
   /// [plan] avec le format proposé sur sa version suggérée, telle qu'elle sera faite (E07-REQ-32.1) : la semaine et le
   /// lieu d'abord. Un exercice que la semaine ou le lieu changent garde son format ; un exercice ajouté reste seul. Pas
   /// de variété pendant un deload.
-  static SessionPlan _withFormat(SessionPlan plan, WeekOverview week, FormatHistory history) {
+  ///
+  /// À la maison, le format de la maison passe avant (E07-REQ-34) : il prend aussi les exercices changés ou ajoutés, et
+  /// se calcule sur la séance entière, que le lancement divise pendant un deload. Un exercice de quadriceps pris
+  /// devient un burpee du catalogue, au poids du corps (E07-REQ-36.4).
+  SessionPlan _withFormat(SessionPlan plan, WeekOverview week, FormatHistory history) {
     final base = (plan.adaptedAtPlace ?? plan.plannedAtPlace).adapted;
     final done = _asDone(base, week);
     final added = {
@@ -159,16 +169,29 @@ class SessionPlanRepository {
       for (final c in plan.changes) c.item.id,
       ...(plan.adaptedAtPlace ?? plan.plannedAtPlace).changedIds,
     };
-    final proposal = proposeFormat(
-      session: [
-        for (final i in done.items) i.formattable(isAdded: added.contains(i.id), isChanged: changed.contains(i.id)),
-      ],
-      minutes: week.minutesPerSession,
-      lastDone: history.lastDone,
-      firstSession: history.firstSession,
-      today: history.today,
-      allowVariety: !week.isDeload,
-    );
+    List<FormatItem> formattable(TemplateOverview t) => [
+      for (final i in t.items) i.formattable(isAdded: added.contains(i.id), isChanged: changed.contains(i.id)),
+    ];
+    final home = plan.place == PlaceKind.home
+        ? proposeFormat(
+            session: formattable(base),
+            today: history.today,
+            allowVariety: false,
+            isHome: true,
+            goals: week.goals,
+          )
+        : null;
+    final proposal =
+        home ??
+        proposeFormat(
+          session: formattable(done),
+          // À la maison, la semaine a déjà jugé le temps sans supersets (E07-REQ-33.1) : pas de supersets.
+          minutes: plan.place == PlaceKind.home ? null : week.minutesPerSession,
+          lastDone: history.lastDone,
+          firstSession: history.firstSession,
+          today: history.today,
+          allowVariety: !week.isDeload,
+        );
     if (proposal == null) return plan;
     final items = {for (final i in base.items) i.id: i};
     final changes = {for (final c in proposal.changed) c.id: c};
@@ -183,8 +206,22 @@ class SessionPlanRepository {
       format: SessionFormat(proposal: proposal, before: {for (final c in proposal.changed) c.id: doneById[c.id]!}),
       formatted: base.withItems([
         for (final id in proposal.order)
-          if (changes[id] case final change?) items[id]!.withFormat(change) else items[id]!,
+          if (changes[id] case final change?) _formatted(items[id]!, change) else items[id]!,
       ]),
+    );
+  }
+
+  /// [item] dans le format [change], avec l'exercice qui prend sa place : un burpee, sans charge (E07-REQ-36.4).
+  TemplateItemOverview _formatted(TemplateItemOverview item, FormattedItem change) {
+    final formatted = item.withFormat(change);
+    final exercise = change.exerciseId == null ? null : _catalogue.byId(change.exerciseId!);
+    if (exercise == null) return formatted;
+    return formatted.withExercise(
+      exerciseId: exercise.id,
+      name: exercise.name,
+      equipment: exercise.equipment,
+      // Au poids du corps, sans lest : 0, pas la charge de départ du catalogue.
+      weightKg: 0,
     );
   }
 

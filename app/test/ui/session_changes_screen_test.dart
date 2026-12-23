@@ -392,7 +392,8 @@ void main() {
 
       await tap(tester, key('start-version'));
       expect(find.byType(WorkoutScreen), findsOneWidget);
-      expect(await runningSets(tester), [(benchItem, 3), (rowItem, 5), (raiseItem, 3), (cableRowItem, 3)]);
+      // L'AMRAP de la maison (E07, story 5) prend les exercices à 3 séries, à la place du premier.
+      expect(await runningSets(tester), [(benchItem, 3), (raiseItem, 3), (cableRowItem, 3), (rowItem, 5)]);
       expect(await read(tester, () => templateRows(db)), before, reason: 'INV-2');
     });
 
@@ -419,12 +420,16 @@ void main() {
       expect({for (final e in swapped) e.templateItemId}, {benchItem, rowItem});
     });
 
-    changesTest('the place only: no choice of version, no section title', (tester) async {
+    changesTest('nothing to catch up at home: the home format suggested, the place alone as planned', (tester) async {
       await pumpApp(tester, backTarget: 6, seed: atHome);
       await tap(tester, key('start-today'));
+      // Le format de la maison en Suggested (E07, story 5) ; As planned, le lieu seul, sous son titre.
       expect(display('Upper at Home'), findsOneWidget);
-      expect(key('version:suggested'), findsNothing);
-      expect(display('At Home'), findsNothing);
+      expect(display('To catch up'), findsNothing);
+      await tap(tester, key('version:asPlanned'));
+      expect(display('Upper at Home'), findsOneWidget);
+      expect(display('At Home'), findsOneWidget);
+      expect(display(En.homeFormatSection), findsNothing);
       expect(find.byKey(ValueKey('change:$benchItem')), findsOneWidget);
     });
 
@@ -464,7 +469,7 @@ void main() {
       await tap(tester, key('start-today'));
       expect(find.byType(SessionChangesScreen), findsOneWidget);
       final raise = 'change:$raiseItem';
-      await tester.ensureVisible(key(raise));
+      await tester.dragUntilVisible(key(raise), key('changes-list'), const Offset(0, -200));
       await tester.pumpAndSettle();
       final tag = tester.widget<DisplayText>(
         within(raise, find.byWidgetPredicate((w) => w is DisplayText && w.text == En.tagSlowTempo)),
@@ -781,7 +786,9 @@ void main() {
     expect(find.text('Keep this EMOM in Upper'), findsOneWidget);
   });
 
-  changesTest('E07-REQ-32.1 the week, the place and the format: three sections, in this order', (tester) async {
+  changesTest('E07-REQ-32.1, 34.5 the week, the place and the home format: three sections, in this order', (
+    tester,
+  ) async {
     // Un écran très haut : toute la liste est construite, les titres se comparent sans défiler.
     await pumpApp(
       tester,
@@ -793,12 +800,12 @@ void main() {
     );
     await tap(tester, key('start-today'));
     final tops = [
-      for (final title in [En.catchUpSection, En.atPlace(PlaceKind.home), En.changeOfPace])
+      for (final title in [En.catchUpSection, En.atPlace(PlaceKind.home), En.homeFormatSection])
         tester.getTopLeft(display(title)).dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
-    expect(key('format-note'), findsNothing, reason: 'avec la semaine et le lieu, sa section suffit');
-    expect(find.text('Keep this EMOM in Upper'), findsOneWidget);
+    expect(display(En.changeOfPace), findsNothing, reason: 'une seule proposition (E07-REQ-22.2)');
+    expect(key('keep-format'), findsNothing, reason: 'INV-1');
   });
 
   changesTest('E07 320 px, text × 1.6: the EMOM, its reason and Keep stay readable, nothing overflows', (tester) async {
@@ -816,5 +823,173 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, key('version:asPlanned'));
     expect(tester.takeException(), isNull);
+  });
+  group('E07, story 5 the home format (11.7, 11.10)', () {
+    Future<void> endurance(List<Muscle> muscles) async {
+      for (final m in muscles) {
+        await (db.update(db.muscleSettings)..where((s) => s.muscle.equalsValue(m))).write(
+          const MuscleSettingsCompanion(goal: Value(TrainingGoal.endurance)),
+        );
+      }
+    }
+
+    Future<void> upperTabata() async {
+      await endurance([Muscle.chest, Muscle.back]);
+      await describePlace(db, homeWith([5]), chosen: true);
+    }
+
+    String textOf(WidgetTester tester, Finder finder) => tester.widget<Text>(finder).data!;
+
+    changesTest('11.7 Upper at home, chest and back in endurance: the Tabata card, what it counts, and no Keep', (
+      tester,
+    ) async {
+      await pumpApp(tester, backTarget: 6, seed: upperTabata);
+      final before = await read(tester, () => templateRows(db));
+      await tap(tester, key('start-today'));
+      expect(find.byType(SessionChangesScreen), findsOneWidget);
+      expect(display('Upper at Home'), findsOneWidget);
+      final note = textOf(tester, find.descendant(of: key('format-note'), matching: find.byType(Text)).last);
+      expect(note, startsWith('At home: a Tabata of push-up and '));
+      expect(note, endsWith(', 20 s on, 10 s off, with the same sets.'));
+      final card = 'change:format:$benchItem';
+      await tester.dragUntilVisible(key(card), key('changes-list'), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(within(card, display('Tabata')), findsOneWidget);
+      expect(within(card, find.text('24 rounds · 3 blocks')), findsOneWidget);
+      expect(within('member:$benchItem', find.text('Push-up')), findsOneWidget);
+      expect(within('member:$benchItem', find.text('12 rounds · bodyweight')), findsOneWidget);
+      expect(
+        within(
+          card,
+          find.textContaining(
+            'Rounds alternate, with 1:00 of rest every 8. 12 rounds count as 3 sets for '
+            'your chest, and 3 for your back.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(key('keep-format'), findsNothing, reason: 'INV-1');
+      await tap(tester, key('start-version'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(await read(tester, () => templateRows(db)), before, reason: 'INV-2');
+    });
+
+    changesTest('11.10 hypertrophy at home: the AMRAP card, its minutes and its rounds to aim for', (tester) async {
+      await pumpApp(tester, backTarget: 6, seed: () => describePlace(db, homeWith([6, 20]), chosen: true));
+      await tap(tester, key('start-today'));
+      final note = textOf(tester, find.descendant(of: key('format-note'), matching: find.byType(Text)).last);
+      expect(note, startsWith('At home: an AMRAP of '));
+      final card = 'change:format:$benchItem';
+      await tester.dragUntilVisible(key(card), key('changes-list'), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(within(card, display('AMRAP')), findsOneWidget);
+      expect(within(card, find.text('12 min · aim for 3 rounds')), findsOneWidget);
+      expect(within('member:$raiseItem', find.text('12–15 reps · 6 kg')), findsOneWidget);
+      expect(within(card, find.textContaining('Each round counts as 1 set for each exercise.')), findsOneWidget);
+      expect(key('keep-format'), findsNothing);
+    });
+
+    changesTest('E07-REQ-36.4 Legs at home, quads in endurance: burpees instead of the squat, said on the card', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        backTarget: 6,
+        seed: () async {
+          await db
+              .into(db.muscleSettings)
+              .insert(
+                MuscleSettingsCompanion.insert(
+                  muscle: Muscle.quads,
+                  status: MuscleStatus.progress,
+                  targetSets: 3,
+                  goal: TrainingGoal.endurance,
+                ),
+              );
+          await describePlace(db, homeWith([6, 20]), chosen: true);
+        },
+      );
+      await tap(tester, key('change'));
+      await tester.scrollUntilVisible(
+        key('start:$legsTemplate'),
+        100,
+        scrollable: find.descendant(of: key('change-list'), matching: find.byType(Scrollable)).first,
+      );
+      await tap(tester, key('start:$legsTemplate'));
+      final card = 'change:format:a-squat';
+      await tester.dragUntilVisible(key(card), key('changes-list'), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(within('member:a-squat', find.text('Burpee')), findsOneWidget);
+      expect(within(card, find.textContaining('Burpees instead of ')), findsOneWidget);
+      expect(within(card, find.textContaining('count as 3 sets for your quads.')), findsOneWidget);
+    });
+
+    changesTest('two quads exercises turned into burpees: one name, one count for the quads', (tester) async {
+      await pumpApp(
+        tester,
+        backTarget: 6,
+        seed: () async {
+          await db
+              .into(db.muscleSettings)
+              .insert(
+                MuscleSettingsCompanion.insert(
+                  muscle: Muscle.quads,
+                  status: MuscleStatus.progress,
+                  targetSets: 3,
+                  goal: TrainingGoal.endurance,
+                ),
+              );
+          await db
+              .into(db.templateItems)
+              .insert(
+                TemplateItemsCompanion.insert(
+                  id: 'a-lunge',
+                  templateId: legsTemplate,
+                  position: 1,
+                  exerciseId: const Value('fentes-avec-halteres'),
+                  format: ExerciseFormat.series,
+                  sets: const Value(3),
+                  repsMin: const Value(10),
+                  repsMax: const Value(12),
+                  restSeconds: const Value(90),
+                  referenceWeightKg: const Value(6),
+                ),
+              );
+          await describePlace(db, homeWith([6, 20]), chosen: true);
+        },
+      );
+      await tap(tester, key('change'));
+      await tester.scrollUntilVisible(
+        key('start:$legsTemplate'),
+        100,
+        scrollable: find.descendant(of: key('change-list'), matching: find.byType(Scrollable)).first,
+      );
+      await tap(tester, key('start:$legsTemplate'));
+      final note = textOf(tester, find.descendant(of: key('format-note'), matching: find.byType(Text)).last);
+      expect(note, 'At home: a Tabata of burpee, 20 s on, 10 s off, with the same sets.');
+      final card = 'change:format:a-squat';
+      await tester.dragUntilVisible(key(card), key('changes-list'), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(within(card, find.textContaining('24 rounds count as 6 sets for your quads.')), findsOneWidget);
+      expect(within(card, find.textContaining('for your quads, and')), findsNothing);
+      await tap(tester, key('start-version'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      Finder named(String text) =>
+          find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase().contains(text));
+      expect(named('burpee'), findsWidgets, reason: 'le Tabata en séance');
+      expect(named('burpee + burpee'), findsNothing);
+    });
+
+    changesTest('320 px, text × 1.6: the home format stays readable, nothing overflows', (tester) async {
+      await pumpApp(tester, size: const Size(320, 568), text: 1.6, seed: upperTabata);
+      await tap(tester, key('start-today'));
+      expect(tester.takeException(), isNull);
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(key('changes-list'), const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      expect(key('start-version').hitTestable(), findsOneWidget);
+    });
   });
 }

@@ -184,8 +184,9 @@ class TemplateItemOverview {
       _FormatTemplateItem(this, isAdded: isAdded, isChanged: isChanged);
 
   /// La même ligne dans le format proposé (E07-REQ-27.1) : en EMOM ou en Tabata, ses rounds, son chrono et ses reps par
-  /// round, sans séries ni reps visées de séries ; en superset ou en circuit AMRAP, son groupe. Séries, charge et repos
-  /// ne changent pas.
+  /// round, sans séries ni reps visées de séries ; en superset ou en circuit AMRAP, son groupe, et les tours visés d'un
+  /// AMRAP de la maison. Séries, charge et repos ne changent pas. L'exercice qui prend sa place
+  /// ([FormattedItem.exerciseId], un burpee à la maison) se pose avec [withExercise].
   TemplateItemOverview withFormat(FormattedItem change) {
     final timed = change.isTimed;
     return TemplateItemOverview(
@@ -202,7 +203,7 @@ class TemplateItemOverview {
       referenceWeightKg: referenceWeightKg,
       pulleyRatio: pulleyRatio,
       groupKey: change.groupKey,
-      rounds: timed ? change.rounds : rounds,
+      rounds: timed ? change.rounds : change.rounds ?? rounds,
       everySeconds: timed ? change.everySeconds : everySeconds,
       workSeconds: timed ? change.workSeconds : workSeconds,
       offSeconds: timed ? change.offSeconds : offSeconds,
@@ -416,7 +417,7 @@ class _EstimatedTemplateItem implements AdaptableItem {
 
 /// Une ligne de séance type vue par la proposition de format : seule, en séries, ni circuit ni mouvement à faire
 /// progresser, ni écarté, ni en tempo lent (E05-REQ-10.1) ; un exercice ajouté par la semaine reste seul, un exercice
-/// qu'elle a changé garde son format.
+/// qu'elle a changé garde son format, sauf à la maison.
 class _FormatTemplateItem extends _EstimatedTemplateItem implements FormatItem {
   _FormatTemplateItem(super._item, {required this.isAdded, required this.isChanged});
   final bool isAdded, isChanged;
@@ -437,4 +438,15 @@ class _FormatTemplateItem extends _EstimatedTemplateItem implements FormatItem {
       _item.groupKey == null;
   @override
   bool get canConvert => canPair && !isChanged;
+
+  /// À la maison, un exercice changé ou ajouté par la semaine ou le lieu entre aussi (E07-REQ-34.3, 34.4).
+  @override
+  bool get fitsHomeFormat =>
+      _item.format == ExerciseFormat.series &&
+      !_item.isCircuit &&
+      _item.exerciseId != null &&
+      !_item.isFocus &&
+      !_item.isDiscarded &&
+      !_item.isTempo &&
+      _item.groupKey == null;
 }

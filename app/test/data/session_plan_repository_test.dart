@@ -8,6 +8,7 @@ import 'package:fluide/data/models/place_adaptation.dart';
 import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/session_plan.dart';
 import 'package:fluide/data/repositories/session_plan_repository.dart';
+import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -361,12 +362,14 @@ void main() {
     Future<void> oldHistory() =>
         insertDone(db, december(1), [(exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3)]);
 
-    /// Ce que [plan] montre en Suggested, et ce que son lancement copie : l'élément, l'exercice, les séries, les rounds,
-    /// le format et le groupe.
+    /// Ce que [plan] montre en Suggested (sans suggestion, As planned), et ce que son lancement copie : l'élément,
+    /// l'exercice, les séries, les rounds, le format et le groupe.
     Future<(List<Object?>, List<Object?>)> shownAndLaunched(SessionPlan plan) async {
-      final shown = plan.asLaunched(plan.adapted!);
+      // Rien à suggérer : la séance prévue, au lieu.
+      final version = plan.adapted ?? plan.asPlanned;
+      final shown = plan.asLaunched(version);
       final workouts = WorkoutRepository(db, catalogue, now: clock.now);
-      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, place: plan.place));
+      okValue(await workouts.launch(upperTemplate, adapted: version, place: plan.place));
       final entries = (await active(workouts)).entries;
       okValue(await workouts.abandon());
       return (
@@ -383,11 +386,11 @@ void main() {
       final plan = await load();
       expect(plan.changes, isNotEmpty, reason: 'la semaine');
       expect(plan.adaptedAtPlace!.isChanged, isTrue, reason: 'le lieu');
-      expect(plan.format, isNotNull, reason: 'le format');
-      // Le format ne touche ni ce que la semaine ajoute ou change, ni ce que le lieu change.
+      // À la maison, le format de la maison (E07-REQ-34.5) : il prend aussi ce que la semaine et le lieu changent.
+      expect(plan.format?.reason, FormatReason.home, reason: 'le format');
       expect(
         plan.format!.ids.intersection({...plan.adaptedAtPlace!.changedIds, for (final c in plan.changes) c.item.id}),
-        isEmpty,
+        isNotEmpty,
       );
       final (shown, launched) = await shownAndLaunched(plan);
       expect(launched, shown);
@@ -407,22 +410,27 @@ void main() {
         for (final group in plan.format?.proposal.groups ?? const <List<FormattedItem>>[]) {
           expect(group.map((i) => i.id), isNot(contains(raiseItem)));
         }
-        final raise = plan.adapted!.items.firstWhere((i) => i.id == raiseItem);
+        final raise = (plan.adapted ?? plan.asPlanned).items.firstWhere((i) => i.id == raiseItem);
         expect((raise.isTempo, raise.groupKey, raise.format), (true, null, ExerciseFormat.series), reason: 'seule');
         final (shown, launched) = await shownAndLaunched(plan);
         expect(launched, shown);
       },
     );
 
-    test('short on time in a deload, at home: supersets, each set halved once, launched as shown', () async {
-      await seedWeekToCatchUp(db, minutes: 15, backTarget: 24);
+    test('E07-REQ-34.2 short on time in a deload, at home: the home format, each set halved once, launched as '
+        'shown', () async {
+      // 20 min : la semaine juge le temps sans supersets à la maison (E07-REQ-33.1). À 15 min, elle ne trouve plus de
+      // place pour le dos et ne change rien ; à 20, elle ajoute 2 séries de rowing et en retire ailleurs pour le temps.
+      await seedWeekToCatchUp(db, minutes: 20, backTarget: 24);
       await seedDeload(db);
       await describePlace(db, homeWith([6, 20]), chosen: true);
       final plan = await load();
       expect(plan.isDeload, isTrue);
       expect(plan.changes, isNotEmpty, reason: 'la semaine');
       expect(plan.adaptedAtPlace!.isChanged, isTrue, reason: 'le lieu');
-      expect((plan.format?.format, plan.format?.reason), (TrainingFormat.superset, FormatReason.time));
+      expect(plan.hasRemovedSets, isTrue, reason: 'court en temps');
+      // Pas de supersets à la maison : ses formats passent avant (E07-REQ-34.2).
+      expect(plan.format?.reason, FormatReason.home);
       final (shown, launched) = await shownAndLaunched(plan);
       expect(launched, shown);
       // Entière, la suggérée garde 2s − 1 séries : divisée une fois, elle revient aux séries de l'écran.
@@ -430,6 +438,256 @@ void main() {
       for (final i in plan.asLaunched(plan.adapted!).items) {
         if (whole[i.id] case final sets?) expect(i.sets, (sets + 1) ~/ 2, reason: i.name);
       }
+    });
+  });
+
+  group('E07, story 5 at home, the home format', () {
+    Future<void> goal(Muscle muscle, TrainingGoal goal) => (db.update(
+      db.muscleSettings,
+    )..where((m) => m.muscle.equalsValue(muscle))).write(MuscleSettingsCompanion(goal: Value(goal)));
+    Future<void> legs({required TrainingGoal quads, required TrainingGoal hamstrings, int target = 6}) async {
+      for (final (muscle, g) in [(Muscle.quads, quads), (Muscle.hamstrings, hamstrings)]) {
+        await db
+            .into(db.muscleSettings)
+            .insert(
+              MuscleSettingsCompanion.insert(
+                muscle: muscle,
+                status: MuscleStatus.progress,
+                targetSets: target,
+                goal: g,
+              ),
+            );
+      }
+      await db
+          .into(db.templateItems)
+          .insert(
+            TemplateItemsCompanion.insert(
+              id: 'a-rdl',
+              templateId: legsTemplate,
+              position: 1,
+              exerciseId: const Value(romanianDeadlift),
+              format: ExerciseFormat.series,
+              sets: const Value(3),
+              repsMin: const Value(8),
+              repsMax: const Value(12),
+              restSeconds: const Value(90),
+              referenceWeightKg: const Value(40),
+            ),
+          );
+    }
+
+    List<(String?, ExerciseFormat, int?, String?)> formats(TemplateOverview t) => [
+      for (final i in t.items) (i.id, i.format, i.rounds, i.groupKey == null ? null : 'g'),
+    ];
+
+    test('E07-REQ-34.1, 34.3, 35.1 Upper at home, chest and back in endurance: a Tabata of both, the slow-tempo raise '
+        'in sets, the template untouched (INV-2)', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await goal(Muscle.chest, TrainingGoal.endurance);
+      await goal(Muscle.back, TrainingGoal.endurance);
+      await describePlace(db, homeWith([5]), chosen: true);
+      final before = await templateRows(db);
+      final plan = await load();
+      expect((plan.format?.reason, plan.format?.format), (FormatReason.home, TrainingFormat.tabata));
+      final shown = plan.asLaunched(plan.adapted!);
+      expect(formats(shown), [
+        (benchItem, ExerciseFormat.tabata, 12, 'g'),
+        (rowItem, ExerciseFormat.tabata, 12, 'g'),
+        (raiseItem, ExerciseFormat.series, null, null),
+      ]);
+      final tabata = shown.items.take(2);
+      expect({for (final i in tabata) (i.workSeconds, i.offSeconds, i.groupKey)}, hasLength(1), reason: 'un groupe');
+      expect((tabata.first.workSeconds, tabata.first.offSeconds), (20, 10));
+      expect(shown.items.last.isTempo, isTrue);
+      expect(plan.unchangedCount(isSuggested: true), 0);
+
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, place: plan.place));
+      // À l'écran, un seul Tabata de 24 rounds en 3 blocs, à la place du développé couché.
+      final w = await active(workouts);
+      expect(w.entries, hasLength(2));
+      final group = w.entries.first;
+      expect((group.isTabataGroup, group.rounds, group.intervalPlan!.blocks, group.moves.length), (true, 24, 3, 2));
+      expect(group.moveOrder.take(4), [0, 1, 0, 1], reason: 'les muscles alternent (E07-REQ-35.2)');
+      okValue(await workouts.finish());
+      expect(await templateRows(db), before);
+    });
+
+    test('E07-REQ-35.3, 35.4 the home Tabata in the session: each round on its own move, at its load; chest +3, '
+        'back +3', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await goal(Muscle.chest, TrainingGoal.endurance);
+      await goal(Muscle.back, TrainingGoal.endurance);
+      await describePlace(db, homeWith([5]), chosen: true);
+      final plan = await load();
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, place: plan.place));
+      Future<Map<Muscle, int>> done() async => {
+        for (final g in (await readWeekProgress(db, catalogue, clock.now())).gaps) g.muscle: g.done,
+      };
+      final week = await done();
+      final group = (await active(workouts)).entries.first;
+      okValue(await workouts.startClock(group.id, weightKg: 0, reps: 12));
+      expect(okValue(await workouts.noteRounds(group.id, upTo: 3, weightKg: 0, reps: 12)), 3);
+      var shown = (await active(workouts)).entries.first;
+      expect(shown.sets.map((s) => s.reps), [12, 12, 12]);
+      final session = (await db.select(db.activeWorkouts).getSingle()).sessionId;
+      final raw = await (db.select(db.sessionEntries)..where((e) => e.sessionId.equals(session))).get();
+      final sets = await db.select(db.workoutSets).get();
+      int setsOf(String item) =>
+          sets.where((s) => s.entryId == raw.firstWhere((e) => e.templateItemId == item).id).length;
+      expect((setsOf(benchItem), setsOf(rowItem)), (2, 1), reason: 'A B A');
+      final row = raw.firstWhere((e) => e.templateItemId == rowItem);
+      expect(
+        sets.where((s) => s.entryId == row.id).single.weightKg,
+        row.plannedWeightKg ?? 0,
+        reason: 'la charge prévue du remplaçant du rowing, au lieu',
+      );
+      // Rappelé avec le même round : rien de plus.
+      expect(okValue(await workouts.noteRounds(group.id, upTo: 3, weightKg: 0, reps: 12)), 3);
+      expect(okValue(await workouts.noteRounds(group.id, upTo: 24, weightKg: 0, reps: 12)), 24);
+      shown = (await active(workouts)).entries.first;
+      expect(shown.sets, hasLength(24));
+      expect((await active(workouts)).clockEntryId, isNull, reason: 'tous les rounds notés');
+      okValue(await workouts.finish());
+      final after = await done();
+      expect((after[Muscle.chest]! - week[Muscle.chest]!, after[Muscle.back]! - week[Muscle.back]!), (3, 3));
+    });
+
+    test('E07-REQ-34.6, 34.7 hypertrophy: an AMRAP of the exercises with 3 sets, aiming for 3 rounds', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final plan = await load();
+      expect((plan.format?.reason, plan.format?.format), (FormatReason.home, TrainingFormat.amrap));
+      final shown = plan.asLaunched(plan.adapted!);
+      expect(formats(shown), [
+        (benchItem, ExerciseFormat.amrap, 3, 'g'),
+        (rowItem, ExerciseFormat.amrap, 3, 'g'),
+        (raiseItem, ExerciseFormat.amrap, 3, 'g'),
+      ]);
+      expect({for (final i in shown.items) i.sets}, {3}, reason: 'les séries prévues gardées');
+    });
+
+    test('E07-REQ-34.4, 34.5 the week and the place first: the swapped and added exercises enter the format', () async {
+      await seedWeekToCatchUp(db);
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final plan = await load();
+      expect(plan.changes, isNotEmpty, reason: 'la semaine');
+      expect(plan.adaptedAtPlace!.changedIds, containsAll([benchItem, cableRowItem]), reason: 'le lieu');
+      expect(plan.format?.reason, FormatReason.home);
+      expect(plan.format!.ids, containsAll([benchItem, cableRowItem]));
+      // L'AMRAP garde les séries de chaque muscle : le rowing à 5 séries reste en séries (E07-REQ-25.1).
+      final shown = plan.asLaunched(plan.adapted!);
+      expect(shown.items.firstWhere((i) => i.id == rowItem).format, ExerciseFormat.series);
+    });
+
+    test('E07-REQ-36.4 Legs at home, quads and hamstrings in endurance: the squat becomes a burpee, the Romanian '
+        'deadlift keeps its exercise; launched as a place swap', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await legs(quads: TrainingGoal.endurance, hamstrings: TrainingGoal.endurance);
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final plan = await load(legsTemplate);
+      expect((plan.format?.reason, plan.format?.format), (FormatReason.home, TrainingFormat.tabata));
+      final shown = plan.asLaunched(plan.adapted!);
+      // La semaine ajoute 2 séries à chacun : 5 séries, 20 rounds ; le développé couché ajouté reste en séries.
+      expect(
+        [for (final i in shown.items) (i.id, i.exerciseId == 'burpee', i.format, i.rounds)],
+        [
+          ('a-squat', true, ExerciseFormat.tabata, 20),
+          ('a-rdl', false, ExerciseFormat.tabata, 20),
+          (benchItem, false, ExerciseFormat.series, null),
+        ],
+      );
+      final burpee = shown.items.first;
+      expect((burpee.name, burpee.equipment, burpee.referenceWeightKg), ('Burpee', Equipment.bodyweight, 0));
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(await workouts.launch(legsTemplate, adapted: plan.adapted, place: plan.place));
+      final entry = await (db.select(db.sessionEntries)..where((e) => e.templateItemId.equals('a-squat'))).getSingle();
+      expect(
+        (entry.exerciseId, entry.swappedFromExerciseId, entry.swapReason, entry.plannedWeightKg, entry.plannedSets),
+        ('burpee', squat, SwapReason.place, 0, null),
+      );
+      // Ses rounds comptent pour les quadriceps (E07-REQ-36.1).
+      final group = (await active(workouts)).entries.first;
+      okValue(await workouts.startClock(group.id, weightKg: 0, reps: 10));
+      okValue(await workouts.noteRounds(group.id, upTo: 40, weightKg: 0, reps: 10));
+      okValue(await workouts.finish());
+      final done = {for (final g in (await readWeekProgress(db, catalogue, clock.now())).gaps) g.muscle: g.done};
+      expect((done[Muscle.quads], done[Muscle.hamstrings]), (5, 5));
+    });
+
+    test('E07-REQ-36.4 the ticket row: quads in endurance, hamstrings at their default goal: 12 burpee rounds '
+        'instead of the lunges, the Romanian deadlift keeps its 3 sets', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await legs(quads: TrainingGoal.endurance, hamstrings: TrainingGoal.hypertrophy, target: 3);
+      await (db.update(db.templateItems)..where((i) => i.id.equals('a-squat'))).write(
+        const TemplateItemsCompanion(exerciseId: Value('fentes-avec-halteres')),
+      );
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final plan = await load(legsTemplate);
+      final shown = plan.asLaunched(plan.adapted!);
+      // Le développé couché ajouté par la semaine (pompes à la maison) et le soulevé de terre roumain, 3 séries chacun
+      // et en hypertrophie : un AMRAP (E07-REQ-34.7) ; le soulevé de terre roumain garde son exercice et ses 3 séries.
+      expect(
+        [for (final i in shown.items) (i.id, i.exerciseId == 'burpee', i.format, i.rounds, i.sets)],
+        [
+          ('a-squat', true, ExerciseFormat.tabata, 12, null),
+          ('a-rdl', false, ExerciseFormat.amrap, 3, 3),
+          (benchItem, false, ExerciseFormat.amrap, 3, 3),
+        ],
+      );
+      expect(
+        shown.items[1].exerciseId,
+        'souleve-de-terre-roumain-avec-halteres',
+        reason: 'celui du lieu, pas un burpee',
+      );
+    });
+
+    test('E07-REQ-36.1 a burpee Tabata from a template, not swapped for the place, counts for no muscle', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await legs(quads: TrainingGoal.endurance, hamstrings: TrainingGoal.hypertrophy);
+      await insertDone(db, december(22), [(exercise: 'burpee', circuit: null, format: ExerciseFormat.tabata, sets: 8)]);
+      final done = {for (final g in (await readWeekProgress(db, catalogue, clock.now())).gaps) g.muscle: g.done};
+      expect(done[Muscle.quads], 0);
+    });
+
+    test('E07-REQ-33.1 short on time at home, nothing fits the home format: no superset proposed', () async {
+      await seedWeekToCatchUp(db, minutes: 10, backTarget: 6);
+      for (final (item, sets) in [(benchItem, 2), (rowItem, 3), (raiseItem, 4)]) {
+        await (db.update(
+          db.templateItems,
+        )..where((i) => i.id.equals(item))).write(TemplateItemsCompanion(sets: Value(sets)));
+      }
+      // 2, 3 et 4 séries : pas d'AMRAP de la maison (aucun nombre de séries partagé), et 10 min ne suffisent pas même
+      // après les séries retirées. À la salle, des supersets pour le temps.
+      final atGym = await load();
+      expect((atGym.format?.format, atGym.format?.reason), (TrainingFormat.superset, FormatReason.time));
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final plan = await load();
+      expect(plan.format?.format, isNot(TrainingFormat.superset));
+      expect([for (final i in (plan.adapted ?? plan.asPlanned).items) i.groupKey], everyElement(isNull));
+    });
+
+    test('E07-REQ-36.5 a priority squat stays in sets, without a burpee', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await legs(quads: TrainingGoal.endurance, hamstrings: TrainingGoal.endurance);
+      await setting(squat, focusedAt: 1);
+      await describePlace(db, homeWith([6, 20]), chosen: true);
+      final plan = await load(legsTemplate);
+      final shown = plan.asLaunched(plan.adapted ?? plan.asPlanned);
+      final squatItem = shown.items.firstWhere((i) => i.id == 'a-squat');
+      expect(squatItem.format, ExerciseFormat.series);
+      expect(squatItem.exerciseId, isNot('burpee'));
+      expect(shown.items.any((i) => i.exerciseId == 'burpee'), isFalse);
+    });
+
+    test('E07-REQ-36.3 at the gym: no home format, the story 4 rules', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await goal(Muscle.chest, TrainingGoal.endurance);
+      await goal(Muscle.back, TrainingGoal.endurance);
+      final plan = await load();
+      expect(plan.format?.reason, isNot(FormatReason.home));
+      expect((plan.adapted ?? plan.asPlanned).items.any((i) => i.format == ExerciseFormat.tabata), isFalse);
     });
   });
 
@@ -447,10 +705,12 @@ void main() {
       expect((plan.place, plan.needsReview, plan.isNothingFeasible), (PlaceKind.home, true, false));
       expect(sets(plan.planned), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)], reason: 'la séance type, intacte');
       expect(sets(plan.asPlanned), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)]);
-      expect(sets(plan.adapted!), [(benchItem, 3), (rowItem, 5), (raiseItem, 3), (cableRowItem, 3)]);
+      // La semaine et le lieu ; le format de la maison vient après eux (E07, story 5).
+      final adapted = plan.adaptedAtPlace!.adapted;
+      expect(sets(adapted), [(benchItem, 3), (rowItem, 5), (raiseItem, 3), (cableRowItem, 3)]);
       expect(plan.plannedAtPlace.changedIds, {benchItem, rowItem});
       expect(plan.adaptedAtPlace!.changedIds, {benchItem, rowItem, cableRowItem});
-      for (final version in [plan.asPlanned, plan.adapted!]) {
+      for (final version in [plan.asPlanned, adapted]) {
         for (final i in version.items) {
           expect(i.equipment, anyOf(Equipment.dumbbell, Equipment.bodyweight), reason: i.name);
         }
@@ -459,7 +719,8 @@ void main() {
         expect(back, lessThanOrEqualTo(maxAdaptedSetsPerMuscle));
         expect(version.estimatedMinutes, lessThanOrEqualTo(60));
       }
-      expect((plan.unchangedCount(isSuggested: true), plan.unchangedCount(isSuggested: false)), (1, 1));
+      // Suggested : l'élévation entre dans l'AMRAP de la maison.
+      expect((plan.unchangedCount(isSuggested: true), plan.unchangedCount(isSuggested: false)), (0, 1));
     });
 
     test('E05-REQ-16.1 12 more sets of Back missing: 10 at most, within the time, at home', () async {
@@ -481,7 +742,7 @@ void main() {
       }
       await describePlace(db, home, chosen: true);
       final plan = await load();
-      expect(plan.adapted, isNull);
+      expect(plan.adaptedAtPlace, isNull);
       expect(plan.changes, isEmpty);
       expect(sets(plan.asPlanned), [(benchItem, 3), (raiseItem, 3)]);
       final removed = plan.plannedAtPlace.changes.first as MuscleRemoved;
@@ -514,7 +775,8 @@ void main() {
         await describePlace(db, home, chosen: true);
         final before = await templateRows(db);
         final plan = await load();
-        final version = isSuggested ? plan.adapted! : plan.asPlanned;
+        // La semaine et le lieu, sans le format de la maison (voir E07, story 5).
+        final version = isSuggested ? plan.adaptedAtPlace!.adapted : plan.asPlanned;
         expect(sets(plan.asPlanned), [(benchItem, 3), (rowItem, 3), (raiseItem, 3)], reason: 'entière');
         final shown = plan.asLaunched(version);
         final swapped = (isSuggested ? plan.adaptedAtPlace! : plan.plannedAtPlace).changes.whereType<ExerciseSwapped>();

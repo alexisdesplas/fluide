@@ -1,10 +1,11 @@
 // « Ce qui change » (E04, maquettes 8.2 à 8.6 ; E05, 7.3 et 7.4 ; E07, 11.1 à 11.6) : écran complet, sans barre
-// d'onglets, entre « Start » et la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et pourquoi,
-// la semaine, le lieu, puis le format proposé ; « As planned » montre la séance type, avec ce que le lieu change : le
-// matériel qui manque manque aux deux versions. Une case garde le format dans la séance type, sur « Suggested »
-// seulement. Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui, sans séance.
+// d'onglets, entre « Start » et la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et
+// pourquoi, la semaine, le lieu, puis le format proposé ; « As planned » montre la séance type, avec ce que le lieu
+// change : le matériel qui manque manque aux deux versions. Une case garde le format dans la séance type, sur
+// « Suggested » seulement, et jamais pour le format de la maison (11.7, 11.10), que la maison propose à chaque fois.
+// Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui, sans séance.
 
-import 'package:fluide_engine/fluide_engine.dart' show FormatReason, TrainingFormat;
+import 'package:fluide_engine/fluide_engine.dart' show ExerciseFormat, FormatReason, Muscle, TrainingFormat;
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,8 +138,13 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     final name = plan.planned.name, planned = plan.asLaunched(plan.planned);
     final isSuggested = viewModel.version == SessionVersion.suggested, isChangedByPlace = viewModel.isChangedByPlace;
     final format = plan.format, minutes = plan.minutesPerSession;
-    // Le format seul se dit dans une tuile ; avec la semaine ou le lieu, sa section suffit.
+    // Le format seul se dit dans une tuile ; avec la semaine ou le lieu, sa section suffit. Le format de la maison se
+    // dit toujours (maquettes 11.7, 11.10).
     final formatNote = switch (format) {
+      final format? when isSuggested && format.reason == FormatReason.home => (
+        FluideIcons.bolt,
+        _homeNote(plan, format),
+      ),
       final format? when isSuggested && _isFormatAlone(plan) => switch (format.reason) {
         _ when viewModel.keep => (
           format.reason == FormatReason.time ? FluideIcons.timer : FluideIcons.bolt,
@@ -152,7 +158,7 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
             format.proposal.minutesBefore - viewModel.shown!.estimatedMinutes,
           ),
         ),
-        FormatReason.variety => (
+        FormatReason.variety || FormatReason.home => (
           FluideIcons.bolt,
           En.formatDue(format.format, [
             ...{for (final id in format.ids) ?format.before[id]?.muscle},
@@ -168,6 +174,7 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     return [
       DisplayTitle(switch (isSuggested) {
         _ when isChangedByPlace => En.templateAt(name, plan.place),
+        true when format?.reason == FormatReason.home => En.templateAt(name, plan.place),
         false => En.asPlannedTitle(name),
         true when plan.changes.isEmpty && format != null => En.formatTitle(
           name,
@@ -559,6 +566,28 @@ class _KeepTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// La tuile du format de la maison : un Tabata de ses exercices, un AMRAP, ou les deux par muscle (11.7, 11.10).
+String _homeNote(SessionPlan plan, SessionFormat format) {
+  final after = {for (final i in plan.adapted!.items) i.id: i};
+  final groups = [
+    for (final group in format.proposal.groups) [for (final c in group) after[c.id]!],
+  ];
+  final tabata = groups.where((g) => g.first.format == ExerciseFormat.tabata).firstOrNull;
+  final amrap = groups.where((g) => g.first.format == ExerciseFormat.amrap).firstOrNull;
+  String lower(String name) => name.isEmpty ? name : name[0].toLowerCase() + name.substring(1);
+  List<Muscle> muscles(List<TemplateItemOverview> g) => [
+    ...{for (final i in g) ?i.muscle},
+  ];
+  if (tabata != null && amrap != null) return En.homeAmrapAndTabata(muscles(amrap), muscles(tabata));
+  // Chaque nom une fois, dans l'ordre : deux quadriceps devenus burpees font « a Tabata of burpee ».
+  List<String> names(List<TemplateItemOverview> g) => [
+    ...{for (final i in g) lower(i.name)},
+  ];
+  if (amrap != null) return En.homeAmrap(names(amrap));
+  final lead = tabata!.first;
+  return En.homeTabata(names(tabata), lead.workSeconds ?? 0, lead.offSeconds ?? 0);
 }
 
 /// Seul le format change la séance : il se dit dans une tuile, pas dans un titre de section.

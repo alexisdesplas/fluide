@@ -819,6 +819,126 @@ void main() {
     });
   });
 
+  group('E07, story 5 the home Tabata (11.8, 11.9)', () {
+    const homeId = 't-home';
+    const pushUps = 'Push-up', dumbbellRow = 'Single-arm dumbbell row';
+
+    /// Les exercices du Tabata de la maison, avec leur charge.
+    var homeExercises = const [('pompe', null), ('rowing-unilateral-avec-haltere', 5.0)];
+
+    /// La copie que lance la maison : pompes et rowing en un Tabata de 12 rounds chacun, 20 s / 10 s.
+    Future<void> seedHomeTabata(WorkoutRepository _) async {
+      await db
+          .into(db.sessionTemplates)
+          .insert(SessionTemplatesCompanion.insert(id: homeId, programId: 'prog', name: 'Upper', position: 4));
+      for (final (i, (exercise, weight)) in homeExercises.indexed) {
+        await db
+            .into(db.templateItems)
+            .insert(
+              TemplateItemsCompanion.insert(
+                id: 'h$i',
+                templateId: homeId,
+                position: i,
+                exerciseId: Value(exercise),
+                format: ExerciseFormat.tabata,
+                repsMin: const Value(12),
+                repsMax: const Value(12),
+                referenceWeightKg: Value(weight),
+                rounds: const Value(12),
+                workSeconds: const Value(20),
+                offSeconds: const Value(10),
+                groupKey: const Value('format-1'),
+              ),
+            );
+      }
+    }
+
+    Future<void> tick(WidgetTester tester, int seconds) async {
+      clock.advance(Duration(seconds: seconds));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+    }
+
+    Finder move(String name) => find.descendant(of: key('interval-move'), matching: shown(name));
+    Finder noted(String text) => find.descendant(of: key('rounds-noted'), matching: find.text(text));
+
+    testWidgets('E07-REQ-35 before the clock: one Tabata of 24 rounds in 3 blocks, each exercise with its rounds and '
+        'load', (tester) async {
+      await pumpApp(tester, template: homeId, before: seedHomeTabata);
+      expect(find.text(En.tabataBlocksExplained(2, '20 s', '10 s', 8)), findsOneWidget);
+      expect(find.descendant(of: key('interval-settings'), matching: shown(En.rounds(24))), findsOneWidget);
+      final members = key('tabata-members');
+      expect(find.descendant(of: members, matching: find.text(pushUps)), findsOneWidget);
+      expect(find.descendant(of: members, matching: find.text('12 rounds · bodyweight')), findsOneWidget);
+      expect(find.descendant(of: members, matching: find.text(dumbbellRow)), findsOneWidget);
+      expect(find.descendant(of: members, matching: find.text('12 rounds · 5 kg')), findsOneWidget);
+      expect(key('second-value'), findsNothing, reason: 'chaque exercice garde sa charge');
+    });
+
+    testWidgets('E07-REQ-35.2, 35.3 the rounds alternate, block 1 / 3, then « Rest · block 1 / 3 done » for a '
+        'minute', (tester) async {
+      await pumpApp(tester, template: homeId, before: seedHomeTabata);
+      await tapAndSettle(tester, key('start-clock'));
+      // Le bip de la fin du round 8 annonce la minute de repos du bloc.
+      final blockRest = alarm.pendingBeeps.where((b) => b.body == En.blockRestBeepBody(1, 3, pushUps));
+      expect(blockRest, hasLength(1));
+      expect(shown('Work · round 1 / 24'), findsOneWidget);
+      expect(move(pushUps), findsOneWidget);
+      expect(find.text(En.nextMove(dumbbellRow)), findsOneWidget);
+      await tick(tester, 29);
+      expect(shown('Work · round 2 / 24'), findsOneWidget);
+      expect(move(dumbbellRow), findsOneWidget);
+      expect(noted('Block 1 / 3 · 1 round logged. Tap a logged round to correct it.'), findsOneWidget);
+      // Fin du round 8 à 230 s : la minute de repos du bloc, une seconde plus tard.
+      await tick(tester, 201);
+      expect(shown('Rest · block 1 / 3 done'), findsOneWidget);
+      expect(find.text(En.getReady), findsOneWidget);
+      expect(move(pushUps), findsOneWidget);
+      expect(noted('8 rounds logged. Block 2: rounds 9 to 16, after this minute.'), findsOneWidget);
+      expect(textIn(tester, 'interval-clock').data, '0:59');
+      final sets = await tester.runAsync(() async {
+        final entries = await db.select(db.sessionEntries).get();
+        final all = await db.select(db.workoutSets).get();
+        return {for (final e in entries) e.exerciseId: all.where((s) => s.entryId == e.id).map((s) => s.weightKg)};
+      });
+      expect(sets!['pompe'], [0, 0, 0, 0]);
+      expect(sets['rowing-unilateral-avec-haltere'], [5, 5, 5, 5]);
+      await tick(tester, 59);
+      expect(shown('Work · round 9 / 24'), findsOneWidget);
+      expect(noted('Block 2 / 3 · 0 rounds logged. Tap a logged round to correct it.'), findsOneWidget);
+    });
+
+    testWidgets('E02-REQ-28 the movement sheet of the home Tabata: each exercise with its own first photo', (
+      tester,
+    ) async {
+      homeExercises = const [(bench, 20.0), ('rowing-unilateral-avec-haltere', 5.0)];
+      addTearDown(() => homeExercises = const [('pompe', null), ('rowing-unilateral-avec-haltere', 5.0)]);
+      await pumpApp(tester, template: homeId, before: seedHomeTabata);
+      await tester.tap(key('movement'));
+      await tester.pumpAndSettle();
+      final members = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('move-member:'),
+      );
+      expect(members, findsNWidgets(2));
+      expect(find.descendant(of: members.first, matching: find.text('Barbell bench press')), findsOneWidget);
+      expect(find.descendant(of: members.last, matching: find.text(dumbbellRow)), findsOneWidget);
+      expect(key('photo:assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg'), findsOneWidget);
+      expect(key('photo:assets/photos/Barbell_Bench_Press_-_Medium_Grip-1.jpg'), findsNothing, reason: 'la première');
+    });
+
+    testWidgets('320 px, text × 1.6: the home Tabata before and during the clock, nothing overflows', (tester) async {
+      await pumpApp(tester, template: homeId, before: seedHomeTabata);
+      tester.view.physicalSize = const Size(960, 1704);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tapAndSettle(tester, key('start-clock'));
+      await tick(tester, 235);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('story 7.2 AMRAP (E07)', () {
     const press = 'Single-arm kettlebell floor press';
     const row = 'Kettlebell bent-over row';

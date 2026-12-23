@@ -1,6 +1,7 @@
 // EMOM et Tabata (E07, maquettes 4.1 à 4.8) : avant le chrono (réglages, ce qu'est le format la première fois),
 // pendant (mouvement, phase, temps restant, rounds notés tout seuls), après (rounds faits et la suite). Le temps et les
-// rounds viennent du ViewModel ; ce widget n'a pas de logique.
+// rounds viennent du ViewModel ; ce widget n'a pas de logique. Le Tabata de la maison (E07, story 5, maquettes 11.8 et
+// 11.9) se mène en blocs : les rounds du bloc en cours, puis une minute de repos entre deux blocs.
 
 import 'package:fluide_engine/fluide_engine.dart' show IntervalPhase, IntervalPlan, IntervalState;
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +44,10 @@ class IntervalPanel extends StatelessWidget {
     return WorkoutTitle(
       entry.name,
       subtitle: subtitleSpan(context, [
-        if (entry.moves.isNotEmpty) ...[
+        if (entry.isTabataGroup) ...[
+          En.moves(entry.moves.length),
+          format,
+        ] else if (entry.moves.isNotEmpty) ...[
           En.moves(entry.moves.length),
           if (entry.muscle case final muscle?) En.musclePhrase(muscle),
           load ?? En.equipmentName(entry.equipment).toLowerCase(),
@@ -83,7 +87,11 @@ class IntervalPanel extends StatelessWidget {
           label: ValueLabel(isBodyweight ? En.roundReps : En.load, ready: vm.restOver),
         ),
         const SizedBox(height: 20),
-        SecondValueTile(vm: vm, entry: entry, draft: draft, repsLabel: En.roundReps),
+        // Le Tabata de la maison : les reps se règlent pour tous, chaque exercice garde sa charge prévue.
+        if (entry.isTabataGroup)
+          _Members(entry)
+        else
+          SecondValueTile(vm: vm, entry: entry, draft: draft, repsLabel: En.roundReps),
         SizedBox(height: vm.explainsFormat ? 8 : 20),
         _settings(entry, plan),
         if (vm.explainsFormat) ...[
@@ -104,6 +112,8 @@ class IntervalPanel extends StatelessWidget {
     final work = formatSeconds(plan.workSeconds), off = formatSeconds(plan.offSeconds);
     return plan.isEmom
         ? En.emomExplained(vm.draft!.reps, formatSeconds(plan.everySeconds))
+        : plan.hasBlocks
+        ? En.tabataBlocksExplained(entry.moves.isEmpty ? 1 : entry.moves.length, work, off, plan.blockRounds)
         : entry.moves.isNotEmpty
         ? En.tabataMovesExplained(entry.moves.length, work, off)
         : En.tabataExplained(work, off);
@@ -114,6 +124,8 @@ class IntervalPanel extends StatelessWidget {
     final roundSeconds = plan.isEmom ? plan.everySeconds : plan.workSeconds + plan.offSeconds;
     final spread = plan.isEmom && plan.everySeconds == 60
         ? En.asManyMinutes
+        : plan.hasBlocks
+        ? En.blocksOf(plan.blocks, plan.blockRounds)
         : moves > 0 && rounds % moves == 0
         ? En.roundsPerMove(rounds ~/ moves)
         : En.totalTime(formatClock(rounds * roundSeconds));
@@ -145,7 +157,22 @@ class IntervalPanel extends StatelessWidget {
     // « Minute » seulement quand un round dure une minute.
     final phase = plan.isEmom
         ? (plan.everySeconds == 60 ? En.minuteOf : En.intervalRoundOf)(st.round, plan.rounds)
+        : st.isBlockRest
+        ? En.blockRestOf(st.block, st.blocks)
         : (isResting ? En.restRoundOf : En.workRoundOf)(st.round, plan.rounds);
+    // En blocs, les rounds du bloc en cours ; pendant la minute de repos, ceux du bloc fini (maquettes 11.8, 11.9).
+    final (first, last) = plan.roundsOf(st.block);
+    final noted = entry.sets.length;
+    final String notes;
+    if (st.isBlockRest) {
+      final (nextFirst, nextLast) = plan.roundsOf(st.block + 1);
+      notes = En.nextBlock(noted, st.block + 1, nextFirst, nextLast);
+    } else if (plan.hasBlocks) {
+      final inBlock = (noted < last ? noted : last) - first + 1;
+      notes = '${En.blockRoundsNoted(st.block, st.blocks, inBlock < 0 ? 0 : inBlock)} ${En.roundsFixLater}';
+    } else {
+      notes = noted == 0 ? '${En.roundsNoted(0)}.' : '${En.roundsNoted(noted)}. ${En.roundsFixLater}';
+    }
     // Tabata à mouvements variés : pendant l'effort, le mouvement du round ; pendant le repos, le suivant.
     String? moveOf(int round) => round > plan.rounds ? null : entry.moveOf(round);
     final shown = isResting ? st.round + 1 : st.round, move = moveOf(shown), after = moveOf(shown + 1);
@@ -171,15 +198,12 @@ class IntervalPanel extends StatelessWidget {
           NextCard(text: isResting ? En.moveAfterNext(after) : En.nextMove(after)),
         ],
         const SizedBox(height: 20),
-        NoteText(
-          entry.sets.isEmpty ? '${En.roundsNoted(0)}.' : '${En.roundsNoted(entry.sets.length)}. ${En.roundsFixLater}',
-          key: const ValueKey('rounds-noted'),
-        ),
+        NoteText(notes, key: const ValueKey('rounds-noted')),
         const SizedBox(height: 8),
         ChipGrid(
-          columns: plan.rounds > 8 ? 5 : 4,
+          columns: last - first + 1 > 8 ? 5 : 4,
           chips: [
-            for (var round = 1; round <= plan.rounds; round++)
+            for (var round = first; round <= last; round++)
               round <= entry.sets.length
                   ? NotedSetChip(vm: vm, entry: entry, set: entry.sets[round - 1], number: round, hasCheck: true)
                   : _ComingRound(
@@ -224,7 +248,10 @@ class IntervalPanel extends StatelessWidget {
         _title(
           context,
           entry,
-          load: hasLoad ? formatLoadWithPulley(last.weightKg, entry.equipment, last.pulleyRatio) : null,
+          // Le Tabata de la maison : chaque exercice à sa charge, aucune ne le résume.
+          load: hasLoad && !entry.isTabataGroup
+              ? formatLoadWithPulley(last.weightKg, entry.equipment, last.pulleyRatio)
+              : null,
         ),
         if (movement != null) ...[const SizedBox(height: 12), Align(alignment: Alignment.centerLeft, child: movement)],
         const SizedBox(height: 32),
@@ -247,6 +274,33 @@ class IntervalPanel extends StatelessWidget {
         ),
       ],
       ContinueActions(vm: vm),
+    );
+  }
+}
+
+/// Les exercices du Tabata de la maison, chacun avec ses rounds et sa charge prévue : « Push-ups · 12 rounds ·
+/// bodyweight ».
+class _Members extends StatelessWidget {
+  const _Members(this.entry);
+  final WorkoutEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final rounds = [for (var i = 0; i < entry.tabataMembers.length; i++) entry.moveOrder.where((o) => o == i).length];
+    return FluideTile(
+      key: const ValueKey('tabata-members'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, m) in entry.tabataMembers.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Text(m.name, style: Theme.of(context).textTheme.titleMedium),
+            NoteText(
+              '${En.rounds(rounds[i])} · ${formatLoadWithPulley(m.plannedWeightKg ?? 0, m.equipment, m.pulleyRatio)}',
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

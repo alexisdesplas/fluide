@@ -792,6 +792,51 @@ abstract final class En {
       '${_count(rounds, 'round', 'rounds')} count as ${_count(sets, 'set', 'sets')} for your ${musclePhrase(m)}.';
   static const amrapCounts = 'Each round counts as 1 set for each exercise.';
 
+  // ——— Format de la maison (E07, story 5 ; maquettes 11.7, 11.10)
+  static const homeFormatSection = 'For rhythm at home';
+
+  /// La tuile de la maison : « At home: a Tabata of push-ups and rows, 20 s on, 10 s off, with the same sets. »
+  static String homeTabata(List<String> names, int work, int off) =>
+      'At home: a Tabata of ${_join(names)}, ${tabataRhythm(work, off)}, with the same sets.';
+  static String homeAmrap(List<String> names) => 'At home: an AMRAP of ${_join(names)}, with the same sets.';
+  static String homeAmrapAndTabata(List<Muscle> amrap, List<Muscle> tabata) =>
+      'At home: an AMRAP for your ${_join([for (final m in amrap) musclePhrase(m)])}, a Tabata for your '
+      '${_join([for (final m in tabata) musclePhrase(m)])} in endurance, with the same sets.';
+
+  /// La carte du Tabata de la maison : « 24 rounds · 3 blocks ».
+  static String roundsInBlocks(int rounds, int blocks) => '${En.rounds(rounds)} · ${_count(blocks, 'block', 'blocks')}';
+
+  /// La carte de l'AMRAP de la maison : « 8 min · aim for 3 rounds ».
+  static String amrapAim(int minutes, int rounds) => '${En.minutes(minutes)} · aim for ${En.rounds(rounds)}';
+  static String insteadOfEach(String prescription) => 'Instead of $prescription each.';
+  static String insteadOfAll(List<String> prescriptions) => 'Instead of ${_join(prescriptions)}.';
+  static String burpeesInstead(String name) => 'Burpees instead of $name, for your quads.';
+
+  /// Pourquoi le Tabata de la maison s'enchaîne ainsi : alterné à plusieurs, en blocs de [blockRounds].
+  static String tabataBlocksRhythm({
+    required bool alternates,
+    required int work,
+    required int off,
+    required int blockRounds,
+  }) => alternates
+      ? 'Rounds alternate, with 1:00 of rest every $blockRounds.'
+      : '${tabataRhythm(work, off)}, with 1:00 of rest after $blockRounds rounds.';
+
+  /// « 12 rounds count as 3 sets for your chest, and 3 for your back. »
+  static String roundsCountAsEach(List<(int rounds, int sets, Muscle muscle)> counts) {
+    final first = counts.first;
+    final parts = [
+      '${_count(first.$1, 'round', 'rounds')} count as ${_count(first.$2, 'set', 'sets')} for your '
+          '${musclePhrase(first.$3)}',
+      for (final c in counts.skip(1))
+        c.$1 == first.$1
+            ? 'and ${c.$2} for your ${musclePhrase(c.$3)}'
+            : 'and ${_count(c.$1, 'round', 'rounds')} count as ${_count(c.$2, 'set', 'sets')} for your '
+                  '${musclePhrase(c.$3)}',
+    ];
+    return '${parts.join(', ')}.';
+  }
+
   /// « As planned » quand la séance dépasse le temps de la semaine (maquette 11.3).
   static String overTime(int planned, int allowed) =>
       'About $planned min: ${planned - allowed} min over the $allowed min of your week.';
@@ -1076,6 +1121,17 @@ abstract final class En {
   static String intervalRoundOf(int round, int rounds) => 'Round $round / $rounds';
   static String workRoundOf(int round, int rounds) => '$effortPhase · round $round / $rounds';
   static String restRoundOf(int round, int rounds) => '$restPhase · round $round / $rounds done';
+
+  // ——— Tabata de la maison en blocs (E07-REQ-35.3, maquettes 11.8, 11.9)
+  static String blockRestOf(int block, int blocks) => '$restPhase · block $block / $blocks done';
+  static String blockRoundsNoted(int block, int blocks, int n) => 'Block $block / $blocks · ${roundsNoted(n)}.';
+  static String nextBlock(int noted, int block, int first, int last) =>
+      '${roundsNoted(noted)}. Block $block: rounds $first to $last, after this minute.';
+  static String blocksOf(int blocks, int rounds) =>
+      blocks == 1 ? 'one block' : '${_count(blocks, 'block', 'blocks')} of $rounds';
+  static String tabataBlocksExplained(int moves, String work, String off, int blockRounds) =>
+      'Tabata${moves > 1 ? ' with $moves exercises, alternating each round' : ''}: $work of work, $off of rest, and '
+      '1:00 of rest every $blockRounds rounds. Each round logs itself when the work ends.';
   static const effortPhase = 'Work';
   static const restPhase = 'Rest';
   static String minuteOf(int round, int rounds) => 'Minute $round / $rounds';
@@ -1099,6 +1155,8 @@ abstract final class En {
   static String restBeepBody(int round, int rounds, String? nextMove) =>
       'Round $round / $rounds done.${nextMove == null ? '' : ' Next: $nextMove.'}';
   static String effortBeepBody(int round, int rounds, String move) => 'Round $round / $rounds: $move.';
+  static String blockRestBeepBody(int block, int blocks, String? nextMove) =>
+      'Block $block / $blocks done: 1:00 of rest.${nextMove == null ? '' : ' Then: $nextMove.'}';
   static const clockOverTitle = 'Timer finished';
   static String clockOverBody(String name, int rounds) => '$name: ${En.rounds(rounds)}.';
 

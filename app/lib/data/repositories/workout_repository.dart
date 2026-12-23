@@ -356,12 +356,14 @@ class WorkoutRepository {
     final active = await _activeRow();
     if (active == null) return null;
     final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(active.sessionId))).getSingle();
+    final entries = await _readEntries(session.id);
     return CurrentWorkout(
       sessionId: session.id,
       name: session.name,
       startedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
-      entries: await _readEntries(session.id),
-      currentEntryId: active.currentEntryId,
+      // Un Tabata de la maison se mène comme un seul exercice, sous l'id de son premier (E07-REQ-35).
+      entries: withTabataGroups(entries),
+      currentEntryId: shownEntryIdOf(entries, active.currentEntryId),
       restEndsAt: active.restEndsAt == null ? null : DateTime.fromMillisecondsSinceEpoch(active.restEndsAt!),
       restSeconds: active.restSeconds,
       clockEntryId: active.clockEntryId,
@@ -574,8 +576,9 @@ class WorkoutRepository {
     final entries = await _readEntries(active.sessionId);
     final entry = entries.where((e) => e.id == entryId).firstOrNull;
     if (entry == null) return null;
-    // Un AMRAP se passe en entier : la suite vient après son dernier exercice.
-    return _nextAfter(entries, entries.indexOf(amrapIn(entries, entry)?.members.last ?? entry))?.id;
+    // Un AMRAP ou un Tabata de la maison se passe en entier : la suite vient après son dernier exercice.
+    final last = amrapIn(entries, entry)?.members.last ?? tabataIn(entries, entry)?.members.last ?? entry;
+    return _nextAfter(entries, entries.indexOf(last))?.id;
   });
 
   /// Corrige une série notée (E02-REQ-08).
@@ -644,13 +647,13 @@ class WorkoutRepository {
     () => _db.transaction(() async {
       final active = await _requireActive();
       final (_, entries) = await _requireEntry(entryId);
-      final entry = entries.firstWhere((e) => e.id == entryId);
+      final entry = _shownInterval(entries, entryId);
       final plan = entry.intervalPlan;
       if (plan == null) throw const WorkoutException(WorkoutFailure.notInterval);
       return _anchorClock(
         active,
         entries,
-        holderId: entryId,
+        holderId: entry.id,
         hasRounds: entry.sets.isNotEmpty,
         seconds: plan.totalSeconds,
         weightKg: weightKg,
@@ -683,7 +686,8 @@ class WorkoutRepository {
     if (ended != null && ended.isAmrap) {
       await _dropUnfinishedRound(amrapIn(entries, ended)!);
     } else if (ended != null && endedWeightKg != null && endedReps != null) {
-      await _writeRounds(ended, ended.intervalPlan?.rounds ?? 0, weightKg: endedWeightKg, reps: endedReps);
+      final plan = _shownInterval(entries, ended.id).intervalPlan;
+      await _writeIntervalRounds(entries, ended, plan?.rounds ?? 0, weightKg: endedWeightKg, reps: endedReps);
     }
     // En millisecondes, comme en base : l'heure rendue est celle qui sera relue.
     final endsAt = DateTime.fromMillisecondsSinceEpoch(now.add(Duration(seconds: seconds)).millisecondsSinceEpoch);
@@ -725,17 +729,61 @@ class WorkoutRepository {
         () => _db.transaction(() async {
           final active = await _requireActive();
           final (_, entries) = await _requireEntry(entryId);
-          final entry = entries.firstWhere((e) => e.id == entryId);
+          final entry = _shownInterval(entries, entryId);
           final plan = entry.intervalPlan;
           if (plan == null) throw const WorkoutException(WorkoutFailure.notInterval);
-          if (active.clockEntryId != entryId) return entry.sets.length;
+          if (active.clockEntryId != entry.id) return entry.sets.length;
           final target = upTo < plan.rounds ? upTo : plan.rounds;
-          final noted = await _writeRounds(entry, target, weightKg: weightKg, reps: reps);
+          final noted = await _writeIntervalRounds(entries, entry, target, weightKg: weightKg, reps: reps);
           if (noted >= plan.rounds) await _updateActive(_noClock);
           await _commitPoint('noteRounds');
           return noted;
         }),
       );
+
+  /// L'EMOM ou le Tabata [entryId] tel que l'écran le mène : un Tabata de la maison entier, sous l'id de son premier
+  /// exercice (E07-REQ-35).
+  WorkoutEntry _shownInterval(List<WorkoutEntry> entries, String entryId) {
+    final entry = entries.firstWhere((e) => e.id == entryId);
+    return tabataIn(entries, entry)?.asEntry ?? entry;
+  }
+
+  /// Écrit les rounds qui manquent à l'EMOM ou au Tabata [entry] pour en avoir [target] ; renvoie les rounds notés. Un
+  /// Tabata de la maison note chaque round sur l'exercice du round (E07-REQ-35.4) : aux reps du chrono, à la charge
+  /// réglée s'il est seul, sinon à la charge prévue de l'exercice (celle du lieu, E07-REQ-36.2).
+  Future<int> _writeIntervalRounds(
+    List<WorkoutEntry> entries,
+    WorkoutEntry entry,
+    int target, {
+    required double weightKg,
+    required int reps,
+  }) async {
+    final group = tabataIn(entries, entry);
+    if (group == null || group.members.length == 1) {
+      return _writeRounds(group?.lead ?? entry, target, weightKg: weightKg, reps: reps);
+    }
+    final noted = group.sets.length;
+    final next = {for (final m in group.members) m.id: m.sets.isEmpty ? 0 : m.sets.last.position + 1};
+    var round = noted;
+    while (round < target && round < group.rounds) {
+      round++;
+      final member = group.memberOf(round);
+      await _db
+          .into(_db.workoutSets)
+          .insert(
+            WorkoutSetsCompanion.insert(
+              id: _uuid.v4(),
+              entryId: member.id,
+              position: next[member.id]!,
+              weightKg: member.plannedWeightKg ?? 0,
+              pulleyRatio: Value(member.pulleyRatio),
+              reps: reps,
+            ),
+          );
+      next[member.id] = next[member.id]! + 1;
+    }
+    return round;
+  }
 
   /// Écrit les rounds qui manquent à [entry] pour en avoir [target] ; renvoie les rounds notés.
   Future<int> _writeRounds(WorkoutEntry entry, int target, {required double weightKg, required int reps}) async {

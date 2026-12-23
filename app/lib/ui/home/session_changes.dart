@@ -1,6 +1,7 @@
 // Ce que montre l'écran « ce qui change » : des sections ordonnées, chacune avec ses exercices changés. La semaine (E04,
 // story 2) d'abord, puis le lieu (E05, story 2), puis le format proposé (E07, story 4). Un exercice que la semaine et le
 // lieu changent n'est montré qu'une fois, dans la première, avec les deux étiquettes et les deux raisons (maquette 8.5).
+// À la maison, le format de la maison (E07, story 5) : une carte par Tabata ou AMRAP (maquettes 11.7, 11.10).
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,8 @@ class ExerciseChange {
     this.members = const [],
   });
 
-  /// L'élément de séance type ; le premier membre d'un superset ou d'un circuit.
+  /// L'élément de séance type ; le premier membre d'un superset ou d'un circuit. Un format de la maison, qui peut
+  /// reprendre un exercice déjà dit par la semaine ou le lieu : « format: » suivi de son premier membre.
   final String id;
 
   /// Son nom ; le titre d'un superset ou d'un circuit (« Superset 1 »).
@@ -119,7 +121,11 @@ List<ChangeSection> changeSectionsOf(
       ),
     if (format != null)
       ChangeSection(
-        title: forTime ? En.fitInTime(plan.minutesPerSession!) : En.changeOfPace,
+        title: switch (format.reason) {
+          FormatReason.time => En.fitInTime(plan.minutesPerSession!),
+          FormatReason.variety => En.changeOfPace,
+          FormatReason.home => En.homeFormatSection,
+        },
         color: scheme.primary,
         changes: [
           ..._formatChanges(format, plan, accents),
@@ -183,6 +189,7 @@ ExerciseChange _weekChange(
 /// Les exercices que le format transforme, avec les séries que la séance fera : un superset ou un circuit AMRAP par
 /// carte, un EMOM ou un Tabata avec son étiquette, ce qu'il remplace et ce qu'il compte (E07-REQ-26.1).
 List<ExerciseChange> _formatChanges(SessionFormat format, SessionPlan plan, FluideAccents accents) {
+  if (format.reason == FormatReason.home) return _homeChanges(format, plan, accents);
   final after = {for (final i in plan.asLaunched(plan.adapted!).items) i.id: i};
   ChangeMember member(String id) {
     final item = after[id]!;
@@ -260,6 +267,97 @@ List<ExerciseChange> _formatChanges(SessionFormat format, SessionPlan plan, Flui
         );
       }(),
   ];
+}
+
+/// Le format de la maison (maquettes 11.7, 11.10) : une carte par groupe, son Tabata en blocs ou son AMRAP et ses tours
+/// visés, ses exercices du jour, ce qu'ils remplacent et ce qu'ils comptent (E07-REQ-34 à 36).
+List<ExerciseChange> _homeChanges(SessionFormat format, SessionPlan plan, FluideAccents accents) {
+  final after = {for (final i in plan.asLaunched(plan.adapted!).items) i.id: i};
+  return [
+    for (final group in format.proposal.groups)
+      () {
+        final members = [for (final c in group) after[c.id]!];
+        final befores = [for (final c in group) format.before[c.id]!];
+        final prescriptions = [
+          ...{for (final b in befores) formatPrescription(b)},
+        ];
+        final instead = members.length > 1 && prescriptions.length == 1
+            ? En.insteadOfEach(prescriptions.single)
+            : En.insteadOfAll(prescriptions);
+        final burpees = [
+          for (final (i, m) in members.indexed)
+            if (m.exerciseId != befores[i].exerciseId) En.burpeesInstead(befores[i].name),
+        ];
+        final isTabata = members.first.format == ExerciseFormat.tabata;
+        if (isTabata) {
+          final rounds = members.fold(0, (sum, m) => sum + (m.rounds ?? 0));
+          final lead = members.first;
+          final plan = IntervalPlan.tabata(rounds: rounds, blockRounds: homeTabataBlockRounds);
+          return ExerciseChange(
+            id: 'format:${group.first.id}',
+            name: En.formatName(ExerciseFormat.tabata),
+            tags: const [],
+            detail: En.roundsInBlocks(rounds, plan.blocks),
+            reasons: [
+              ChangeReason(
+                [
+                  instead,
+                  ...burpees,
+                  En.tabataBlocksRhythm(
+                    alternates: members.length > 1,
+                    work: lead.workSeconds ?? 0,
+                    off: lead.offSeconds ?? 0,
+                    blockRounds: homeTabataBlockRounds,
+                  ),
+                  En.roundsCountAsEach(_countsByMuscle(members)),
+                ].join(' '),
+                accents.textMuted,
+              ),
+            ],
+            members: [
+              for (final m in members)
+                ChangeMember(
+                  id: m.id!,
+                  name: m.name,
+                  detail: [En.rounds(m.rounds ?? 0), formatListedLoad(m)].where((p) => p.isNotEmpty).join(' · '),
+                ),
+            ],
+          );
+        }
+        final sets = members.fold(0, (sum, m) => sum + (m.sets ?? 0));
+        final aim = members.map((m) => m.rounds ?? m.sets ?? 0).reduce((a, b) => a > b ? a : b);
+        return ExerciseChange(
+          id: 'format:${group.first.id}',
+          name: En.formatName(ExerciseFormat.amrap),
+          tags: const [],
+          detail: En.amrapAim((amrapSeconds(sets) / 60).round(), aim),
+          reasons: [
+            ChangeReason([instead, ...burpees, En.amrapCounts].join(' '), accents.textMuted),
+          ],
+          members: [
+            for (final m in members)
+              ChangeMember(
+                id: m.id!,
+                name: m.name,
+                detail: [_reps(m), formatListedLoad(m)].where((p) => p.isNotEmpty).join(' · '),
+              ),
+          ],
+        );
+      }(),
+  ];
+}
+
+/// Les rounds du Tabata de la maison et les séries qu'ils comptent, par muscle, dans l'ordre : deux quadriceps devenus
+/// burpees s'additionnent.
+List<(int rounds, int sets, Muscle muscle)> _countsByMuscle(List<TemplateItemOverview> members) {
+  final rounds = <Muscle, int>{}, sets = <Muscle, int>{};
+  for (final m in members) {
+    if (m.muscle case final muscle?) {
+      rounds[muscle] = (rounds[muscle] ?? 0) + (m.rounds ?? 0);
+      sets[muscle] = (sets[muscle] ?? 0) + countedSets(m.format, m.rounds ?? 0, workSeconds: m.workSeconds);
+    }
+  }
+  return [for (final muscle in rounds.keys) (rounds[muscle]!, sets[muscle]!, muscle)];
 }
 
 /// « 8–12 », « 6 » ; null sans reps.

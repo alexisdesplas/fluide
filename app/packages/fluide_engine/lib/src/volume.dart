@@ -27,6 +27,19 @@ int countedSets(ExerciseFormat format, int sets, {int? workSeconds}) {
   };
 }
 
+/// Le burpee du catalogue (muscle : échauffement).
+const burpeeExerciseId = 'burpee';
+
+/// Le muscle pour lequel comptent les séries de l'exercice [exerciseId] de muscle [muscle] fait en [format], s'il est
+/// un burpee du format de la maison (E07-REQ-36.1) : en Tabata ou en AMRAP, il compte pour les quadriceps ; en séries,
+/// il reste un exercice d'échauffement, qui ne compte pour aucun muscle suivi. Les autres exercices gardent leur
+/// muscle. À n'appeler que pour un exercice remplacé pour le lieu : un burpee d'une séance type (INV-1) garde son
+/// muscle du catalogue, quel que soit son format.
+Muscle? countedMuscle(String? exerciseId, Muscle? muscle, ExerciseFormat format) =>
+    exerciseId == burpeeExerciseId && (format == ExerciseFormat.tabata || format == ExerciseFormat.amrap)
+    ? Muscle.quads
+    : muscle;
+
 /// Séries d'un muscle : notées dans une séance ([at] : l'heure de la séance) ou prévues dans une séance type.
 class VolumeItem {
   const VolumeItem({required this.muscle, required this.format, required this.sets, this.at, this.workSeconds});
