@@ -314,7 +314,7 @@ export const CATALOGUE = [
 ["Traction aux anneaux", "Dos", "pdc", null, 84],
 ["Rowing renégat alterné", "Dos", "halteres", null, 85],
 ["Soulevé partiel à la barre", "Dos", "barre", "edb:za9Ni4z", 85],
-["Flexion du cou", "Dos", "pdc", null, 86],
+["Flexion du cou", "Mobilité", "pdc", null, 86],
 ["Tirage Large avec Bande Ancrée en Hauteur", "Dos", "elastique", null, 87],
 ["Arraché avec haltère", "Dos", "halteres", null, 88],
 ["Rowing renégat avec kettlebell", "Dos", "kettlebell", "edb:b9kqlBy", 88],
