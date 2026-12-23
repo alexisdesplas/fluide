@@ -309,7 +309,7 @@
   {"id":"traction-aux-anneaux","name":"Ring pull-up","pwaName":"Traction aux anneaux","muscle":"back","equipment":"bodyweight","rank":84},
   {"id":"rowing-renegat-alterne","name":"Alternating renegade row","pwaName":"Rowing renégat alterné","muscle":"back","equipment":"dumbbell","rank":85},
   {"id":"souleve-partiel-a-la-barre","name":"Barbell rack pull","pwaName":"Soulevé partiel à la barre","muscle":"back","equipment":"barbell","rank":85},
-  {"id":"flexion-du-cou","name":"Neck flexion","pwaName":"Flexion du cou","muscle":"back","equipment":"bodyweight","rank":86},
+  {"id":"flexion-du-cou","name":"Neck flexion","pwaName":"Flexion du cou","muscle":"mobility","equipment":"bodyweight","rank":86},
   {"id":"tirage-large-avec-bande-ancree-en-hauteur","name":"Wide high-anchor band pulldown","pwaName":"Tirage Large avec Bande Ancrée en Hauteur","muscle":"back","equipment":"band","rank":87},
   {"id":"arrache-avec-haltere","name":"Dumbbell snatch","pwaName":"Arraché avec haltère","muscle":"back","equipment":"dumbbell","rank":88},
   {"id":"rowing-renegat-avec-kettlebell","name":"Kettlebell renegade row","pwaName":"Rowing renégat avec kettlebell","muscle":"back","equipment":"kettlebell","rank":88},
