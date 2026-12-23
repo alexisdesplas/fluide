@@ -1,10 +1,13 @@
 // Les exercices (E06, story 8, maquettes 18.1 à 18.2b) : chaque exercice fait et chaque mouvement choisi, groupés par
 // muscle, points faibles d'abord (E06-REQ-54, 55), avec leur tendance sur les 6 dernières semaines (E06-REQ-45). Une
-// recherche par nom filtre la liste (E06-REQ-56). Un tap ouvre l'exercice. Tout est lu sur le téléphone (INV-5).
+// recherche par nom filtre la liste (E06-REQ-56). Un tap ouvre l'exercice ; l'en-tête d'un muscle ouvre le muscle
+// (E06, story 9). Tout est lu sur le téléphone (INV-5).
 
 import 'package:fluide_engine/fluide_engine.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../data/models/progress_overview.dart';
 import '../../l10n/en.dart';
 import '../../utils/search.dart';
@@ -87,7 +90,7 @@ class _LiftsScreenState extends State<LiftsScreen> {
         else
           for (final (i, group) in groups.indexed) ...[
             if (i > 0) const SizedBox(height: 16),
-            _GroupCard(group: group, day: overview.day),
+            _GroupCard(group: group, day: overview.day, canOpen: overview.muscleOf(group.muscle) != null),
           ],
       ];
     },
@@ -126,8 +129,8 @@ class _SearchField extends StatelessWidget {
 }
 
 /// Un format fait pour ce muscle (18.1) : « Shoulders Tabata », « Counts as sets · no trend ». Ni tendance ni écran.
-class _FormatRow extends StatelessWidget {
-  const _FormatRow({required this.muscle, required this.format});
+class FormatRow extends StatelessWidget {
+  const FormatRow({super.key, required this.muscle, required this.format});
   final Muscle muscle;
   final ExerciseFormat format;
 
@@ -177,42 +180,59 @@ class _NoLift extends StatelessWidget {
   );
 }
 
-/// Un muscle et ses exercices (18.1) : son nom, son statut et leur nombre, puis une ligne par exercice.
+/// Un muscle et ses exercices (18.1) : son nom, son statut et leur nombre, puis une ligne par exercice. L'en-tête ouvre
+/// le muscle (E06-REQ-52.1), s'il est suivi.
 class _GroupCard extends StatelessWidget {
-  const _GroupCard({required this.group, required this.day});
+  const _GroupCard({required this.group, required this.day, required this.canOpen});
   final LiftGroup group;
   final DateTime day;
+  final bool canOpen;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final header = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Semantics(header: true, child: DisplayText(En.muscleName(group.muscle), size: 24)),
+              if (group.status case final status?) StatusTag(status),
+            ],
+          ),
+        ),
+        if (group.lifts.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          Text(En.liftCount(group.lifts.length), style: theme.textTheme.bodySmall),
+        ],
+        if (canOpen) ...[
+          const SizedBox(width: 8),
+          FluideIcon(FluideIcons.caretRight, color: theme.colorScheme.onSurfaceVariant),
+        ],
+      ],
+    );
     return FluideTile(
       key: ValueKey('lift-group-${group.muscle.key}'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Semantics(header: true, child: DisplayText(En.muscleName(group.muscle), size: 24)),
-                    if (group.status case final status?) StatusTag(status),
-                  ],
-                ),
+          if (canOpen)
+            Semantics(
+              button: true,
+              child: InkWell(
+                key: ValueKey('lift-group-open-${group.muscle.key}'),
+                onTap: () => context.push(Routes.progressMuscle(group.muscle), extra: En.liftsTitle),
+                borderRadius: const BorderRadius.all(Radius.circular(8)),
+                child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: header),
               ),
-              if (group.lifts.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Text(En.liftCount(group.lifts.length), style: theme.textTheme.bodySmall),
-              ],
-            ],
-          ),
-          const SizedBox(height: 4),
+            )
+          else
+            ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: header),
           for (final (i, lift) in group.lifts.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: theme.colorScheme.outlineVariant),
             LiftRow(lift: lift, day: day),
@@ -220,7 +240,7 @@ class _GroupCard extends StatelessWidget {
           for (final (i, format) in group.formats.indexed) ...[
             if (i > 0 || group.lifts.isNotEmpty)
               Divider(height: 1, thickness: 1, color: theme.colorScheme.outlineVariant),
-            _FormatRow(muscle: group.muscle, format: format),
+            FormatRow(muscle: group.muscle, format: format),
           ],
         ],
       ),

@@ -51,6 +51,7 @@ import '../ui/past_workout/past_workout_view_model.dart';
 import '../ui/progress/calendar_screen.dart';
 import '../ui/progress/lift_screen.dart';
 import '../ui/progress/lifts_screen.dart';
+import '../ui/progress/muscle_screen.dart';
 import '../ui/progress/progress_screen.dart';
 import '../ui/progress/progress_view_model.dart';
 import '../ui/settings/focus_pick_screen.dart';
@@ -155,11 +156,28 @@ GoRouter createRouter({
                       GoRoute(
                         path: ':exerciseId',
                         parentNavigatorKey: root,
+                        // Le libellé du retour : le muscle d'où l'exercice a été ouvert, la liste par défaut.
                         builder: (context, state) => _progress(
-                          (vm) => LiftScreen(viewModel: vm, exerciseId: state.pathParameters['exerciseId']!),
+                          (vm) => LiftScreen(
+                            viewModel: vm,
+                            exerciseId: state.pathParameters['exerciseId']!,
+                            backLabel: state.extra as String? ?? En.liftsTitle,
+                          ),
                         ),
                       ),
                     ],
+                  ),
+                  GoRoute(
+                    path: 'muscles/:muscle',
+                    parentNavigatorKey: root,
+                    // Le libellé du retour : l'écran d'où le muscle a été ouvert, Progress par défaut.
+                    builder: (context, state) => _progress(
+                      (vm) => MuscleScreen(
+                        viewModel: vm,
+                        muscle: Muscle.fromKey(state.pathParameters['muscle']),
+                        backLabel: state.extra as String? ?? En.progressTitle,
+                      ),
+                    ),
                   ),
                 ],
               ),

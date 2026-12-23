@@ -1,6 +1,6 @@
-// Ce que montre Progress (E06, stories 2, 4, 6 et 8) : la série de semaines et le calendrier, la semaine face à ses
-// cibles, l'objectif de chaque semaine du bloc, et la progression de chaque exercice, groupée par muscle. Les calculs
-// viennent du moteur (AD-3).
+// Ce que montre Progress (E06, stories 2, 4, 6, 8 et 9) : la série de semaines et le calendrier, la semaine face à ses
+// cibles, l'objectif de chaque semaine du bloc, les semaines de chaque muscle, et la progression de chaque exercice,
+// groupée par muscle. Les calculs viennent du moteur (AD-3).
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -13,6 +13,7 @@ class ProgressOverview {
     required this.blockWeeks,
     required this.focusLifts,
     required this.liftGroups,
+    this.muscles = const [],
     this.regularity = const Regularity(streak: 0, best: 0, weeks: []),
     this.blockNumber,
     this.importedHistory,
@@ -30,6 +31,10 @@ class ProgressOverview {
 
   /// Chaque exercice fait et chaque mouvement choisi, groupés par muscle, points faibles d'abord (E06-REQ-54, 55).
   final List<LiftGroup> liftGroups;
+
+  /// Chaque muscle suivi et ses semaines (E06-REQ-12, 52, 53) : ceux qui ont une cible d'abord, points faibles en tête
+  /// (`muscleOverviews`).
+  final List<MuscleOverview> muscles;
 
   /// La série de semaines faites et le calendrier, sur tout l'historique (E06-REQ-32, 35).
   final Regularity regularity;
@@ -51,6 +56,12 @@ class ProgressOverview {
 
   /// L'exercice [exerciseId] ; null s'il n'est ni fait ni choisi.
   LiftOverview? liftOf(String exerciseId) => lifts.where((l) => l.exerciseId == exerciseId).firstOrNull;
+
+  /// Le muscle [muscle] et ses semaines ; null s'il n'est pas suivi.
+  MuscleOverview? muscleOf(Muscle muscle) => muscles.where((m) => m.muscle == muscle).firstOrNull;
+
+  /// Les exercices et les formats faits du muscle [muscle] (E06-REQ-52.2) ; null sans aucun.
+  LiftGroup? liftGroupOf(Muscle muscle) => liftGroups.where((g) => g.muscle == muscle).firstOrNull;
 
   /// Exercices par tendance sur la période (15.1, 18.1) ; une tendance sans exercice n'y est pas.
   Map<LiftTrend, int> get trendCounts {
@@ -213,6 +224,68 @@ List<LiftGroup> liftGroups(
   return groups..sort((a, b) {
     final byStatus = _statusOrder.indexOf(a.status).compareTo(_statusOrder.indexOf(b.status));
     return byStatus != 0 ? byStatus : a.muscle.index.compareTo(b.muscle.index);
+  });
+}
+
+/// Un muscle (E06-REQ-12, 52, 53) : son statut et sa cible réglés, la semaine en cours face à sa cible, et chaque
+/// semaine de son historique en séries brutes, sans cible pour les semaines passées (D19, W1).
+class MuscleOverview {
+  const MuscleOverview({required this.muscle, this.status, this.targetSets, this.gap, this.weeks = const []});
+  final Muscle muscle;
+
+  /// Son statut aujourd'hui ; null sans réglage.
+  final MuscleStatus? status;
+
+  /// Sa cible réglée, par semaine, hors deload ; null sans réglage.
+  final int? targetSets;
+
+  /// La semaine en cours face à sa cible, divisée en deload : la même que Today (AD-16) ; null sans cible.
+  final MuscleGap? gap;
+
+  /// Chaque semaine, de la première avec une série à celle en cours ; vide s'il n'a jamais été travaillé.
+  final List<MuscleWeek> weeks;
+
+  /// Séries comptées de la semaine en cours.
+  int get setsThisWeek => gap?.done ?? weeks.where((w) => w.isCurrent).firstOrNull?.sets ?? 0;
+
+  /// Les semaines finies, la plus ancienne d'abord (17.1).
+  List<MuscleWeek> get pastWeeks => [
+    for (final w in weeks)
+      if (!w.isCurrent) w,
+  ];
+}
+
+/// Chaque muscle suivi (15.1, E06-REQ-12, 54) : ceux qui ont une cible cette semaine ([gaps]) d'abord, par statut
+/// (points faibles, à faire progresser, à maintenir, sans réglage), puis par part faite (séries faites / cible), la plus
+/// basse d'abord (E06-REQ-54.4, Alexis, « Part faite », 2026-12-24), et à égalité dans l'ordre de `Muscle`, sans
+/// départager par les séries manquantes ; ensuite ceux sans cible, par statut puis dans l'ordre de `Muscle`. [weeks] :
+/// `muscleWeeks`.
+List<MuscleOverview> muscleOverviews({
+  required List<MuscleGap> gaps,
+  required Map<Muscle, List<MuscleWeek>> weeks,
+  Map<Muscle, MuscleStatus> statuses = const {},
+  Map<Muscle, int> targets = const {},
+}) {
+  final gapOf = {for (final g in gaps) g.muscle: g};
+  final muscles = [
+    for (final m in Muscle.tracked)
+      MuscleOverview(
+        muscle: m,
+        status: statuses[m],
+        targetSets: targets[m],
+        gap: gapOf[m],
+        weeks: weeks[m] ?? const [],
+      ),
+  ];
+  return _ordered(muscles, (a, b) {
+    final byTarget = (a.gap == null ? 1 : 0).compareTo(b.gap == null ? 1 : 0);
+    if (byTarget != 0) return byTarget;
+    final byStatus = _statusOrder.indexOf(a.status).compareTo(_statusOrder.indexOf(b.status));
+    if (byStatus != 0) return byStatus;
+    final (x, y) = (a.gap, b.gap);
+    // Fractions comparées en entiers : 1/6 et 2/12 sont vraiment à égalité.
+    final byShare = x == null || y == null ? 0 : (x.done * y.target).compareTo(y.done * x.target);
+    return byShare != 0 ? byShare : a.muscle.index.compareTo(b.muscle.index);
   });
 }
 

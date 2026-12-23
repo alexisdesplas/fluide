@@ -132,6 +132,66 @@ void main() {
     );
   }, skip: skip);
 
+  test('E06 story 9 the muscles at the real date, Wednesday Dec 23: shoulders and abs first, back holding', () async {
+    now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 9, 20);
+    final overview = okValue(await progressAt().load());
+    final withTarget = [
+      for (final m in overview.muscles)
+        if (m.gap != null) m,
+    ];
+    expect({for (final m in withTarget.take(2)) m.muscle}, {Muscle.shoulders, Muscle.abs});
+    expect({for (final m in withTarget.take(2)) m.status}, {MuscleStatus.weakPoint});
+    final back = overview.muscleOf(Muscle.back)!;
+    expect(back.status, MuscleStatus.maintain);
+    final row = overview
+        .liftGroupOf(Muscle.back)!
+        .lifts
+        .firstWhere((l) => l.name == 'Bent-over supinated-grip barbell row');
+    expect(row.trend, LiftTrend.holding);
+    // E06-REQ-53.3 : chaque semaine de l'historique, celle du deload marquée, aucune cible.
+    final shoulders = overview.muscleOf(Muscle.shoulders)!;
+    expect(shoulders.pastWeeks, isNotEmpty);
+    expect(shoulders.pastWeeks.first.monday, mondays.first);
+    expect(shoulders.weeks.last.isCurrent, isTrue);
+    expect(shoulders.weeks.where((w) => w.isDeload), isNotEmpty);
+    // E06-REQ-57.4 : chaque série d'épaules de l'historique compte dans sa semaine, avec le compteur de la semaine.
+    for (final w in shoulders.pastWeeks) {
+      final measured = await readWeekProgress(db, catalogue, w.monday);
+      final done = measured.gaps.where((g) => g.muscle == Muscle.shoulders).firstOrNull?.done;
+      if (done != null) expect(w.sets, done, reason: '${w.monday}');
+    }
+  }, skip: skip);
+
+  test('E06-REQ-54.4 the muscles of the last logged week, Dec 14: by status, the lowest share done first, an equal '
+      'share in the order of the muscles', () async {
+    // La semaine du 21 décembre est vide dans l'export : les chiffres de 15.1 au 23/12 sont illustratifs. Celle du 14,
+    // la dernière notée, fixe l'ordre réel.
+    now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 6, 20);
+    final overview = okValue(await progressAt().load());
+    expect(
+      [
+        for (final m in overview.muscles)
+          if (m.gap case final gap?) '${m.muscle.key} ${gap.done}/${gap.target}',
+      ],
+      [
+        // Points faibles : 5/16 (31 %) avant 8/18 (44 %).
+        'abs 5/16',
+        'shoulders 8/18',
+        // À maintenir : 1/4, 2/6, puis 3/6 et 2/4 à égalité dans l'ordre des muscles, 4/6 et 4/6, puis la cible
+        // atteinte, 8/8 avant 9/8.
+        'calves 1/4',
+        'triceps 2/6',
+        'biceps 3/6',
+        'glutes 2/4',
+        'quads 4/6',
+        'hamstrings 4/6',
+        'back 8/8',
+        'chest 9/8',
+      ],
+    );
+    expect({for (final m in overview.muscles.take(2)) m.status}, {MuscleStatus.weakPoint});
+  }, skip: skip);
+
   test('O6.2 Progress on the real history: read and computed in less than 150 ms (median of 5)', () async {
     now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 6, 20);
     final progress = progressAt();

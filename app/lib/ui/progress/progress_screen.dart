@@ -1,8 +1,9 @@
-// Progress (E06, stories 2, 6 et 8, maquettes 15.1 à 15.3 et 22.1 à 22.4) : de haut en bas, le titre et la pastille du
-// bloc, le bandeau de l'historique repris, la série de semaines faites et la semaine en cours, le calendrier des 7
-// dernières semaines et son lien vers le calendrier complet, chaque muscle sur sa cible, puis les exercices : leurs
-// tendances sur 6 semaines, la recherche et les trois premiers. Sans séance, un état vide et la semaine en cours seule.
-// Onglet de gauche ; la pastille du bloc ouvre la même feuille que sur Aujourd'hui.
+// Progress (E06, stories 2, 6, 8 et 9, maquettes 15.1 à 15.3 et 22.1 à 22.4) : de haut en bas, le titre et la pastille
+// du bloc, le bandeau de l'historique repris, la série de semaines faites et la semaine en cours, le calendrier des 7
+// dernières semaines et son lien vers le calendrier complet, chaque muscle sur sa cible, points faibles en tête, qui
+// s'ouvre sur ses semaines, puis les exercices : leurs tendances sur 6 semaines, la recherche et les trois premiers.
+// Sans séance, un état vide et la semaine en cours seule. Onglet de gauche ; la pastille du bloc ouvre la même feuille
+// que sur Aujourd'hui.
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
@@ -44,7 +45,10 @@ class ProgressScreen extends StatelessWidget {
               _CalendarCard(overview: overview),
             ];
           }
-          final gaps = overview.week.gaps;
+          final muscles = [
+            for (final m in overview.muscles)
+              if (m.gap != null) m,
+          ];
           return [
             _TitleRow(viewModel: viewModel),
             const SizedBox(height: 16),
@@ -55,12 +59,12 @@ class ProgressScreen extends StatelessWidget {
             _StreakCard(overview: overview),
             const SizedBox(height: 16),
             _CalendarCard(overview: overview),
-            if (gaps.isNotEmpty) ...[
+            if (muscles.isNotEmpty) ...[
               const SizedBox(height: 24),
-              const _SectionTitle(En.byMuscle),
-              for (final gap in gaps) ...[const SizedBox(height: 8), _MuscleRow(gap: gap)],
-              const SizedBox(height: 16),
-              Text(En.cappedByMuscle, style: Theme.of(context).textTheme.bodySmall),
+              const _SectionTitle(En.musclesTitle),
+              const NoteText(En.musclesNote),
+              const SizedBox(height: 8),
+              for (final muscle in muscles) _MuscleRow(muscle: muscle),
             ],
             const SizedBox(height: 24),
             _LiftsSection(overview: overview),
@@ -438,33 +442,31 @@ class _SearchEntry extends StatelessWidget {
   }
 }
 
-/// Les séries d'un muscle sur sa cible (E06-REQ-12), cochées quand elle est atteinte.
+/// Un muscle sur sa cible de la semaine (15.1, E06-REQ-12) : son nom et son statut, la jauge, « 7 / 18 » et la coche à
+/// la cible, puis le chevron : la ligne ouvre le muscle (E06-REQ-52.1).
 class _MuscleRow extends StatelessWidget {
-  const _MuscleRow({required this.gap});
-  final MuscleGap gap;
+  const _MuscleRow({required this.muscle});
+  final MuscleOverview muscle;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), accents = FluideAccents.of(context);
-    final muscle = En.muscleName(gap.muscle);
-    final name = Text(muscle, style: theme.textTheme.titleMedium);
-    final gauge = ClipRRect(
-      borderRadius: const BorderRadius.all(Radius.circular(8)),
-      child: SizedBox(
-        height: 8,
-        // La piste à 3:1 sur la carte (E06-REQ-74.2) : une jauge vide se voit.
-        child: ColoredBox(
-          color: theme.colorScheme.outline,
-          child: FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: 1 - gap.lag,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: accents.done, borderRadius: const BorderRadius.all(Radius.circular(8))),
+    final theme = Theme.of(context), accents = FluideAccents.of(context), isLarge = usesLargeText(context);
+    final gap = muscle.gap!, status = muscle.status, name = En.muscleName(muscle.muscle);
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(name, style: theme.textTheme.titleMedium),
+        if (status != null)
+          Text(
+            En.statusName(status),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: status == MuscleStatus.weakPoint ? accents.late : accents.textMuted,
             ),
           ),
-        ),
-      ),
+      ],
     );
+    final gauge = MuscleGauge(done: gap.done, target: gap.target);
     final count = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.end,
@@ -476,37 +478,55 @@ class _MuscleRow extends StatelessWidget {
         ),
       ],
     );
+    final chevron = FluideIcon(FluideIcons.caretRight, color: theme.colorScheme.onSurfaceVariant);
+    void open() => context.push(Routes.progressMuscle(muscle.muscle));
     return Semantics(
-      key: ValueKey('muscle-${gap.muscle.key}'),
-      label: '$muscle, ${En.setsOfTarget(gap.done, gap.target)}',
+      key: ValueKey('muscle-${muscle.muscle.key}'),
+      button: true,
+      label: En.muscleRowLabel(muscle.muscle, status, gap.done, gap.target),
+      // Le libellé remplace les enfants : le lecteur d'écran ouvre le muscle par cette action.
+      onTap: open,
       excludeSemantics: true,
-      child: usesLargeText(context)
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: InkWell(
+        onTap: open,
+        borderRadius: const BorderRadius.all(Radius.circular(8)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
               children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [name, count],
-                ),
-                const SizedBox(height: 4),
-                gauge,
-              ],
-            )
-          : ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32),
-              child: Row(
-                children: [
+                if (isLarge)
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [label, count],
+                        ),
+                        const SizedBox(height: 4),
+                        gauge,
+                      ],
+                    ),
+                  )
+                else ...[
                   // 100 dans la maquette ; plus large quand le texte est un peu agrandi.
-                  SizedBox(width: MediaQuery.textScalerOf(context).scale(100), child: name),
+                  SizedBox(width: MediaQuery.textScalerOf(context).scale(100), child: label),
                   const SizedBox(width: 12),
                   Expanded(child: gauge),
                   const SizedBox(width: 12),
                   ConstrainedBox(constraints: const BoxConstraints(minWidth: 64), child: count),
                 ],
-              ),
+                const SizedBox(width: 8),
+                chevron,
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 }

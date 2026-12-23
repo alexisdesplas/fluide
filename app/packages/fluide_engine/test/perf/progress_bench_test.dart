@@ -55,6 +55,15 @@ void main() {
     );
     currentStreak(calendar);
     longestStreak(calendar);
+    // Les semaines de chaque muscle sur tout l'historique (E06, story 9).
+    muscleWeeks(
+      [for (final items in byWeek.values) ...items],
+      day: today,
+      deloadWeeks: {
+        for (final w in calendar)
+          if (w.isDeload) w.monday,
+      },
+    );
     blockNumber(blocks, firstWeek: calendar.first.monday, day: today);
     return weeks;
   }

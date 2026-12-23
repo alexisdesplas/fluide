@@ -285,35 +285,9 @@ Future<Map<DateTime, WeekProgress>> readWeeksProgress(
   final sessions = {
     for (final s in await _doneSessions(db, weeks: mondays)) s.id: DateTime.fromMillisecondsSinceEpoch(s.startedAt),
   };
-  final entries = await (db.select(db.sessionEntries)..where((e) => e.sessionId.isIn(sessions.keys))).get();
-  final count = db.workoutSets.id.count();
-  final counts = {
-    for (final row
-        in await (db.selectOnly(db.workoutSets)
-              ..addColumns([db.workoutSets.entryId, count])
-              ..where(db.workoutSets.entryId.isIn([for (final e in entries) e.id]))
-              ..groupBy([db.workoutSets.entryId]))
-            .get())
-      row.read(db.workoutSets.entryId)!: row.read(count)!,
-  };
-  final circuits = await _circuits(db);
   final itemsByWeek = {for (final monday in mondays) monday: <VolumeItem>[]};
-  for (final e in entries) {
-    final at = sessions[e.sessionId]!;
-    // Seul le burpee de la maison, remplacé pour le lieu, compte pour les quadriceps (E07-REQ-36.1).
-    final muscle = e.swapReason == SwapReason.place
-        ? countedMuscle(e.exerciseId, _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]), e.format)
-        : _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]);
-    if (muscle == null) continue;
-    itemsByWeek[weekStart(at)]?.add(
-      VolumeItem(
-        muscle: muscle,
-        format: e.format,
-        sets: counts[e.id] ?? 0,
-        at: at,
-        workSeconds: e.workSeconds ?? circuits[e.circuitId]?.workSeconds,
-      ),
-    );
+  for (final item in await _volumeItemsOf(db, catalogue, sessions)) {
+    itemsByWeek[weekStart(item.at!)]?.add(item);
   }
   final blocks = await readTrainingBlocks(db);
   final whole = targets ?? {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m.targetSets};
@@ -333,6 +307,111 @@ Future<Map<DateTime, WeekProgress>> readWeeksProgress(
   }
 
   return {for (final monday in mondays) monday: progressOf(monday)};
+}
+
+/// Les séries de chaque séance faite, tout l'historique, par muscle travaillé et datées de leur séance : ce que compte le
+/// compteur de volume (AD-4), avec les règles de la semaine (le burpee remplacé pour le lieu, le muscle du circuit, la
+/// séance en cours exclue). Les semaines d'un muscle s'en tirent (E06-REQ-53). [sessions] : les séances faites (id :
+/// heure de début), si elles sont déjà lues (`readDoneSessions`). Trois requêtes au plus, aucune par semaine (O6).
+Future<List<VolumeItem>> readVolumeItems(
+  AppDatabase db,
+  Catalogue catalogue, {
+  Map<String, DateTime>? sessions,
+}) async => _volumeItemsOf(
+  db,
+  catalogue,
+  sessions ?? {for (final s in await _doneSessions(db)) s.id: DateTime.fromMillisecondsSinceEpoch(s.startedAt)},
+  isWhole: true,
+);
+
+/// Un élément de séance, et ses séries notées.
+typedef _CountedEntry = ({
+  String sessionId,
+  String? exerciseId,
+  String? circuitId,
+  ExerciseFormat format,
+  SwapReason? swapReason,
+  int? workSeconds,
+  int sets,
+});
+
+/// Les séries des séances [sessions] (id : heure de début), une par élément de séance d'un muscle connu. [isWhole] :
+/// [sessions] est tout l'historique, lu d'une requête sans liste d'ids (O6).
+Future<List<VolumeItem>> _volumeItemsOf(
+  AppDatabase db,
+  Catalogue catalogue,
+  Map<String, DateTime> sessions, {
+  bool isWhole = false,
+}) async {
+  if (sessions.isEmpty) return const [];
+  final List<_CountedEntry> entries;
+  if (isWhole) {
+    // Tout l'historique : chaque élément et ses séries comptées en une requête, lue par nom de colonne. Des milliers de
+    // lignes lues en objets drift coûteraient le tiers de la lecture de Progress (O6.2).
+    final e = db.sessionEntries, sets = db.workoutSets;
+    entries = [
+      for (final row
+          in await db
+              .customSelect(
+                'SELECT e.session_id, e.exercise_id, e.circuit_id, e.format, e.swap_reason, e.work_seconds, '
+                'COUNT(s.id) AS n FROM ${e.actualTableName} e LEFT JOIN ${sets.actualTableName} s ON s.entry_id = e.id '
+                'GROUP BY e.id',
+                readsFrom: {e, sets},
+              )
+              .get())
+        if (sessions.containsKey(row.read<String>('session_id')))
+          (
+            sessionId: row.read<String>('session_id'),
+            exerciseId: row.read<String?>('exercise_id'),
+            circuitId: row.read<String?>('circuit_id'),
+            format: ExerciseFormat.fromKey(row.read<String>('format'))!,
+            swapReason: SwapReason.fromKey(row.read<String?>('swap_reason')),
+            workSeconds: row.read<int?>('work_seconds'),
+            sets: row.read<int>('n'),
+          ),
+    ];
+  } else {
+    // Quelques semaines : les éléments de leurs séances, puis leurs séries comptées, par l'index des séries.
+    final rows = await (db.select(db.sessionEntries)..where((e) => e.sessionId.isIn(sessions.keys))).get();
+    final count = db.workoutSets.id.count();
+    final counts = {
+      for (final row
+          in await (db.selectOnly(db.workoutSets)
+                ..addColumns([db.workoutSets.entryId, count])
+                ..where(db.workoutSets.entryId.isIn([for (final e in rows) e.id]))
+                ..groupBy([db.workoutSets.entryId]))
+              .get())
+        row.read(db.workoutSets.entryId)!: row.read(count)!,
+    };
+    entries = [
+      for (final e in rows)
+        (
+          sessionId: e.sessionId,
+          exerciseId: e.exerciseId,
+          circuitId: e.circuitId,
+          format: e.format,
+          swapReason: e.swapReason,
+          workSeconds: e.workSeconds,
+          sets: counts[e.id] ?? 0,
+        ),
+    ];
+  }
+  final circuits = await _circuits(db);
+  return [
+    for (final e in entries)
+      // Seul le burpee de la maison, remplacé pour le lieu, compte pour les quadriceps (E07-REQ-36.1).
+      if ((e.swapReason == SwapReason.place
+              ? countedMuscle(e.exerciseId, _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]), e.format)
+              : _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]))
+          case final muscle?)
+        VolumeItem(
+          muscle: muscle,
+          format: e.format,
+          sets: e.sets,
+          at: sessions[e.sessionId],
+          workSeconds: e.workSeconds ?? circuits[e.circuitId]?.workSeconds,
+        ),
+  ];
 }
 
 /// L'heure de début de chaque séance faite, tout l'historique, la plus ancienne d'abord : le calendrier et la série

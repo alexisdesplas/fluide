@@ -13,6 +13,7 @@ export 'src/lift_progress.dart';
 export 'src/lift_score.dart';
 export 'src/load_measures.dart';
 export 'src/loads.dart';
+export 'src/muscle_weeks.dart';
 export 'src/physique.dart';
 export 'src/place.dart';
 export 'src/place_adaptation.dart';
