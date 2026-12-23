@@ -452,6 +452,77 @@ void main() {
     });
   });
 
+  group('E05-REQ-19.1, 21.1 slow tempo (12.1)', () {
+    // Élévations latérales prévues à 6 kg, haltères de 4 kg à la maison : 67 %, en tempo lent.
+    Future<void> atHome() => describePlace(db, homeWith([4]), chosen: true);
+
+    changesTest('the line « Slow tempo » in orange, 15–20 reps at 4 kg and why, then the note; Start launches it', (
+      tester,
+    ) async {
+      await pumpApp(tester, backTarget: 6, seed: atHome);
+      final before = await read(tester, () => templateRows(db));
+      await tap(tester, key('start-today'));
+      expect(find.byType(SessionChangesScreen), findsOneWidget);
+      final raise = 'change:$raiseItem';
+      await tester.ensureVisible(key(raise));
+      await tester.pumpAndSettle();
+      final tag = tester.widget<DisplayText>(
+        within(raise, find.byWidgetPredicate((w) => w is DisplayText && w.text == En.tagSlowTempo)),
+      );
+      expect(tag.color, FluideColors.orange);
+      expect(within(raise, find.text('3 × 15–20 reps · 4 kg')), findsOneWidget);
+      expect(
+        within(
+          raise,
+          find.text('Planned at 6 kg, and Home stops at 4 kg. Lower the weight for 3 s on every rep to keep it hard.'),
+        ),
+        findsOneWidget,
+      );
+      final note = key('slow-tempo-note');
+      await tester.ensureVisible(note);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: note,
+          matching: find.text('Slow tempo sets count for your week. Your 6 kg stays your reference for next time.'),
+        ),
+        findsOneWidget,
+      );
+      final tiles = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('change:'),
+      );
+      for (final tile in tiles.evaluate()) {
+        expect(tester.getRect(note).top, greaterThan(tester.getRect(find.byWidget(tile.widget)).bottom));
+      }
+      final material = tester.widget<Material>(find.descendant(of: note, matching: find.byType(Material)).first);
+      expect(material.color, FluideColors.orangeSoft);
+
+      await tap(tester, key('start-version'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      final entry = await read(
+        tester,
+        () => (db.select(db.sessionEntries)..where((e) => e.templateItemId.equals(raiseItem))).getSingle(),
+      );
+      expect(
+        (entry.isTempo, entry.plannedWeightKg, entry.repsMin, entry.repsMax, entry.plannedReps, entry.plannedSets),
+        (true, 4, 15, 20, 15, 3),
+      );
+      expect(await read(tester, () => templateRows(db)), before, reason: 'INV-2');
+    });
+
+    changesTest('390 px, text × 1.6: the slow tempo line and its note, nothing overflows', (tester) async {
+      await pumpApp(tester, backTarget: 6, text: 1.6, seed: atHome);
+      await tap(tester, key('start-today'));
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(key('changes-list'), const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      expect(key('slow-tempo-note'), findsOneWidget);
+      expect(key('start-version').hitTestable(), findsOneWidget);
+    });
+  });
+
   group('8.7 the adaptation can\'t be worked out', () {
     changesTest('on Today: the error in view, As planned and Try again instead of Start', (tester) async {
       await pumpApp(tester, size: const Size(375, 667));

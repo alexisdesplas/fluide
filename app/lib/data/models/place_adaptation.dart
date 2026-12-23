@@ -32,7 +32,7 @@ class PlaceAdaptation {
   /// l'ordre de la séance (E05-REQ-18).
   final List<PlaceChange> changes;
 
-  /// Les lignes de [planned] remplacées, retirées ou à une autre charge.
+  /// Les lignes de [planned] remplacées, retirées, à une autre charge ou en tempo lent.
   final Set<String?> changedIds;
 
   int get changedCount => changedIds.length;
@@ -93,6 +93,15 @@ class LoadChanged extends PlaceChange {
   const LoadChanged({required this.item, required this.plannedKg});
 
   /// La ligne, à la charge du lieu.
+  final TemplateItemOverview item;
+  final double plannedKg;
+}
+
+/// Même exercice et mêmes séries en tempo lent, à la charge la plus lourde du lieu sous [plannedKg] (E05-REQ-10, 19).
+class SlowTempo extends PlaceChange {
+  const SlowTempo({required this.item, required this.plannedKg});
+
+  /// La ligne en tempo lent, à la charge du lieu.
   final TemplateItemOverview item;
   final double plannedKg;
 }

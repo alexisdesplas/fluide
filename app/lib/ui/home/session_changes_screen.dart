@@ -17,6 +17,7 @@ import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../core/template_list.dart';
+import 'place_change_rows.dart';
 import 'plan_failure.dart';
 import 'session_changes.dart';
 import 'session_changes_view_model.dart';
@@ -208,6 +209,7 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     // Face à l'autre version, la section du lieu porte son nom même seule (maquette 8.6).
     final showsTitles = sections.length > 1 || (viewModel.hasSuggestion && !isSuggested);
     final minutes = plan.minutesPerSession, unchanged = plan.unchangedCount(isSuggested: isSuggested);
+    final tempo = slowTempoNote(isSuggested ? plan.adaptedAtPlace ?? plan.plannedAtPlace : plan.plannedAtPlace);
     // Le format seul dit le temps dans sa tuile.
     final fits = minutes != null && viewModel.shown!.estimatedMinutes <= minutes;
     final footer = [
@@ -221,6 +223,11 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
           const SizedBox(height: 8),
         ],
         for (final change in section.changes) ...[_ChangeTile(change), const SizedBox(height: 8)],
+      ],
+      // Le tempo lent compte pour la semaine sans toucher à la référence (maquette 12.1).
+      if (tempo != null) ...[
+        FluideTile(key: const ValueKey('slow-tempo-note'), color: accents.effortSoft, child: NoteText(tempo)),
+        const SizedBox(height: 8),
       ],
       if (footer.isNotEmpty)
         Padding(

@@ -250,9 +250,86 @@ void main() {
     });
 
     test('no reference on loaded equipment: judged on the usual load, and nothing written when it is there', () {
-      expect(adapt(home(), [line(lateralRaise)]).single.obstacle, const NoCloseLoad(8));
+      expect(adapt(home(dumbbells: [3]), [line(lateralRaise)]).single.obstacle, const NoCloseLoad(8));
+      final light = adapt(home(), [line(lateralRaise)]).single;
+      expect((light.outcome, light.weightKg, light.targetKg), (PlaceOutcome.slowTempo, 5, 8));
       final d = adapt(home(dumbbells: [8]), [line(lateralRaise)]).single;
       expect((d.outcome, d.weightKg), (PlaceOutcome.kept, null));
+    });
+
+    group('slow tempo (E05-REQ-10, 19)', () {
+      const press = 'developpe-couche-au-sol-avec-halteres';
+
+      test('E05-REQ-10.1, 19.1 dumbbell press planned at 8 kg, 5 kg dumbbells at Home (62 %): same exercise at 5', () {
+        final d = adapt(home(), [line(press, kg: 8)]).single;
+        expect((d.outcome, d.exercise!.id, d.weightKg, d.targetKg), (PlaceOutcome.slowTempo, press, 5, 8));
+        expect((d.isReplaced, d.isRemoved, d.obstacle, d.restSeconds), (false, false, null, 90));
+      });
+
+      test('E05-REQ-10.1 planned at 12 kg, 5 kg dumbbells (42 %): no tempo, the chain of story 2 goes on', () {
+        final d = adapt(home(), [line(press, kg: 12)]).single;
+        expect(d.outcome, isNot(PlaceOutcome.slowTempo));
+        expect(d.obstacle, const NoCloseLoad(12));
+      });
+
+      test('E05-REQ-10.1 bounds: 50 % is tempo, 84.9 % is tempo, 85 % is done as is', () {
+        PlaceDecision at(double kg) => adapt(home(dumbbells: [8.5]), [line(press, kg: kg)]).single;
+        expect((at(17).outcome, at(17).weightKg), (PlaceOutcome.slowTempo, 8.5));
+        expect(at(17.2).outcome, isNot(PlaceOutcome.slowTempo), reason: '49 %');
+        expect((at(8.5 / 0.849).outcome, at(8.5 / 0.849).weightKg), (PlaceOutcome.slowTempo, 8.5));
+        expect((at(10).outcome, at(10).weightKg), (PlaceOutcome.load, 8.5));
+      });
+
+      test('a close load above wins over the tempo: 125 % at most', () {
+        final d = adapt(home(dumbbells: [5, 10]), [line(press, kg: 8)]).single;
+        expect((d.outcome, d.weightKg), (PlaceOutcome.load, 10));
+      });
+
+      test('E05-REQ-10.1 never for AMRAP, EMOM, Tabata or a circuit', () {
+        for (final format in [ExerciseFormat.amrap, ExerciseFormat.emom, ExerciseFormat.tabata]) {
+          final d = adapt(home(), [line(press, kg: 8, format: format)]).single;
+          expect(d.outcome, isNot(PlaceOutcome.slowTempo), reason: format.name);
+        }
+        final circuit = adapt(home(), [
+          PlaceLine(
+            id: 'c',
+            exercise: ex(press),
+            muscle: Muscle.chest,
+            isCircuit: true,
+            referenceKg: 8,
+            restSeconds: 60,
+          ),
+        ]).single;
+        expect(circuit.outcome, PlaceOutcome.kept);
+      });
+
+      test('E05-REQ-11.1 only the planned exercise: a replacement at 50–85 % of its load is skipped', () {
+        // Le développé haltères visé à 8 kg (sa dernière charge), haltères de 5 kg : 62 %, faisable en tempo s'il était
+        // prévu ; comme remplaçant du développé barre, il est écarté.
+        final place = home(extras: [PlaceExtra.bench]);
+        final light = ex(dumbbellBench, last: 8);
+        expect(placeObstacle(place, light, 8), const NoCloseLoad(8));
+        expect(slowTempoLoad(place, Equipment.dumbbell, 8), 5);
+
+        final other = adapt(place, [line(bench, kg: 16)], among: [light, ex('pompe')]).single;
+        expect((other.outcome, other.exercise!.id), (PlaceOutcome.sameMuscle, 'pompe'));
+        final none = adapt(place, [line(bench, kg: 16)], among: [light]).single;
+        expect(none.outcome, PlaceOutcome.removed);
+
+        final both = adapt(place, [line(bench, kg: 16), line(press, kg: 8)], among: [light, ex(press), ex('pompe')]);
+        expect(both.first.exercise!.id, isNot(dumbbellBench));
+        expect([for (final d in both) d.outcome], [PlaceOutcome.sameMuscle, PlaceOutcome.slowTempo]);
+        for (final d in both.where((d) => d.isSlowTempo)) {
+          expect(d.exercise, d.line.exercise, reason: 'tempo for a planned exercise only');
+        }
+      });
+
+      test('no list of loads at the place: never a slow tempo', () {
+        expect(slowTempoLoad(home(dumbbells: null), Equipment.dumbbell, 8), isNull);
+        expect(slowTempoLoad(home(), Equipment.machine, 8), isNull);
+        expect(slowTempoLoad(home(), Equipment.dumbbell, 8), 5);
+        expect(slowTempoLoad(home(), Equipment.dumbbell, 0), isNull);
+      });
     });
 
     test('EMOM, Tabata and AMRAP keep their format and change exercise; a circuit never changes', () {
@@ -341,6 +418,10 @@ void main() {
           expect(d.exercise!.muscle, d.line.muscle);
           expect(placeObstacle(place, d.exercise!, d.weightKg), isNull, reason: '${d.exercise!.pwaName} ${d.weightKg}');
           expect(d.obstacle == null, !d.isReplaced);
+          if (d.isSlowTempo) {
+            expect((d.exercise, d.line.format, d.line.isCircuit), (d.line.exercise, ExerciseFormat.series, false));
+            expect(d.weightKg! / d.targetKg!, inInclusiveRange(minSlowTempoRatio, minCloseLoadRatio));
+          }
         }
       }
     });

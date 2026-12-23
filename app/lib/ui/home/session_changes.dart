@@ -111,7 +111,7 @@ List<ChangeSection> changeSectionsOf(
             ExerciseChange(
               id: r.id,
               name: r.name,
-              tags: [_placeTag(r, scheme)],
+              tags: [_placeTag(r, scheme, accents)],
               detail: r.detail,
               reasons: [ChangeReason(r.reason, accents.textMuted)],
             ),
@@ -130,9 +130,16 @@ List<ChangeSection> changeSectionsOf(
   ];
 }
 
-ChangeTag _placeTag(PlaceChangeRow row, ColorScheme scheme) => row.isRemoved
-    ? ChangeTag(row.tag, color: scheme.onSurfaceVariant, background: scheme.surfaceContainerHighest)
-    : ChangeTag(row.tag, color: scheme.tertiary, background: scheme.tertiaryContainer);
+/// Retiré en gris, tempo lent en orange (maquette 12.1), le reste dans la couleur du lieu.
+ChangeTag _placeTag(PlaceChangeRow row, ColorScheme scheme, FluideAccents accents) => switch (row) {
+  PlaceChangeRow(isRemoved: true) => ChangeTag(
+    row.tag,
+    color: scheme.onSurfaceVariant,
+    background: scheme.surfaceContainerHighest,
+  ),
+  PlaceChangeRow(isTempo: true) => ChangeTag(row.tag, color: accents.effort, background: accents.effortSoft),
+  _ => ChangeTag(row.tag, color: scheme.tertiary, background: scheme.tertiaryContainer),
+};
 
 /// [place] : ce que le lieu change au même exercice ; null s'il le laisse tel quel.
 ExerciseChange _weekChange(
@@ -155,7 +162,7 @@ ExerciseChange _weekChange(
           color: scheme.primary,
           background: accents.selectionSoft,
         ),
-      if (place != null) _placeTag(place, scheme),
+      if (place != null) _placeTag(place, scheme, accents),
     ],
     detail: [
       if (place != null) place.detail else ...[formatPrescription(change.item), formatListedLoad(change.item)],

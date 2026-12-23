@@ -216,11 +216,8 @@ void main() {
     () async {
       await seed([item(_lateralRaise)]);
       await describePlace(db, homeWith([5]));
-      expect(
-        (await adapt('t', PlaceKind.home)).changes.single,
-        isA<ExerciseSwapped>(),
-        reason: '8 kg, charge courante',
-      );
+      final first = (await adapt('t', PlaceKind.home)).changes.single;
+      expect((first as SlowTempo).plannedKg, 8, reason: '8 kg, charge courante : 5 kg en fait 62 %');
       await doneBefore(_lateralRaise, [5]);
       expect((await adapt('t', PlaceKind.home)).isChanged, isFalse);
     },

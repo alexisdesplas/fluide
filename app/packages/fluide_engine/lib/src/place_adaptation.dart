@@ -1,8 +1,8 @@
 // La séance au lieu du jour (E05-REQ-07 à 16) : chaque exercice qui ne s'y fait pas devient le même mouvement avec un
-// autre matériel, sinon un autre exercice du muscle, sinon il sort de la séance. Porté de la PWA (`needsOf`,
-// `needsMet`, `placeLoads`, `loadFit`, `NOT_AUTO`, `setWorkoutGear` dans js/store.js), sans le tempo lent ni les
-// formats en densité. Appliqué à la copie du jour, après la semaine (AD-3, INV-2). Les règles se lisent sur le nom
-// français de la PWA, jamais sur le nom affiché.
+// autre matériel, sinon un autre exercice du muscle, sinon il sort de la séance. Une charge un peu légère garde
+// l'exercice en tempo lent (E05-REQ-10). Porté de la PWA (`needsOf`, `needsMet`, `placeLoads`, `loadFit`,
+// `NOT_AUTO`, `setWorkoutGear`, `fitEntryLoad` dans js/store.js), sans les formats en densité. Appliqué à la copie du
+// jour, après la semaine (AD-3, INV-2). Les règles se lisent sur le nom français de la PWA, jamais sur le nom affiché.
 
 import 'dart:math' as math;
 
@@ -157,6 +157,22 @@ double? closeLoad(PlaceDescription place, Equipment equipment, double targetKg) 
   if (lower != null && lower / targetKg >= minCloseLoadRatio) return lower;
   final upper = loads.where((kg) => kg > targetKg + 0.01).firstOrNull;
   return upper != null && upper / targetKg <= maxCloseLoadRatio ? upper : null;
+}
+
+/// Sous 85 % de la charge visée, une charge du lieu d'au moins la moitié garde l'exercice en tempo lent (E05-REQ-10).
+const minSlowTempoRatio = 0.5;
+
+/// Reps du tempo lent : 15 à 20, 15 proposées (E05-REQ-19).
+const slowTempoRepsMin = 15;
+const slowTempoRepsMax = 20;
+
+/// La charge du lieu pour un tempo lent à [targetKg] : la plus lourde qui ne la dépasse pas, si elle en fait au moins
+/// la moitié (`loadFit` « light ») ; null sinon, et sans liste de charges au lieu.
+double? slowTempoLoad(PlaceDescription place, Equipment equipment, double targetKg) {
+  final loads = placeLoads(place, equipment);
+  if (loads == null || targetKg <= 0) return null;
+  final lower = loads.where((kg) => kg <= targetKg + 0.01).lastOrNull;
+  return lower != null && lower > 0 && lower / targetKg >= minSlowTempoRatio ? lower : null;
 }
 
 /// Un exercice du catalogue vu par la règle du lieu.
@@ -315,6 +331,9 @@ enum PlaceOutcome {
   /// Même exercice, à la charge proche qu'on a au lieu.
   load,
 
+  /// Même exercice et mêmes séries, à la charge la plus lourde du lieu sous la visée, en tempo lent (E05-REQ-10).
+  slowTempo,
+
   /// Même mouvement avec un autre matériel (E05-REQ-11).
   sameMovement,
 
@@ -359,6 +378,7 @@ class PlaceDecision {
 
   bool get isRemoved => outcome == PlaceOutcome.removed;
   bool get isReplaced => outcome == PlaceOutcome.sameMovement || outcome == PlaceOutcome.sameMuscle;
+  bool get isSlowTempo => outcome == PlaceOutcome.slowTempo;
 
   PlaceDecision _with({int? restSeconds, int? timeSeconds}) => PlaceDecision(
     line: line,
@@ -374,8 +394,10 @@ class PlaceDecision {
 
 /// Adapte les [lines] d'une séance au lieu, dans leur ordre : une décision par ligne.
 /// [candidatesOf] : les exercices d'un muscle, du plus utile au moins utile, sans ceux marqués douleur. Un remplaçant
-/// n'est jamais un exercice d'une autre ligne, prévu ou déjà pris (E05-REQ-12.2). Séries, reps et format ne changent
-/// pas ; une ligne retirée ne laisse ni repos ni durée plus longs à son groupe (E05-REQ-16).
+/// n'est jamais un exercice d'une autre ligne, prévu ou déjà pris (E05-REQ-12.2). Avant eux, une charge du lieu de 50 à
+/// 85 % de la visée garde l'exercice prévu en tempo lent, s'il est en séries hors circuit (E05-REQ-10.1). Séries et
+/// format ne changent pas, les reps seulement en tempo lent ; une ligne retirée ne laisse ni repos ni durée plus
+/// longs à son groupe (E05-REQ-16).
 List<PlaceDecision> adaptToPlace(
   PlaceDescription place,
   List<PlaceLine> lines, {
@@ -418,6 +440,12 @@ PlaceDecision _decide(
       return decide(PlaceOutcome.kept, exercise: planned, weightKg: line.referenceKg);
     }
     return decide(PlaceOutcome.load, exercise: planned, weightKg: close);
+  }
+  // Un peu léger : le même exercice en tempo lent, avant de chercher un autre matériel. Jamais pour un format.
+  if (obstacle is NoCloseLoad && line.format == ExerciseFormat.series) {
+    if (slowTempoLoad(place, planned.equipment, obstacle.targetKg) case final kg?) {
+      return decide(PlaceOutcome.slowTempo, exercise: planned, weightKg: kg);
+    }
   }
 
   final key = planned._movement;

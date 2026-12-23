@@ -101,9 +101,9 @@ class WorkoutRepository {
   /// la copie a la moitié des séries et des formats, aux mêmes charges (E06-REQ-05, 06). Renvoie l'id de la Séance.
   ///
   /// [place] : où la séance se fait. [adapted] : la séance adaptée du jour (INV-2), entière : le deload la divise ici,
-  /// une seule fois. Seule la copie prend ses exercices, leur ordre, leurs séries, leur superset, leurs charges, repos
-  /// et durée ; le reste est relu dans la ligne de séance type de chacun, celle d'une autre séance type pour un
-  /// exercice ajouté. Un exercice changé garde celui de la séance type dans
+  /// une seule fois. Seule la copie prend ses exercices, leur ordre, leurs séries, leur superset, leurs charges, repos,
+  /// durée et tempo lent (`is_tempo`, E05-REQ-10) ; le reste est relu dans la ligne de séance type de chacun, celle
+  /// d'une autre séance type pour un exercice ajouté. Un exercice changé garde celui de la séance type dans
   /// `swapped_from_exercise_id`, pour la raison « lieu » (E05-REQ-17). Un exercice que le format du jour transforme
   /// (E07-REQ-27.1) prend aussi son format, son chrono et ses reps par round. Une ligne disparue : rien n'est créé.
   ///
@@ -191,6 +191,10 @@ class WorkoutRepository {
                 templateItemId: Value(item.id),
                 swappedFromExerciseId: Value(isSwapped ? item.exerciseId : null),
                 swapReason: Value(isSwapped ? SwapReason.place : null),
+                // Le tempo lent ne vaut que pour l'exercice prévu, en séries (E05-REQ-10.1).
+                isTempo: Value(
+                  !isSwapped && item.format == ExerciseFormat.series && (today[item.id]?.isTempo ?? false),
+                ),
               ),
             );
       }
@@ -208,8 +212,9 @@ class WorkoutRepository {
     }),
   );
 
-  /// Les lignes de séance type d'une séance adaptée, avec ses séries, supersets, charges, repos et durées (INV-2 :
-  /// rien n'est écrit). L'exercice reste celui de la séance type : le lancement lit son remplaçant dans [adapted].
+  /// Les lignes de séance type d'une séance adaptée, avec ses séries, supersets, charges, repos et durées, et les reps
+  /// d'un tempo lent (INV-2 : rien n'est écrit). L'exercice reste celui de la séance type : le lancement lit son
+  /// remplaçant dans [adapted].
   Future<List<TemplateItem>> _adaptedItems(TemplateOverview adapted) async {
     final rows = {
       for (final row in await (_db.select(
@@ -226,6 +231,10 @@ class WorkoutRepository {
                   sets: Value(item.sets),
                   groupKey: Value(item.groupKey),
                   referenceWeightKg: Value(item.referenceWeightKg),
+                  // Seul le tempo lent change les reps des séries (E05-REQ-19) : les autres restent celles de la ligne.
+                  repsMin: item.isTempo ? Value(item.repsMin) : const Value.absent(),
+                  repsMax: item.isTempo ? Value(item.repsMax) : const Value.absent(),
+                  referenceReps: item.isTempo ? Value(item.referenceReps) : const Value.absent(),
                   restSeconds: Value(item.restSeconds),
                   timeSeconds: Value(item.timeSeconds),
                 )
@@ -877,8 +886,9 @@ class WorkoutRepository {
     return (row, await _readEntries(active.sessionId));
   }
 
-  /// La dernière fois que chacun de [exerciseIds] a été fait en séries, dans une séance terminée :
-  /// date, séries notées ce jour-là, charge de la dernière série.
+  /// La dernière fois que chacun de [exerciseIds] a été fait en séries, hors tempo lent, dans une séance terminée :
+  /// date, séries notées ce jour-là, charge de la dernière série. Une charge de tempo lent, prise faute de mieux au
+  /// lieu, ne se propose pas à un remplaçant (E05-REQ-21).
   Future<Map<String, LastPerformance>> _lastPerformances(Iterable<String> exerciseIds) async {
     final ids = exerciseIds.toSet();
     if (ids.isEmpty) return const {};
@@ -890,6 +900,7 @@ class WorkoutRepository {
               ..where(
                 _db.sessions.endedAt.isNotNull() &
                     _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
+                    _db.sessionEntries.isTempo.equals(false) &
                     _db.sessionEntries.exerciseId.isIn(ids),
               )
               ..orderBy([
@@ -982,6 +993,7 @@ class WorkoutRepository {
   /// de l'entrée réécrite ; avec des séries, elle reste sur la sienne. Reprendre le remplaçant préféré le garde, quelle
   /// que soit la raison. « Je préfère » l'exercice de la séance type efface toute préférence de l'élément. L'entrée est
   /// marquée remplacée à la main (E05-REQ-23), sauf quand elle revient à un exercice que le lieu n'avait pas changé.
+  /// Le tempo lent ne suit pas le remplaçant : il reprend les reps de la ligne de séance type (E05-REQ-11.1, 21.1).
   /// Renvoie l'entrée à faire.
   Future<Result<String>> replaceExercise(String entryId, String exerciseId, SwapReason reason) => _guard(
     () => _db.transaction(() async {
@@ -1005,9 +1017,10 @@ class WorkoutRepository {
       // Charge prévue : de retour à l'exercice de la séance type, sa charge de référence, comme au lancement ;
       // sinon la dernière notée du remplaçant dans une séance terminée ; jamais fait, voir `_freshWeight`. Un exercice
       // chargé n'est jamais proposé à 0 kg (E08-REQ-02).
-      final item = !backToOrigin || row.templateItemId == null
+      final line = (!backToOrigin && !row.isTempo) || row.templateItemId == null
           ? null
           : await (_db.select(_db.templateItems)..where((i) => i.id.equals(row.templateItemId!))).getSingleOrNull();
+      final item = backToOrigin ? line : null;
       final double? proposed;
       if (item?.exerciseId == exerciseId) {
         proposed = item!.referenceWeightKg;
@@ -1016,7 +1029,9 @@ class WorkoutRepository {
       } else if (backToOrigin) {
         proposed = null;
       } else {
-        proposed = await _freshWeight(entry, target);
+        // En tempo lent, la charge en cours est celle du lieu : le remplaçant part de la charge prévue.
+        final planned = line?.referenceWeightKg;
+        proposed = await _freshWeight(entry, target, fromKg: row.isTempo && (planned ?? 0) > 0 ? planned : null);
       }
       final plannedWeight = await referenceOrStartingWeight(_db, _catalogue, exerciseId, proposed);
       final byHand =
@@ -1031,6 +1046,10 @@ class WorkoutRepository {
         // Les reps de référence sont celles de l'exercice de la séance type : un remplaçant ne les reprend pas.
         plannedReps: Value(item?.exerciseId == exerciseId ? item!.referenceReps : null),
         isReplacedByHand: Value(byHand),
+        isTempo: const Value(false),
+        // Sorti du tempo lent : les reps de la séance type, sans ligne lisible celles d'avant.
+        repsMin: row.isTempo && line != null ? Value(line.repsMin) : const Value.absent(),
+        repsMax: row.isTempo && line != null ? Value(line.repsMax) : const Value.absent(),
       );
 
       // « Je préfère » l'exercice de la séance type : plus aucun remplaçant de cet élément n'est gardé ni en attente.
@@ -1092,6 +1111,9 @@ class WorkoutRepository {
                     plannedWeightKg: swap.plannedWeightKg,
                     plannedReps: swap.plannedReps,
                     isReplacedByHand: swap.isReplacedByHand,
+                    isTempo: swap.isTempo,
+                    repsMin: swap.repsMin.present ? swap.repsMin : Value(row.repsMin),
+                    repsMax: swap.repsMax.present ? swap.repsMax : Value(row.repsMax),
                   ),
             );
       }
@@ -1140,7 +1162,8 @@ class WorkoutRepository {
   /// Charge proposée pour un remplaçant jamais fait. Le même mouvement avec un autre matériel part de la charge en cours
   /// (dernière série, sinon prévue), selon `freshLoad` ; un autre exercice, de la charge courante de son matériel
   /// (`typicalLoad`) : la charge d'une presse à cuisses ne dit rien d'un squat bulgare. Rien au poids du corps.
-  Future<double?> _freshWeight(WorkoutEntry entry, CatalogueExercise target) async {
+  /// [fromKg] : la charge à convertir à la place de celle en cours (la charge prévue d'un tempo lent).
+  Future<double?> _freshWeight(WorkoutEntry entry, CatalogueExercise target, {double? fromKg}) async {
     final setting = await (_db.select(
       _db.exerciseSettings,
     )..where((s) => s.exerciseId.equals(target.id))).getSingleOrNull();
@@ -1148,7 +1171,7 @@ class WorkoutRepository {
     final from = setting?.stackFromLbs, step = setting?.stackStepLbs;
     final stack = from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null;
     final currentName = entry.exerciseId == null ? null : _catalogue.byId(entry.exerciseId!)?.pwaName;
-    final current = entry.lastSet?.weightKg ?? entry.plannedWeightKg;
+    final current = fromKg ?? entry.lastSet?.weightKg ?? entry.plannedWeightKg;
     final sameMovement = currentName != null && movementKey(currentName) == movementKey(target.pwaName);
     if (sameMovement) {
       return freshLoad(equipment, target.muscle, target.pwaName, from: entry.equipment, fromKg: current, stack: stack);
@@ -1489,9 +1512,10 @@ class WorkoutRepository {
     return {for (final row in await query.get()) row.readTable(_db.templateItems).id};
   }
 
-  /// Les séries qui font la charge des groupes à [at] (moteur, E03-REQ-10) : mouvements de référence faits en séries dans
-  /// les séances terminées des [ratioWindow] avant [at], datées par leur séance. Matériel : celui choisi sur l'entrée,
-  /// sinon celui réglé sur l'exercice, sinon celui du catalogue (comme `_readEntries`).
+  /// Les séries qui font la charge des groupes à [at] (moteur, E03-REQ-10) : mouvements de référence faits en séries,
+  /// hors tempo lent (E05-REQ-21), dans les séances terminées des [ratioWindow] avant [at], datées par leur séance.
+  /// Matériel : celui choisi sur l'entrée, sinon celui réglé sur l'exercice, sinon celui du catalogue (comme
+  /// `_readEntries`).
   Future<List<ReferenceSet>> _referenceSets(DateTime at) async {
     final rows =
         await (_db.select(_db.workoutSets).join([
@@ -1502,6 +1526,7 @@ class WorkoutRepository {
                   _db.sessions.startedAt.isBiggerOrEqualValue(at.subtract(ratioWindow).millisecondsSinceEpoch) &
                   _db.sessions.startedAt.isSmallerOrEqualValue(at.millisecondsSinceEpoch) &
                   _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
+                  _db.sessionEntries.isTempo.equals(false) &
                   _db.sessionEntries.circuitId.isNull() &
                   _db.sessionEntries.exerciseId.isNotNull(),
             ))

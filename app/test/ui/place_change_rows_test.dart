@@ -158,6 +158,45 @@ void main() {
     expect(row(LoadChanged(item: _item('Lateral raise', Equipment.dumbbell, kg: 7), plannedKg: 6)).tag, En.tagHeavier);
   });
 
+  group('slow tempo (E05-REQ-19.1, 12.1)', () {
+    final press = _item('Dumbbell floor press', Equipment.dumbbell, kg: 8, muscle: Muscle.chest).withSlowTempo(5);
+
+    test('a slow tempo line: its tag, 15–20 reps at the load of the place, and why', () {
+      final change = row(SlowTempo(item: press, plannedKg: 8));
+      expect((change.tag, change.isTempo, change.isRemoved), (En.tagSlowTempo, true, false));
+      expect(change.detail, '3 × 15–20 reps · 5 kg');
+      expect(
+        change.reason,
+        'Planned at 8 kg, and Home stops at 5 kg. Lower the weight for 3 s on every rep to keep it hard.',
+      );
+      expect(change.shortReason, change.reason);
+    });
+
+    test('the note under the changes: the planned load, or the planned weights when there are several', () {
+      PlaceAdaptation of(List<PlaceChange> changes) {
+        const template = TemplateOverview(id: 't', name: 'Upper', weekdays: [], items: []);
+        return PlaceAdaptation(
+          place: PlaceKind.home,
+          planned: template,
+          adapted: template,
+          changes: changes,
+          changedIds: const {},
+        );
+      }
+
+      final raise = _item('Lateral raise', Equipment.dumbbell, kg: 8, muscle: Muscle.shoulders).withSlowTempo(5);
+      expect(
+        slowTempoNote(of([SlowTempo(item: press, plannedKg: 8)])),
+        'Slow tempo sets count for your week. Your 8 kg stays your reference for next time.',
+      );
+      expect(
+        slowTempoNote(of([SlowTempo(item: press, plannedKg: 8), SlowTempo(item: raise, plannedKg: 8)])),
+        'Slow tempo sets count for your week. Your planned weights stay your reference for next time.',
+      );
+      expect(slowTempoNote(of([LoadChanged(item: press, plannedKg: 5.5)])), isNull);
+    });
+  });
+
   test('bodyweight and timed formats in the detail', () {
     ExerciseSwapped swap(TemplateItemOverview item) => ExerciseSwapped(
       planned: squat,

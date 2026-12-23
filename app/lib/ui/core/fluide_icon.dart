@@ -100,7 +100,7 @@ enum FluideIcons {
         'C 9.77671 2.48015 9.5575 2.53996 9.36515 2.65337 C 9.17281 2.76677 9.01435 2.92962 8.90625 3.125 Z',
   ),
 
-  /// Le temps de la semaine : un chronomètre.
+  /// Le temps de la semaine, et le tempo lent : un chronomètre.
   timer(
     box: 20,
     offset: Offset.zero,

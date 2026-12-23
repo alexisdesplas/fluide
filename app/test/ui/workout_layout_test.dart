@@ -947,4 +947,83 @@ void main() {
       expectAtCenter(tester, 'stop-clock', 'interval running');
     });
   });
+
+  // ——— Tempo lent (E05-REQ-20.1, maquette 12.2)
+
+  group('E05-REQ-20.1 slow tempo reminder', () {
+    /// Le développé couché de la séance en cours passe en tempo lent, comme le lancement l'écrit au lieu du jour.
+    Future<void> benchInTempo() => db.customStatement(
+      'UPDATE session_entries SET is_tempo = 1, reps_min = 15, reps_max = 20, planned_reps = 15, planned_weight_kg = 5 '
+      'WHERE position = 0',
+    );
+    final pill = find.byKey(const ValueKey('tempo-reminder'));
+
+    for (final (label, size, padding) in [
+      ('390 × 844', const Size(390, 844), const FakeViewPadding(top: 47 * 3, bottom: 34 * 3)),
+      ('iPhone SE at 375 × 667', const Size(375, 667), const FakeViewPadding(top: 60)),
+    ]) {
+      testWidgets('$label: the orange pill between the load and the reps, everything to touch without scrolling', (
+        tester,
+      ) async {
+        final phone = await pumpApp(tester, upperId, size: size, padding: padding, started: (_) => benchInTempo());
+        expect(tester.takeException(), isNull);
+        expect(find.text('EXERCISE 1 / 3 · SET 1 / 3 · 15–20 REPS'), findsOneWidget);
+        expect(pill.hitTestable(), findsOneWidget);
+        expect(find.descendant(of: pill, matching: find.text('3 S DOWN')), findsOneWidget);
+        expect(find.descendant(of: pill, matching: find.text('on every rep')), findsOneWidget);
+        expect(find.descendant(of: pill, matching: find.byType(FluideIcon)), findsOneWidget);
+        final load = tester.getRect(find.byKey(const ValueKey('load-row')));
+        final reps = tester.getRect(find.byKey(const ValueKey('second-value'))), box = tester.getRect(pill);
+        expect((box.height, box.width), (40, load.width));
+        expect((box.top - load.bottom, reps.top - box.bottom), (8, 8));
+        expect(find.descendant(of: find.byKey(const ValueKey('second-value')), matching: find.text('15')), findsOne);
+        final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+        expect(scroll.pixels, 0);
+        for (final control in [
+          find.byTooltip(En.lighter),
+          find.byTooltip(En.heavier),
+          find.byTooltip(En.fewerReps),
+          find.byTooltip(En.moreReps),
+          for (final rpe in [7, 8, 9, 10]) find.byKey(ValueKey('rpe:$rpe')),
+          find.byKey(const ValueKey('note-set')),
+        ]) {
+          expect(control.hitTestable(), findsOneWidget, reason: '$control');
+        }
+        expect(
+          find.descendant(of: find.byType(Scrollable).first, matching: pill),
+          findsNothing,
+          reason: 'pinned',
+        );
+        await phone.doSet();
+        expect(pill.hitTestable(), findsOneWidget, reason: 'set 2, with the reminder of set 1');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('never on the rest screen, nor on an exercise without tempo', (tester) async {
+      final phone = await pumpApp(tester, upperId, started: (_) => benchInTempo());
+      expect(pill, findsOneWidget);
+      await phone.tapKey('note-set');
+      expect(find.byKey(const ValueKey('start-set')), findsOneWidget);
+      expect(pill, findsNothing);
+      await phone.tapKey('start-set');
+      expect(pill, findsOneWidget);
+      await phone.next();
+      expect(find.textContaining('EXERCISE 2 / 3 · '), findsOneWidget);
+      expect(pill, findsNothing);
+    });
+
+    testWidgets('320 × 568, text × 1.6: the pill doesn\'t overflow', (tester) async {
+      await pumpApp(
+        tester,
+        upperId,
+        size: const Size(320, 568),
+        padding: const FakeViewPadding(top: 20 * 3),
+        textScale: 1.6,
+        started: (_) => benchInTempo(),
+      );
+      expect(tester.takeException(), isNull);
+      expect(pill, findsOneWidget);
+    });
+  });
 }

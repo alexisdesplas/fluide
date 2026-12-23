@@ -123,7 +123,8 @@ class PlaceAdaptationRepository {
     );
   }
 
-  /// La dernière fois que chaque exercice a été fait en séries, dans une séance terminée.
+  /// La dernière fois que chaque exercice a été fait en séries, hors tempo lent, dans une séance terminée : comme la
+  /// feuille Remplacer (`WorkoutRepository._lastPerformances`).
   Future<Map<String, DateTime>> _lastDates() async {
     final entries = _db.sessionEntries, latest = _db.sessions.startedAt.max();
     final query =
@@ -135,7 +136,8 @@ class PlaceAdaptationRepository {
           ..where(
             _db.sessions.endedAt.isNotNull() &
                 entries.exerciseId.isNotNull() &
-                entries.format.equalsValue(ExerciseFormat.series),
+                entries.format.equalsValue(ExerciseFormat.series) &
+                entries.isTempo.equals(false),
           )
           ..groupBy([entries.exerciseId]);
     return {
@@ -190,6 +192,9 @@ class PlaceAdaptationRepository {
       } else if (decision.outcome == PlaceOutcome.load) {
         inOrder.add(LoadChanged(item: after.current, plannedKg: decision.targetKg!));
         changedIds.add(planned.id);
+      } else if (decision.isSlowTempo) {
+        inOrder.add(SlowTempo(item: after.current, plannedKg: decision.targetKg!));
+        changedIds.add(planned.id);
       }
     }
 
@@ -238,6 +243,8 @@ class PlaceAdaptationRepository {
       );
     } else if (decision.outcome == PlaceOutcome.load) {
       item = planned.withLoad(decision.weightKg!);
+    } else if (decision.isSlowTempo) {
+      item = planned.withSlowTempo(decision.weightKg!);
     }
     return decision.restSeconds != decision.line.restSeconds || decision.timeSeconds != decision.line.timeSeconds
         ? item.withTimes(restSeconds: decision.restSeconds, timeSeconds: decision.timeSeconds)
