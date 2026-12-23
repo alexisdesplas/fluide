@@ -21,5 +21,5 @@ const schemaV12 = <String>[
   'CREATE TABLE "original_muscle_targets" ("muscle" TEXT NOT NULL, "target_sets" INTEGER NOT NULL, PRIMARY KEY ("muscle"))',
   'CREATE TABLE "blocks" ("start_week" TEXT NOT NULL, "deload_week" TEXT NULL, PRIMARY KEY ("start_week"))',
   'CREATE TABLE "block_reviews" ("start_week" TEXT NOT NULL, "opened_at" INTEGER NOT NULL, PRIMARY KEY ("start_week"))',
-  'CREATE TABLE "block_adjustments" ("start_week" TEXT NOT NULL, "template_item_id" TEXT NOT NULL REFERENCES template_items (id) ON DELETE CASCADE, "exercise_id" TEXT NOT NULL, "muscle" TEXT NOT NULL, "sets_from" INTEGER NOT NULL, "sets_to" INTEGER NOT NULL, "is_accepted" INTEGER NOT NULL CHECK ("is_accepted" IN (0, 1)), "applies_on" TEXT NOT NULL, "applied_at" INTEGER NULL, PRIMARY KEY ("start_week", "template_item_id"))',
+  'CREATE TABLE "block_adjustments" ("start_week" TEXT NOT NULL, "template_item_id" TEXT NOT NULL REFERENCES template_items (id) ON DELETE CASCADE, "exercise_id" TEXT NOT NULL, "muscle" TEXT NOT NULL, "sets_from" INTEGER NOT NULL, "sets_to" INTEGER NOT NULL, "is_accepted" INTEGER NOT NULL CHECK ("is_accepted" IN (0, 1)), "applies_on" TEXT NOT NULL, "applied_at" INTEGER NULL, "dropped_at" INTEGER NULL, PRIMARY KEY ("start_week", "template_item_id"))',
 ];

@@ -367,7 +367,7 @@ void seedV12(dynamic raw) {
   _fillV11(raw);
   raw.execute("INSERT INTO block_reviews VALUES ('2026-12-07', 6000)");
   raw.execute(
-    "INSERT INTO block_adjustments VALUES ('2026-12-07', 'i1', 'traction', 'back', 3, 5, 1, '2026-12-28', NULL)",
+    "INSERT INTO block_adjustments VALUES ('2026-12-07', 'i1', 'traction', 'back', 3, 5, 1, '2026-12-28', NULL, NULL)",
   );
   raw.execute('PRAGMA user_version = 12');
 }

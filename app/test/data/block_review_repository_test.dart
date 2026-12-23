@@ -56,6 +56,12 @@ void main() {
     for (final a in await db.select(db.blockAdjustments).get()) (a.templateItemId, a.setsFrom, a.setsTo, a.isAccepted),
   ];
 
+  Future<DroppedAdjustments?> dropped() async => okValue(await reviews.watchDropped().first);
+  Future<List<String>> droppedItems() async => [
+    for (final a in await db.select(db.blockAdjustments).get())
+      if (a.droppedAt != null) a.templateItemId,
+  ];
+
   /// « muscle semaines : exercice de>à » de chaque proposition.
   List<String> proposed(BlockReview review) => [
     for (final a in review.adjustments)
@@ -318,6 +324,7 @@ void main() {
       clock.current = nextBlockDay;
       okValue(await blocks.ensureStarted());
       expect(await templateSets(), {...whole, reviewLateralItem: 5});
+      expect(await dropped(), isNull, reason: 'ni ce qui est ajouté, ni ce qui est refusé');
       // Ramenées à 3 à la main ensuite : l'ajustement ne revient pas.
       await db.update(db.templateItems).write(const TemplateItemsCompanion(sets: Value(3)));
       okValue(await blocks.ensureStarted());
@@ -384,6 +391,7 @@ void main() {
         okValue(await programs.replaceTemplateExercise(reviewLateralItem, 'elevation-laterale-a-la-machine'));
         await monday();
         expect(await templateSets(), {...whole, reviewCalfItem: 4});
+        expect(await dropped(), DroppedAdjustments.some);
         // Remis en cours de bloc, l'accord ne vaut plus.
         okValue(await programs.replaceTemplateExercise(reviewLateralItem, lateralRaise));
         await monday();
@@ -403,7 +411,8 @@ void main() {
         await monday();
         final item = await (db.select(db.templateItems)..where((i) => i.id.equals(reviewLateralItem))).getSingle();
         expect([item.format, item.sets, item.rounds], [ExerciseFormat.emom, null, 9]);
-        expect((await stored()).map((a) => a.$1), isNot(contains(reviewLateralItem)));
+        expect(await droppedItems(), [reviewLateralItem]);
+        expect(await dropped(), DroppedAdjustments.some);
       });
 
       test('its sets changed', () async {
@@ -413,6 +422,7 @@ void main() {
         )..where((i) => i.id.equals(reviewLateralItem))).write(const TemplateItemsCompanion(sets: Value(4)));
         await monday();
         expect(await templateSets(), {...whole, reviewLateralItem: 4, reviewCalfItem: 4});
+        expect(await dropped(), DroppedAdjustments.some);
       });
 
       test('the program generated again: neither the old one nor the new one changes', () async {
@@ -421,6 +431,46 @@ void main() {
         final before = await templateSets();
         await monday();
         expect(await templateSets(), before);
+        expect(await dropped(), DroppedAdjustments.all);
+      });
+
+      test('nothing said before Monday; said until it is seen, even weeks later, then never again', () async {
+        await accept();
+        okValue(await programs.replaceTemplateExercise(reviewLateralItem, 'elevation-laterale-a-la-machine'));
+        clock.current = DateTime(2026, 11, 15, 23, 59);
+        okValue(await blocks.ensureStarted());
+        expect(await dropped(), isNull);
+        clock.current = DateTime(2026, 12, 2);
+        for (var opening = 0; opening < 2; opening++) {
+          okValue(await blocks.ensureStarted());
+          expect(await dropped(), DroppedAdjustments.some);
+        }
+        okValue(await reviews.markDroppedSeen());
+        expect(await dropped(), isNull);
+        expect((await stored()).map((a) => a.$1), [reviewCalfItem], reason: 'ce qui est ajouté reste noté');
+        okValue(await blocks.ensureStarted());
+        expect(await dropped(), isNull);
+        expect(await templateSets(), {...whole, reviewCalfItem: 4});
+      });
+
+      test('one accepted and dropped, the other refused: none was added', () async {
+        okValue(await reviews.saveDecisions(await load(), {Muscle.shoulders: true, Muscle.calves: false}));
+        okValue(await programs.replaceTemplateExercise(reviewLateralItem, 'elevation-laterale-a-la-machine'));
+        await monday();
+        expect(await dropped(), DroppedAdjustments.all);
+      });
+
+      test('AD-12 a backup made before it was seen still says it once restored', () async {
+        await accept();
+        okValue(await programs.replaceTemplateExercise(reviewLateralItem, 'elevation-laterale-a-la-machine'));
+        await monday();
+        final backup = okValue(await ImportRepository(db, catalogue, now: clock.now).exportBackup());
+        final other = AppDatabase(NativeDatabase.memory());
+        addTearDown(other.close);
+        final restoring = ImportRepository(other, catalogue, now: clock.now);
+        okValue(await restoring.replaceWith(okValue(restoring.readFile(backup))));
+        final restored = reviewRepository(other, catalogue, now: clock.now);
+        expect(okValue(await restored.watchDropped().first), DroppedAdjustments.some);
       });
 
       group('E06-REQ-26.1 its workout filled up since', () {
@@ -447,7 +497,8 @@ void main() {
           await focus('elevation-laterale-a-la-poulie');
           await monday();
           expect(await knownSets(), {...whole, reviewCalfItem: 4});
-          expect((await stored()).map((a) => a.$1), [reviewCalfItem], reason: 'abandonné pour de bon');
+          expect(await droppedItems(), [reviewLateralItem], reason: 'abandonné pour de bon');
+          expect(await dropped(), DroppedAdjustments.some);
         });
 
         for (final hasTime in [true, false]) {
@@ -461,6 +512,7 @@ void main() {
               if (!hasTime) await setMinutes(null);
               await monday();
               expect(await knownSets(), {...whole, reviewLateralItem: hasTime ? 3 : 5, reviewCalfItem: 4});
+              expect(await dropped(), hasTime ? DroppedAdjustments.some : null);
             },
           );
         }

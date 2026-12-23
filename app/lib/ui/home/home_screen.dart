@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
+import '../../data/models/block_review.dart' show DroppedAdjustments;
 import '../../data/models/program_overview.dart';
 import '../../l10n/en.dart';
 import '../../utils/result.dart';
@@ -50,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () => viewModel.refresh());
+    _scroll.addListener(() => _checkDropped(_isVisible(context)));
   }
 
   @override
@@ -131,6 +133,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (await viewModel.takeReview(() => mounted && _isVisible(context)) && mounted) context.push(Routes.blockReview);
   }
 
+  /// Les séries abandonnées sont dites en haut de la liste : vues seulement si Aujourd'hui se voit, liste en haut.
+  void _checkDropped(bool visible) {
+    if (!mounted || viewModel.dropped == null) return;
+    if (!visible) return viewModel.droppedLeft();
+    if (_scroll.hasClients && _scroll.offset < 16) viewModel.droppedShown();
+  }
+
   /// Aujourd'hui se voit : sa route est en tête et son onglet est devant (un onglet caché ou un écran posé dessus
   /// coupent ses tickers). La phrase d'explication n'est marquée vue qu'à ce moment (E04-REQ-20.1).
   bool _isVisible(BuildContext context) =>
@@ -158,6 +167,11 @@ class _HomeScreenState extends State<HomeScreen> {
       } else {
         page = _noProposal(context, program.name);
       }
+      final dropped = program == null || viewModel.failed ? null : viewModel.dropped;
+      if (dropped != null) {
+        final visible = _isVisible(context);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _checkDropped(visible));
+      }
       return Scaffold(
         body: SafeArea(
           bottom: false,
@@ -165,7 +179,16 @@ class _HomeScreenState extends State<HomeScreen> {
             key: const ValueKey('today-list'),
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            children: page.children,
+            children: [
+              if (dropped != null) ...[
+                PlaceAlert(
+                  En.droppedAdjustments(isPartial: dropped == DroppedAdjustments.some),
+                  key: const ValueKey('dropped-adjustments'),
+                ),
+                const SizedBox(height: 16),
+              ],
+              ...page.children,
+            ],
           ),
         ),
         // La barre de « Start » : 8 au-dessus, 64 de bouton, 8 avant la barre d'onglets (E02-REQ-50.1).

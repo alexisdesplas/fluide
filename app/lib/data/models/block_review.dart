@@ -130,3 +130,12 @@ class AdjustmentLine {
   bool isSameAs(AdjustmentLine other) =>
       itemId == other.itemId && exerciseId == other.exerciseId && setsFrom == other.setsFrom && setsTo == other.setsTo;
 }
+
+/// Des séries acceptées au bilan ne sont pas entrées dans les séances types, le lundi venu.
+enum DroppedAdjustments {
+  /// Aucune n'y est entrée.
+  all,
+
+  /// D'autres y sont entrées.
+  some,
+}

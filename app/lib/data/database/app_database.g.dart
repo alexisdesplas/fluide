@@ -9213,6 +9213,17 @@ class $BlockAdjustmentsTable extends BlockAdjustments
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _droppedAtMeta = const VerificationMeta(
+    'droppedAt',
+  );
+  @override
+  late final GeneratedColumn<int> droppedAt = GeneratedColumn<int>(
+    'dropped_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     startWeek,
@@ -9224,6 +9235,7 @@ class $BlockAdjustmentsTable extends BlockAdjustments
     isAccepted,
     appliesOn,
     appliedAt,
+    droppedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -9302,6 +9314,12 @@ class $BlockAdjustmentsTable extends BlockAdjustments
         appliedAt.isAcceptableOrUnknown(data['applied_at']!, _appliedAtMeta),
       );
     }
+    if (data.containsKey('dropped_at')) {
+      context.handle(
+        _droppedAtMeta,
+        droppedAt.isAcceptableOrUnknown(data['dropped_at']!, _droppedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -9349,6 +9367,10 @@ class $BlockAdjustmentsTable extends BlockAdjustments
         DriftSqlType.int,
         data['${effectivePrefix}applied_at'],
       ),
+      droppedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dropped_at'],
+      ),
     );
   }
 
@@ -9376,6 +9398,10 @@ class BlockAdjustmentRow extends DataClass
 
   /// Instant où [setsTo] est entré dans la séance type ; `null` : pas encore, ou refusé.
   final int? appliedAt;
+
+  /// Instant où, le lundi venu, l'accord ne valait plus : [setsTo] n'entre pas dans la séance type. La ligne s'efface une
+  /// fois l'utilisateur prévenu.
+  final int? droppedAt;
   const BlockAdjustmentRow({
     required this.startWeek,
     required this.templateItemId,
@@ -9386,6 +9412,7 @@ class BlockAdjustmentRow extends DataClass
     required this.isAccepted,
     required this.appliesOn,
     this.appliedAt,
+    this.droppedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -9405,6 +9432,9 @@ class BlockAdjustmentRow extends DataClass
     if (!nullToAbsent || appliedAt != null) {
       map['applied_at'] = Variable<int>(appliedAt);
     }
+    if (!nullToAbsent || droppedAt != null) {
+      map['dropped_at'] = Variable<int>(droppedAt);
+    }
     return map;
   }
 
@@ -9421,6 +9451,9 @@ class BlockAdjustmentRow extends DataClass
       appliedAt: appliedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(appliedAt),
+      droppedAt: droppedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(droppedAt),
     );
   }
 
@@ -9439,6 +9472,7 @@ class BlockAdjustmentRow extends DataClass
       isAccepted: serializer.fromJson<bool>(json['isAccepted']),
       appliesOn: serializer.fromJson<String>(json['appliesOn']),
       appliedAt: serializer.fromJson<int?>(json['appliedAt']),
+      droppedAt: serializer.fromJson<int?>(json['droppedAt']),
     );
   }
   @override
@@ -9454,6 +9488,7 @@ class BlockAdjustmentRow extends DataClass
       'isAccepted': serializer.toJson<bool>(isAccepted),
       'appliesOn': serializer.toJson<String>(appliesOn),
       'appliedAt': serializer.toJson<int?>(appliedAt),
+      'droppedAt': serializer.toJson<int?>(droppedAt),
     };
   }
 
@@ -9467,6 +9502,7 @@ class BlockAdjustmentRow extends DataClass
     bool? isAccepted,
     String? appliesOn,
     Value<int?> appliedAt = const Value.absent(),
+    Value<int?> droppedAt = const Value.absent(),
   }) => BlockAdjustmentRow(
     startWeek: startWeek ?? this.startWeek,
     templateItemId: templateItemId ?? this.templateItemId,
@@ -9477,6 +9513,7 @@ class BlockAdjustmentRow extends DataClass
     isAccepted: isAccepted ?? this.isAccepted,
     appliesOn: appliesOn ?? this.appliesOn,
     appliedAt: appliedAt.present ? appliedAt.value : this.appliedAt,
+    droppedAt: droppedAt.present ? droppedAt.value : this.droppedAt,
   );
   BlockAdjustmentRow copyWithCompanion(BlockAdjustmentsCompanion data) {
     return BlockAdjustmentRow(
@@ -9495,6 +9532,7 @@ class BlockAdjustmentRow extends DataClass
           : this.isAccepted,
       appliesOn: data.appliesOn.present ? data.appliesOn.value : this.appliesOn,
       appliedAt: data.appliedAt.present ? data.appliedAt.value : this.appliedAt,
+      droppedAt: data.droppedAt.present ? data.droppedAt.value : this.droppedAt,
     );
   }
 
@@ -9509,7 +9547,8 @@ class BlockAdjustmentRow extends DataClass
           ..write('setsTo: $setsTo, ')
           ..write('isAccepted: $isAccepted, ')
           ..write('appliesOn: $appliesOn, ')
-          ..write('appliedAt: $appliedAt')
+          ..write('appliedAt: $appliedAt, ')
+          ..write('droppedAt: $droppedAt')
           ..write(')'))
         .toString();
   }
@@ -9525,6 +9564,7 @@ class BlockAdjustmentRow extends DataClass
     isAccepted,
     appliesOn,
     appliedAt,
+    droppedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -9538,7 +9578,8 @@ class BlockAdjustmentRow extends DataClass
           other.setsTo == this.setsTo &&
           other.isAccepted == this.isAccepted &&
           other.appliesOn == this.appliesOn &&
-          other.appliedAt == this.appliedAt);
+          other.appliedAt == this.appliedAt &&
+          other.droppedAt == this.droppedAt);
 }
 
 class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
@@ -9551,6 +9592,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
   final Value<bool> isAccepted;
   final Value<String> appliesOn;
   final Value<int?> appliedAt;
+  final Value<int?> droppedAt;
   final Value<int> rowid;
   const BlockAdjustmentsCompanion({
     this.startWeek = const Value.absent(),
@@ -9562,6 +9604,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
     this.isAccepted = const Value.absent(),
     this.appliesOn = const Value.absent(),
     this.appliedAt = const Value.absent(),
+    this.droppedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BlockAdjustmentsCompanion.insert({
@@ -9574,6 +9617,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
     required bool isAccepted,
     required String appliesOn,
     this.appliedAt = const Value.absent(),
+    this.droppedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : startWeek = Value(startWeek),
        templateItemId = Value(templateItemId),
@@ -9593,6 +9637,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
     Expression<bool>? isAccepted,
     Expression<String>? appliesOn,
     Expression<int>? appliedAt,
+    Expression<int>? droppedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -9605,6 +9650,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
       if (isAccepted != null) 'is_accepted': isAccepted,
       if (appliesOn != null) 'applies_on': appliesOn,
       if (appliedAt != null) 'applied_at': appliedAt,
+      if (droppedAt != null) 'dropped_at': droppedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -9619,6 +9665,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
     Value<bool>? isAccepted,
     Value<String>? appliesOn,
     Value<int?>? appliedAt,
+    Value<int?>? droppedAt,
     Value<int>? rowid,
   }) {
     return BlockAdjustmentsCompanion(
@@ -9631,6 +9678,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
       isAccepted: isAccepted ?? this.isAccepted,
       appliesOn: appliesOn ?? this.appliesOn,
       appliedAt: appliedAt ?? this.appliedAt,
+      droppedAt: droppedAt ?? this.droppedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -9667,6 +9715,9 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
     if (appliedAt.present) {
       map['applied_at'] = Variable<int>(appliedAt.value);
     }
+    if (droppedAt.present) {
+      map['dropped_at'] = Variable<int>(droppedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -9685,6 +9736,7 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
           ..write('isAccepted: $isAccepted, ')
           ..write('appliesOn: $appliesOn, ')
           ..write('appliedAt: $appliedAt, ')
+          ..write('droppedAt: $droppedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17684,6 +17736,7 @@ typedef $$BlockAdjustmentsTableCreateCompanionBuilder =
       required bool isAccepted,
       required String appliesOn,
       Value<int?> appliedAt,
+      Value<int?> droppedAt,
       Value<int> rowid,
     });
 typedef $$BlockAdjustmentsTableUpdateCompanionBuilder =
@@ -17697,6 +17750,7 @@ typedef $$BlockAdjustmentsTableUpdateCompanionBuilder =
       Value<bool> isAccepted,
       Value<String> appliesOn,
       Value<int?> appliedAt,
+      Value<int?> droppedAt,
       Value<int> rowid,
     });
 
@@ -17782,6 +17836,11 @@ class $$BlockAdjustmentsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get droppedAt => $composableBuilder(
+    column: $table.droppedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$TemplateItemsTableFilterComposer get templateItemId {
     final $$TemplateItemsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -17855,6 +17914,11 @@ class $$BlockAdjustmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get droppedAt => $composableBuilder(
+    column: $table.droppedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TemplateItemsTableOrderingComposer get templateItemId {
     final $$TemplateItemsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -17915,6 +17979,9 @@ class $$BlockAdjustmentsTableAnnotationComposer
 
   GeneratedColumn<int> get appliedAt =>
       $composableBuilder(column: $table.appliedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get droppedAt =>
+      $composableBuilder(column: $table.droppedAt, builder: (column) => column);
 
   $$TemplateItemsTableAnnotationComposer get templateItemId {
     final $$TemplateItemsTableAnnotationComposer composer = $composerBuilder(
@@ -17979,6 +18046,7 @@ class $$BlockAdjustmentsTableTableManager
                 Value<bool> isAccepted = const Value.absent(),
                 Value<String> appliesOn = const Value.absent(),
                 Value<int?> appliedAt = const Value.absent(),
+                Value<int?> droppedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BlockAdjustmentsCompanion(
                 startWeek: startWeek,
@@ -17990,6 +18058,7 @@ class $$BlockAdjustmentsTableTableManager
                 isAccepted: isAccepted,
                 appliesOn: appliesOn,
                 appliedAt: appliedAt,
+                droppedAt: droppedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18003,6 +18072,7 @@ class $$BlockAdjustmentsTableTableManager
                 required bool isAccepted,
                 required String appliesOn,
                 Value<int?> appliedAt = const Value.absent(),
+                Value<int?> droppedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BlockAdjustmentsCompanion.insert(
                 startWeek: startWeek,
@@ -18014,6 +18084,7 @@ class $$BlockAdjustmentsTableTableManager
                 isAccepted: isAccepted,
                 appliesOn: appliesOn,
                 appliedAt: appliedAt,
+                droppedAt: droppedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

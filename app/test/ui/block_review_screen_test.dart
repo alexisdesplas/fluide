@@ -7,7 +7,9 @@ import 'package:fluide/app/app.dart';
 import 'package:fluide/app/routes.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/models/block_review.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
+import 'package:fluide/data/repositories/program_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/block_review/block_adjustments_screen.dart';
@@ -282,6 +284,128 @@ void main() {
       await resume(tester);
       expect(review, findsNothing);
     });
+  });
+
+  group('E06-REQ-28.1 accepted sets that no longer fit on Monday', () {
+    const all = "Your extra sets no longer fit your program, so they weren't added.";
+    const some = "Some of your extra sets no longer fit your program, so they weren't added.";
+    final line = key('dropped-adjustments');
+
+    /// Bilan rempli pendant le deload, puis l'élévation latérale remplacée.
+    Future<void> decide({bool shoulders = true, bool calves = true, bool isReplaced = true}) async {
+      await seedReviewedBlock(db);
+      final reviews = reviewRepository(db, catalogue, now: () => reviewDay);
+      final review = okValue<BlockReview?>(await reviews.load())!;
+      okValue(await reviews.markOpened(review));
+      okValue(await reviews.saveDecisions(review, {Muscle.shoulders: shoulders, Muscle.calves: calves}));
+      if (isReplaced) {
+        okValue(
+          await ProgramRepository(
+            db,
+            catalogue,
+          ).replaceTemplateExercise(reviewLateralItem, 'elevation-laterale-a-la-machine'),
+        );
+      }
+    }
+
+    reviewTest('all of them: said on Today, until it is left; a new launch says nothing', (tester) async {
+      clock.current = nextBlockDay;
+      await pumpApp(tester, seed: () => decide(calves: false));
+      expect(inside('dropped-adjustments', find.text(all)), findsOneWidget);
+      await tap(tester, key('tab-progress'));
+      await tap(tester, key('tab-today'));
+      expect(today, findsOneWidget);
+      expect(line, findsNothing);
+      expect(await stored(tester), {reviewCalfItem: false}, reason: 'seul le refus reste noté');
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now),
+      );
+      await tester.pumpAndSettle();
+      expect(today, findsOneWidget);
+      expect(line, findsNothing);
+    });
+
+    reviewTest('only some of them: the line says so', (tester) async {
+      clock.current = nextBlockDay;
+      await pumpApp(tester, seed: decide);
+      expect(inside('dropped-adjustments', find.text(some)), findsOneWidget);
+      expect(find.text(all), findsNothing);
+    });
+
+    reviewTest('the app opened days after Monday still says it', (tester) async {
+      clock.current = DateTime(2026, 11, 20, 8);
+      await pumpApp(tester, seed: decide);
+      expect(line, findsOneWidget);
+    });
+
+    reviewTest('everything added, or refused: nothing', (tester) async {
+      clock.current = nextBlockDay;
+      await pumpApp(tester, seed: () => decide(isReplaced: false, calves: false));
+      expect((await templateSets(tester))[reviewLateralItem], 5);
+      expect(line, findsNothing);
+    });
+
+    reviewTest('refused, then the program changed: nothing', (tester) async {
+      clock.current = nextBlockDay;
+      await pumpApp(tester, seed: () => decide(shoulders: false, calves: false));
+      expect(line, findsNothing);
+    });
+
+    reviewTest('the app left open from Sunday to Monday says it; the next day, no more', (tester) async {
+      clock.current = DateTime(2026, 11, 15, 20);
+      await pumpApp(tester, seed: decide);
+      expect(line, findsNothing);
+      clock.current = nextBlockDay;
+      await resume(tester);
+      expect(line, findsOneWidget);
+      await resume(tester);
+      expect(line, findsOneWidget, reason: 'le même jour, sans quitter Aujourd\'hui');
+      clock.current = nextBlockDay.add(const Duration(days: 1));
+      await resume(tester);
+      expect(line, findsNothing);
+    });
+
+    reviewTest('back on Monday with Today scrolled down: not seen yet, it waits', (tester) async {
+      clock.current = DateTime(2026, 11, 15, 20);
+      await pumpApp(tester, seed: decide, size: const Size(390, 500));
+      await tester.drag(key('today-list'), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      clock.current = nextBlockDay;
+      await resume(tester);
+      Future<int> waiting() async =>
+          (await read(tester, () => db.select(db.blockAdjustments).get())).where((a) => a.droppedAt != null).length;
+      expect(await waiting(), 1);
+      await tester.drag(key('today-list'), const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      expect(line, findsOneWidget);
+      expect(await waiting(), 0);
+    });
+
+    reviewTest('a workout in progress first: the line waits for Today', (tester) async {
+      clock.current = nextBlockDay;
+      await pumpApp(
+        tester,
+        seed: () async {
+          await decide();
+          okValue(await WorkoutRepository(db, catalogue, now: clock.now).launch(reviewLegsId));
+        },
+      );
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      await tap(tester, key('finish'));
+      await tap(tester, display(En.abandon));
+      expect(line, findsOneWidget);
+    });
+
+    for (final (width, text) in [(320.0, 1.6), (390.0, 1.0)]) {
+      reviewTest('it fits at $width px, text × $text', (tester) async {
+        clock.current = nextBlockDay;
+        await pumpApp(tester, seed: decide, size: Size(width, 844), text: text);
+        expect(line, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('measures', () {

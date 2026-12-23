@@ -559,6 +559,7 @@ void main() {
     expect((await db.select(db.blockReviews).getSingle()).startWeek, '2026-12-07');
     final waiting = await db.select(db.blockAdjustments).getSingle();
     expect([waiting.templateItemId, waiting.setsTo, waiting.isAccepted, waiting.appliedAt], ['i1', 5, true, null]);
+    expect(waiting.droppedAt, isNull);
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

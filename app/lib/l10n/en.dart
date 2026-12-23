@@ -192,6 +192,10 @@ abstract final class En {
   static const suggestedWeightsAsIs = 'suggested weights done as is';
   static const setsAtRpe10 = 'Sets at RPE 10';
   static String rpe10Week(int week, int sets) => '${weekNumber(week)}: ${_count(sets, 'set', 'sets')}';
+
+  /// Le lundi du bloc suivant. Vrai pour chaque raison : programme, exercice, format, séries, place ou temps changés.
+  static String droppedAdjustments({required bool isPartial}) =>
+      '${isPartial ? 'Some of your' : 'Your'} extra sets no longer fit your program, so they weren\'t added.';
   static const nothingToAdjust = 'Nothing to adjust: your next block keeps the same program.';
   static String underTargetMissed(List<Muscle> muscles) =>
       '${_muscles(muscles)} stayed under target, but workouts were missed. Fluide doesn\'t add sets for that.';

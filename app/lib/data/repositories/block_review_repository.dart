@@ -98,6 +98,31 @@ class BlockReviewRepository {
     await applyDueAdjustments(_db, _catalogue, now);
   });
 
+  /// Des séries acceptées ont été abandonnées, et l'utilisateur ne le sait pas encore ; null sinon. Relu à chaque
+  /// changement.
+  Stream<Result<DroppedAdjustments?>> watchDropped() async* {
+    yield await _guard(_dropped);
+    await for (final _ in _db.tableUpdates(TableUpdateQuery.onTable(_db.blockAdjustments))) {
+      yield await _guard(_dropped);
+    }
+  }
+
+  Future<DroppedAdjustments?> _dropped() async {
+    final rows = await _db.select(_db.blockAdjustments).get();
+    final weeks = {
+      for (final r in rows)
+        if (r.droppedAt != null) r.startWeek,
+    };
+    if (weeks.isEmpty) return null;
+    return rows.any((r) => r.appliedAt != null && weeks.contains(r.startWeek))
+        ? DroppedAdjustments.some
+        : DroppedAdjustments.all;
+  }
+
+  /// L'utilisateur vient de le lire : cela ne se dira plus.
+  Future<Result<void>> markDroppedSeen() =>
+      _guard(() => (_db.delete(_db.blockAdjustments)..where((a) => a.droppedAt.isNotNull())).go());
+
   Future<Result<T>> _guard<T>(Future<T> Function() action) async {
     try {
       return Result.ok(await _db.transaction(action));
@@ -257,12 +282,19 @@ T _valueOf<T>(Result<T> result) => switch (result) {
 
 /// Écrit dans les séances types les ajustements acceptés dont le lundi est arrivé, une seule fois (E06-REQ-28). Si le
 /// programme n'est plus actif, si l'exercice a été remplacé ou a pris un format (E07-REQ-28.1), si ses séries ont changé
-/// ou si la séance type dépasserait ses limites (E06-REQ-26), l'accord ne vaut plus : l'ajustement est abandonné et sa
-/// ligne s'efface, pour ne pas revenir en cours de bloc. À appeler dans une transaction.
+/// ou si la séance type dépasserait ses limites (E06-REQ-26), l'accord ne vaut plus : l'ajustement est abandonné pour de
+/// bon, sans revenir en cours de bloc, et Aujourd'hui le dit ([BlockReviewRepository.watchDropped]). À appeler dans une
+/// transaction.
 Future<void> applyDueAdjustments(AppDatabase db, Catalogue catalogue, DateTime now) async {
-  final due = await (db.select(
-    db.blockAdjustments,
-  )..where((a) => a.isAccepted & a.appliedAt.isNull() & a.appliesOn.isSmallerOrEqualValue(plannedWeekKey(now)))).get();
+  final due =
+      await (db.select(db.blockAdjustments)..where(
+            (a) =>
+                a.isAccepted &
+                a.appliedAt.isNull() &
+                a.droppedAt.isNull() &
+                a.appliesOn.isSmallerOrEqualValue(plannedWeekKey(now)),
+          ))
+          .get();
   if (due.isEmpty) return;
   final minutes = (await db.select(db.weekSettings).getSingleOrNull())?.minutesPerSession;
   for (final a in due) {
@@ -278,7 +310,7 @@ Future<void> applyDueAdjustments(AppDatabase db, Catalogue catalogue, DateTime n
         item.format != ExerciseFormat.series ||
         (item.sets ?? defaultPlannedSets) != a.setsFrom ||
         !await _fitsTemplate(db, catalogue, item, a.setsTo, minutes)) {
-      await db.delete(db.blockAdjustments).delete(a);
+      await db.update(db.blockAdjustments).replace(a.copyWith(droppedAt: Value(now.millisecondsSinceEpoch)));
       continue;
     }
     await (db.update(

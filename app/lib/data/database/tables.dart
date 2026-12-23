@@ -121,6 +121,10 @@ class BlockAdjustments extends Table {
   /// Instant où [setsTo] est entré dans la séance type ; `null` : pas encore, ou refusé.
   IntColumn get appliedAt => integer().nullable()();
 
+  /// Instant où, le lundi venu, l'accord ne valait plus : [setsTo] n'entre pas dans la séance type. La ligne s'efface une
+  /// fois l'utilisateur prévenu.
+  IntColumn get droppedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {startWeek, templateItemId};
 }
