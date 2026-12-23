@@ -95,7 +95,10 @@ class _TrendCard extends StatelessWidget {
       LiftPeriodState.outside => const NeutralTag(En.liftNotInPeriod),
     };
     final note = switch (state) {
-      LiftPeriodState.trend when setOf(first!) == setOf(last) => En.sameAsOn(dateOf(first)),
+      LiftPeriodState.trend when setOf(first!) == setOf(last) =>
+        lift.equipment == Equipment.bodyweight && last.best.weightKg == 0
+            ? En.sameAsOnBodyweight(dateOf(first))
+            : En.sameAsOn(dateOf(first)),
       LiftPeriodState.trend => En.fromSetOn(setOf(first!), dateOf(first)),
       LiftPeriodState.oneWeek => En.doItAgain,
       LiftPeriodState.deloadOnly => En.deloadOnlyBody,

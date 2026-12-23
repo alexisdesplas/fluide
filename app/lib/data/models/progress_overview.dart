@@ -145,12 +145,16 @@ class LiftOverview {
 
 /// Les exercices d'un muscle (E06-REQ-55.1) : son statut, puis ses exercices dans leur ordre.
 class LiftGroup {
-  const LiftGroup({required this.muscle, required this.status, required this.lifts});
+  const LiftGroup({required this.muscle, required this.status, required this.lifts, this.formats = const []});
   final Muscle muscle;
 
   /// null : le muscle n'a pas de réglage.
   final MuscleStatus? status;
   final List<LiftOverview> lifts;
+
+  /// Les formats faits pour ce muscle (Tabata, EMOM, AMRAP), une ligne chacun sous ses exercices (18.1) : ils comptent
+  /// en séries, sans tendance (E06-REQ-44).
+  final List<ExerciseFormat> formats;
 }
 
 /// [items] triés par [compare], dans leur ordre à égalité : un tri stable.
@@ -177,10 +181,17 @@ const _periodOrder = [
 /// [lifts] groupés par muscle (E06-REQ-54, 55) : les muscles par statut, puis dans l'ordre de `Muscle` ; dans un
 /// muscle, les mouvements choisis dans l'ordre du choix (E06-REQ-15.2), puis les autres par état de leur période, et à
 /// égalité le plus récent d'abord : [lifts] vient le dernier fait d'abord, et le même jour dans l'ordre de la séance.
-List<LiftGroup> liftGroups(Iterable<LiftOverview> lifts) {
+List<LiftGroup> liftGroups(
+  Iterable<LiftOverview> lifts, {
+  Map<Muscle, Set<ExerciseFormat>> formats = const {},
+  Map<Muscle, MuscleStatus> statuses = const {},
+}) {
   final byMuscle = <Muscle, List<LiftOverview>>{};
   for (final l in lifts) {
     byMuscle.putIfAbsent(l.muscle, () => []).add(l);
+  }
+  for (final muscle in formats.keys) {
+    byMuscle.putIfAbsent(muscle, () => []);
   }
   int rankOf(LiftOverview l) =>
       l.isFocus ? -1 : _periodOrder.indexOf(l.progress?.periodState ?? LiftPeriodState.outside);
@@ -188,11 +199,15 @@ List<LiftGroup> liftGroups(Iterable<LiftOverview> lifts) {
     for (final MapEntry(key: muscle, value: members) in byMuscle.entries)
       LiftGroup(
         muscle: muscle,
-        status: members.first.status,
+        status: members.firstOrNull?.status ?? statuses[muscle],
         lifts: _ordered(members, (x, y) {
           if (x.isFocus && y.isFocus) return x.focusOrder!.compareTo(y.focusOrder!);
           return rankOf(x).compareTo(rankOf(y));
         }),
+        formats: [
+          for (final f in ExerciseFormat.values)
+            if (formats[muscle]?.contains(f) ?? false) f,
+        ],
       ),
   ];
   return groups..sort((a, b) {

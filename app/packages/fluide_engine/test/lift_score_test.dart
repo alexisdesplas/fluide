@@ -138,6 +138,25 @@ void main() {
       expect(liftDelta(set(22.5, 10), set(25, 10), equipment: Equipment.dumbbell), (weight: 2.5, reps: null));
     });
 
+    test('47.2 the load went against the trend: the change in reps', () {
+      expect(liftDelta(set(60, 6), set(55, 12), equipment: Equipment.barbell, trend: LiftTrend.up), (
+        weight: null,
+        reps: 6,
+      ));
+      expect(liftDelta(set(5, 8), set(0, 15), equipment: Equipment.bodyweight, trend: LiftTrend.up), (
+        weight: null,
+        reps: 7,
+      ));
+      expect(liftDelta(set(65, 12), set(80, 10), equipment: Equipment.barbell, trend: LiftTrend.up), (
+        weight: 15.0,
+        reps: null,
+      ));
+      expect(liftDelta(set(60, 10), set(50, 16), equipment: Equipment.barbell, trend: LiftTrend.down), (
+        weight: -10.0,
+        reps: null,
+      ));
+    });
+
     test('47.3 a machine: +5 lbs, the difference of what the stack shows', () {
       expect(liftDelta(set(lbsToKg(135), 15), set(lbsToKg(140), 15), equipment: Equipment.machine), (
         weight: 5.0,

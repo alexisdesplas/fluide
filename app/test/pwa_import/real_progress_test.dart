@@ -103,7 +103,7 @@ void main() {
   }, skip: skip);
 
   test('E06 story 8 the trends of the real history, its last logged week (as the mockups)', () async {
-    // Le lundi 21, la période part du 16 novembre et laisse le 65 kg du 9 : les maquettes jugent la semaine du 14.
+    // La semaine du 14 décembre, dernière notée : la période part du 2 novembre.
     now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 6, 20);
     final overview = okValue(await progressAt().load());
     String? trendOf(String name) {
@@ -121,12 +121,15 @@ void main() {
     expect(trendOf('Wide-grip lat pulldown'), 'oneWeek');
   }, skip: skip);
 
-  test('E06 story 8 the bench press at the real date, Wednesday Dec 23: down by 2 reps', () async {
+  test('E06 story 8 the bench press at the real date, Wednesday Dec 23: Up +15 kg, as 18.3', () async {
     now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 9, 20);
-    // La période de 6 semaines part alors du 16 novembre (E06-REQ-50.1) : le « Up +15 kg » des maquettes ne tient que
-    // jusqu'à la semaine du 14 décembre.
+    // 6 semaines finies plus la semaine en cours (E06-REQ-50.1) : la période part du 9 novembre et garde le 65 kg × 12.
     final bench = okValue(await progressAt().load()).lifts.firstWhere((l) => l.name == 'Barbell bench press').progress!;
-    expect((bench.periodState, bench.trend, bench.delta?.reps), (LiftPeriodState.trend, LiftTrend.down, -2));
+    expect(bench.periodStart, DateTime(2026, 11, 9));
+    expect(
+      (bench.periodState, bench.trend, bench.delta),
+      (LiftPeriodState.trend, LiftTrend.up, (weight: 15.0, reps: null)),
+    );
   }, skip: skip);
 
   test('O6.2 Progress on the real history: read and computed in less than 150 ms (median of 5)', () async {

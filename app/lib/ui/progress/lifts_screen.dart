@@ -2,6 +2,7 @@
 // muscle, points faibles d'abord (E06-REQ-54, 55), avec leur tendance sur les 6 dernières semaines (E06-REQ-45). Une
 // recherche par nom filtre la liste (E06-REQ-56). Un tap ouvre l'exercice. Tout est lu sur le téléphone (INV-5).
 
+import 'package:fluide_engine/fluide_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/progress_overview.dart';
@@ -47,13 +48,21 @@ class _LiftsScreenState extends State<LiftsScreen> {
       final groups = [
         for (final g in overview.liftGroups)
           if (query.isEmpty
-                  ? g.lifts
-                  : [
-                      for (final l in g.lifts)
-                        if (matchesSearch(l.name, query)) l,
-                    ]
-              case final lifts when lifts.isNotEmpty)
-            LiftGroup(muscle: g.muscle, status: g.status, lifts: lifts),
+                  ? g
+                  : LiftGroup(
+                      muscle: g.muscle,
+                      status: g.status,
+                      lifts: [
+                        for (final l in g.lifts)
+                          if (matchesSearch(l.name, query)) l,
+                      ],
+                      formats: [
+                        for (final f in g.formats)
+                          if (matchesSearch(En.formatRowName(g.muscle, f), query)) f,
+                      ],
+                    )
+              case final group when group.lifts.isNotEmpty || group.formats.isNotEmpty)
+            group,
       ];
       final count = groups.fold(0, (n, g) => n + g.lifts.length);
       final note = En.oneWeekLifts(overview.oneWeekLifts, overview.deloadOnlyLifts);
@@ -116,6 +125,35 @@ class _SearchField extends StatelessWidget {
   );
 }
 
+/// Un format fait pour ce muscle (18.1) : « Shoulders Tabata », « Counts as sets · no trend ». Ni tendance ni écran.
+class _FormatRow extends StatelessWidget {
+  const _FormatRow({required this.muscle, required this.format});
+  final Muscle muscle;
+  final ExerciseFormat format;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      key: ValueKey('lift-format-${muscle.key}-${format.key}'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(En.formatRowName(muscle, format), style: theme.textTheme.titleMedium),
+              Text(En.formatRowNote, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Aucun exercice à ce nom (18.2b).
 class _NoLift extends StatelessWidget {
   const _NoLift({required this.query});
@@ -168,14 +206,21 @@ class _GroupCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(En.liftCount(group.lifts.length), style: theme.textTheme.bodySmall),
+              if (group.lifts.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(En.liftCount(group.lifts.length), style: theme.textTheme.bodySmall),
+              ],
             ],
           ),
           const SizedBox(height: 4),
           for (final (i, lift) in group.lifts.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: theme.colorScheme.outlineVariant),
             LiftRow(lift: lift, day: day),
+          ],
+          for (final (i, format) in group.formats.indexed) ...[
+            if (i > 0 || group.lifts.isNotEmpty)
+              Divider(height: 1, thickness: 1, color: theme.colorScheme.outlineVariant),
+            _FormatRow(muscle: group.muscle, format: format),
           ],
         ],
       ),

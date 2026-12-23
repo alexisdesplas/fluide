@@ -270,10 +270,13 @@ class ProgressRepository {
             .get();
 
     final sets = <String, List<LiftSet>>{};
+    // Les formats faits, par muscle : une ligne chacun dans la liste, sans tendance (18.1, E06-REQ-44).
+    final formats = <Muscle, Set<ExerciseFormat>>{};
     for (final row in rows) {
       final entry = row.readTable(_db.sessionEntries), session = row.readTable(_db.sessions);
       final exercise = _catalogue.byId(entry.exerciseId!);
       if (exercise == null) continue;
+      if (entry.format != ExerciseFormat.series) formats.putIfAbsent(exercise.muscle, () => {}).add(entry.format);
       final set = row.readTable(_db.workoutSets);
       sets
           .putIfAbsent(exercise.id, () => [])
@@ -364,11 +367,15 @@ class ProgressRepository {
     ];
     return (
       focus: focus,
-      groups: liftGroups([
-        ...done,
-        for (final l in focus)
-          if (l.progress == null) l,
-      ]),
+      groups: liftGroups(
+        [
+          ...done,
+          for (final l in focus)
+            if (l.progress == null) l,
+        ],
+        formats: formats,
+        statuses: statuses,
+      ),
     );
   }
 }

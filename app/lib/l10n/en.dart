@@ -297,6 +297,13 @@ abstract final class En {
   static String setOn(String set, String date) => '$set on $date';
   static String fromSetOn(String set, String date) => 'From $set on $date';
   static String sameAsOn(String date) => 'Same as on $date';
+
+  /// Un exercice au poids du corps, sans lest, stable (18.6) : la charge ne bouge pas, les reps comptent.
+  static String sameAsOnBodyweight(String date) => 'Same as on $date. Bodyweight lifts follow reps.';
+
+  /// La ligne d'un format fait dans la liste des exercices (18.1) : « Shoulders Tabata ».
+  static String formatRowName(Muscle m, ExerciseFormat f) => '${muscleName(m)} ${formatName(f)}';
+  static const formatRowNote = 'Counts as sets · no trend';
   static const oneWeekSoFar = 'One week so far';
   static const doItAgain = 'Do it again to see a trend.';
   static const deloadOnlyBody =

@@ -201,8 +201,8 @@ void main() {
     expect((progress.blockTrend, progress.trend), (LiftTrend.up, LiftTrend.up));
   });
 
-  group('E06-REQ-45, 49, 50 the trend over the last 6 weeks, deloads left out', () {
-    // Mercredi 23 décembre 2026 : la période va du lundi 16 novembre au lundi 21 décembre.
+  group('E06-REQ-45, 49, 50 the trend over the last 6 finished weeks and this one, deloads left out', () {
+    // Mercredi 23 décembre 2026 : la période va du lundi 9 novembre au lundi 21 décembre, comme la maquette 18.3.
     final day = DateTime(2026, 12, 23, 20);
     DateTime on(int month, int d) => DateTime(month == 12 ? 2026 : 2026, month, d, 18);
 
@@ -238,16 +238,32 @@ void main() {
       expect((outside.trend, outside.periodState, outside.latest.best.weightKg), (null, LiftPeriodState.outside, 65));
     });
 
-    test('50.1, 50.2 eight weeks logged: the trend over the last six, every week kept', () {
+    test('50.1, 50.2 eight weeks logged: the trend over the six finished ones and this one, every week kept', () {
       final sets = [
         for (var week = 0; week < 8; week++)
-          lift(DateTime(2026, 11, 2 + 7 * week, 18), week < 2 ? 100 : 60.0 + 2.5 * (week - 2), 8),
+          lift(DateTime(2026, 10, 26 + 7 * week, 18), week < 2 ? 100 : 60.0 + 2.5 * (week - 2), 8),
       ];
       final progress = liftProgress(sets, day: day)!;
       expect(progress.weeks, hasLength(8));
-      expect((progress.periodFirst!.monday, progress.periodFirst!.best.weightKg), (DateTime(2026, 11, 16), 60));
+      expect(progress.periodStart, DateTime(2026, 11, 9));
+      expect((progress.periodFirst!.monday, progress.periodFirst!.best.weightKg), (DateTime(2026, 11, 9), 60));
       expect((progress.trend, progress.delta), (LiftTrend.up, (weight: 12.5, reps: null)));
-      expect(liftBars(progress, day: day), hasLength(8));
+      expect(liftBars(progress, day: day), hasLength(9), reason: 'les 8 semaines et la semaine en cours, vide');
+    });
+
+    test('50.1 the week of Nov 9 is in the period on Dec 23, the week of Nov 2 is not', () {
+      final bench = liftProgress([lift(on(11, 10), 65, 12), lift(on(12, 15), 80, 10)], day: day)!;
+      expect(
+        (bench.periodState, bench.trend, bench.delta),
+        (LiftPeriodState.trend, LiftTrend.up, (weight: 15.0, reps: null)),
+      );
+      final before = liftProgress([lift(on(11, 3), 65, 12), lift(on(12, 15), 80, 10)], day: day)!;
+      expect(before.periodState, LiftPeriodState.oneWeek);
+    });
+
+    test('47.2 Up with a lighter load: the change in reps', () {
+      final lighter = liftProgress([lift(on(11, 17), 60, 6), lift(on(12, 15), 55, 12)], day: day)!;
+      expect((lighter.trend, lighter.delta), (LiftTrend.up, (weight: null, reps: 6)));
     });
 
     test('a deload week at either end of the period is skipped, not compared', () {

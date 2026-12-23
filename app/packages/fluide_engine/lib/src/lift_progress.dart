@@ -16,7 +16,7 @@ import 'load_measures.dart';
 import 'progression.dart';
 import 'week.dart';
 
-/// Semaines de la période d'une tendance, celle en cours comprise (E06-REQ-50.1).
+/// Semaines finies de la période d'une tendance ; la semaine en cours s'y ajoute (E06-REQ-50.1, maquette 18.3).
 const liftPeriodWeeks = 6;
 
 /// Une série d'un exercice et ce qui dit si elle compte dans sa progression.
@@ -166,6 +166,7 @@ class LiftProgress {
       first.best,
       last.best,
       equipment: key.equipment,
+      trend: trend,
     ),
     _ => null,
   };
@@ -243,7 +244,7 @@ LiftProgress? liftProgress(
   return LiftProgress(
     key: key,
     weeks: weeks,
-    periodStart: DateTime(current.year, current.month, current.day - 7 * (liftPeriodWeeks - 1)),
+    periodStart: DateTime(current.year, current.month, current.day - 7 * liftPeriodWeeks),
     isMaintain: isMaintain,
     blockFirst: inBlock.isNotEmpty && inBlock.first.monday == block!.start ? inBlock.first : null,
     blockLatest: inBlock.lastOrNull,

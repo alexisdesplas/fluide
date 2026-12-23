@@ -632,6 +632,50 @@ void main() {
       expect(find.descendant(of: find.byType(LiftBars), matching: find.text('8')), findsOneWidget);
     });
 
+    progressTest('18.6 pull-ups stable without added load: the same, and bodyweight lifts follow reps', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          for (final day in [8, 15]) {
+            await insertLifts(db, december(day), [
+              DoneLift(pullUp, [(0, 15)]),
+            ]);
+          }
+        },
+      );
+      await openLift(tester, pullUp);
+      expect(inside('lift-card', display(En.trendName(LiftTrend.flat))), findsOneWidget);
+      expect(inside('lift-card', find.text('Same as on Dec 8. Bodyweight lifts follow reps.')), findsOneWidget);
+    });
+
+    progressTest('18.1 a Tabata done: its own line in its muscle, counts as sets, no trend; the search finds it', (
+      tester,
+    ) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await seedSixWeeks(db);
+          await insertLifts(db, december(16), [
+            const DoneLift(squat, [(20, 10)], format: ExerciseFormat.tabata),
+          ]);
+        },
+      );
+      await openLifts(tester);
+      final muscle = catalogue.byId(squat)!.muscle;
+      final row = 'lift-format-${muscle.key}-${ExerciseFormat.tabata.key}';
+      await tester.scrollUntilVisible(key(row), 100, scrollable: list());
+      expect(inside('lift-group-${muscle.key}', key(row)), findsOneWidget);
+      expect(inside(row, find.text(En.formatRowName(muscle, ExerciseFormat.tabata))), findsOneWidget);
+      expect(inside(row, find.text(En.formatRowNote)), findsOneWidget);
+      expect(find.descendant(of: key(row), matching: find.byType(TrendTag)), findsNothing);
+      expect(tester.getTopLeft(key('lift-$squat')).dy, lessThan(tester.getTopLeft(key(row)).dy));
+      await tester.scrollUntilVisible(key('lift-search'), -300, scrollable: list());
+      await tester.enterText(key('lift-search'), 'tabata');
+      await tester.pumpAndSettle();
+      expect(key(row), findsOneWidget);
+      expect(key('lift-$squat'), findsNothing);
+    });
+
     progressTest('18.5 only one week logged: One week so far, and what to do', (tester) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       await openLift(tester, squat);

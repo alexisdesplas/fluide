@@ -203,6 +203,20 @@ void main() {
       expect(counts.values, [1, 1, 1, 1]);
     });
 
+    test('18.1 a format done: a line in its muscle, even with no lift in sets there', () async {
+      await insertLifts(db, december(15), const [
+        DoneLift(bench, [(40, 8)]),
+        DoneLift(bench, [(20, 20)], format: ExerciseFormat.tabata),
+        DoneLift(squat, [(20, 10)], format: ExerciseFormat.emom),
+      ]);
+      final groups = {for (final g in (await load()).liftGroups) g.muscle: g};
+      final chest = groups[catalogue.byId(bench)!.muscle]!, legs = groups[catalogue.byId(squat)!.muscle]!;
+      expect([for (final l in chest.lifts) l.exerciseId], [bench]);
+      expect(chest.formats, [ExerciseFormat.tabata]);
+      expect(legs.lifts, isEmpty);
+      expect(legs.formats, [ExerciseFormat.emom]);
+    });
+
     test('E06-REQ-54.1 weak points first, then progress, then maintain', () async {
       for (final (muscle, status) in [
         (Muscle.chest, MuscleStatus.maintain),

@@ -70,15 +70,17 @@ LiftTrend liftTrend(DoneSet first, DoneSet last, {required bool isBodyweight, bo
   return isHeavier ? flat : LiftTrend.down;
 }
 
-/// L'écart concret de [first] à [last] (E06-REQ-47.2) : la charge si elle a changé, en unités d'affichage (lbs pour les
-/// machines et les poulies, en différence de `kgToLbs` ; kg sinon, le lest au poids du corps) ; sinon les reps. Une
+/// L'écart concret de [first] à [last] (E06-REQ-47.2) : la charge si elle a changé dans le sens de [trend], en unités
+/// d'affichage (lbs pour les machines et les poulies, en différence de `kgToLbs` ; kg sinon, le lest au poids du corps) ;
+/// sinon les reps. Une charge plus légère sous Up (60 × 6 → 55 × 12) se lit donc « +6 reps », jamais « Up −5 kg ». Une
 /// charge réelle changée qui s'affiche pareil en lbs se lit aux reps. Jamais de score ni de 1RM (E06-REQ-44.7).
-({double? weight, int? reps}) liftDelta(DoneSet first, DoneSet last, {required Equipment equipment}) {
+({double? weight, int? reps}) liftDelta(DoneSet first, DoneSet last, {required Equipment equipment, LiftTrend? trend}) {
   if (!_sameWeight(first, last)) {
     final weight = equipment.readsInLbs
         ? (kgToLbs(last.weightKg) - kgToLbs(first.weightKg)).toDouble()
         : ((last.weightKg - first.weightKg) * 100).round() / 100;
-    if (weight != 0) return (weight: weight, reps: null);
+    final isAgainstTrend = (trend == LiftTrend.up && weight < 0) || (trend == LiftTrend.down && weight > 0);
+    if (weight != 0 && !isAgainstTrend) return (weight: weight, reps: null);
   }
   return (weight: null, reps: last.reps - first.reps);
 }
