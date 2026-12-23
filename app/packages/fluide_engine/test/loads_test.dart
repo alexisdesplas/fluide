@@ -82,11 +82,14 @@ void main() {
     });
   });
 
-  test('a load says nothing of a bodyweight, kettlebell or band exercise', () {
-    expect([
-      for (final e in Equipment.values)
-        if (!isLoadConvertedTo(e)) e,
-    ], unorderedEquals([Equipment.bodyweight, Equipment.kettlebell, Equipment.band]));
+  test('a load says nothing of a bodyweight, kettlebell or band exercise, nor does the one of a band', () {
+    const never = {Equipment.bodyweight, Equipment.kettlebell, Equipment.band};
+    for (final from in Equipment.values) {
+      for (final to in Equipment.values) {
+        final isConverted = from != Equipment.band && !never.contains(to);
+        expect(isLoadConvertedTo(to, from: from), isConverted, reason: '${from.name} → ${to.name}');
+      }
+    }
   });
 
   group('typicalLoad (PWA typicalLoad)', () {

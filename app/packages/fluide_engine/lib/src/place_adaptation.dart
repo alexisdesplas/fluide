@@ -440,7 +440,7 @@ PlaceDecision _decide(
 /// La charge de [from] passée au matériel de [to] ; null quand elle ne dit rien ([isLoadConvertedTo]).
 double? _converted(PlaceExercise from, PlaceExercise to, double? kg) {
   if (kg == null || kg <= 0) return null;
-  if (!isLoadConvertedTo(to.equipment)) return null;
+  if (!isLoadConvertedTo(to.equipment, from: from.equipment)) return null;
   final converted = convertWeight(from.equipment, to.equipment, kg, stack: to.stack);
   return converted > 0 ? converted : null;
 }
