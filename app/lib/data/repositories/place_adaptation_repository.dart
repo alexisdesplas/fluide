@@ -88,7 +88,7 @@ class PlaceAdaptationRepository {
         muscle: e.muscle,
         equipment: equipment,
         stack: from != null && step != null ? StackSetting(fromLbs: from, stepLbs: step) : null,
-        lastLoadKg: equipment == Equipment.bodyweight ? last?.anyKg : last?.loadedKg,
+        lastLoadKg: equipment == Equipment.bodyweight ? last?.anyKg : last?.loadedKg ?? last?.anyKg,
       );
     }
 

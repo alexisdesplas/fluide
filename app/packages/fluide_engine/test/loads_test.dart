@@ -82,6 +82,13 @@ void main() {
     });
   });
 
+  test('a load says nothing of a bodyweight, kettlebell or band exercise', () {
+    expect([
+      for (final e in Equipment.values)
+        if (!isLoadConvertedTo(e)) e,
+    ], unorderedEquals([Equipment.bodyweight, Equipment.kettlebell, Equipment.band]));
+  });
+
   group('typicalLoad (PWA typicalLoad)', () {
     test('the usual load of a never-done exercise, by equipment, muscle and movement', () {
       expect(typicalLoad(Equipment.bodyweight, Muscle.chest, 'Pompe'), 0);

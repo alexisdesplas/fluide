@@ -165,6 +165,35 @@ void main() {
       expect((other.outcome, other.weightKg), (PlaceOutcome.sameMuscle, 20), reason: '45 kg de poulie ne disent rien');
     });
 
+    for (final (label, last, kg) in [
+      ('never done', null, 20.0),
+      ('last noted at 0 kg', 0.0, 20.0),
+      ('done at 10 kg', 10.0, 10.0),
+    ]) {
+      test('E05-REQ-14.1 a band $label never takes the 80 kg of the barbell it replaces', () {
+        final place = home(families: const [EquipmentFamily.band]);
+        final d = adapt(
+          place,
+          [line('souleve-de-terre-roumain', kg: 80)],
+          among: [ex('souleve-de-terre-roumain-avec-elastique', last: last)],
+        ).single;
+        expect((d.outcome, d.weightKg), (PlaceOutcome.sameMovement, kg));
+      });
+    }
+
+    test(
+      'E05-REQ-14.1 a barbell last noted at 0 kg starts from its usual load, not from the dumbbells it replaces',
+      () {
+        final place = home(families: const [EquipmentFamily.barbell]);
+        final d = adapt(
+          place,
+          [line('souleve-de-terre-roumain-avec-halteres', kg: 40)],
+          among: [ex('souleve-de-terre-roumain', last: 0)],
+        ).single;
+        expect((d.outcome, d.weightKg), (PlaceOutcome.sameMovement, 40));
+      },
+    );
+
     test('E05-REQ-12.1 a cable pulldown at the street becomes a pull-up', () {
       final d = adapt(street, [line(pulldown, kg: 45)]).single;
       expect((d.outcome, d.exercise!.id, d.weightKg), (PlaceOutcome.sameMuscle, pullUp, null));
