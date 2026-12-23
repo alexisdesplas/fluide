@@ -122,13 +122,7 @@ class _EditFrame extends StatelessWidget {
     gap: 16,
     header: Row(
       children: [
-        RoundButton(
-          key: const ValueKey('edit-back'),
-          icon: FluideIcons.caretLeft,
-          size: roundButtonSmall,
-          tooltip: En.back,
-          onPressed: onBack,
-        ),
+        RoundButton(key: const ValueKey('edit-back'), icon: FluideIcons.caretLeft, tooltip: En.back, onPressed: onBack),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

@@ -1,6 +1,6 @@
-// Progress (E06, stories 2 et 4) : la semaine, le bloc et la progression des exercices, lus d'un seul tenant dans la
-// base du téléphone, sans réseau (INV-5, INV-6). Rien n'est écrit. Les règles de calcul sont dans le moteur
-// (`liftProgress`, `liftCurve`, `muscleGaps`, `goalPercentOf`).
+// Progress (E06, stories 2, 4 et 6) : la régularité, la semaine, le bloc et la progression des exercices, lus d'un seul
+// tenant dans la base du téléphone, sans réseau (INV-5, INV-6). Rien n'est écrit. Les règles de calcul sont dans le
+// moteur (`weekRecords`, `currentStreak`, `liftProgress`, `liftCurve`, `muscleGaps`, `goalPercentOf`).
 //
 // Une lecture (O6.1, AD-15) : une transaction, une requête par table, aucune par semaine. L'historique d'un exercice
 // couvre toutes les séances faites, tous programmes et reprise PWA compris (E06-REQ-57.2), chaque série jugée avec le
@@ -17,6 +17,9 @@ import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/progress_overview.dart';
+import '../models/week_overview.dart';
+import 'block_repository.dart';
+import 'explanation_repository.dart' show Explanation;
 import 'week_repository.dart';
 
 class ProgressRepository {
@@ -62,7 +65,8 @@ class ProgressRepository {
 
     results = StreamController(
       onListen: () {
-        updates = _db.tableUpdates(TableUpdateQuery.onAllTables([..._weeks.tables, _db.exerciseSettings])).listen((_) {
+        final tables = [..._weeks.tables, _db.exerciseSettings, _db.seenExplanations];
+        updates = _db.tableUpdates(TableUpdateQuery.onAllTables(tables)).listen((_) {
           pending?.cancel();
           pending = Timer(settle, read);
         });
@@ -86,12 +90,101 @@ class ProgressRepository {
     readCount++;
     final week = await _weeks.read(day);
     final lifts = await _lifts(day, week.block);
+    final regularity = await _regularity(day, week);
     return ProgressOverview(
       day: day,
       week: week,
       blockWeeks: await _blockWeeks(week.block, week.goal),
       focusLifts: lifts.focus,
       otherLifts: lifts.others,
+      regularity: regularity.regularity,
+      blockNumber: regularity.blockNumber,
+      importedHistory: regularity.importedHistory,
+    );
+  }
+
+  /// La série et le calendrier sur tout l'historique (E06-REQ-32 à 38), le numéro du bloc (E06-REQ-32.5) et le bandeau
+  /// de l'historique repris (E06-REQ-32.7) : quatre requêtes, aucune par semaine (O6). Une semaine passée lit sa mesure
+  /// (`planned_weeks`) ; la semaine en cours, celle de [week].
+  Future<({Regularity regularity, int? blockNumber, ImportedHistory? importedHistory})> _regularity(
+    DateTime day,
+    WeekOverview week,
+  ) async {
+    final sessions = await readDoneSessionStarts(_db);
+    final rows = {for (final w in await _db.select(_db.plannedWeeks).get()) DateTime.parse(w.weekStart): w};
+    final blocks = await readTrainingBlocks(_db);
+    final current = weekStart(day);
+    final records = weekRecords(
+      sessions: sessions,
+      day: day,
+      // La semaine en cours compte ses séances prévues de Today, qu'elle ait sa ligne ou pas (E06-REQ-35.2).
+      plannedSessions: {
+        for (final MapEntry(:key, :value) in rows.entries)
+          if (key != current) key: value.plannedSessions,
+        current: ?week.plannedSessions,
+      },
+      perfectWeeks: {
+        for (final MapEntry(:key, :value) in rows.entries)
+          if (key != current && (value.isPerfect ?? false)) key,
+        if (week.isPerfect) current,
+      },
+      // Chaque semaine du calendrier, même sans ligne ni séance : un deload sauté reste libellé (E06-REQ-36.2).
+      deloadWeeks: {
+        for (
+          var monday = sessions.isEmpty || weekStart(sessions.first).isAfter(current)
+              ? current
+              : weekStart(sessions.first);
+          !monday.isAfter(current);
+          monday = DateTime(monday.year, monday.month, monday.day + 7)
+        )
+          if (blockAt(blocks, monday)?.isDeload ?? false) monday,
+      },
+    );
+    final sessionsPerWeek =
+        week.plannedSessions ?? (await _db.select(_db.weekSettings).getSingleOrNull())?.sessionsPerWeek;
+    final regularity = Regularity(
+      streak: currentStreak(records),
+      best: longestStreak(records),
+      weeks: [
+        for (final r in records)
+          CalendarWeek(
+            monday: r.monday,
+            sessions: r.sessions,
+            plannedSessions: r.isCurrent ? week.plannedSessions : r.plannedSessions ?? sessionsPerWeek,
+            isDone: r.isDone,
+            isPerfect: r.isPerfect,
+            isDeload: r.isDeload,
+            isCurrent: r.isCurrent,
+            hasBlock: blockAt(blocks, r.monday) != null,
+          ),
+      ],
+    );
+
+    final firstWeek = [
+      records.first.monday,
+      for (final b in blocks) weekStart(b.startWeek),
+    ].reduce((a, b) => a.isBefore(b) ? a : b);
+
+    // L'historique repris : les séances des semaines supposées de la PWA, tant que le bandeau n'est pas lu.
+    final assumed = {
+      for (final MapEntry(:key, :value) in rows.entries)
+        if (value.isAssumed) key,
+    };
+    final imported = [
+      for (final s in sessions)
+        if (assumed.contains(weekStart(s))) s,
+    ];
+    final isSeen =
+        await (_db.select(
+          _db.seenExplanations,
+        )..where((e) => e.key.equals(Explanation.historyIn.key))).getSingleOrNull() !=
+        null;
+    return (
+      regularity: regularity,
+      blockNumber: blockNumber(blocks, firstWeek: firstWeek, day: day),
+      importedHistory: imported.isEmpty || isSeen
+          ? null
+          : ImportedHistory(workouts: imported.length, first: imported.first, last: imported.last),
     );
   }
 

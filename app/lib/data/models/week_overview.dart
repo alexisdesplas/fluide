@@ -7,6 +7,7 @@ class WeekOverview {
   const WeekOverview({
     required this.gaps,
     this.goal,
+    this.isPerfect = false,
     required this.plannedSessions,
     required this.doneSessions,
     required this.remainingSessions,
@@ -25,6 +26,10 @@ class WeekOverview {
   /// L'objectif atteint de la semaine (AD-16, E06-REQ-39.3) : séries faites, chaque muscle plafonné à sa cible, et
   /// séries cibles. Today et Progress affichent ce seul champ, en pour cent par `goalPercentOf`. null sans cible.
   final ({int done, int target})? goal;
+
+  /// Semaine parfaite jusqu'ici (E06-REQ-34.1) : son volume gardé atteint 90 % des cibles. Ne sert qu'au calendrier ;
+  /// l'objectif affiché reste [goal].
+  final bool isPerfect;
 
   /// Séances prévues de la semaine ; null sans Ta semaine.
   final int? plannedSessions;

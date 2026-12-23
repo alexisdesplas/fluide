@@ -24,6 +24,18 @@ enum FluideIcons {
         'M 9.1875 0 L 11.90625 5.90625 L 18.375 6.5625 L 13.5 10.96875 L 14.90625 17.34375 L 9.1875 14.0625 '
         'L 3.46875 17.34375 L 4.875 10.96875 L 0 6.5625 L 6.46875 5.90625 Z',
   ),
+
+  /// La série de semaines faites (E06-REQ-35) : une flamme, et sa flamme intérieure.
+  flame(
+    box: 24,
+    offset: Offset.zero,
+    stroke: 2,
+    path:
+        'M 12 2.5 C 12 2.5 18.5 7.5 18.5 14 C 18.5 18.142 15.59 21.5 12 21.5 C 8.41 21.5 5.5 18.142 5.5 14 '
+        'C 5.5 11 7 9 8.5 7.5 C 8.5 10 9.5 11.5 10.5 11.5 C 10.5 8 11 5 12 2.5 Z '
+        'M 12 21.5 C 10.067 21.5 8.5 19.933 8.5 18 C 8.5 15.5 12 13 12 13 C 12 13 15.5 15.5 15.5 18 '
+        'C 15.5 19.933 13.933 21.5 12 21.5 Z',
+  ),
   play(box: 20, offset: Offset(6.875, 4.375), path: 'M 0 0 L 8.75 5.625 L 0 11.25 Z'),
   skip(box: 20, offset: Offset(5.625, 3.75), path: 'M 10 0 L 10 12.5 M 0 0 L 7.5 6.25 L 0 12.5 Z'),
   // Trois points ronds : des traits presque nuls, aux bouts ronds.

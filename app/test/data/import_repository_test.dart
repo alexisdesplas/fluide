@@ -168,6 +168,16 @@ void main() {
     expect(loads, contains(80.0));
   });
 
+  test('E06-REQ-32.7 a new import shows Your history is in again, the other explanations stay read', () async {
+    await repository.replaceAll(translate(sampleExport()));
+    for (final key in ['history_in', 'session_proposal']) {
+      await db.into(db.seenExplanations).insert(SeenExplanationsCompanion.insert(key: key, seenAt: 0));
+    }
+    await repository.replaceAll(translate(sampleExport()));
+    final seen = [for (final e in await db.select(db.seenExplanations).get()) e.key];
+    expect(seen, ['session_proposal']);
+  });
+
   test('E01-REQ-18.3 a failed write leaves the previous data intact', () async {
     await repository.replaceAll(translate(sampleExport(templateName: 'Avant')));
     final good = translate(sampleExport(templateName: 'Après'));

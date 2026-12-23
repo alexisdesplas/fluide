@@ -85,7 +85,7 @@ class ChangeScreen extends StatelessWidget {
                       icon: FluideIcons.caretLeft,
                       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                       onPressed: () => context.pop(),
-                      size: roundButtonSmall,
+                      size: roundButtonMedium,
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: Text(En.today, style: theme.textTheme.bodySmall)),

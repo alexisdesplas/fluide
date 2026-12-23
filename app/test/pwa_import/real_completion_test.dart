@@ -6,13 +6,16 @@
 
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/import_completion.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
+import 'package:fluide/data/models/progress_overview.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/progress_repository.dart';
+import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -106,5 +109,32 @@ void main() {
     final again = (await at(dec23).complete(fileAt(dec23)) as Ok<ImportCompletion>).value;
     expect(again.isNothingToAdd, isTrue);
     expect(await dump(), once, reason: 'rejoué, rien ne change (E06-REQ-73.5)');
+  }, skip: skip);
+
+  test('E06, story 6 Progress on the real export: streak, deload of 7/12, 14/12 outside a block, block 2', () async {
+    final legacy = asImportedBefore65(translatePwaExport(json, catalogue, now: () => dec21).data);
+    expect(await at(dec21).replaceAll(legacy), isA<Ok<void>>());
+    expect(await at(dec23).complete(fileAt(dec23)), isA<Ok<ImportCompletion>>());
+    final progress = ProgressRepository(
+      db,
+      catalogue,
+      WeekRepository(db, catalogue, now: () => dec23),
+      now: () => dec23,
+    );
+    final overview = (await progress.load() as Ok<ProgressOverview>).value;
+    final regularity = overview.regularity;
+    CalendarWeek weekOf(DateTime monday) => regularity.weeks.firstWhere((w) => w.monday == monday);
+    // ignore: avoid_print
+    print(
+      'Progress sur l\'export réel : série ${regularity.streak}, meilleure ${regularity.best}, '
+      '${regularity.workouts} séances depuis ${regularity.since} ; bloc ${overview.blockNumber} ; '
+      '${[for (final w in regularity.weeks) '${w.monday.month}/${w.monday.day} ${w.sessions.length}/${w.plannedSessions} ${w.mark.name}${w.isDeload ? ' deload' : ''}${w.hasBlock ? '' : ' hors bloc'}']}',
+    );
+    expect(regularity.streak, 2);
+    expect(weekOf(DateTime(2026, 12, 7)).isDeload, isTrue);
+    expect(weekOf(DateTime(2026, 12, 14)).hasBlock, isFalse);
+    expect(weekOf(DateTime(2026, 12, 21)).mark, CalendarMark.current);
+    expect(overview.blockNumber, 2);
+    expect(overview.importedHistory, isNotNull, reason: 'le bandeau de l\'historique repris');
   }, skip: skip);
 }

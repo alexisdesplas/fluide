@@ -66,6 +66,27 @@ void main() {
     expect(_contrast(scheme.outline, scheme.surfaceContainerLow), greaterThanOrEqualTo(3));
   });
 
+  test('E06-REQ-74.2 the marks of the calendar and the gauge track are seen on a card (3:1)', () {
+    final card = scheme.surfaceContainerLow;
+    final pairs = {
+      'gauge track': (scheme.outline, card),
+      'ring of a week not done': (scheme.outline, card),
+      'dashed ring of this week': (scheme.primary, card),
+      'check and star': (accents.done, accents.doneSoft),
+      'deload check': (scheme.tertiary, scheme.tertiaryContainer),
+      'session day': (FluideColors.white, FluideColors.blueVivid),
+      'flame': (accents.effort, accents.effortSoft),
+      'today ring': (scheme.onSurface, card),
+    };
+    for (final MapEntry(key: name, value: (mark, background)) in pairs.entries) {
+      expect(_contrast(mark, background), greaterThanOrEqualTo(3), reason: name);
+    }
+    // Le texte « x/y » dans l'anneau et les sous-libellés du calendrier se lisent (4,5:1).
+    expect(_contrast(scheme.onSurfaceVariant, card), greaterThanOrEqualTo(4.5), reason: 'x/y');
+    expect(_contrast(scheme.primary, card), greaterThanOrEqualTo(4.5), reason: 'Now');
+    expect(_contrast(scheme.tertiary, card), greaterThanOrEqualTo(4.5), reason: 'Deload');
+  });
+
   test('the fold cuts only the bottom right corner', () {
     const rect = Rect.fromLTWH(0, 0, 200, 64);
     final path = const FoldedCornerBorder().getOuterPath(rect);

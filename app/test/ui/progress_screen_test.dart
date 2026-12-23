@@ -1,5 +1,6 @@
-// Progress et ses écrans d'exercice (E06, story 2), avec les vraies polices : l'onglet, la semaine, les muscles, le bloc,
-// « Your lifts », la courbe, les cas limites et le texte agrandi. Bloc commencé le lundi 7 décembre 2026 : le mercredi 23
+// Progress et ses écrans d'exercice (E06, stories 2 et 6), avec les vraies polices : l'onglet, la série, le calendrier,
+// le bandeau de l'import, l'état vide, les muscles, le bloc, « Your lifts », la courbe, les cas limites et le texte
+// agrandi. Bloc commencé le lundi 7 décembre 2026 : le mercredi 23
 // est en semaine 3.
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -8,13 +9,17 @@ import 'package:fluide/app/app.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/progress_overview.dart';
+import 'package:fluide/data/models/week_overview.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
+import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide/ui/core/tab_bar.dart';
+import 'package:fluide/ui/progress/calendar_screen.dart';
+import 'package:fluide/ui/progress/calendar_widgets.dart';
 import 'package:fluide/ui/progress/lift_chart.dart';
 import 'package:fluide/ui/progress/lift_screen.dart';
 import 'package:fluide/ui/progress/lifts_screen.dart';
@@ -75,6 +80,12 @@ void main() {
   Finder display(String text) => find.text(text.toUpperCase());
   Finder inside(String parent, Finder finder) => find.descendant(of: key(parent), matching: finder);
 
+  ProgressViewModel viewModelOf(ProgressRepository repository) => ProgressViewModel(
+    progressRepository: repository,
+    blockRepository: BlockRepository(db, catalogue, now: clock.now),
+    explanationRepository: ExplanationRepository(db, now: clock.now),
+  );
+
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
@@ -116,27 +127,46 @@ void main() {
     await tap(tester, key('tab-progress'));
   }
 
+  /// « Your lifts », en bas de Progress, après les muscles.
+  Future<void> scrollToLifts(WidgetTester tester) =>
+      tester.scrollUntilVisible(key('your-lifts'), 300, scrollable: find.byType(Scrollable).last);
+
   Future<void> openLift(WidgetTester tester, String id) async {
+    await scrollToLifts(tester);
     await tap(tester, key('your-lifts'));
     await tester.scrollUntilVisible(key('lift-$id'), 200, scrollable: find.byType(Scrollable).last);
     await tap(tester, key('lift-$id'));
   }
 
   group('Progress', () {
-    progressTest('the left tab opens it, with the dot under it; Today and Settings keep theirs', (tester) async {
+    progressTest('E06-REQ-75 the left tab opens it; the three tabs are buttons named, Progress selected', (
+      tester,
+    ) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       expect(display(En.progressTitle), findsOneWidget);
-      SemanticsData tab(String name) => tester.getSemantics(key(name)).getSemanticsData();
       final handle = tester.ensureSemantics();
       await tester.pump();
-      expect(tab('tab-progress').flagsCollection.isSelected.toBoolOrNull(), isTrue);
-      expect(tab('tab-today').flagsCollection.isSelected.toBoolOrNull(), isFalse);
+      SemanticsData tab(String name) => tester.getSemantics(key(name)).getSemanticsData();
+      for (final (name, label, isSelected) in [
+        ('tab-progress', En.progressTitle, true),
+        ('tab-today', En.today, false),
+        ('tab-settings', En.settingsTitle, false),
+      ]) {
+        expect(tab(name).label, label);
+        expect(tab(name).flagsCollection.isButton, isTrue, reason: name);
+        expect(tab(name).flagsCollection.isSelected.toBoolOrNull(), isSelected, reason: name);
+      }
       handle.dispose();
+      expect(find.descendant(of: find.byType(FluideTabBar), matching: find.text(En.progressTitle)), findsOneWidget);
+      expect(find.descendant(of: key('tab-progress'), matching: key('tab-active-background')), findsOneWidget);
+      expect(find.descendant(of: key('tab-settings'), matching: key('tab-active-background')), findsNothing);
       expect(tester.getCenter(key('tab-progress')).dx, lessThan(tester.getCenter(key('tab-today')).dx));
       expect(tester.getCenter(key('tab-today')).dx, lessThan(tester.getCenter(key('tab-settings')).dx));
     });
 
-    progressTest('E06-REQ-11.1, 12.1 chest 8 / 6, back 3 / 6: 9 of 24 sets, chest capped and last', (tester) async {
+    progressTest('E06-REQ-11.2 chest 8 / 6, back 3 / 6: the same sets done as Today, chest capped and last', (
+      tester,
+    ) async {
       await pumpProgress(
         tester,
         seed: () => insertLifts(db, december(22), [
@@ -144,62 +174,223 @@ void main() {
           DoneLift(pullUp, List.filled(3, (0, 8))),
         ]),
       );
-      // 9 sur 24 : 37,5 %, arrondi vers le bas, le même que Today (AD-16).
-      expect(inside('week-goal', find.text('37%')), findsOneWidget);
-      expect(find.text('9 of 24 sets'), findsOneWidget);
+      expect(inside('week-goal', find.text(En.setsDone(9, 24))), findsOneWidget);
       double top(Muscle m) => tester.getTopLeft(key('muscle-${m.key}')).dy;
       expect(top(Muscle.quads), lessThan(top(Muscle.back)));
       expect(top(Muscle.back), lessThan(top(Muscle.chest)));
       expect(inside('muscle-${Muscle.chest.key}', find.text('8 / 6')), findsOneWidget);
+      // Today lit le même fait de la semaine (AD-16).
+      final today = await tester.runAsync(() => WeekRepository(db, catalogue, now: clock.now).load());
+      expect((today! as Ok<WeekOverview>).value.goal, (done: 9, target: 24));
     });
 
-    progressTest('E06-REQ-13.1 three weeks logged: three percentages, W4 and the deload without', (tester) async {
-      await pumpProgress(tester, seed: () => seedSixWeeks(db));
-      await tester.ensureVisible(key('this-block'));
-      Finder percent(int week) => inside('block-week-$week', find.textContaining('%'));
-      for (final week in [1, 2, 3]) {
-        expect(percent(week), findsOneWidget, reason: 'semaine $week');
+    progressTest('E06-REQ-32, 35 a deload, a perfect week, a week done: 3 in a row, the badge numbers block 2', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedRegularity(db));
+      final badge = find.descendant(of: find.byType(ProgressReader), matching: key('block'));
+      expect(find.descendant(of: badge, matching: display('Block 2 · Week 3/4')), findsOneWidget);
+      expect(inside('streak', display('3')), findsOneWidget);
+      expect(inside('streak', find.text(En.weeksInARow(3))), findsOneWidget);
+      expect(inside('streak', find.text(En.bestStreak(3))), findsOneWidget);
+      expect(inside('week-goal', find.text('This week: 1 of 3 workouts')), findsOneWidget);
+      Finder week(String monday) => key('calendar-week-$monday');
+      Finder mark(String monday, CalendarMark mark) =>
+          find.descendant(of: week(monday), matching: key('mark-${mark.name}'));
+      expect(mark('2026-11-23', CalendarMark.notDone), findsOneWidget);
+      expect(find.descendant(of: week('2026-11-23'), matching: find.text('1/3')), findsOneWidget);
+      expect(mark('2026-11-30', CalendarMark.deloadDone), findsOneWidget);
+      expect(find.descendant(of: week('2026-11-30'), matching: find.text(En.deload)), findsOneWidget);
+      expect(mark('2026-12-07', CalendarMark.perfect), findsOneWidget);
+      expect(mark('2026-12-14', CalendarMark.done), findsOneWidget);
+      // La semaine en cours : pointillés, « 1/3 » et « Now » (E06-REQ-37.1).
+      expect(mark('2026-12-21', CalendarMark.current), findsOneWidget);
+      expect(find.descendant(of: week('2026-12-21'), matching: find.text('1/3')), findsOneWidget);
+      expect(find.descendant(of: week('2026-12-21'), matching: find.text(En.now)), findsOneWidget);
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      expect(tester.getSemantics(week('2026-11-30')).label, 'Week of Nov 30, deload, done, 3 of 3 workouts');
+      expect(tester.getSemantics(week('2026-12-07')).label, 'Week of Dec 7, perfect, 3 of 3 workouts');
+      expect(tester.getSemantics(week('2026-12-21')).label, 'Week of Dec 21, this week, 1 of 3 workouts');
+      handle.dispose();
+      // Chaque statut a la même place, quelle que soit sa marque (E06-REQ-74.3).
+      final sizes = {
+        for (final m in ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-21'])
+          tester.getSize(find.descendant(of: week(m), matching: find.byType(WeekMark))),
+      };
+      expect(sizes, {const Size(32, 32)});
+    });
+
+    progressTest('E06-REQ-32.4 Full calendar opens the months, the most recent first, back to Progress', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedRegularity(db));
+      expect(find.text(En.fullCalendarSince(DateTime(2026, 11, 23))), findsOneWidget);
+      await tap(tester, key('full-calendar'));
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(find.byType(FluideTabBar), findsNothing);
+      expect(display(En.calendarTitle), findsOneWidget);
+      expect(find.text('Since Nov 23 · 11 workouts'), findsOneWidget);
+      // La semaine du 30 novembre a son jeudi en décembre.
+      expect(tester.getTopLeft(display('December 2026')).dy, lessThan(tester.getTopLeft(display('November 2026')).dy));
+      expect(
+        find.descendant(of: key('calendar-month-2026-12'), matching: key('calendar-week-2026-11-30')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: key('calendar-month-2026-11'), matching: key('calendar-week-2026-11-23')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(key('calendar-legend'));
+      final back = find.byType(IconButton).first;
+      expect(tester.getSize(back), const Size(48, 48));
+      await tap(tester, back);
+      expect(find.byType(CalendarScreen), findsNothing);
+      expect(key('full-calendar'), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-32.7, 32.11 after the import, the banner; Got it hides it for good', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await seedRegularity(db);
+          await (db.update(db.plannedWeeks)..where((w) => w.weekStart.isNotValue('2026-12-21'))).write(
+            const PlannedWeeksCompanion(isAssumed: Value(true)),
+          );
+        },
+      );
+      expect(inside('history-in', find.text(En.historyInTitle)), findsOneWidget);
+      expect(
+        inside('history-in', find.text(En.historyInBody(10, DateTime(2026, 11, 24, 18), DateTime(2026, 12, 17, 18)))),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(key('history-in')).dy,
+        lessThan(tester.getTopLeft(key('streak')).dy),
+        reason: 'le bandeau est au-dessus de la série',
+      );
+      await tester.tap(key('history-in-got-it'));
+      await tester.pump();
+      expect(key('history-in'), findsNothing, reason: 'il disparaît aussitôt');
+      await tester.pumpAndSettle();
+      final seen = await tester.runAsync(
+        () => (db.select(db.seenExplanations)..where((e) => e.key.equals('history_in'))).get(),
+      );
+      expect(seen, hasLength(1));
+      await tap(tester, key('tab-today'));
+      await tap(tester, key('tab-progress'));
+      expect(key('history-in'), findsNothing);
+    });
+
+    progressTest('E06-REQ-35.3 the first week done: Your first week is done', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await startBlock(db, '2026-12-14');
+          await planWeek(db, '2026-12-14', 1);
+          await insertLifts(db, december(15), [
+            DoneLift(bench, [(40, 8)]),
+          ]);
+        },
+      );
+      expect(inside('streak', display('1')), findsOneWidget);
+      expect(inside('streak', find.text(En.weeksInARow(1))), findsOneWidget);
+      expect(inside('streak', find.text(En.firstWeekDone)), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-38.2 a week missed: the streak starts again, without a word against it', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await startBlock(db, '2026-12-07');
+          await planWeek(db, '2026-12-14', 3);
+          await insertLifts(db, december(15), [
+            DoneLift(bench, [(40, 8)]),
+          ]);
+          await insertLifts(db, december(22), [
+            DoneLift(bench, [(40, 8)]),
+          ]);
+        },
+      );
+      expect(inside('streak', display('0')), findsOneWidget);
+      expect(inside('streak', find.text(En.startStreak)), findsOneWidget);
+      expect(find.textContaining('lost'), findsNothing);
+      expect(find.textContaining('broke'), findsNothing);
+    });
+
+    progressTest('E06-REQ-36 a deload week: the yellow label and the line that it keeps the streak', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await startBlock(db, '2026-11-23', deload: '2026-12-21');
+          // Le bilan du bloc déjà ouvert : Today s'ouvre sans lui.
+          await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-11-23', openedAt: 0));
+          await insertLifts(db, december(22), [
+            DoneLift(bench, [(30, 8)]),
+          ], isDeload: true);
+        },
+      );
+      expect(inside('week-goal', find.textContaining('· deload')), findsOneWidget);
+      expect(inside('week-goal', find.text(En.deloadKeepsStreak)), findsOneWidget);
+      expect(find.descendant(of: key('calendar-week-2026-12-21'), matching: find.text(En.deload)), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-32.8 nothing logged: the empty card, Go to Today, the current week alone', (tester) async {
+      await pumpProgress(tester);
+      expect(inside('progress-empty', display(En.nothingYetTitle)), findsOneWidget);
+      expect(find.text(En.nothingYetBody), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-week-2026-12-21')), findsOneWidget);
+      for (final absent in ['streak', 'your-lifts', 'full-calendar', 'calendar-legend']) {
+        expect(key(absent), findsNothing, reason: absent);
       }
-      for (final week in [4, 5]) {
-        expect(percent(week), findsNothing, reason: 'semaine $week');
-      }
+      expect(find.text(En.byMuscle.toUpperCase()), findsNothing);
+      await tap(tester, key('go-to-today'));
+      expect(find.byType(ProgressScreen), findsNothing);
+      expect(find.byType(FluideTabBar), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-32.9 text × 2: the calendar becomes a list of weeks, the most recent first', (tester) async {
+      await pumpProgress(tester, text: 2, seed: () => seedRegularity(db));
+      expect(find.byType(CalendarWeekRow), findsNothing);
+      await tester.scrollUntilVisible(key('calendar-week-2026-11-23'), 300, scrollable: find.byType(Scrollable).last);
+      Finder detail(String monday, String text) =>
+          find.descendant(of: key('calendar-week-$monday'), matching: find.text(text));
+      expect(detail('2026-11-23', '1 of 3 workouts'), findsOneWidget);
+      expect(detail('2026-11-30', 'Deload · done'), findsOneWidget);
+      expect(detail('2026-12-07', 'Perfect week'), findsOneWidget);
+      expect(detail('2026-12-14', 'Done'), findsOneWidget);
+      expect(
+        tester.getTopLeft(key('calendar-week-2026-12-07')).dy,
+        lessThan(tester.getTopLeft(key('calendar-week-2026-11-23')).dy),
+      );
+      expect(tester.takeException(), isNull);
+      await tap(tester, key('full-calendar'));
+      await tester.fling(find.byType(Scrollable).last, const Offset(0, -4000), 4000);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CalendarWeekItem), findsWidgets);
     });
 
     progressTest('the badge opens the block sheet; the deload brought forward shows at once', (tester) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       final badge = find.descendant(of: find.byType(ProgressReader), matching: key('block'));
-      expect(find.descendant(of: badge, matching: display('Week 3 / 4')), findsOneWidget);
+      expect(find.descendant(of: badge, matching: display('Block 1 · Week 3/4')), findsOneWidget);
       await tap(tester, badge);
       await tap(tester, key('deload-now'));
       await tap(tester, key('start-deload'));
       // Le bilan des semaines finies s'ouvre par-dessus (E06-REQ-18) ; fermé, Progress est derrière.
       await tap(tester, key('close-review'));
-      await tester.ensureVisible(key('this-block'));
-      await tester.pumpAndSettle();
-      final handle = tester.ensureSemantics();
-      await tester.pump();
-      String status(int week) => tester.getSemantics(key('block-week-$week')).label;
-      expect(status(1), matches(r'^Week 1, \d+%, done$'));
-      expect(status(3), 'Week 3, skipped');
-      expect(status(5), matches(r'^Deload, \d+%, this week$'));
-      handle.dispose();
-      expect(find.descendant(of: badge, matching: display(En.deload)), findsOneWidget);
+      expect(find.descendant(of: badge, matching: display('Block 1 · Deload')), findsOneWidget);
     });
 
-    progressTest('13.7 nothing logged: 0 %, Your lifts does not open', (tester) async {
-      await pumpProgress(tester);
-      expect(inside('week-goal', find.text('0%')), findsOneWidget);
-      expect(find.text(En.liftsNotYet), findsOneWidget);
-      await tap(tester, key('your-lifts'));
-      expect(find.byType(FluideTabBar), findsOneWidget);
-    });
-
-    progressTest('E06-REQ-13.1 before any block: neither badge nor block card', (tester) async {
-      await tester.runAsync(() => seedWeek(db));
-      final viewModel = ProgressViewModel(
-        progressRepository: _CountingRepository(db, catalogue, clock),
-        blockRepository: BlockRepository(db, catalogue, now: clock.now),
-      );
+    progressTest('E06-REQ-13.1 before any block: no badge', (tester) async {
+      await tester.runAsync(() async {
+        await seedWeek(db);
+        await insertLifts(db, december(22), [
+          DoneLift(bench, [(40, 8)]),
+        ]);
+      });
+      final viewModel = viewModelOf(_CountingRepository(db, catalogue, clock));
       addTearDown(viewModel.dispose);
       await tester.pumpWidget(
         MaterialApp(
@@ -210,16 +401,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(key('week-goal'), findsOneWidget);
       expect(key('block'), findsNothing);
-      expect(key('this-block'), findsNothing);
+      expect(find.descendant(of: key('calendar-week-2026-12-21'), matching: find.text(En.now)), findsOneWidget);
     });
 
     progressTest('hidden, it reads nothing; shown again, it is up to date', (tester) async {
       await tester.runAsync(() => seedWeek(db));
       final repository = _CountingRepository(db, catalogue, clock);
-      final viewModel = ProgressViewModel(
-        progressRepository: repository,
-        blockRepository: BlockRepository(db, catalogue, now: clock.now),
-      );
+      final viewModel = viewModelOf(repository);
       addTearDown(viewModel.dispose);
       Future<void> show(bool isVisible) async {
         await tester.pumpWidget(
@@ -242,7 +430,7 @@ void main() {
       expect(repository.reads, reads);
       await show(true);
       expect(repository.reads, reads + 1);
-      expect(find.text('25%'), findsOneWidget);
+      expect(find.text(En.setsDone(6, 24)), findsOneWidget);
     });
 
     progressTest('13.8 unreadable: the message, then Try again shows it', (tester) async {
@@ -256,19 +444,21 @@ void main() {
       expect(display(En.progressTitle), findsOneWidget);
       expect(key('week-goal'), findsNothing);
       await tester.runAsync(() => db.customStatement('ALTER TABLE hidden RENAME TO exercise_settings'));
-      await tap(tester, key('progress-retry'));
+      await tester.tap(key('progress-retry'));
+      await tester.pumpAndSettle();
       expect(find.text(En.progressReadError), findsNothing);
       expect(key('week-goal'), findsOneWidget);
     });
 
     progressTest('back in the app on Monday: the new week, from zero', (tester) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
-      expect(inside('week-goal', find.text('0%')), findsNothing);
+      expect(inside('week-goal', find.textContaining('This week: 0 of')), findsNothing);
       clock.current = december(28, 7);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(inside('week-goal', find.text('0%')), findsOneWidget);
+      expect(inside('week-goal', find.textContaining('This week: 0 of')), findsOneWidget);
+      expect(key('calendar-week-2026-12-28'), findsOneWidget);
     });
   });
 
@@ -277,6 +467,7 @@ void main() {
       tester,
     ) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
+      await scrollToLifts(tester);
       expect(find.text(En.focusLiftsGoingUp(2)), findsOneWidget);
       await tap(tester, key('your-lifts'));
       expect(find.byType(FluideTabBar), findsNothing);
@@ -305,6 +496,7 @@ void main() {
           await chooseFocus(db, 'souleve-de-terre-roumain', 3);
         },
       );
+      await scrollToLifts(tester);
       await tap(tester, key('your-lifts'));
       expect(inside('lift-souleve-de-terre-roumain', find.text(En.liftNotLogged)), findsOneWidget);
       await tap(tester, key('lift-souleve-de-terre-roumain'));
@@ -421,6 +613,11 @@ void main() {
 
       await scrollToEnd();
       expect(find.text(En.cappedByMuscle), findsOneWidget);
+      await tester.scrollUntilVisible(key('full-calendar'), -300, scrollable: find.byType(Scrollable).last);
+      await tap(tester, key('full-calendar'));
+      await scrollToEnd();
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      await tap(tester, find.byType(IconButton).first);
       await tester.fling(find.byType(Scrollable).last, const Offset(0, 4000), 4000);
       await tester.pumpAndSettle();
       await openLift(tester, longest);
@@ -429,5 +626,51 @@ void main() {
       await scrollToEnd();
       expect(find.text(En.bestSetNote), findsOneWidget);
     });
+  }
+}
+
+/// Une semaine prévue de [sessions] séances ; avec [isPerfect], déjà mesurée : parfaite ou non, elle n'est plus
+/// remesurée à l'ouverture.
+Future<void> planWeek(AppDatabase db, String monday, int sessions, {bool? isPerfect}) => db
+    .into(db.plannedWeeks)
+    .insertOnConflictUpdate(
+      PlannedWeeksCompanion.insert(
+        weekStart: monday,
+        plannedSessions: sessions,
+        isComplete: Value(isPerfect == null ? null : true),
+        isPerfect: Value(isPerfect),
+      ),
+    );
+
+/// Le bloc 1 du 9 novembre, son deload la semaine du 30, puis le bloc 2 du 7 décembre. Le 23 novembre, 1 séance sur
+/// 3 ; le deload, 3 sur 3 ; le 7 décembre, 3 sur 3 et parfaite ; le 14, 3 sur 3 ; la semaine en cours, 1 sur 3.
+Future<void> seedRegularity(AppDatabase db) async {
+  await startBlock(db, '2026-11-09', deload: '2026-11-30');
+  await startBlock(db, '2026-12-07');
+  for (final (monday, perfect) in [
+    ('2026-11-23', false),
+    ('2026-11-30', false),
+    ('2026-12-07', true),
+    ('2026-12-14', false),
+    ('2026-12-21', null),
+  ]) {
+    await planWeek(db, monday, 3, isPerfect: perfect);
+  }
+  for (final at in [
+    DateTime(2026, 11, 24, 18),
+    DateTime(2026, 12, 1, 18),
+    DateTime(2026, 12, 2, 18),
+    DateTime(2026, 12, 4, 18),
+    december(8),
+    december(10),
+    december(12),
+    december(14),
+    december(15),
+    december(17),
+    december(22),
+  ]) {
+    await insertLifts(db, at, [
+      DoneLift(bench, [(40, 8)]),
+    ], isDeload: at.month == 12 && at.day <= 6);
   }
 }

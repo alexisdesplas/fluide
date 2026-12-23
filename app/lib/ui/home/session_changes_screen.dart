@@ -86,7 +86,7 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
                       icon: FluideIcons.caretLeft,
                       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                       onPressed: () => context.pop(),
-                      size: roundButtonSmall,
+                      size: roundButtonMedium,
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: Text(En.today, style: Theme.of(context).textTheme.bodySmall)),

@@ -44,6 +44,7 @@ import '../ui/home/home_screen.dart';
 import '../ui/home/home_view_model.dart';
 import '../ui/home/session_changes_screen.dart';
 import '../ui/home/session_changes_view_model.dart';
+import '../ui/progress/calendar_screen.dart';
 import '../ui/progress/lift_screen.dart';
 import '../ui/progress/lifts_screen.dart';
 import '../ui/progress/progress_screen.dart';
@@ -113,6 +114,11 @@ GoRouter createRouter({
                 path: Routes.progress,
                 builder: (context, state) => _progress((vm) => ProgressScreen(viewModel: vm)),
                 routes: [
+                  GoRoute(
+                    path: 'calendar',
+                    parentNavigatorKey: root,
+                    builder: (context, state) => _progress((vm) => CalendarScreen(viewModel: vm)),
+                  ),
                   GoRoute(
                     path: 'lifts',
                     parentNavigatorKey: root,
@@ -351,6 +357,7 @@ Widget _progress(Widget Function(ProgressViewModel vm) screen) => ChangeNotifier
   create: (context) => ProgressViewModel(
     progressRepository: context.read<ProgressRepository>(),
     blockRepository: context.read<BlockRepository>(),
+    explanationRepository: context.read<ExplanationRepository>(),
   ),
   child: Consumer<ProgressViewModel>(builder: (context, vm, _) => screen(vm)),
 );

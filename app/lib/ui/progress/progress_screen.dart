@@ -1,6 +1,8 @@
-// Progress (E06, story 2, maquettes 13.1, 13.2, 13.7 et 13.8) : l'objectif de la semaine en très grand, l'entrée vers les
-// exercices, chaque muscle sur sa cible du plus en retard au plus avancé, et l'objectif atteint de chaque semaine du
-// bloc. Onglet de gauche ; la pastille du bloc ouvre la même feuille que sur Aujourd'hui.
+// Progress (E06, stories 2 et 6, maquettes 15.1 à 15.3 et 22.1 à 22.4) : de haut en bas, le titre et la pastille du
+// bloc, le bandeau de l'historique repris, la série de semaines faites et la semaine en cours, le calendrier des 7
+// dernières semaines et son lien vers le calendrier complet, chaque muscle sur sa cible, puis l'entrée vers les
+// exercices. Sans séance, un état vide et la semaine en cours seule. Onglet de gauche ; la pastille du bloc ouvre la
+// même feuille que sur Aujourd'hui.
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
@@ -13,8 +15,12 @@ import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../home/block_sheets.dart';
+import 'calendar_widgets.dart';
 import 'progress_view_model.dart';
 import 'progress_widgets.dart';
+
+/// Semaines du calendrier de Progress ; les autres sont dans le calendrier complet.
+const progressCalendarWeeks = 7;
 
 class ProgressScreen extends StatelessWidget {
   const ProgressScreen({super.key, required this.viewModel});
@@ -29,22 +35,35 @@ class ProgressScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         title: _TitleRow(viewModel: viewModel),
         builder: (context, overview) {
+          if (!overview.hasWorkouts) {
+            return [
+              _TitleRow(viewModel: viewModel),
+              const SizedBox(height: 16),
+              const _EmptyCard(),
+              const SizedBox(height: 16),
+              _CalendarCard(overview: overview),
+            ];
+          }
           final gaps = overview.week.gaps;
           return [
             _TitleRow(viewModel: viewModel),
-            const SizedBox(height: 4),
-            if (overview.week.goal case final goal?) ...[_WeekGoal(goal: goal), const SizedBox(height: 16)],
-            _LiftsTile(overview: overview),
-            if (gaps.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            if (viewModel.importedHistory case final history?) ...[
+              _HistoryInBanner(history: history, onDismiss: viewModel.dismissHistoryIn),
               const SizedBox(height: 16),
+            ],
+            _StreakCard(overview: overview),
+            const SizedBox(height: 16),
+            _CalendarCard(overview: overview),
+            if (gaps.isNotEmpty) ...[
+              const SizedBox(height: 24),
               const _SectionTitle(En.byMuscle),
               for (final gap in gaps) ...[const SizedBox(height: 8), _MuscleRow(gap: gap)],
-            ],
-            if (overview.blockWeeks.isNotEmpty) ...[const SizedBox(height: 16), _BlockCard(weeks: overview.blockWeeks)],
-            if (gaps.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(En.cappedByMuscle, style: Theme.of(context).textTheme.bodySmall),
             ],
+            const SizedBox(height: 24),
+            _LiftsTile(overview: overview),
           ];
         },
       ),
@@ -60,7 +79,8 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(header: true, child: DisplayText(text, size: 24));
 }
 
-/// « Progress » et la pastille du bloc ; texte agrandi, la pastille passe dessous. Avant tout bloc, le titre seul.
+/// « Progress » et la pastille du bloc numéroté (« Block 2 · Week 1/4 ») ; texte agrandi, la pastille passe dessous.
+/// Avant tout bloc, le titre seul.
 class _TitleRow extends StatelessWidget {
   const _TitleRow({required this.viewModel});
   final ProgressViewModel viewModel;
@@ -69,7 +89,9 @@ class _TitleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     const title = _SectionTitle(En.progressTitle);
     final block = viewModel.block;
-    final badge = block == null ? null : BlockBadge(controller: viewModel, block: block);
+    final badge = block == null
+        ? null
+        : BlockBadge(controller: viewModel, block: block, number: viewModel.overview?.blockNumber);
     if (badge != null && usesLargeText(context)) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, badge]);
     }
@@ -78,53 +100,240 @@ class _TitleRow extends StatelessWidget {
       child: Row(
         children: [
           const Expanded(child: title),
-          if (badge != null) ...[const SizedBox(width: 8), badge],
+          if (badge != null) ...[const SizedBox(width: 8), Flexible(child: badge)],
         ],
       ),
     );
   }
 }
 
-/// « 55% of your week, 47 of 84 sets » (E06-REQ-11) : la même lecture que Today (AD-16, E06-REQ-39.3).
-class _WeekGoal extends StatelessWidget {
-  const _WeekGoal({required this.goal});
-  final ({int done, int target}) goal;
+/// « Your history is in » (15.2, E06-REQ-32.7) : les séances reprises de la PWA comptent dans le calendrier et la
+/// série. « Got it » le retire pour de bon (E06-REQ-32.11).
+class _HistoryInBanner extends StatelessWidget {
+  const _HistoryInBanner({required this.history, required this.onDismiss});
+  final ImportedHistory history;
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
-    final sets = goal;
-    // Le pourcentage est déjà immense : il ne grandit pas avec le texte du téléphone.
-    final percent = MediaQuery.withNoTextScaling(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: DisplayText(
-          En.percent(goalPercentOf(goal.done, goal.target)!),
-          size: 112,
-          lineHeight: 96,
-          color: FluideAccents.of(context).done,
+    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    return FluideTile(
+      key: const ValueKey('history-in'),
+      color: accents.selectionSoft,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ExcludeSemantics(child: Icon(Icons.info_outline, size: 20, color: theme.colorScheme.primary)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(header: true, child: Text(En.historyInTitle, style: theme.textTheme.titleMedium)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          NoteText(En.historyInBody(history.workouts, history.first, history.last)),
+          const SizedBox(height: 4),
+          TextButton(
+            key: const ValueKey('history-in-got-it'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+            onPressed: onDismiss,
+            child: const Text(En.gotIt),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// La série de semaines faites (15.1, 15.3, 22.1 ; E06-REQ-35) puis la semaine en cours : ses séances et ses séries
+/// faites, les mêmes que Today (E06-REQ-11.2). Jamais de reproche quand la série repart de zéro (E06-REQ-38.2).
+class _StreakCard extends StatelessWidget {
+  const _StreakCard({required this.overview});
+  final ProgressOverview overview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), accents = FluideAccents.of(context), isLarge = usesLargeText(context);
+    final regularity = overview.regularity, week = overview.week;
+    final streak = regularity.streak, best = regularity.best;
+    // « Your first week is done » : la seule semaine faite de tout l'historique, pas la seule d'affilée.
+    final detail = streak == 1 && regularity.weeks.where((w) => w.isDone).length == 1
+        ? En.firstWeekDone
+        : best == 0
+        ? En.startStreak
+        : En.bestStreak(best);
+    // Le chiffre est déjà grand : il suit le texte du téléphone jusqu'à × 1,3 seulement.
+    final number = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: DisplayTitle.maxTextScale,
+      child: DisplayText('$streak', size: 64, lineHeight: 64),
+    );
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(En.weeksInARow(streak), style: theme.textTheme.titleMedium),
+        Text(detail, style: theme.textTheme.bodySmall),
+      ],
+    );
+    final flame = Container(
+      width: 48,
+      height: 48,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: accents.effortSoft, shape: BoxShape.circle),
+      child: FluideIcon(FluideIcons.flame, size: 28, color: accents.effort),
+    );
+    final current = regularity.current;
+    final goal = week.goal;
+    return FluideTile(
+      key: const ValueKey('streak'),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            key: const ValueKey('streak-count'),
+            container: true,
+            label: En.streakLabel(streak, detail),
+            excludeSemantics: true,
+            child: isLarge
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [number, words])
+                : Row(
+                    children: [
+                      flame,
+                      const SizedBox(width: 12),
+                      number,
+                      const SizedBox(width: 12),
+                      Expanded(child: words),
+                    ],
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Divider(height: 1, thickness: 1, color: theme.colorScheme.outlineVariant),
+          ),
+          MergeSemantics(
+            key: const ValueKey('week-goal'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  En.thisWeekWorkouts(week.doneSessions, current?.plannedSessions, isDeload: week.isDeload),
+                  style: theme.textTheme.titleMedium,
+                ),
+                if (goal != null) Text(En.setsDone(goal.done, goal.target), style: theme.textTheme.bodySmall),
+                if (week.isDeload) NoteText(En.deloadKeepsStreak),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Le calendrier des 7 dernières semaines (15.1, E06-REQ-32.1), sa légende et le lien vers le calendrier complet
+/// (E06-REQ-32.4). Sans séance, la semaine en cours seule, sans légende ni lien (22.2).
+class _CalendarCard extends StatelessWidget {
+  const _CalendarCard({required this.overview});
+  final ProgressOverview overview;
+
+  @override
+  Widget build(BuildContext context) {
+    final regularity = overview.regularity, weeks = regularity.weeks;
+    final shown = weeks.length > progressCalendarWeeks ? weeks.sublist(weeks.length - progressCalendarWeeks) : weeks;
+    final hasWorkouts = overview.hasWorkouts;
+    return FluideTile(
+      key: const ValueKey('calendar'),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, hasWorkouts ? 4 : 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CalendarWeeks(weeks: shown, today: overview.day),
+          if (hasWorkouts && !usesLargeText(context)) ...[
+            const SizedBox(height: 16),
+            CalendarLegend(current: regularity.current),
+          ],
+          if (hasWorkouts && regularity.since != null) ...[
+            const SizedBox(height: 8),
+            _FullCalendarLink(since: regularity.since!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// « Full calendar · since Nov 9 » : ouvre le calendrier complet, par mois (16.1).
+class _FullCalendarLink extends StatelessWidget {
+  const _FullCalendarLink({required this.since});
+  final DateTime since;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), primary = theme.colorScheme.primary;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: const ValueKey('full-calendar'),
+        onTap: () => context.push(Routes.progressCalendar),
+        borderRadius: const BorderRadius.all(Radius.circular(8)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              FluideIcon(FluideIcons.calendar, size: 20, color: primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(En.fullCalendarSince(since), style: theme.textTheme.titleMedium?.copyWith(color: primary)),
+              ),
+              const SizedBox(width: 8),
+              FluideIcon(FluideIcons.caretRight, color: primary),
+            ],
+          ),
         ),
       ),
     );
-    final legend = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(En.ofYourWeek, style: Theme.of(context).textTheme.titleMedium),
-        NoteText(En.setsOfTarget(sets.done, sets.target)),
-      ],
-    );
-    return MergeSemantics(
-      key: const ValueKey('week-goal'),
-      child: usesLargeText(context)
-          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [percent, legend])
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Flexible(child: percent),
-                const SizedBox(width: 12),
-                Padding(padding: const EdgeInsets.only(bottom: 8), child: legend),
-              ],
+  }
+}
+
+/// Aucune séance notée (22.2, E06-REQ-32.8) : ce que Progress montrera, et le chemin vers Today.
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    return FluideTile(
+      key: const ValueKey('progress-empty'),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: accents.selectionSoft, shape: BoxShape.circle),
+              child: FluideIcon(FluideIcons.chart, size: 24, color: theme.colorScheme.primary),
             ),
+          ),
+          const SizedBox(height: 12),
+          Semantics(header: true, child: const DisplayText(En.nothingYetTitle, size: 24)),
+          const SizedBox(height: 8),
+          const NoteText(En.nothingYetBody),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const ValueKey('go-to-today'),
+            onPressed: () => context.go(Routes.home),
+            child: const Text(En.goToToday),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -187,8 +396,9 @@ class _MuscleRow extends StatelessWidget {
       borderRadius: const BorderRadius.all(Radius.circular(8)),
       child: SizedBox(
         height: 8,
+        // La piste à 3:1 sur la carte (E06-REQ-74.2) : une jauge vide se voit.
         child: ColoredBox(
-          color: theme.colorScheme.surfaceContainerHighest,
+          color: theme.colorScheme.outline,
           child: FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: 1 - gap.lag,
@@ -241,100 +451,6 @@ class _MuscleRow extends StatelessWidget {
                 ],
               ),
             ),
-    );
-  }
-}
-
-/// « This block » : une barre par semaine, à la hauteur de son objectif atteint (E06-REQ-13).
-class _BlockCard extends StatelessWidget {
-  const _BlockCard({required this.weeks});
-  final List<BlockWeek> weeks;
-
-  @override
-  Widget build(BuildContext context) => FluideTile(
-    key: const ValueKey('this-block'),
-    padding: const EdgeInsets.all(16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _SectionTitle(En.thisBlock),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final (i, week) in weeks.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(child: _BlockWeekBar(week: week)),
-            ],
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-class _BlockWeekBar extends StatelessWidget {
-  const _BlockWeekBar({required this.week});
-  final BlockWeek week;
-
-  /// Hauteur d'une semaine à 100 %.
-  static const _fullHeight = 80;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context), scheme = theme.colorScheme, accents = FluideAccents.of(context);
-    final isCurrent = week.stage == BlockWeekStage.current;
-    final goal = week.goal, percent = week.percent;
-    // Multiple de 4, au moins 8 : une semaine à 0 % se voit encore.
-    final height = goal == null ? 8.0 : (goal * _fullHeight ~/ 4 * 4).clamp(8, _fullHeight).toDouble();
-    return Semantics(
-      key: ValueKey('block-week-${week.week}'),
-      container: true,
-      label: En.blockWeekStatus(week.isDeload ? En.deload : En.weekNumber(week.week), percent, week.stage),
-      excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (percent != null) ...[
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: DisplayText(
-                En.percent(percent),
-                size: 20,
-                color: isCurrent ? accents.block : scheme.onSurface,
-                maxLines: 1,
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Container(
-            height: height,
-            decoration: BoxDecoration(
-              color: percent == null
-                  ? scheme.surfaceContainerHighest
-                  : isCurrent
-                  ? accents.block
-                  : accents.done,
-              borderRadius: const BorderRadius.all(Radius.circular(8)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          // Même hauteur pour tous : « Deload », réduit quand le texte est agrandi, ne décale pas sa barre.
-          SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(20),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                week.isDeload ? En.deload : En.shortWeek(week.week),
-                maxLines: 1,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: isCurrent ? scheme.onSurface : scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

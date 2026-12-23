@@ -19,6 +19,7 @@ export 'src/place_adaptation.dart';
 export 'src/profile.dart';
 export 'src/program_generator.dart';
 export 'src/progression.dart';
+export 'src/regularity.dart';
 export 'src/rest_timer.dart';
 export 'src/superset.dart';
 export 'src/timer_sounds.dart';

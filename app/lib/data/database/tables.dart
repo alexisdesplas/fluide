@@ -81,6 +81,12 @@ class PlannedWeeks extends Table {
   IntColumn get goalDoneSets => integer().nullable()();
   IntColumn get goalTargetSets => integer().nullable()();
 
+  /// Semaine parfaite (E06-REQ-34, W6) : le volume gardé, chaque muscle arrêté à 10 séries par séance puis à sa cible,
+  /// atteint 90 % des cibles. Écrite avec la mesure, dans la transaction de fin de séance (E06-REQ-34.4). `null` : pas
+  /// encore mesurée ; mesurée avant le schéma 14, elle vaut `fluide_goal ≥ 0,9` (le volume gardé d'alors n'est pas
+  /// connu).
+  BoolColumn get isPerfect => boolean().nullable()();
+
   @override
   Set<Column> get primaryKey => {weekStart};
 }

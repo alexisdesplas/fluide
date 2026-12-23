@@ -40,7 +40,21 @@ void main() {
     for (final MapEntry(key: monday, value: items) in byWeek.entries) {
       final goal = fluideGoalSets(muscleGaps(targets: targets, done: weeklyVolume(items, monday)));
       goalPercentOf(goal.done, goal.target);
+      isPerfectWeek(fluideGoalSets(muscleGaps(targets: targets, done: guardedWeeklyVolume(items, monday))));
     }
+    // La régularité sur tout l'historique (E06, story 6) : chaque semaine du calendrier, la série et la meilleure.
+    final calendar = weekRecords(
+      sessions: [for (final s in sessions) s.startedAt],
+      day: today,
+      plannedSessions: {for (final monday in byWeek.keys) monday: 3},
+      deloadWeeks: {
+        for (final monday in byWeek.keys)
+          if (blockAt(blocks, monday)?.isDeload ?? false) monday,
+      },
+    );
+    currentStreak(calendar);
+    longestStreak(calendar);
+    blockNumber(blocks, firstWeek: calendar.first.monday, day: today);
     return weeks;
   }
 
