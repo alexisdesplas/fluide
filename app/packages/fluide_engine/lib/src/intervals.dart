@@ -4,7 +4,10 @@
 //
 // EMOM : un round par intervalle (`everySeconds`), l'effort au début, le reste sert de repos ; un round est fini à la
 // fin de son intervalle. Tabata : effort (`workSeconds`) puis repos (`offSeconds`) ; un round est fini à la fin de son
-// effort, et le chrono finit à la fin du dernier effort, sans dernier repos.
+// effort, et le chrono finit à la fin du dernier effort, sans dernier repos. Le Tabata de la maison se découpe en blocs
+// de rounds (E07-REQ-35.3) : après le dernier effort d'un bloc, une minute de repos remplace la pause du round.
+
+import 'dart:math' as math;
 
 import 'enums.dart';
 import 'volume.dart' show defaultTabataWorkSeconds;
@@ -18,24 +21,56 @@ enum IntervalPhase {
   rest,
 }
 
+/// Rounds d'un bloc du Tabata de la maison, au plus (E07-REQ-35.3).
+const homeTabataBlockRounds = 8;
+
+/// Repos entre deux blocs d'un Tabata, en secondes (E07-REQ-35.3).
+const tabataBlockRestSeconds = 60;
+
 /// Réglages d'un EMOM ou d'un Tabata. Défauts de la PWA (`FORMAT_DEFAULTS`) : EMOM 10 × 60 s, Tabata 8 × 20 s / 10 s.
 class IntervalPlan {
-  const IntervalPlan._(this.format, this.rounds, this.everySeconds, this.workSeconds, this.offSeconds);
+  const IntervalPlan._(
+    this.format,
+    this.rounds,
+    this.everySeconds,
+    this.workSeconds,
+    this.offSeconds, {
+    this.blockRounds = 0,
+    this.blockRestSeconds = 0,
+  });
 
   /// EMOM : [rounds] intervalles de [everySeconds].
   const IntervalPlan.emom({int rounds = defaultEmomRounds, int everySeconds = defaultEmomEverySeconds})
     : this._(ExerciseFormat.emom, rounds, everySeconds, 0, 0);
 
-  /// Tabata : [rounds] efforts de [workSeconds], séparés par [offSeconds] de repos.
+  /// Tabata : [rounds] efforts de [workSeconds], séparés par [offSeconds] de repos. [blockRounds] : rounds d'un bloc,
+  /// suivi de [blockRestSeconds] de repos ; 0 : pas de blocs.
   const IntervalPlan.tabata({
     int rounds = defaultTabataRounds,
     int workSeconds = defaultTabataWorkSeconds,
     int offSeconds = defaultTabataOffSeconds,
-  }) : this._(ExerciseFormat.tabata, rounds, 0, workSeconds, offSeconds);
+    int blockRounds = 0,
+    int blockRestSeconds = tabataBlockRestSeconds,
+  }) : this._(
+         ExerciseFormat.tabata,
+         rounds,
+         0,
+         workSeconds,
+         offSeconds,
+         blockRounds: blockRounds,
+         blockRestSeconds: blockRestSeconds,
+       );
 
   /// Le plan d'un exercice en [format], d'après ses réglages copiés ; une valeur absente ou invalide prend le défaut.
-  /// null : ni EMOM ni Tabata.
-  static IntervalPlan? of(ExerciseFormat format, {int? rounds, int? everySeconds, int? workSeconds, int? offSeconds}) {
+  /// [blockRounds] : blocs d'un Tabata (absent : pas de blocs). null : ni EMOM ni Tabata.
+  static IntervalPlan? of(
+    ExerciseFormat format, {
+    int? rounds,
+    int? everySeconds,
+    int? workSeconds,
+    int? offSeconds,
+    int? blockRounds,
+  }) {
     int pick(int? value, int fallback, {int min = 1}) => value == null || value < min ? fallback : value;
     return switch (format) {
       ExerciseFormat.emom => IntervalPlan.emom(
@@ -46,6 +81,7 @@ class IntervalPlan {
         rounds: pick(rounds, defaultTabataRounds),
         workSeconds: pick(workSeconds, defaultTabataWorkSeconds),
         offSeconds: pick(offSeconds, defaultTabataOffSeconds, min: 0),
+        blockRounds: pick(blockRounds, 0),
       ),
       ExerciseFormat.series || ExerciseFormat.amrap => null,
     };
@@ -71,13 +107,45 @@ class IntervalPlan {
   /// Tabata : repos entre deux efforts ; 0 en EMOM.
   final int offSeconds;
 
+  /// Tabata en blocs : rounds d'un bloc ; 0 sans blocs (E07-REQ-35.3).
+  final int blockRounds;
+
+  /// Repos après le dernier effort d'un bloc, à la place de [offSeconds].
+  final int blockRestSeconds;
+
   bool get isEmom => format == ExerciseFormat.emom;
 
-  /// Durée d'un round, repos compris.
-  int get _cycle => isEmom ? everySeconds : workSeconds + offSeconds;
+  /// Un Tabata découpé en blocs.
+  bool get hasBlocks => !isEmom && blockRounds > 0;
+
+  /// Nombre de blocs ; le dernier peut être plus court. 1 sans blocs.
+  int get blocks => hasBlocks ? (rounds + blockRounds - 1) ~/ blockRounds : 1;
+
+  /// Bloc du round [round], à partir de 1.
+  int blockOf(int round) => hasBlocks ? (round - 1) ~/ blockRounds + 1 : 1;
+
+  /// Premier et dernier round du bloc [block].
+  (int first, int last) roundsOf(int block) {
+    if (!hasBlocks) return (1, rounds);
+    final first = (block - 1) * blockRounds + 1;
+    return (first, math.min(rounds, first + blockRounds - 1));
+  }
+
+  /// Le round [round] finit un bloc, et un autre bloc suit : son repos est celui du bloc.
+  bool endsBlock(int round) => hasBlocks && round % blockRounds == 0 && round < rounds;
+
+  /// Repos après l'effort du round [round] d'un Tabata ; 0 après le dernier.
+  int restAfter(int round) => round >= rounds ? 0 : (endsBlock(round) ? blockRestSeconds : offSeconds);
+
+  /// Début du round [round], en secondes depuis le début du chrono.
+  int _startOf(int round) {
+    if (isEmom) return (round - 1) * everySeconds;
+    final blockRests = hasBlocks ? (round - 1) ~/ blockRounds : 0;
+    return (round - 1) * (workSeconds + offSeconds) + blockRests * (blockRestSeconds - offSeconds);
+  }
 
   /// Durée du chrono : EMOM, tous ses intervalles ; Tabata, sans le repos après le dernier effort.
-  int get totalSeconds => isEmom ? rounds * everySeconds : rounds * workSeconds + (rounds - 1) * offSeconds;
+  int get totalSeconds => isEmom ? rounds * everySeconds : _startOf(rounds) + workSeconds;
 
   /// Début du chrono qui finit à [endsAt].
   DateTime startOf(DateTime endsAt) => endsAt.subtract(Duration(seconds: totalSeconds));
@@ -89,14 +157,23 @@ class IntervalPlan {
     DateTime at(int seconds) => start.add(Duration(seconds: seconds));
     final out = <PhaseEnd>[];
     for (var round = 1; round <= rounds; round++) {
-      final roundStart = (round - 1) * _cycle;
+      final roundStart = _startOf(round);
       if (round == rounds) {
         out.add(PhaseEnd(at: endsAt, round: round, next: null));
-      } else if (isEmom || offSeconds == 0) {
-        out.add(PhaseEnd(at: at(roundStart + _cycle), round: round, next: IntervalPhase.effort));
+      } else if (isEmom) {
+        out.add(PhaseEnd(at: at(roundStart + everySeconds), round: round, next: IntervalPhase.effort));
+      } else if (restAfter(round) == 0) {
+        out.add(PhaseEnd(at: at(roundStart + workSeconds), round: round, next: IntervalPhase.effort));
       } else {
-        out.add(PhaseEnd(at: at(roundStart + workSeconds), round: round, next: IntervalPhase.rest));
-        out.add(PhaseEnd(at: at(roundStart + _cycle), round: round, next: IntervalPhase.effort));
+        out.add(
+          PhaseEnd(
+            at: at(roundStart + workSeconds),
+            round: round,
+            next: IntervalPhase.rest,
+            isBlockRest: endsBlock(round),
+          ),
+        );
+        out.add(PhaseEnd(at: at(_startOf(round + 1)), round: round, next: IntervalPhase.effort));
       }
     }
     return out;
@@ -105,12 +182,15 @@ class IntervalPlan {
 
 /// Un changement de phase : à [at], le round [round] quitte sa phase pour [next] (null : le chrono est fini).
 class PhaseEnd {
-  const PhaseEnd({required this.at, required this.round, required this.next});
+  const PhaseEnd({required this.at, required this.round, required this.next, this.isBlockRest = false});
   final DateTime at;
   final int round;
 
   /// Phase qui commence : repos du même round, effort du round suivant ; null à la fin du chrono.
   final IntervalPhase? next;
+
+  /// Le repos qui commence est celui de la fin d'un bloc (E07-REQ-35.3).
+  final bool isBlockRest;
 
   bool get isEnd => next == null;
 }
@@ -124,6 +204,9 @@ class IntervalState {
     required this.phaseSeconds,
     required this.roundsDone,
     required this.isFinished,
+    this.block = 1,
+    this.blocks = 1,
+    this.isBlockRest = false,
   });
 
   /// Round en cours, de 1 au nombre de rounds prévus.
@@ -139,6 +222,13 @@ class IntervalState {
   /// Rounds finis : effort fini en Tabata, intervalle fini en EMOM ; plafonnés aux rounds prévus.
   final int roundsDone;
   final bool isFinished;
+
+  /// Bloc du round en cours, et nombre de blocs ; 1 et 1 sans blocs (E07-REQ-35.3).
+  final int block;
+  final int blocks;
+
+  /// Repos entre deux blocs : le bloc [block] est fini.
+  final bool isBlockRest;
 }
 
 /// L'état du chrono [plan] qui finit à [endsAt], à l'instant [now] (E07-REQ-06). Une heure de fin passée : chrono fini,
@@ -154,13 +244,15 @@ IntervalState intervalStateAt(IntervalPlan plan, DateTime endsAt, DateTime now) 
       phaseSeconds: plan.isEmom ? plan.everySeconds : plan.workSeconds,
       roundsDone: plan.rounds,
       isFinished: true,
+      block: plan.blocks,
+      blocks: plan.blocks,
     );
   }
   int up(int ms) => (ms + 999) ~/ 1000;
-  final cycleMs = plan._cycle * 1000;
-  final round = elapsedMs ~/ cycleMs + 1;
-  final inCycle = elapsedMs - (round - 1) * cycleMs;
   if (plan.isEmom) {
+    final cycleMs = plan.everySeconds * 1000;
+    final round = elapsedMs ~/ cycleMs + 1;
+    final inCycle = elapsedMs - (round - 1) * cycleMs;
     return IntervalState(
       round: round,
       phase: IntervalPhase.effort,
@@ -170,15 +262,23 @@ IntervalState intervalStateAt(IntervalPlan plan, DateTime endsAt, DateTime now) 
       isFinished: false,
     );
   }
-  final workMs = plan.workSeconds * 1000;
-  final working = inCycle < workMs;
+  var round = 1;
+  while (round < plan.rounds && plan._startOf(round + 1) * 1000 <= elapsedMs) {
+    round++;
+  }
+  final inRound = elapsedMs - plan._startOf(round) * 1000;
+  final workMs = plan.workSeconds * 1000, rest = plan.restAfter(round);
+  final working = inRound < workMs;
   return IntervalState(
     round: round,
     phase: working ? IntervalPhase.effort : IntervalPhase.rest,
-    secondsLeft: up(working ? workMs - inCycle : cycleMs - inCycle),
-    phaseSeconds: working ? plan.workSeconds : plan.offSeconds,
+    secondsLeft: up(working ? workMs - inRound : (plan.workSeconds + rest) * 1000 - inRound),
+    phaseSeconds: working ? plan.workSeconds : rest,
     roundsDone: working ? round - 1 : round,
     isFinished: false,
+    block: plan.blockOf(round),
+    blocks: plan.blocks,
+    isBlockRest: !working && plan.endsBlock(round),
   );
 }
 

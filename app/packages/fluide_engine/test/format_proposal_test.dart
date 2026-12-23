@@ -19,7 +19,11 @@ class _Item implements FormatItem, AdaptableItem {
     this.rounds,
     this.everySeconds,
     this.isDiscarded = false,
+    this.isTempo = false,
   });
+
+  /// En tempo lent au lieu du jour.
+  final bool isTempo;
 
   @override
   final String id;
@@ -65,6 +69,8 @@ class _Item implements FormatItem, AdaptableItem {
   bool get canPair => format == ExerciseFormat.series && groupKey == null && !isFocus && !isDiscarded;
   @override
   bool get canConvert => canPair && !isChanged;
+  @override
+  bool get fitsHomeFormat => canPair && !isTempo;
 
   _Item withSets(int sets) => _Item(id, muscle, sets, restSeconds: restSeconds, repsMin: repsMin, repsMax: repsMax);
 }
@@ -424,6 +430,175 @@ void main() {
     test('supersets for the time: same sets per muscle', () {
       final p = proposeFormat(session: long, minutes: 45, today: today)!;
       expect(volumeAfter(long, p), volumeBefore(long));
+    });
+  });
+
+  group('E07-REQ-34 at home', () {
+    const endurance = {Muscle.chest: TrainingGoal.endurance, Muscle.back: TrainingGoal.endurance};
+    const pushUps = _Item('push-ups', Muscle.chest, 3);
+    const raise = _Item('raise', Muscle.shoulders, 3, repsMin: 15, repsMax: 20, isTempo: true);
+    const row = _Item('row', Muscle.back, 3);
+
+    test('E07-REQ-34.1, 34.3, 35.1 upper at home, chest and back in endurance: a Tabata of push-ups and rows, '
+        '24 rounds of 20 s / 10 s; the raise in slow tempo stays in sets', () {
+      final p = proposeFormat(session: const [pushUps, raise, row], today: today, isHome: true, goals: endurance)!;
+      expect((p.format, p.reason), (TrainingFormat.tabata, FormatReason.home));
+      expect(p.changed.map((c) => (c.id, c.format, c.rounds, c.workSeconds, c.offSeconds, c.reps)), [
+        ('push-ups', ExerciseFormat.tabata, 12, 20, 10, 10),
+        ('row', ExerciseFormat.tabata, 12, 20, 10, 10),
+      ]);
+      expect(p.groups, hasLength(1));
+      expect(p.changed.first.groupKey, isNotNull);
+      // Le groupe prend la place de son premier exercice : l'élévation suit le Tabata.
+      expect(p.order, ['push-ups', 'row', 'raise']);
+      expect(volumeAfter(const [pushUps, raise, row], p), volumeBefore(const [pushUps, raise, row]));
+    });
+
+    test('E07-REQ-34.2 short on time at home: the home formats, no supersets', () {
+      final p = proposeFormat(session: long, minutes: 45, today: today, isHome: true, goals: endurance)!;
+      expect(p.reason, FormatReason.home);
+      expect(p.changed.every((c) => c.format != ExerciseFormat.series), isTrue);
+    });
+
+    test('E07-REQ-34.4 an exercise the week or the place changed goes in too; a movement to progress stays', () {
+      const session = [
+        _Item('bench-swapped', Muscle.chest, 3, isChanged: true),
+        _Item('row', Muscle.back, 3, isFocus: true),
+        _Item('fly', Muscle.chest, 2),
+      ];
+      final p = proposeFormat(session: session, today: today, isHome: true, goals: endurance)!;
+      expect(p.changed.map((c) => c.id), ['bench-swapped', 'fly']);
+    });
+
+    test('E07-REQ-34.6, 34.7 by goal: an AMRAP of push-ups and raises aiming at their sets, a Tabata of lunges', () {
+      const session = [
+        _Item('push-ups', Muscle.chest, 3),
+        _Item('raise', Muscle.shoulders, 3, repsMin: 12, repsMax: 15),
+        _Item('lunge', Muscle.quads, 3),
+      ];
+      final p = proposeFormat(
+        session: session,
+        today: today,
+        isHome: true,
+        goals: const {Muscle.quads: TrainingGoal.endurance},
+      )!;
+      expect(p.changed.map((c) => (c.id, c.format, c.rounds)), [
+        ('push-ups', ExerciseFormat.amrap, 3),
+        ('raise', ExerciseFormat.amrap, 3),
+        ('lunge', ExerciseFormat.tabata, 12),
+      ]);
+      expect(p.groups.map((g) => g.length), [2, 1]);
+      expect(p.groups.first.first.groupKey, isNot(p.groups.last.first.groupKey));
+      expect(volumeAfter(session, p), volumeBefore(session));
+    });
+
+    test('E07-REQ-25.1 only the exercises with the most common sets join the AMRAP; an AMRAP needs two', () {
+      const session = [
+        _Item('push-ups', Muscle.chest, 3),
+        _Item('raise', Muscle.shoulders, 3),
+        _Item('curl', Muscle.biceps, 2),
+      ];
+      final p = proposeFormat(session: session, today: today, isHome: true)!;
+      expect(p.changed.map((c) => c.id), ['push-ups', 'raise']);
+      expect(p.format, TrainingFormat.amrap);
+      expect(volumeAfter(session, p), volumeBefore(session));
+      expect(proposeFormat(session: const [_Item('curl', Muscle.biceps, 2)], today: today, isHome: true), isNull);
+    });
+
+    test('E07-REQ-34.6 nothing fits the home formats: the rules of story 4', () {
+      final p = proposeFormat(
+        session: const [_Item('row', Muscle.back, 4, isFocus: true), _Item('curl', Muscle.biceps, 2)],
+        today: today,
+        isHome: true,
+        lastDone: recent({TrainingFormat.emom: null}),
+        firstSession: longHistory,
+      )!;
+      expect((p.reason, p.format, p.changed.single.id), (FormatReason.variety, TrainingFormat.emom, 'curl'));
+    });
+
+    test('E07-REQ-36.4 at home, quads in endurance: the lunges become burpees, same sets; the leg curl keeps its '
+        'exercise', () {
+      const session = [_Item('lunge', Muscle.quads, 3), _Item('leg-curl', Muscle.hamstrings, 3)];
+      final p = proposeFormat(
+        session: session,
+        today: today,
+        isHome: true,
+        goals: const {Muscle.quads: TrainingGoal.endurance, Muscle.hamstrings: TrainingGoal.endurance},
+      )!;
+      expect(p.changed.map((c) => (c.id, c.exerciseId, c.rounds)), [
+        ('lunge', burpeeExerciseId, 12),
+        ('leg-curl', null, 12),
+      ]);
+    });
+
+    test('E07-REQ-36.4 the ticket row: quads in endurance, hamstrings at their default goal: 12 burpee rounds instead '
+        'of the lunges; the Romanian deadlift, alone for an AMRAP, keeps its 3 sets', () {
+      const session = [_Item('lunge', Muscle.quads, 3), _Item('rdl', Muscle.hamstrings, 3)];
+      final p = proposeFormat(
+        session: session,
+        today: today,
+        isHome: true,
+        goals: const {Muscle.quads: TrainingGoal.endurance, Muscle.hamstrings: TrainingGoal.hypertrophy},
+      )!;
+      expect(p.changed.map((c) => (c.id, c.exerciseId, c.format, c.rounds)), [
+        ('lunge', burpeeExerciseId, ExerciseFormat.tabata, 12),
+      ]);
+      expect(p.format, TrainingFormat.tabata);
+    });
+
+    test('E07-REQ-36.5 a quads movement to progress, or in slow tempo, stays in sets: no burpee', () {
+      const session = [
+        _Item('squat', Muscle.quads, 3, isFocus: true),
+        _Item('lunge', Muscle.quads, 3, isTempo: true),
+        _Item('leg-curl', Muscle.hamstrings, 3),
+      ];
+      final p = proposeFormat(
+        session: session,
+        today: today,
+        isHome: true,
+        goals: const {Muscle.hamstrings: TrainingGoal.endurance},
+      )!;
+      expect(p.changed.map((c) => (c.id, c.exerciseId)), [('leg-curl', null)]);
+    });
+
+    test('E07-REQ-36.3 away from home: the rules of story 4, no home Tabata', () {
+      final p = proposeFormat(session: const [pushUps, row], today: today, goals: endurance);
+      expect(p, isNull);
+      final time = proposeFormat(session: long, minutes: 45, today: today, goals: endurance)!;
+      expect(time.reason, FormatReason.time);
+    });
+  });
+
+  group('E07-REQ-35.2 tabataOrder', () {
+    test('two movements of 12 rounds: A B A B…', () {
+      final order = tabataOrder(const [Muscle.chest, Muscle.back], const [12, 12]);
+      expect(order, [for (var i = 0; i < 24; i++) i % 2]);
+    });
+
+    test('never two rounds of the same muscle in a row when it can be helped', () {
+      final muscles = const [Muscle.chest, Muscle.chest, Muscle.back];
+      final order = tabataOrder(muscles, const [4, 4, 8]);
+      expect(order, hasLength(16));
+      for (var r = 1; r < order.length; r++) {
+        expect(muscles[order[r]], isNot(muscles[order[r - 1]]), reason: 'round ${r + 1}');
+      }
+      expect([for (var i = 0; i < 3; i++) order.where((o) => o == i).length], [4, 4, 8]);
+    });
+
+    test('the muscle with the most rounds left first: chest, back and two quads movements, never two quads rounds in '
+        'a row', () {
+      final muscles = const [Muscle.chest, Muscle.back, Muscle.quads, Muscle.quads];
+      final order = tabataOrder(muscles, const [4, 4, 4, 4]);
+      expect(order, hasLength(16));
+      for (var r = 1; r < order.length; r++) {
+        expect(muscles[order[r]], isNot(muscles[order[r - 1]]), reason: 'round ${r + 1}');
+      }
+      expect([for (var i = 0; i < 4; i++) order.where((o) => o == i).length], [4, 4, 4, 4]);
+    });
+
+    test('one muscle only: the movements still alternate', () {
+      expect(tabataOrder(const [Muscle.chest, Muscle.chest], const [2, 2]), [0, 1, 0, 1]);
+      expect(tabataOrder(const [Muscle.quads], const [3]), [0, 0, 0]);
     });
   });
 }

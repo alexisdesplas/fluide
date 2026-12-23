@@ -129,6 +129,57 @@ void main() {
     });
   });
 
+  group('blocks of the home Tabata', () {
+    const plan = IntervalPlan.tabata(rounds: 24, blockRounds: homeTabataBlockRounds);
+
+    test('E07-REQ-35.3 24 rounds: 3 blocks of 8, 1:00 of rest between two, none after the last', () {
+      expect((plan.blocks, plan.blockOf(8), plan.blockOf(9), plan.blockOf(24)), (3, 1, 2, 3));
+      expect(plan.roundsOf(2), (9, 16));
+      // 24 efforts de 20 s, 21 pauses de 10 s, 2 repos de bloc de 60 s.
+      expect(plan.totalSeconds, 24 * 20 + 21 * 10 + 2 * 60);
+      expect(IntervalPlan.of(ExerciseFormat.tabata, rounds: 24, blockRounds: 8)!.totalSeconds, plan.totalSeconds);
+    });
+
+    test('E07-REQ-35.3 rounds not a multiple of 8: the last block is shorter', () {
+      const twelve = IntervalPlan.tabata(rounds: 12, blockRounds: homeTabataBlockRounds);
+      expect((twelve.blocks, twelve.roundsOf(2)), (2, (9, 12)));
+      expect(twelve.totalSeconds, 12 * 20 + 10 * 10 + 60);
+    });
+
+    test('E07-REQ-35.3 during the rest between two blocks: block 1 done, time left on the minute', () {
+      final end = t0.add(s(plan.totalSeconds));
+      // Le 8e effort finit à 7 × 30 + 20 = 230 s ; 18 s plus tard, il reste 42 s de la minute (maquette 11.9).
+      final st = intervalStateAt(plan, end, t0.add(s(248)));
+      expect(
+        (st.round, st.phase, st.isBlockRest, st.secondsLeft, st.phaseSeconds, st.roundsDone, st.block, st.blocks),
+        (8, IntervalPhase.rest, true, 42, 60, 8, 1, 3),
+      );
+      // Le bloc 2 commence après la minute : round 9, en effort.
+      final next = intervalStateAt(plan, end, t0.add(s(290)));
+      expect((next.round, next.phase, next.isBlockRest, next.block), (9, IntervalPhase.effort, false, 2));
+      // Une pause ordinaire n'est pas un repos de bloc.
+      final pause = intervalStateAt(plan, end, t0.add(s(25)));
+      expect((pause.round, pause.phase, pause.isBlockRest, pause.secondsLeft), (1, IntervalPhase.rest, false, 5));
+    });
+
+    test('E07-REQ-35.3 the beeps: the end of the 8th effort opens the rest of the block', () {
+      final end = t0.add(s(plan.totalSeconds));
+      final ends = plan.phaseEnds(end);
+      final blockRests = [for (final e in ends.where((e) => e.isBlockRest)) (e.round, e.at.difference(t0).inSeconds)];
+      expect(blockRests, [(8, 230), (16, 230 + 60 + 7 * 30 + 20)]);
+      final afterBlock = ends[ends.indexWhere((e) => e.isBlockRest) + 1];
+      expect((afterBlock.next, afterBlock.at.difference(t0).inSeconds), (IntervalPhase.effort, 290));
+      expect(ends.last.at, end);
+    });
+
+    test('without blocks, a Tabata reads as before', () {
+      const plain = IntervalPlan.tabata(rounds: 24);
+      expect((plain.hasBlocks, plain.blocks, plain.totalSeconds), (false, 1, 24 * 20 + 23 * 10));
+      final st = intervalStateAt(plain, t0.add(s(plain.totalSeconds)), t0.add(s(235)));
+      expect((st.round, st.phase, st.isBlockRest, st.block), (8, IntervalPhase.rest, false, 1));
+    });
+  });
+
   group('nextRoundReps', () {
     test('E07-REQ-19.1 every round at or above 10 reps: 11 next time', () {
       expect(nextRoundReps(List.filled(10, 10), 10, 10), 11);

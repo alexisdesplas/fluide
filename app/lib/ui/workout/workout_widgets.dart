@@ -555,17 +555,32 @@ Future<void> showMovementSheet(BuildContext context, WorkoutEntry entry) => show
           ],
           _MovementPhoto(path),
         ],
-        for (final (i, move) in entry.moves.indexed)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 && assets.isEmpty ? 0 : 8),
-            child: Row(
+        // Le Tabata de la maison : chaque exercice avec sa première photo (E02-REQ-28), une fois chacun.
+        if (entry.tabataMembers.isNotEmpty)
+          for (final (i, member) in {for (final m in entry.tabataMembers) m.name: m}.values.indexed) ...[
+            if (i > 0) const SizedBox(height: 16),
+            Row(
+              key: ValueKey('move-member:${member.id}'),
               children: [
                 StepBadge(stage: StepStage.upcoming, number: i + 1),
                 const SizedBox(width: 12),
-                Expanded(child: Text(move, style: Theme.of(context).textTheme.titleMedium)),
+                Expanded(child: Text(member.name, style: Theme.of(context).textTheme.titleMedium)),
               ],
             ),
-          ),
+            if (member.photoAssets.isNotEmpty) ...[const SizedBox(height: 8), _MovementPhoto(member.photoAssets.first)],
+          ]
+        else
+          for (final (i, move) in entry.moves.indexed)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 && assets.isEmpty ? 0 : 8),
+              child: Row(
+                children: [
+                  StepBadge(stage: StepStage.upcoming, number: i + 1),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(move, style: Theme.of(context).textTheme.titleMedium)),
+                ],
+              ),
+            ),
       ],
     );
   },

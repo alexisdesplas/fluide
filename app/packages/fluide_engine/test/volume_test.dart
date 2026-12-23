@@ -106,4 +106,31 @@ void main() {
     expect(volume[Muscle.chest], 3);
     expect(volume[Muscle.back], 3);
   });
+
+  test('E07-REQ-36.1 8 rounds of burpees in the home Tabata: quads +2 ; burpees as a warm-up count for no muscle', () {
+    final day = DateTime(2026, 12, 23, 18);
+    final items = [
+      for (final (format, sets) in [(ExerciseFormat.tabata, 8), (ExerciseFormat.series, 3)])
+        VolumeItem(
+          muscle: countedMuscle(burpeeExerciseId, Muscle.warmup, format)!,
+          format: format,
+          sets: sets,
+          at: day,
+          workSeconds: 20,
+        ),
+    ];
+    expect(weeklyVolume(items, day)[Muscle.quads], 2);
+    expect(countedMuscle(burpeeExerciseId, Muscle.warmup, ExerciseFormat.amrap), Muscle.quads);
+    expect(countedMuscle('push_up', Muscle.chest, ExerciseFormat.tabata), Muscle.chest);
+  });
+
+  test('E07-REQ-35.4 12 rounds of push-ups and 12 of rows done in the home Tabata: chest +3, back +3', () {
+    final day = DateTime(2026, 12, 23, 18);
+    final items = [
+      for (final muscle in [Muscle.chest, Muscle.back])
+        VolumeItem(muscle: muscle, format: ExerciseFormat.tabata, sets: 12, at: day, workSeconds: 20),
+    ];
+    final volume = weeklyVolume(items, day);
+    expect((volume[Muscle.chest], volume[Muscle.back]), (3, 3));
+  });
 }

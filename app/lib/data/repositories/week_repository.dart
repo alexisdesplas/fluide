@@ -88,6 +88,7 @@ class WeekRepository {
       proposal: isWeekOver ? null : proposeSession(volumes, progress.gaps),
       block: block,
       lastDoneAt: {for (final v in volumes) v.id: ?v.lastDoneAt},
+      goals: {for (final m in await _db.select(_db.muscleSettings).get()) m.muscle: m.goal},
     );
   }
 
@@ -246,7 +247,11 @@ Future<({List<MuscleGap> gaps, List<DateTime> sessions})> readWeekProgress(
   final circuits = await _circuits(db);
   final items = [
     for (final e in entries)
-      if (_muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]) case final muscle?)
+      // Seul le burpee de la maison, remplacé pour le lieu, compte pour les quadriceps (E07-REQ-36.1).
+      if ((e.swapReason == SwapReason.place
+              ? countedMuscle(e.exerciseId, _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]), e.format)
+              : _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]))
+          case final muscle?)
         VolumeItem(
           muscle: muscle,
           format: e.format,

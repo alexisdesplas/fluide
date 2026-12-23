@@ -68,6 +68,9 @@ class WorkoutEntry {
     this.timeSeconds,
     this.moves = const [],
     this.wasDoneBefore = true,
+    this.blockRounds,
+    this.moveOrder = const [],
+    this.tabataMembers = const [],
   });
 
   final String id;
@@ -142,8 +145,19 @@ class WorkoutEntry {
   /// Durée réglée d'un AMRAP, portée par un exercice du circuit ; null : calculée d'après les séries prévues.
   final int? timeSeconds;
 
-  /// Mouvements d'un Tabata d'exercices variés, un par round, dans l'ordre ; vide sinon.
+  /// Mouvements d'un Tabata d'exercices variés, un par round, dans l'ordre ; vide sinon. Pour le Tabata de la maison,
+  /// ses exercices, et [moveOrder] dit celui de chaque round.
   final List<String> moves;
+
+  /// Tabata de la maison : rounds d'un bloc, suivi d'une minute de repos (E07-REQ-35.3) ; null sans blocs.
+  final int? blockRounds;
+
+  /// Tabata de la maison : pour chaque round, l'index de son mouvement dans [moves] (E07-REQ-35.2) ; vide sinon.
+  final List<int> moveOrder;
+
+  /// Tabata de la maison de plusieurs exercices : ses entrées, dans l'ordre de la séance (voir [TabataGroup]) ; vide
+  /// sinon.
+  final List<WorkoutEntry> tabataMembers;
 
   /// L'exercice a au moins une série notée dans une autre séance, de n'importe quel format, reprises de la PWA
   /// comprises ; faux : jamais fait, ses photos s'ouvrent à sa première série (E02-REQ-66.2). Vrai sans exercice
@@ -163,6 +177,7 @@ class WorkoutEntry {
     everySeconds: everySeconds,
     workSeconds: workSeconds,
     offSeconds: offSeconds,
+    blockRounds: blockRounds,
   );
 
   /// Reps visées par round d'un EMOM ou d'un Tabata, ou par tour d'un AMRAP : celles de la séance type, sinon le défaut
@@ -170,7 +185,14 @@ class WorkoutEntry {
   int get roundReps => plannedReps ?? repsMin ?? repsMax ?? intervalPlan?.defaultReps ?? defaultReps;
 
   /// Mouvement du round [round] (à partir de 1) d'un Tabata d'exercices variés ; null sans mouvement.
-  String? moveOf(int round) => moves.isEmpty || round < 1 ? null : moves[(round - 1) % moves.length];
+  String? moveOf(int round) {
+    if (moves.isEmpty || round < 1) return null;
+    if (moveOrder.isEmpty) return moves[(round - 1) % moves.length];
+    return round > moveOrder.length ? null : moves[moveOrder[round - 1]];
+  }
+
+  /// Le Tabata de la maison de plusieurs exercices, mené comme un seul chrono.
+  bool get isTabataGroup => tabataMembers.isNotEmpty;
 
   /// L'exercice a été choisi par l'app : celui de la séance type ne se fait pas au lieu du jour (E05-REQ-11, 12).
   bool get isPlaceSwap => swapReason == SwapReason.place;
@@ -310,6 +332,113 @@ Amrap? amrapIn(List<WorkoutEntry> entries, WorkoutEntry entry) {
   if (!entry.isAmrap || index < 0) return null;
   final keys = [for (final e in entries) e.isAmrap ? e.groupKey : null];
   return Amrap([for (final i in amrapMembers(keys, index)) entries[i]]);
+}
+
+/// Le Tabata de la maison de [entry] parmi [entries] (E07-REQ-35) : les entrées en Tabata qui se suivent avec son
+/// groupe ; null hors Tabata, ou pour un Tabata sans groupe (celui d'un programme, qui n'a pas de blocs).
+TabataGroup? tabataIn(List<WorkoutEntry> entries, WorkoutEntry entry) {
+  final index = entries.indexWhere((e) => e.id == entry.id);
+  if (index < 0 || entry.format != ExerciseFormat.tabata || entry.groupKey == null) return null;
+  final keys = [for (final e in entries) e.format == ExerciseFormat.tabata && !e.isCircuit ? e.groupKey : null];
+  if (keys[index] == null) return null;
+  return TabataGroup([for (final i in amrapMembers(keys, index)) entries[i]]);
+}
+
+/// [entries] telles que l'écran les mène : chaque Tabata de la maison devient une seule entrée ([TabataGroup.asEntry]),
+/// à la place de son premier exercice.
+List<WorkoutEntry> withTabataGroups(List<WorkoutEntry> entries) => [
+  for (final e in entries)
+    if (tabataIn(entries, e) case final group?) ...[if (group.lead.id == e.id) group.asEntry] else e,
+];
+
+/// L'entrée de [entries] qui mène [entryId] à l'écran : le premier exercice de son Tabata de la maison, sinon lui-même.
+String? shownEntryIdOf(List<WorkoutEntry> entries, String? entryId) {
+  final entry = entries.where((e) => e.id == entryId).firstOrNull;
+  return entry == null ? entryId : tabataIn(entries, entry)?.lead.id ?? entryId;
+}
+
+/// Le Tabata de la maison (E07-REQ-35) : ses exercices s'alternent d'un round à l'autre ([tabataOrder]), en blocs de 8
+/// rounds séparés d'une minute. Un seul chrono, porté par le premier exercice. Chaque round se note sur l'exercice du
+/// round, qui compte pour son muscle (E07-REQ-35.4).
+class TabataGroup {
+  TabataGroup(this.members)
+    : order = tabataOrder(
+        [
+          for (final m in members)
+            m.swapReason == SwapReason.place ? countedMuscle(m.exerciseId, m.muscle, m.format) : m.muscle,
+        ],
+        [for (final m in members) m.intervalPlan!.rounds],
+      );
+
+  /// Les exercices du Tabata, dans l'ordre de la séance ; au moins un.
+  final List<WorkoutEntry> members;
+
+  /// Pour chaque round, l'index de son exercice dans [members].
+  final List<int> order;
+
+  WorkoutEntry get lead => members.first;
+  int get rounds => order.length;
+
+  /// L'exercice du round [round], à partir de 1.
+  WorkoutEntry memberOf(int round) => members[order[round - 1]];
+
+  /// Les rounds notés, dans l'ordre des rounds : la n-ième série d'un exercice est son n-ième round. S'arrête au
+  /// premier round qui manque.
+  List<NotedSet> get sets {
+    final used = List.filled(members.length, 0);
+    final out = <NotedSet>[];
+    for (final i in order) {
+      final noted = members[i].sets;
+      if (used[i] >= noted.length) break;
+      out.add(noted[used[i]++]);
+    }
+    return out;
+  }
+
+  /// L'entrée que l'écran mène : l'id du premier exercice, tous les rounds, un mouvement par round, les rounds notés
+  /// dans l'ordre, des blocs de 8. Seul, l'exercice garde tout le reste. À plusieurs, les reps se règlent pour tous et
+  /// chaque round se fait à la charge prévue de son exercice : l'entrée se lit au poids du corps.
+  WorkoutEntry get asEntry {
+    final l = lead, alone = members.length == 1;
+    return WorkoutEntry(
+      id: l.id,
+      position: l.position,
+      exerciseId: alone ? l.exerciseId : null,
+      // Deux quadriceps devenus burpees : un seul nom.
+      name: alone ? l.name : {for (final m in members) m.name}.join(' + '),
+      equipment: alone ? l.equipment : Equipment.bodyweight,
+      format: ExerciseFormat.tabata,
+      isCircuit: false,
+      sets: alone ? l.sets : sets,
+      plannedSets: l.plannedSets,
+      repsMin: l.repsMin,
+      repsMax: l.repsMax,
+      restSeconds: members.last.restSeconds,
+      plannedWeightKg: alone ? l.plannedWeightKg : null,
+      plannedReps: l.plannedReps,
+      groupKey: l.groupKey,
+      pulleyRatio: alone ? l.pulleyRatio : null,
+      stack: alone ? l.stack : null,
+      photoAssets: alone ? l.photoAssets : const [],
+      muscle: alone ? l.muscle : null,
+      templateItemId: l.templateItemId,
+      originTemplateName: alone ? l.originTemplateName : null,
+      originExerciseId: alone ? l.originExerciseId : null,
+      swappedFromExerciseId: alone ? l.swappedFromExerciseId : null,
+      swapReason: alone ? l.swapReason : null,
+      isKeptInTemplate: alone && l.isKeptInTemplate,
+      isFavorite: alone && l.isFavorite,
+      isAtGym: l.isAtGym,
+      rounds: rounds,
+      workSeconds: l.workSeconds,
+      offSeconds: l.offSeconds,
+      moves: alone ? const [] : [for (final m in members) m.name],
+      moveOrder: alone ? const [] : order,
+      wasDoneBefore: members.every((m) => m.wasDoneBefore),
+      blockRounds: homeTabataBlockRounds,
+      tabataMembers: alone ? const [] : members,
+    );
+  }
 }
 
 /// Un circuit AMRAP de la séance (E07-REQ-12 à 14). Chaque exercice fait est une série écrite tout de suite ; les tours

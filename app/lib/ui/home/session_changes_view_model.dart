@@ -1,7 +1,7 @@
 // « Ce qui change » (E04-REQ-13 à 16, E05-REQ-06.2, 18, 24) : la séance prévue face à sa version adaptée à la semaine,
 // toutes deux au lieu du jour, celle qui est montrée, et son lancement. Rien n'est créé avant « Start ».
 
-import 'package:fluide_engine/fluide_engine.dart' show ExerciseFormat, PlaceKind;
+import 'package:fluide_engine/fluide_engine.dart' show ExerciseFormat, FormatReason, PlaceKind;
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/program_overview.dart';
@@ -73,8 +73,9 @@ class SessionChangesViewModel extends ChangeNotifier {
   bool _keep = false;
 
   /// « Keep… in Upper » (E07-REQ-28.1, 31.2) : seulement sur Suggested, quand un format est proposé ; décochée à
-  /// l'ouverture.
-  bool get canKeep => version == SessionVersion.suggested && _plan?.format != null;
+  /// l'ouverture. Jamais pour le format de la maison (INV-1) : la maison le propose à chaque fois.
+  bool get canKeep =>
+      version == SessionVersion.suggested && _plan?.format != null && _plan!.format!.reason != FormatReason.home;
   bool get keep => canKeep && _keep;
 
   void setKeep(bool keep) {

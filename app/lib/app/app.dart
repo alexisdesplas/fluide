@@ -129,6 +129,7 @@ class _FluideAppState extends State<FluideApp> {
             context.read<PlacesRepository>(),
             context.read<PlaceAdaptationRepository>(),
             FormatHistoryRepository(widget.database, now: widget.now),
+            widget.catalogue,
           ),
         ),
         Provider(create: (_) => BlockRepository(widget.database, widget.catalogue, now: widget.now)),

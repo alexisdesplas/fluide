@@ -63,6 +63,7 @@ SessionPlanRepository sessionPlans(
   PlacesRepository(db, now: now),
   adaptations ?? placeAdaptations(db, catalogue, now),
   FormatHistoryRepository(db, now: now),
+  catalogue,
 );
 
 /// Le dépôt des adaptations sur [db], comme l'app le construit.
