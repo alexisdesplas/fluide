@@ -146,3 +146,48 @@ String? formatLoadIncrease(NextLoad next, WorkoutEntry entry) {
   final kg = ((next.weightKg - base) * 100).round() / 100;
   return kg > 0 ? '+${formatNumber(kg)} ${En.kg}' : null;
 }
+
+/// Un nom d'exercice au milieu d'une phrase : sa première lettre en minuscule (« Burpees instead of dumbbell lunge »).
+/// Un nom qui commence par un sigle (« TRX row ») ou un nom propre du catalogue (« Bulgarian split squat ») reste tel
+/// quel.
+String inSentence(String name) {
+  if (name.isEmpty) return name;
+  final first = name.split(' ').first;
+  final isAcronym = first.length > 1 && first == first.toUpperCase() && first != first.toLowerCase();
+  if (isAcronym || _properNouns.contains(first)) return name;
+  return name[0].toLowerCase() + name.substring(1);
+}
+
+/// Les noms propres qui ouvrent un nom d'exercice du catalogue.
+const _properNouns = {
+  'American',
+  'Anderson',
+  'Atlas',
+  'Bulgarian',
+  'California',
+  'Copenhagen',
+  'Cossack',
+  'Garhammer',
+  'Hercules',
+  'Janda',
+  'Jefferson',
+  'Korean',
+  'Lu',
+  'Nordic',
+  'Patrick',
+  'Pendlay',
+  'Pilates',
+  'Poliquin',
+  'Powell',
+  'Romanian',
+  'Smith',
+  'Spoto',
+  'Svend',
+  'Swiss',
+  'Tate',
+  'Thibaudeau',
+  'Turkish',
+  'Yates',
+  'Zercher',
+  'Zottman',
+};

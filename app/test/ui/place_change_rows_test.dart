@@ -75,40 +75,40 @@ void main() {
       (swapped.name, swapped.tag, swapped.detail, swapped.isRemoved),
       ('Dumbbell squat', En.tagSwapped, '3 × 6–10 reps · 24 kg', false),
     );
-    expect(swapped.reason, 'Instead of Barbell squat. No barbell at Home: same movement with dumbbells.');
-    expect(swapped.shortReason, 'Instead of Barbell squat. No barbell at Home.', reason: 'maquette 8.5');
+    expect(swapped.reason, 'Instead of barbell squat. No barbell at Home: same movement with dumbbells.');
+    expect(swapped.shortReason, 'Instead of barbell squat. No barbell at Home.', reason: 'maquette 8.5');
   });
 
   test('another exercise of the muscle, with or without loaded equipment there', () {
     expect(
       reason(legExtension, dumbbellSquat, const MissingEquipment(Equipment.machine)),
-      'Instead of Leg extension. No machine at Home: another quads exercise.',
+      'Instead of leg extension. No machine at Home: another quads exercise.',
     );
     expect(
       reason(squat, splitSquat, const MissingEquipment(Equipment.barbell), hasLoads: false, place: PlaceKind.street),
-      'Instead of Barbell squat. No equipment for this movement at Street: another quads exercise.',
+      'Instead of barbell squat. No equipment for this movement at Street: another quads exercise.',
     );
   });
 
   test('same movement at bodyweight: « without a machine »', () {
     expect(
       reason(legExtension, splitSquat, const MissingEquipment(Equipment.machine), isSameMovement: true),
-      'Instead of Leg extension. Same movement without a machine.',
+      'Instead of leg extension. Same movement without a machine.',
     );
     expect(
       reason(dumbbellSquat, splitSquat, const MissingEquipment(Equipment.dumbbell), isSameMovement: true),
-      'Instead of Dumbbell squat. Same movement without dumbbells.',
+      'Instead of dumbbell squat. Same movement without dumbbells.',
     );
   });
 
   test('something missing around, or no weight close enough', () {
     expect(
       reason(dumbbellSquat, splitSquat, const MissingNeed(PlaceNeed.bench)),
-      'Instead of Dumbbell squat. No bench at Home: another quads exercise.',
+      'Instead of dumbbell squat. No bench at Home: another quads exercise.',
     );
     expect(
       reason(squat, dumbbellSquat, const NoCloseLoad(40), isSameMovement: true),
-      'Instead of Barbell squat. No weight close to 40 kg at Home: same movement with dumbbells.',
+      'Instead of barbell squat. No weight close to 40 kg at Home: same movement with dumbbells.',
     );
     expect(
       reason(splitSquat, dumbbellSquat, const NoCloseLoad(10)),
@@ -123,7 +123,7 @@ void main() {
 
   test('every piece of equipment and every need has its words', () {
     for (final e in Equipment.values) {
-      expect(reason(squat, dumbbellSquat, MissingEquipment(e)), startsWith('Instead of Barbell squat. No '));
+      expect(reason(squat, dumbbellSquat, MissingEquipment(e)), startsWith('Instead of barbell squat. No '));
       expect(En.sameMovementWith(e), startsWith('same movement '));
     }
     for (final n in PlaceNeed.values) {

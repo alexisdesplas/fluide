@@ -24,6 +24,16 @@ enum IntervalPhase {
 /// Rounds d'un bloc du Tabata de la maison, au plus (E07-REQ-35.3).
 const homeTabataBlockRounds = 8;
 
+/// Le début réservé de la clé de groupe du Tabata de la maison : seul ce Tabata s'alterne et se mène en blocs. Un
+/// Tabata groupé d'une autre source (un import de la PWA) a une autre clé et reste un Tabata seul.
+const _homeTabataKeyPrefix = 'home-tabata-';
+
+/// La [n]-ième clé de groupe du Tabata de la maison.
+String homeTabataKey(int n) => '$_homeTabataKeyPrefix$n';
+
+/// [key] est celle d'un Tabata de la maison.
+bool isHomeTabataKey(String? key) => key != null && key.startsWith(_homeTabataKeyPrefix);
+
 /// Repos entre deux blocs d'un Tabata, en secondes (E07-REQ-35.3).
 const tabataBlockRestSeconds = 60;
 

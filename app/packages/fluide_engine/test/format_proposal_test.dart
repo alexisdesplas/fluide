@@ -489,6 +489,10 @@ void main() {
       ]);
       expect(p.groups.map((g) => g.length), [2, 1]);
       expect(p.groups.first.first.groupKey, isNot(p.groups.last.first.groupKey));
+      // Le Tabata de la maison a sa clé réservée ; l'AMRAP garde une clé « format-n ».
+      expect(isHomeTabataKey(p.groups.last.first.groupKey), isTrue);
+      expect(p.groups.first.first.groupKey, startsWith('format-'));
+      expect(isHomeTabataKey(p.groups.first.first.groupKey), isFalse);
       expect(volumeAfter(session, p), volumeBefore(session));
     });
 

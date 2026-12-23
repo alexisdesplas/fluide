@@ -10,6 +10,7 @@
 import 'dart:math' as math;
 
 import 'enums.dart';
+import 'intervals.dart' show homeTabataKey;
 import 'program_generator.dart';
 import 'volume.dart' show burpeeExerciseId;
 
@@ -136,13 +137,14 @@ SupersetPlan? _withOnePair(
   return null;
 }
 
-/// Une clé de groupe qu'aucun exercice de la séance ne porte.
-String _freshKey(List<EstimatedItem> items, Iterable<String> taken) {
+/// Une clé de groupe qu'aucun exercice de la séance ne porte ; [keyOf] : la n-ième clé possible.
+String _freshKey(List<EstimatedItem> items, Iterable<String> taken, {String Function(int n)? keyOf}) {
   final used = {for (final i in items) ?i.groupKey, ...taken};
   var n = 0;
   String key;
   do {
-    key = 'format-${++n}';
+    n++;
+    key = keyOf == null ? 'format-$n' : keyOf(n);
   } while (used.contains(key));
   return key;
 }
@@ -286,7 +288,8 @@ FormatProposal? _home(List<FormatItem> session, Map<Muscle, TrainingGoal> goals,
   if (amrap.length < 2) amrap = [];
   if (tabata.isEmpty && amrap.isEmpty) return null;
 
-  final tabataKey = tabata.isEmpty ? null : _freshKey(session, const []);
+  // Le Tabata de la maison a une clé réservée (voir [isHomeTabataKey]) ; l'AMRAP, une clé « format-n ».
+  final tabataKey = tabata.isEmpty ? null : _freshKey(session, const [], keyOf: homeTabataKey);
   final amrapKey = amrap.isEmpty ? null : _freshKey(session, [?tabataKey]);
   String? burpee(int i) => session[i].muscle == Muscle.quads ? burpeeExerciseId : null;
   final byIndex = {

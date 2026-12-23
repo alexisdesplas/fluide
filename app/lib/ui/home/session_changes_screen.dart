@@ -17,6 +17,7 @@ import '../../l10n/en.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
+import '../core/formatters.dart';
 import '../core/template_list.dart';
 import 'place_change_rows.dart';
 import 'plan_failure.dart';
@@ -576,14 +577,13 @@ String _homeNote(SessionPlan plan, SessionFormat format) {
   ];
   final tabata = groups.where((g) => g.first.format == ExerciseFormat.tabata).firstOrNull;
   final amrap = groups.where((g) => g.first.format == ExerciseFormat.amrap).firstOrNull;
-  String lower(String name) => name.isEmpty ? name : name[0].toLowerCase() + name.substring(1);
   List<Muscle> muscles(List<TemplateItemOverview> g) => [
     ...{for (final i in g) ?i.muscle},
   ];
   if (tabata != null && amrap != null) return En.homeAmrapAndTabata(muscles(amrap), muscles(tabata));
   // Chaque nom une fois, dans l'ordre : deux quadriceps devenus burpees font « a Tabata of burpee ».
   List<String> names(List<TemplateItemOverview> g) => [
-    ...{for (final i in g) lower(i.name)},
+    ...{for (final i in g) inSentence(i.name)},
   ];
   if (amrap != null) return En.homeAmrap(names(amrap));
   final lead = tabata!.first;

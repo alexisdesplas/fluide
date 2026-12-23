@@ -1203,6 +1203,9 @@ abstract final class En {
   static const roundDone = 'Done';
   static const roundUpcoming = 'Up next';
 
+  /// Lu sur la puce d'un round passé sans série (retiré) : « Round 2 not logged ».
+  static String roundNotLogged(int n) => 'Round $n not logged';
+
   /// Lu par le lecteur d'écran sur la puce d'un round : « Round 3: 60 kg × 8, Done ».
   static String roundChip(int n, String set, String state) => 'Round $n: $set, $state';
   static const roundFinished = 'Finished';

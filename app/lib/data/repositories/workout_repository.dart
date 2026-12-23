@@ -121,7 +121,8 @@ class WorkoutRepository {
         _db.sessionTemplates,
       )..where((t) => t.id.equals(templateId))).getSingleOrNull();
       if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
-      if (keep != null) await _keepFormat(templateId, keep);
+      // Le format de la maison ne se garde jamais (INV-1) : ni lui, ni la clé de son Tabata, dans la séance type.
+      if (keep != null && keep.reason != FormatReason.home) await _keepFormat(templateId, keep);
       final focus = await _focusIds();
       // Les mouvements à faire progresser se lisent sur l'exercice prévu : son remplaçant passe à sa place.
       var items = focusFirst(
@@ -722,8 +723,9 @@ class WorkoutRepository {
 
   /// Note les rounds finis de l'EMOM ou du Tabata [entryId] jusqu'au round [upTo], à [weightKg] et [reps] : seuls
   /// les rounds qui manquent sont écrits, plafonnés aux rounds prévus. Rappelé avec le même [upTo], il ne change rien.
-  /// Sans chrono sur cet exercice (arrêté entre-temps), rien n'est écrit.
-  /// Quand tous les rounds prévus sont notés, le chrono s'efface dans la même transaction. Renvoie les rounds notés.
+  /// Sans chrono sur cet exercice (arrêté entre-temps), rien n'est écrit. Un Tabata de la maison de plusieurs exercices
+  /// n'écrit que les rounds après son dernier round noté : un round retiré au milieu n'est pas réécrit. Quand le temps
+  /// arrive au dernier round prévu, le chrono s'efface dans la même transaction. Renvoie le dernier round noté.
   Future<Result<int>> noteRounds(String entryId, {required int upTo, required double weightKg, required int reps}) =>
       _guard(
         () => _db.transaction(() async {
@@ -732,10 +734,11 @@ class WorkoutRepository {
           final entry = _shownInterval(entries, entryId);
           final plan = entry.intervalPlan;
           if (plan == null) throw const WorkoutException(WorkoutFailure.notInterval);
-          if (active.clockEntryId != entry.id) return entry.sets.length;
+          if (active.clockEntryId != entry.id) return entry.lastNotedRound;
           final target = upTo < plan.rounds ? upTo : plan.rounds;
           final noted = await _writeIntervalRounds(entries, entry, target, weightKg: weightKg, reps: reps);
-          if (noted >= plan.rounds) await _updateActive(_noClock);
+          // Le temps est au bout : le chrono s'efface, même si le dernier round, retiré, reste sans série.
+          if (upTo >= plan.rounds) await _updateActive(_noClock);
           await _commitPoint('noteRounds');
           return noted;
         }),
@@ -748,9 +751,10 @@ class WorkoutRepository {
     return tabataIn(entries, entry)?.asEntry ?? entry;
   }
 
-  /// Écrit les rounds qui manquent à l'EMOM ou au Tabata [entry] pour en avoir [target] ; renvoie les rounds notés. Un
-  /// Tabata de la maison note chaque round sur l'exercice du round (E07-REQ-35.4) : aux reps du chrono, à la charge
-  /// réglée s'il est seul, sinon à la charge prévue de l'exercice (celle du lieu, E07-REQ-36.2).
+  /// Écrit les rounds qui manquent à l'EMOM ou au Tabata [entry] pour en avoir [target] ; renvoie le dernier round
+  /// noté. Un Tabata de la maison note chaque round sur l'exercice du round (E07-REQ-35.4) : aux reps du chrono, à la
+  /// charge réglée s'il est seul, sinon à la charge prévue de l'exercice (celle du lieu, E07-REQ-36.2). À plusieurs, il
+  /// n'écrit que les rounds après le dernier noté : un round retiré au milieu reste retiré.
   Future<int> _writeIntervalRounds(
     List<WorkoutEntry> entries,
     WorkoutEntry entry,
@@ -762,9 +766,11 @@ class WorkoutRepository {
     if (group == null || group.members.length == 1) {
       return _writeRounds(group?.lead ?? entry, target, weightKg: weightKg, reps: reps);
     }
-    final noted = group.sets.length;
+    // Par round, la position de la série est l'index du round ; sinon, comme avant, la suivante de son exercice.
+    final byRound = group.isByRound;
+    final last = group.lastNotedRound;
     final next = {for (final m in group.members) m.id: m.sets.isEmpty ? 0 : m.sets.last.position + 1};
-    var round = noted;
+    var round = last;
     while (round < target && round < group.rounds) {
       round++;
       final member = group.memberOf(round);
@@ -774,7 +780,7 @@ class WorkoutRepository {
             WorkoutSetsCompanion.insert(
               id: _uuid.v4(),
               entryId: member.id,
-              position: next[member.id]!,
+              position: byRound ? round - 1 : next[member.id]!,
               weightKg: member.plannedWeightKg ?? 0,
               pulleyRatio: Value(member.pulleyRatio),
               reps: reps,

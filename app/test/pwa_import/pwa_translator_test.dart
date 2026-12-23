@@ -489,6 +489,30 @@ void main() {
       expect(amrap.groupKey, isNot(items[1].groupKey));
     });
 
+    test('1.9.1 two Tabatas sharing a group, even named like the home Tabata: never its reserved key', () {
+      Map<String, Object?> tabataItem(String exercise) =>
+          pwaItem(exercise, extra: {'format': 'tabata', 'rounds': 8, 'work': 20, 'off': 10, 'group': homeTabataKey(1)});
+      final items = translate(
+        pwaExport(
+          exercises: [
+            pwaExercise('b', bench),
+            pwaExercise('r', row, muscle: 'Dos', equip: 'poulie'),
+          ],
+          templates: [
+            {
+              'id': 'th',
+              'name': 'Maison',
+              'items': [tabataItem('b'), tabataItem('r')],
+            },
+          ],
+        ),
+      ).data.templateItems;
+      expect(items.map((i) => i.format), everyElement(ExerciseFormat.tabata));
+      expect(items.first.groupKey, isNotNull);
+      expect(items.first.groupKey, items.last.groupKey);
+      expect(items.map((i) => isHomeTabataKey(i.groupKey)), everyElement(isFalse));
+    });
+
     test('session entries keep their format, effort time and equipment', () {
       final data = translate(json).data;
       final tab = data.sessionEntries.first;

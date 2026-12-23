@@ -286,7 +286,7 @@ List<ExerciseChange> _homeChanges(SessionFormat format, SessionPlan plan, Fluide
             : En.insteadOfAll(prescriptions);
         final burpees = [
           for (final (i, m) in members.indexed)
-            if (m.exerciseId != befores[i].exerciseId) En.burpeesInstead(befores[i].name),
+            if (m.exerciseId != befores[i].exerciseId) En.burpeesInstead(inSentence(befores[i].name)),
         ];
         final isTabata = members.first.format == ExerciseFormat.tabata;
         if (isTabata) {

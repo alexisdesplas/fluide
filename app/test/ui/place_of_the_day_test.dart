@@ -203,7 +203,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.descendant(of: key('change:$weekLegsId-0'), matching: display(En.tagSwapped)), findsOneWidget);
-    expect(find.textContaining('Instead of Barbell squat.'), findsOneWidget);
+    expect(find.textContaining('Instead of barbell squat.'), findsOneWidget);
     final sets = find.descendant(of: key('change-sets'), matching: find.byType(Text));
     expect([for (final t in tester.widgetList<Text>(sets)) t.data], ['12', '6', 'sets']);
 
