@@ -87,6 +87,40 @@ void main() {
     expect(_contrast(scheme.tertiary, card), greaterThanOrEqualTo(4.5), reason: 'Deload');
   });
 
+  // Les quatre points reportés de la 6.6, d'après la planche avant/après de Sally (501:10067).
+  test('E06-REQ-74.10 the Today gauge: track, done and aim mark are seen on the card (3:1), the mark on the track too', () {
+    final card = scheme.surfaceContainerLow;
+    final (track, done, aim) = (scheme.outline, accents.done, scheme.onSurface);
+    final pairs = {
+      'track on card': (track, card),
+      'done on card': (done, card),
+      'aim mark on card': (aim, card),
+      'aim mark on track': (aim, track),
+    };
+    for (final MapEntry(key: name, value: (a, b)) in pairs.entries) {
+      expect(_contrast(a, b), greaterThanOrEqualTo(3), reason: name);
+    }
+    // Deux paires restent sous 3:1, et la maquette validée les assume :
+    // - le vert sur la piste, 2,99:1, gardé tel quel (« vert inchangé », validé par Alexis ; rejeté à la relecture de
+    //   la 6.6, point 3) ;
+    // - le repère sur le vert, 1,65:1, quand le fait atteint le visé : le repère dépasse de 4 en haut et en bas, et
+    //   ces bouts se voient sur la carte (17,7:1). La géométrie est testée dans today_screen_test.
+    expect(_contrast(done, track), closeTo(2.99, 0.01));
+    expect(_contrast(aim, done), closeTo(1.65, 0.01));
+  });
+
+  test('E06-REQ-74.8 upcoming days read at 4.5:1 on the card, and stay quieter than past days', () {
+    final card = scheme.surfaceContainerLow;
+    expect(accents.textUpcoming, FluideColors.textFaint);
+    expect(_contrast(accents.textUpcoming, card), greaterThanOrEqualTo(4.5));
+    expect(_contrast(accents.textUpcoming, card), lessThan(_contrast(accents.textMuted, card)));
+  });
+
+  test('E06-REQ-74.9 the active tab background is seen on the bar (3:1), its white icon too', () {
+    expect(_contrast(scheme.outline, scheme.surface), greaterThanOrEqualTo(3));
+    expect(_contrast(scheme.onSurface, scheme.outline), greaterThanOrEqualTo(3));
+  });
+
   test('the fold cuts only the bottom right corner', () {
     const rect = Rect.fromLTWH(0, 0, 200, 64);
     final path = const FoldedCornerBorder().getOuterPath(rect);

@@ -714,7 +714,25 @@ void main() {
     // E06-REQ-39.4 : le visé et le fait, dits autrement ; le fait est celui de Progress (E06-REQ-39.3).
     expect(display('Fluide aims for 72% this week'), findsOneWidget);
     expect(find.text('12 of 58 sets done'), findsOneWidget);
-    expect(gaugeShares(tester), [1, 0.72, 0.2]);
+    // La piste et le fait ; le visé est un repère blanc de 4 × 16, centré sur 72 %, qui dépasse de 4 en haut et en bas
+    // (E06-REQ-74.10, maquette 10.2 corrigée).
+    expect(gaugeShares(tester), [1, 0.2]);
+    final track = tester.getRect(
+      find.descendant(of: key('week-gauge'), matching: find.byType(FractionallySizedBox)).first,
+    );
+    final aim = tester.getRect(key('week-gauge-aim'));
+    expect(aim.size, const Size(4, 16));
+    expect(aim.center.dx, moreOrLessEquals(track.left + track.width * 0.72));
+    expect((aim.top, aim.bottom), (track.top - 4, track.bottom + 4));
+    BoxDecoration paint(Finder of) =>
+        tester.widget<DecoratedBox>(find.descendant(of: of, matching: find.byType(DecoratedBox)).first).decoration
+            as BoxDecoration;
+    final scheme = fluideTheme.colorScheme;
+    final segments = find.descendant(of: key('week-gauge'), matching: find.byType(FractionallySizedBox));
+    expect(
+      [paint(segments.at(0)).color, paint(segments.at(1)).color, paint(key('week-gauge-aim')).color],
+      [scheme.outline, fluideTheme.extension<FluideAccents>()!.done, scheme.onSurface],
+    );
     // Le fait passe sous le visé : chacun tient sur sa ligne.
     expect(tester.getSize(key('week-gauge')).height, 80);
     expect(

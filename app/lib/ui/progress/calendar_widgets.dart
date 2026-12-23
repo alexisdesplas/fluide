@@ -180,16 +180,18 @@ class _Day extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), scheme = theme.colorScheme;
+    final theme = Theme.of(context), scheme = theme.colorScheme, accents = FluideAccents.of(context);
     final isToday = isSameDay(date, today);
     final isLater = !isToday && date.isAfter(today);
+    // Les jours à venir, plus discrets que les jours passés mais lisibles (E06-REQ-74.8) ; ils ne sont qu'à droite de
+    // l'anneau d'aujourd'hui, dans la semaine en cours : c'est leur place qui les distingue, pas seulement leur teinte.
     final color = isTrained
         ? FluideColors.white
         : isToday
         ? scheme.onSurface
         : isLater
-        ? scheme.outline
-        : FluideAccents.of(context).textMuted;
+        ? accents.textUpcoming
+        : accents.textMuted;
     // Un rond, jamais un ovale : à 320 px, la place d'un jour descend sous 28.
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -467,9 +469,8 @@ class CalendarLegend extends StatelessWidget {
   }
 }
 
-/// Le sous-libellé d'une semaine (15.1, 15.3) : « Deload » en jaune, sinon « Now » en bleu clair, sinon « No block » en
-/// gris ; null : rien.
-/// Les mentions sous la date : « Now » pour la semaine en cours, puis « Deload » ; « No block » hors bloc.
+/// Les mentions sous la date (15.1, 15.3) : « Now » en bleu clair pour la semaine en cours, puis « Deload » en jaune ;
+/// « No block » en gris hors bloc ; vide sinon.
 List<(String, Color)> _sublabels(BuildContext context, CalendarWeek week) {
   final scheme = Theme.of(context).colorScheme;
   return [

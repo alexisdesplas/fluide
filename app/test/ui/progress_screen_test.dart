@@ -161,6 +161,9 @@ void main() {
       expect(find.descendant(of: find.byType(FluideTabBar), matching: find.text(En.progressTitle)), findsOneWidget);
       expect(find.descendant(of: key('tab-progress'), matching: key('tab-active-background')), findsOneWidget);
       expect(find.descendant(of: key('tab-settings'), matching: key('tab-active-background')), findsNothing);
+      // E06-REQ-74.9 : le fond de l'onglet actif en `outline`, à 3:1 sur la barre (testé dans fluide_theme_test).
+      final active = tester.widget<Container>(key('tab-active-background')).decoration! as BoxDecoration;
+      expect(active.color, fluideTheme.colorScheme.outline);
       expect(tester.getCenter(key('tab-progress')).dx, lessThan(tester.getCenter(key('tab-today')).dx));
       expect(tester.getCenter(key('tab-today')).dx, lessThan(tester.getCenter(key('tab-settings')).dx));
     });
@@ -208,6 +211,26 @@ void main() {
       expect(mark('2026-12-21', CalendarMark.current), findsOneWidget);
       expect(find.descendant(of: week('2026-12-21'), matching: find.text('1/3')), findsOneWidget);
       expect(find.descendant(of: week('2026-12-21'), matching: find.text(En.now)), findsOneWidget);
+      // E06-REQ-74.8, un mercredi : seuls les jours après l'anneau d'aujourd'hui, dans la semaine en cours, sont « à
+      // venir », dans leur teinte lisible (4,68:1, testée dans fluide_theme_test).
+      final accents = fluideTheme.extension<FluideAccents>()!;
+      final upcoming = <String>[];
+      for (final monday in ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21']) {
+        for (final text in tester.widgetList<Text>(find.descendant(of: week(monday), matching: find.byType(Text)))) {
+          if (int.tryParse(text.data ?? '') == null || text.data!.contains('/')) continue;
+          if (text.style?.color == accents.textUpcoming) upcoming.add('$monday:${text.data}');
+        }
+      }
+      expect(upcoming, ['2026-12-21:24', '2026-12-21:25', '2026-12-21:26', '2026-12-21:27']);
+      final todayRing = find.descendant(of: week('2026-12-21'), matching: find.text('23'));
+      expect(
+        tester.getCenter(find.descendant(of: week('2026-12-21'), matching: find.text('24'))).dx,
+        greaterThan(tester.getCenter(todayRing).dx),
+      );
+      // Une seule mention sous la date : 44 de haut, même la semaine en cours qui n'est pas un deload.
+      for (final monday in ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21']) {
+        expect(tester.getSize(week(monday)).height, 44, reason: monday);
+      }
       final handle = tester.ensureSemantics();
       await tester.pump();
       expect(tester.getSemantics(week('2026-11-30')).label, 'Week of Nov 30, deload, done, 3 of 3 workouts');
@@ -339,7 +362,8 @@ void main() {
       expect(now, findsOneWidget);
       final deload = find.descendant(of: key('calendar-week-2026-12-21'), matching: find.text(En.deload));
       expect(tester.getTopLeft(now).dy, lessThan(tester.getTopLeft(deload).dy));
-      expect(tester.getSize(key('calendar-week-2026-12-21')).height, greaterThanOrEqualTo(52));
+      // E06-REQ-37.3 : seule cette rangée passe de 44 à 52.
+      expect(tester.getSize(key('calendar-week-2026-12-21')).height, 52);
     });
 
     progressTest('E06-REQ-32.8 nothing logged: the empty card, Go to Today, the current week alone', (tester) async {

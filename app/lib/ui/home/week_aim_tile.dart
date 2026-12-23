@@ -1,5 +1,6 @@
 // La semaine ne peut plus être complète (E04, story 3) : le message, une fois par semaine, en rose sous le retard
-// (maquette 10.1), puis à la même place la jauge de l'objectif visé, vert = fait, gris = visé (maquettes 10.2, 10.3).
+// (maquette 10.1), puis à la même place la jauge de l'objectif visé, vert = fait, repère blanc = visé, sur une piste
+// en `outline` (maquettes 10.2, 10.3, corrigées en 6.15 : E06-REQ-74.10).
 // Le fait est celui de Progress, lu dans la même semaine (AD-16, E06-REQ-39.3) ; le visé se dit « Fluide aims for »
 // (E06-REQ-39.4).
 
@@ -46,7 +47,8 @@ class WeekNoticeTile extends StatelessWidget {
   }
 }
 
-/// « Fluide aims for 70% this week », « 20 of 84 sets done », et la barre : fait en vert, visé en gris, sur la piste.
+/// « Fluide aims for 70% this week », « 20 of 84 sets done », et la barre : fait en vert sur la piste, visé marqué d'un
+/// repère blanc qui dépasse de la barre.
 class WeekGauge extends StatelessWidget {
   const WeekGauge({super.key, required this.aim, required this.goal});
   final WeekAim aim;
@@ -77,14 +79,34 @@ class WeekGauge extends StatelessWidget {
             done,
             const SizedBox(height: 8),
             SizedBox(
-              height: 8,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _Segment(1, theme.colorScheme.surfaceContainerHighest),
-                  _Segment(aim.aimPercent / 100, theme.colorScheme.outline),
-                  _Segment(donePercent / 100, accents.done),
-                ],
+              height: _trackHeight,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  // Centré sur le visé, gardé dans la barre à 0 % et à 100 %.
+                  final left = (width * aim.aimPercent / 100 - _aimMarkWidth / 2).clamp(0.0, width - _aimMarkWidth);
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    fit: StackFit.expand,
+                    children: [
+                      _Segment(1, theme.colorScheme.outline),
+                      _Segment(donePercent / 100, accents.done),
+                      Positioned(
+                        key: const ValueKey('week-gauge-aim'),
+                        left: left,
+                        top: (_trackHeight - _aimMarkHeight) / 2,
+                        width: _aimMarkWidth,
+                        height: _aimMarkHeight,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.onSurface,
+                            borderRadius: const BorderRadius.all(Radius.circular(2)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -93,6 +115,9 @@ class WeekGauge extends StatelessWidget {
     );
   }
 }
+
+/// La piste de la jauge, et le repère du visé : 4 × 16, il dépasse de 4 en haut et en bas.
+const _trackHeight = 8.0, _aimMarkWidth = 4.0, _aimMarkHeight = 16.0;
 
 /// Une part de la piste, depuis la gauche.
 class _Segment extends StatelessWidget {
