@@ -1159,12 +1159,10 @@ class WorkoutRepository {
     return (closeLoad(place, entry.equipment, referenceKg)! - referenceKg).abs() > 0.01;
   }
 
-  /// Charge proposée pour un remplaçant jamais fait. Le même mouvement avec un autre matériel reprend la charge en
-  /// cours (dernière série, sinon prévue) convertie pour ce matériel (`convertWeight`) ; un autre exercice part de la
-  /// charge courante de son matériel (`typicalLoad`) : la charge d'une presse à cuisses ne dit rien d'un squat bulgare.
-  /// Rien au poids du corps ; en kettlebell, à l'élastique ou à sa place, toujours un poids courant
-  /// (`isLoadConvertedTo`). [fromKg] : la charge à convertir à la place de celle en cours (la charge prévue d'un tempo
-  /// lent).
+  /// Charge proposée pour un remplaçant jamais fait. Le même mouvement avec un autre matériel part de la charge en cours
+  /// (dernière série, sinon prévue), selon `freshLoad` ; un autre exercice, de la charge courante de son matériel
+  /// (`typicalLoad`) : la charge d'une presse à cuisses ne dit rien d'un squat bulgare. Rien au poids du corps.
+  /// [fromKg] : la charge à convertir à la place de celle en cours (la charge prévue d'un tempo lent).
   Future<double?> _freshWeight(WorkoutEntry entry, CatalogueExercise target, {double? fromKg}) async {
     final setting = await (_db.select(
       _db.exerciseSettings,
@@ -1175,8 +1173,8 @@ class WorkoutRepository {
     final currentName = entry.exerciseId == null ? null : _catalogue.byId(entry.exerciseId!)?.pwaName;
     final current = fromKg ?? entry.lastSet?.weightKg ?? entry.plannedWeightKg;
     final sameMovement = currentName != null && movementKey(currentName) == movementKey(target.pwaName);
-    if (sameMovement && current != null && isLoadConvertedTo(equipment, from: entry.equipment)) {
-      return convertWeight(entry.equipment, equipment, current, stack: stack);
+    if (sameMovement) {
+      return freshLoad(equipment, target.muscle, target.pwaName, from: entry.equipment, fromKg: current, stack: stack);
     }
     return typicalLoad(equipment, target.muscle, target.pwaName, stack: stack);
   }
