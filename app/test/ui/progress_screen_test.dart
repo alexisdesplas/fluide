@@ -18,6 +18,7 @@ import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide/ui/core/tab_bar.dart';
+import 'package:fluide/ui/past_workout/past_workout_screen.dart';
 import 'package:fluide/ui/progress/calendar_screen.dart';
 import 'package:fluide/ui/progress/calendar_widgets.dart';
 import 'package:fluide/ui/progress/lift_chart.dart';
@@ -230,7 +231,7 @@ void main() {
       expect(find.byType(CalendarScreen), findsOneWidget);
       expect(find.byType(FluideTabBar), findsNothing);
       expect(display(En.calendarTitle), findsOneWidget);
-      expect(find.text('Since Nov 23 · 11 workouts'), findsOneWidget);
+      expect(find.text('Since Nov 23 · 11 workouts · tap a week to open it'), findsOneWidget);
       // La semaine du 30 novembre a son jeudi en décembre.
       expect(tester.getTopLeft(display('December 2026')).dy, lessThan(tester.getTopLeft(display('November 2026')).dy));
       expect(
@@ -333,6 +334,12 @@ void main() {
       expect(inside('week-goal', find.textContaining('· deload')), findsOneWidget);
       expect(inside('week-goal', find.text(En.deloadKeepsStreak)), findsOneWidget);
       expect(find.descendant(of: key('calendar-week-2026-12-21'), matching: find.text(En.deload)), findsOneWidget);
+      // Le deload en cours (15.3) : « Now » puis « Deload », sur une rangée de 52.
+      final now = find.descendant(of: key('calendar-week-2026-12-21'), matching: find.text(En.now));
+      expect(now, findsOneWidget);
+      final deload = find.descendant(of: key('calendar-week-2026-12-21'), matching: find.text(En.deload));
+      expect(tester.getTopLeft(now).dy, lessThan(tester.getTopLeft(deload).dy));
+      expect(tester.getSize(key('calendar-week-2026-12-21')).height, greaterThanOrEqualTo(52));
     });
 
     progressTest('E06-REQ-32.8 nothing logged: the empty card, Go to Today, the current week alone', (tester) async {
@@ -627,6 +634,132 @@ void main() {
       expect(find.text(En.bestSetNote), findsOneWidget);
     });
   }
+
+  group('E06 story 7 a week of the calendar opens its workouts', () {
+    Finder open(String monday) => key('calendar-open-$monday');
+
+    progressTest('E06-REQ-40.1, 40.3 full calendar: one workout opens it; three open the sheet of the week', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedRegularity(db));
+      await tap(tester, key('full-calendar'));
+      await tap(tester, open('2026-11-23'));
+      expect(find.byType(PastWorkoutScreen), findsOneWidget);
+      expect(find.textContaining('Tue, Nov 24 · Gym · 1 set'), findsOneWidget);
+      expect(find.text(En.calendarTitle), findsOneWidget, reason: 'back label');
+      await tap(tester, key('past-back'));
+      expect(find.byType(CalendarScreen), findsOneWidget);
+
+      await tap(tester, open('2026-12-14'));
+      expect(display('Week of Dec 14 · 3 workouts'), findsOneWidget);
+      final rows = find.descendant(of: key('week-workouts'), matching: find.byType(CalendarWorkoutTile));
+      expect(rows, findsNWidgets(3));
+      expect(find.text('Tue, Dec 15 · Gym · 1 set'), findsOneWidget);
+      // Dans l'ordre des jours.
+      expect(
+        tester.getTopLeft(find.text('Mon, Dec 14 · Gym · 1 set')).dy,
+        lessThan(tester.getTopLeft(find.text('Thu, Dec 17 · Gym · 1 set')).dy),
+      );
+      for (var i = 0; i < 3; i++) {
+        expect(tester.getSize(rows.at(i)).height, greaterThanOrEqualTo(64));
+      }
+      await tap(tester, find.text('Tue, Dec 15 · Gym · 1 set'));
+      expect(find.byType(PastWorkoutScreen), findsOneWidget);
+      expect(find.textContaining('Tue, Dec 15'), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-40.1 the Progress mini-calendar opens a week the same way', (tester) async {
+      await pumpProgress(tester, seed: () => seedRegularity(db));
+      await tap(tester, open('2026-12-21'));
+      expect(find.byType(PastWorkoutScreen), findsOneWidget);
+      expect(find.textContaining('Tue, Dec 22'), findsOneWidget);
+      // La flèche revient à Progress, et le dit.
+      expect(
+        find.descendant(of: find.byType(PastWorkoutScreen), matching: find.text(En.progressTitle)),
+        findsOneWidget,
+      );
+      expect(find.text(En.calendarTitle), findsNothing);
+      await tap(tester, key('past-back'));
+      expect(find.byType(PastWorkoutScreen), findsNothing);
+      expect(find.byType(ProgressScreen), findsOneWidget);
+      expect(find.byType(CalendarScreen), findsNothing);
+    });
+
+    progressTest('E06-REQ-40.5 a week without a workout does not open; the screen reader reads one button per week', (
+      tester,
+    ) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await planWeek(db, '2026-12-14', 3);
+          await planWeek(db, '2026-12-21', 3);
+          await insertLifts(db, december(8), [
+            DoneLift(bench, [(40, 8)]),
+          ]);
+          await insertLifts(db, december(22), [
+            DoneLift(bench, [(40, 8)]),
+          ]);
+        },
+      );
+      expect(open('2026-12-14'), findsNothing);
+      expect(open('2026-12-21'), findsOneWidget);
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      SemanticsData week(String monday) => tester.getSemantics(key('calendar-week-$monday')).getSemanticsData();
+      expect(week('2026-12-21').flagsCollection.isButton, isTrue);
+      expect(week('2026-12-21').label, 'Week of Dec 21, this week, 1 of 3 workouts');
+      expect(week('2026-12-21').hasAction(SemanticsAction.tap), isTrue);
+      expect(week('2026-12-14').flagsCollection.isButton, isFalse);
+      expect(week('2026-12-14').hasAction(SemanticsAction.tap), isFalse);
+      handle.dispose();
+    });
+
+    for (final (name, size) in [
+      ('390', const Size(390, 844)),
+      ('375', const Size(375, 812)),
+      ('320', const Size(320, 640)),
+    ]) {
+      progressTest('E06-REQ-40.7 at $name: each week that opens is at least 44 tall, from the date to the status', (
+        tester,
+      ) async {
+        await pumpProgress(tester, seed: () => seedRegularity(db), size: size);
+        Future<void> check() async {
+          final rows = find.byWidgetPredicate(
+            (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('calendar-open-'),
+          );
+          expect(rows, findsWidgets);
+          Rect? previous;
+          for (var i = 0; i < rows.evaluate().length; i++) {
+            final row = rows.at(i);
+            final rect = tester.getRect(row);
+            expect(rect.height, greaterThanOrEqualTo(44), reason: '$row');
+            final date = find.descendant(of: row, matching: find.byType(Text)).first;
+            final mark = find.descendant(of: row, matching: find.byType(WeekMark));
+            expect(rect.left, lessThanOrEqualTo(tester.getRect(date).left + 0.5));
+            expect(rect.right, greaterThanOrEqualTo(tester.getRect(mark).right - 0.5));
+            // Aucun chevauchement avec la rangée d'avant.
+            if (previous != null && previous.left == rect.left) {
+              expect(rect.top, greaterThanOrEqualTo(previous.bottom - 0.5));
+            }
+            previous = rect;
+          }
+        }
+
+        await check();
+        await tap(tester, key('full-calendar'));
+        await check();
+      });
+    }
+
+    progressTest('E06-REQ-32.9, 40.1 text × 2: each week of the list opens too', (tester) async {
+      await pumpProgress(tester, seed: () => seedRegularity(db), text: 2);
+      await tap(tester, key('full-calendar'));
+      await tester.scrollUntilVisible(open('2026-11-23'), 300, scrollable: find.byType(Scrollable).last);
+      expect(tester.getSize(open('2026-11-23')).height, greaterThanOrEqualTo(44));
+      await tap(tester, open('2026-11-23'));
+      expect(find.byType(PastWorkoutScreen), findsOneWidget);
+    });
+  });
 }
 
 /// Une semaine prévue de [sessions] séances ; avec [isPerfect], déjà mesurée : parfaite ou non, elle n'est plus

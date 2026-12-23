@@ -12,6 +12,12 @@ abstract final class Routes {
   /// Le calendrier complet, par mois (E06-REQ-32.4).
   static const progressCalendar = '/progress/calendar';
 
+  /// Une séance passée, rouverte depuis le calendrier (E06-REQ-40), puis l'écran qui corrige une de ses séries
+  /// (E06-REQ-41.1).
+  static String pastWorkout(String sessionId) => '$progressCalendar/workouts/${Uri.encodeComponent(sessionId)}';
+  static String pastSet(String sessionId, String setId) =>
+      '${pastWorkout(sessionId)}/sets/${Uri.encodeComponent(setId)}';
+
   /// Les autres séances types, en plein écran (E02-REQ-51).
   static const change = '/change';
 

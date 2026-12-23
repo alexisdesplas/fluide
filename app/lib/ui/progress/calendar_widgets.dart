@@ -3,27 +3,39 @@
 // de taille fixe (E06-REQ-74.3). Chaque statut a sa forme, pas seulement sa couleur (E06-REQ-74.1) : coche, étoile,
 // coche jaune du deload, anneau gris « x/y », cercle pointillé « x/y » de la semaine en cours. Texte agrandi, le
 // calendrier devient une liste de semaines, la plus récente d'abord (E06-REQ-32.9).
+// Dans le calendrier complet comme dans le mini-calendrier de Progress, toute la rangée d'une semaine qui a une séance
+// faite se touche, de la date au statut, au moins 44 de haut et sans écart entre rangées (E06-REQ-40.1, 40.7) : une
+// séance s'ouvre, deux ou plus se choisissent dans une feuille ([openWeek], E06-REQ-40.3). En liste, de même.
 
 import 'dart:math' as math;
 
 import 'package:fluide_engine/fluide_engine.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../data/models/progress_overview.dart';
 import '../../l10n/en.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 
-/// Largeur de la colonne des dates, côté du statut d'une semaine et d'un jour.
-const _dateWidth = 48.0, _markSize = 32.0, _daySize = 28.0;
+/// Largeur de la colonne des dates, côté du statut d'une semaine et d'un jour, hauteur d'une rangée de semaine : une
+/// zone de tap de 44 au moins (E06-REQ-40.7).
+const _dateWidth = 48.0, _markSize = 32.0, _daySize = 28.0, _rowHeight = 44.0, _twoLabelRowHeight = 52.0;
+
+/// Une semaine touchée, qui a au moins une séance faite.
+typedef OpenWeek = void Function(CalendarWeek week);
 
 /// Les semaines de [weeks], dans l'ordre : en grille, ou en liste de la plus récente à la plus ancienne quand le texte
 /// est agrandi. [today] : le jour marqué d'un anneau, les jours d'après atténués.
 class CalendarWeeks extends StatelessWidget {
-  const CalendarWeeks({super.key, required this.weeks, required this.today});
+  const CalendarWeeks({super.key, required this.weeks, required this.today, this.onOpen});
   final List<CalendarWeek> weeks;
   final DateTime today;
+
+  /// Une semaine touchée ; null : les semaines ne s'ouvrent pas. Une semaine sans séance faite ne se touche jamais.
+  final OpenWeek? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +45,7 @@ class CalendarWeeks extends StatelessWidget {
         children: [
           for (final (i, week) in weeks.reversed.indexed) ...[
             if (i > 0) const SizedBox(height: 16),
-            CalendarWeekItem(week: week),
+            CalendarWeekItem(week: week, onOpen: onOpen),
           ],
         ],
       );
@@ -42,7 +54,9 @@ class CalendarWeeks extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _WeekdayHeader(),
-        for (final week in weeks) ...[const SizedBox(height: 8), CalendarWeekRow(week: week, today: today)],
+        const SizedBox(height: 4),
+        // Sans écart : chaque rangée fait 44 de haut au moins, sa zone de tap ne chevauche pas la suivante.
+        for (final week in weeks) CalendarWeekRow(week: week, today: today, onOpen: onOpen),
       ],
     );
   }
@@ -76,67 +90,86 @@ class _WeekdayHeader extends StatelessWidget {
 }
 
 /// Une semaine en rangée : sa date, ses 7 jours, son statut. Lue d'une phrase : « Week of Dec 7, deload, done, 3 of 3
-/// workouts ».
+/// workouts » ; un bouton si elle s'ouvre.
 class CalendarWeekRow extends StatelessWidget {
-  const CalendarWeekRow({super.key, required this.week, required this.today});
+  const CalendarWeekRow({super.key, required this.week, required this.today, this.onOpen});
   final CalendarWeek week;
   final DateTime today;
+
+  /// La rangée touchée ; null, ou une semaine sans séance faite : rien à ouvrir.
+  final OpenWeek? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sublabel = _sublabel(context, week);
+    final sublabels = _sublabels(context, week);
     final trained = week.trainedDays;
-    return Semantics(
-      key: ValueKey('calendar-week-${_key(week.monday)}'),
-      container: true,
-      label: _label(week),
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: _markSize),
-        child: Row(
-          children: [
-            SizedBox(
-              width: _dateWidth,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+    final row = ConstrainedBox(
+      // Le deload en cours porte deux mentions, « Now » puis « Deload » : sa rangée fait 52 (15.3).
+      constraints: BoxConstraints(minHeight: sublabels.length > 1 ? _twoLabelRowHeight : _rowHeight),
+      child: Row(
+        children: [
+          SizedBox(
+            width: _dateWidth,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    En.shortDate(week.monday),
+                    maxLines: 1,
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  for (final (text, color) in sublabels)
                     Text(
-                      En.shortDate(week.monday),
+                      text,
                       maxLines: 1,
-                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, height: 16 / 12, color: color),
                     ),
-                    if (sublabel case (final text, final color))
-                      Text(
-                        text,
-                        maxLines: 1,
-                        style: theme.textTheme.bodySmall?.copyWith(fontSize: 12, height: 16 / 12, color: color),
-                      ),
-                  ],
+                ],
+              ),
+            ),
+          ),
+          for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++)
+            Expanded(
+              child: Center(
+                child: _Day(
+                  date: DateTime(week.monday.year, week.monday.month, week.monday.day + weekday - 1),
+                  today: today,
+                  isTrained: trained.contains(weekday),
                 ),
               ),
             ),
-            for (var weekday = DateTime.monday; weekday <= DateTime.sunday; weekday++)
-              Expanded(
-                child: Center(
-                  child: _Day(
-                    date: DateTime(week.monday.year, week.monday.month, week.monday.day + weekday - 1),
-                    today: today,
-                    isTrained: trained.contains(weekday),
-                  ),
-                ),
-              ),
-            const SizedBox(width: 4),
-            WeekMark(week: week),
-          ],
-        ),
+          const SizedBox(width: 4),
+          WeekMark(week: week),
+        ],
       ),
+    );
+    final open = _openOf(week, onOpen);
+    return Semantics(
+      key: ValueKey('calendar-week-${_key(week.monday)}'),
+      container: true,
+      button: open != null,
+      label: _label(week),
+      onTap: open,
+      excludeSemantics: true,
+      child: open == null
+          ? row
+          : InkWell(
+              key: ValueKey('calendar-open-${_key(week.monday)}'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: open,
+              child: row,
+            ),
     );
   }
 }
+
+/// L'action d'une semaine qui s'ouvre ; null sans séance faite ou sans [onOpen].
+VoidCallback? _openOf(CalendarWeek week, OpenWeek? onOpen) =>
+    onOpen == null || week.workouts.isEmpty ? null : () => onOpen(week);
 
 /// Un jour : son numéro, sur un disque bleu s'il a une séance ; aujourd'hui, un anneau blanc ; les jours d'après,
 /// atténués.
@@ -286,44 +319,112 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.color != color || old.isDashed != isDashed;
 }
 
-/// Une semaine dans la liste du texte agrandi : son statut, sa date, puis son détail (22.3).
+/// Une semaine dans la liste du texte agrandi : son statut, sa date, puis son détail (22.3). Toute la semaine se
+/// touche si elle a une séance faite, comme sa rangée dans la grille.
 class CalendarWeekItem extends StatelessWidget {
-  const CalendarWeekItem({super.key, required this.week});
+  const CalendarWeekItem({super.key, required this.week, this.onOpen});
   final CalendarWeek week;
+  final OpenWeek? onOpen;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    key: ValueKey('calendar-week-${_key(week.monday)}'),
-    container: true,
-    label: _label(week),
-    excludeSemantics: true,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        WeekMark(week: week),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final item = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _rowHeight),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          WeekMark(week: week),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(En.shortDate(week.monday), style: Theme.of(context).textTheme.titleMedium),
+                NoteText(
+                  En.calendarWeekDetail(
+                    done: week.sessions.length,
+                    planned: week.plannedSessions,
+                    isCurrent: week.isCurrent,
+                    isDone: week.isDone,
+                    isPerfect: week.isPerfect,
+                    isDeload: week.isDeload,
+                    hasBlock: week.hasBlock,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    final open = _openOf(week, onOpen);
+    return Semantics(
+      key: ValueKey('calendar-week-${_key(week.monday)}'),
+      container: true,
+      button: open != null,
+      label: _label(week),
+      onTap: open,
+      excludeSemantics: true,
+      child: open == null
+          ? item
+          : InkWell(
+              key: ValueKey('calendar-open-${_key(week.monday)}'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: open,
+              child: item,
+            ),
+    );
+  }
+}
+
+/// Une séance faite de la feuille d'une semaine (16.5) : une rangée de 64, son nom, puis « Tue, Dec 15 · Gym · 21
+/// sets », et un chevron.
+class CalendarWorkoutTile extends StatelessWidget {
+  const CalendarWorkoutTile({super.key, required this.workout, required this.onTap});
+  final CalendarWorkout workout;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final amount = En.workoutAmount(
+      sets: workout.sets,
+      rounds: workout.rounds,
+      formats: [for (final f in workout.formats) En.formatName(f)],
+    );
+    final line = En.calendarWorkoutLine(workout.startedAt, workout.place, amount);
+    return Semantics(
+      button: true,
+      label: '${workout.name}, $line',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: FluideTile(
+        key: ValueKey('calendar-workout-${workout.id}'),
+        color: theme.colorScheme.surfaceContainerHighest,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Row(
             children: [
-              Text(En.shortDate(week.monday), style: Theme.of(context).textTheme.titleMedium),
-              NoteText(
-                En.calendarWeekDetail(
-                  done: week.sessions.length,
-                  planned: week.plannedSessions,
-                  isCurrent: week.isCurrent,
-                  isDone: week.isDone,
-                  isPerfect: week.isPerfect,
-                  isDeload: week.isDeload,
-                  hasBlock: week.hasBlock,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(workout.name, style: theme.textTheme.titleMedium),
+                    NoteText(line),
+                  ],
                 ),
               ),
+              const SizedBox(width: 8),
+              const FluideIcon(FluideIcons.caretRight),
             ],
           ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// La légende des statuts (E06-REQ-34.3) : Done, Perfect · 90%+, Deload, This week. Muette : chaque semaine se lit
@@ -368,12 +469,14 @@ class CalendarLegend extends StatelessWidget {
 
 /// Le sous-libellé d'une semaine (15.1, 15.3) : « Deload » en jaune, sinon « Now » en bleu clair, sinon « No block » en
 /// gris ; null : rien.
-(String, Color)? _sublabel(BuildContext context, CalendarWeek week) {
+/// Les mentions sous la date : « Now » pour la semaine en cours, puis « Deload » ; « No block » hors bloc.
+List<(String, Color)> _sublabels(BuildContext context, CalendarWeek week) {
   final scheme = Theme.of(context).colorScheme;
-  if (week.isDeload) return (En.deload, scheme.tertiary);
-  if (week.isCurrent) return (En.now, scheme.primary);
-  if (!week.hasBlock) return (En.noBlock, FluideAccents.of(context).textMuted);
-  return null;
+  return [
+    if (week.isCurrent) (En.now, scheme.primary),
+    if (week.isDeload) (En.deload, scheme.tertiary),
+    if (!week.isCurrent && !week.isDeload && !week.hasBlock) (En.noBlock, FluideAccents.of(context).textMuted),
+  ];
 }
 
 String _label(CalendarWeek week) => En.calendarWeekLabel(
@@ -390,3 +493,28 @@ String _label(CalendarWeek week) => En.calendarWeekLabel(
 /// « 2026-12-07 » : la clé d'une semaine dans les tests.
 String _key(DateTime monday) =>
     '${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
+
+/// Ouvre une semaine touchée, dans le calendrier complet ou le mini-calendrier de Progress : sa séance, ou si elle en a
+/// deux ou plus, la feuille « Week of Dec 14 · 4 workouts » qui les liste dans l'ordre des jours (16.5, E06-REQ-40.3).
+/// [backLabel] : le nom de l'écran d'où la semaine s'ouvre, sous la flèche retour de la séance.
+Future<void> openWeek(BuildContext context, CalendarWeek week, {required String backLabel}) async {
+  final workouts = week.workouts;
+  if (workouts.isEmpty) return;
+  final chosen = workouts.length == 1
+      ? workouts.single
+      : await showFluideSheet<CalendarWorkout>(
+          context,
+          builder: (context) => FluideSheet(
+            key: const ValueKey('week-workouts'),
+            title: En.weekWorkoutsTitle(week.monday, workouts.length),
+            gap: 12,
+            children: [
+              for (final (i, workout) in workouts.indexed) ...[
+                if (i > 0) const SizedBox(height: 12),
+                CalendarWorkoutTile(workout: workout, onTap: () => Navigator.of(context).pop(workout)),
+              ],
+            ],
+          ),
+        );
+  if (chosen != null && context.mounted) await context.push(Routes.pastWorkout(chosen.id), extra: backLabel);
+}

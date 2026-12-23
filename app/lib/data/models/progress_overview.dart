@@ -160,6 +160,7 @@ class CalendarWeek {
     required this.isDeload,
     required this.isCurrent,
     required this.hasBlock,
+    this.workouts = const [],
   });
 
   /// Le lundi 00:00, heure locale.
@@ -178,6 +179,16 @@ class CalendarWeek {
   /// La semaine est dans un bloc ; sinon « No block » (E06-REQ-32.6).
   final bool hasBlock;
 
+  /// Ses séances faites, à rouvrir (E06-REQ-40) : une s'ouvre, deux ou plus se choisissent (E06-REQ-40.3), dans
+  /// l'ordre de leur début.
+  final List<CalendarWorkout> workouts;
+
+  /// Les séances faites le jour de [day], heure locale (AD-5).
+  List<CalendarWorkout> workoutsOn(DateTime day) => [
+    for (final w in workouts)
+      if (isSameDay(w.startedAt, day)) w,
+  ];
+
   /// Jours qui ont une séance, de 1 (lundi) à 7 (dimanche), heure locale (AD-5).
   Set<int> get trainedDays => {for (final s in sessions) s.toLocal().weekday};
 
@@ -190,6 +201,33 @@ class CalendarWeek {
       : isDeload
       ? CalendarMark.deloadDone
       : CalendarMark.done;
+}
+
+/// Une séance faite du calendrier, à rouvrir (E06-REQ-40) : « Full body C · Gym · 10:37 · 16 sets ».
+class CalendarWorkout {
+  const CalendarWorkout({
+    required this.id,
+    required this.name,
+    required this.startedAt,
+    required this.place,
+    required this.sets,
+    this.rounds = 0,
+    this.formats = const {},
+  });
+
+  final String id;
+  final String name;
+  final DateTime startedAt;
+  final PlaceKind place;
+
+  /// Séries notées en séries.
+  final int sets;
+
+  /// Rounds notés dans les formats (Tabata, EMOM, AMRAP).
+  final int rounds;
+
+  /// Les formats faits, hors séries.
+  final Set<ExerciseFormat> formats;
 }
 
 /// L'historique repris de la PWA (E06-REQ-32.7) : ses séances faites, dans les semaines supposées.

@@ -340,6 +340,67 @@ Future<Map<DateTime, WeekProgress>> readWeeksProgress(
 Future<List<DateTime>> readDoneSessionStarts(AppDatabase db) async =>
     [for (final s in await _doneSessions(db)) DateTime.fromMillisecondsSinceEpoch(s.startedAt)]..sort();
 
+/// Une séance faite, telle que le calendrier l'ouvre (E06-REQ-40) : son nom, son heure de début, son lieu, ses séries
+/// notées en séries, ses rounds et les formats faits (Tabata, EMOM, AMRAP).
+typedef DoneSession = ({
+  String id,
+  String name,
+  DateTime startedAt,
+  PlaceKind place,
+  int sets,
+  int rounds,
+  Set<ExerciseFormat> formats,
+});
+
+/// Chaque séance faite, tout l'historique, la plus ancienne d'abord (E06-REQ-32, 40) : deux requêtes, les séances avec
+/// leur lieu, puis les séries comptées par séance et par format ; aucune par semaine (O6).
+Future<List<DoneSession>> readDoneSessions(AppDatabase db) async {
+  final hasSets = existsQuery(
+    db.select(db.workoutSets).join([
+      innerJoin(db.sessionEntries, db.sessionEntries.id.equalsExp(db.workoutSets.entryId), useColumns: false),
+    ])..where(db.sessionEntries.sessionId.equalsExp(db.sessions.id)),
+  );
+  final running = db.selectOnly(db.activeWorkouts)..addColumns([db.activeWorkouts.sessionId]);
+  final sessions =
+      await (db.select(db.sessions).join([innerJoin(db.places, db.places.id.equalsExp(db.sessions.placeId))])
+            ..where(db.sessions.id.isNotInQuery(running) & hasSets)
+            ..orderBy([OrderingTerm(expression: db.sessions.startedAt)]))
+          .get();
+  final count = db.workoutSets.id.count();
+  final format = db.sessionEntries.format, sessionId = db.sessionEntries.sessionId;
+  final counts = <String, Map<ExerciseFormat, int>>{};
+  for (final row
+      in await (db.selectOnly(db.workoutSets).join([
+              innerJoin(db.sessionEntries, db.sessionEntries.id.equalsExp(db.workoutSets.entryId), useColumns: false),
+            ])
+            ..addColumns([sessionId, format, count])
+            ..groupBy([sessionId, format]))
+          .get()) {
+    final of = row.readWithConverter<ExerciseFormat?, String>(format);
+    if (of == null) continue;
+    counts.putIfAbsent(row.read(sessionId)!, () => {})[of] = row.read(count)!;
+  }
+  return [
+    for (final row in sessions)
+      if (row.readTable(db.sessions) case final s)
+        (
+          id: s.id,
+          name: s.name,
+          startedAt: DateTime.fromMillisecondsSinceEpoch(s.startedAt),
+          place: row.readTable(db.places).kind,
+          sets: counts[s.id]?[ExerciseFormat.series] ?? 0,
+          rounds: [
+            for (final MapEntry(:key, :value) in counts[s.id]?.entries ?? const <MapEntry<ExerciseFormat, int>>[])
+              if (key != ExerciseFormat.series) value,
+          ].fold(0, (a, b) => a + b),
+          formats: {
+            for (final key in counts[s.id]?.keys ?? const <ExerciseFormat>[])
+              if (key != ExerciseFormat.series) key,
+          },
+        ),
+  ];
+}
+
 /// Séances faites : pas celle en cours, et au moins une série notée. [weeks] : celles des semaines de ces lundis.
 Future<List<Session>> _doneSessions(AppDatabase db, {Set<DateTime>? weeks}) {
   final hasSets = existsQuery(

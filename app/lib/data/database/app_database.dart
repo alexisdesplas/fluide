@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -172,6 +172,16 @@ class AppDatabase extends _$AppDatabase {
           UPDATE planned_weeks SET is_perfect = CASE WHEN fluide_goal >= $perfectWeekShare THEN 1 ELSE 0 END
           WHERE is_perfect IS NULL AND fluide_goal IS NOT NULL
         ''');
+      }
+      if (from < 15) {
+        // v15 (E06, story 7) : la séance qui a écrit la charge de référence de chaque élément, et la référence d'avant
+        // elle (W7, E06-REQ-43.5). Vides pour les charges déjà écrites : aucune réparation possible pour les séances
+        // d'avant. Une sauvegarde 14 restaurée les laisse vides de même, sans migration de sauvegarde. Rejouée après une
+        // coupure, l'étape n'échoue pas.
+        await addOnce(templateItems, templateItems.referenceSessionId);
+        await addOnce(templateItems, templateItems.previousReferenceWeightKg);
+        await addOnce(templateItems, templateItems.previousReferenceReps);
+        await addOnce(templateItems, templateItems.previousReferenceRpe);
       }
     },
     beforeOpen: (details) async {

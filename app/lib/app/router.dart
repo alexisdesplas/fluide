@@ -44,6 +44,10 @@ import '../ui/home/home_screen.dart';
 import '../ui/home/home_view_model.dart';
 import '../ui/home/session_changes_screen.dart';
 import '../ui/home/session_changes_view_model.dart';
+import '../l10n/en.dart';
+import '../ui/past_workout/past_set_screen.dart';
+import '../ui/past_workout/past_workout_screen.dart';
+import '../ui/past_workout/past_workout_view_model.dart';
 import '../ui/progress/calendar_screen.dart';
 import '../ui/progress/lift_screen.dart';
 import '../ui/progress/lifts_screen.dart';
@@ -118,6 +122,29 @@ GoRouter createRouter({
                     path: 'calendar',
                     parentNavigatorKey: root,
                     builder: (context, state) => _progress((vm) => CalendarScreen(viewModel: vm)),
+                    routes: [
+                      GoRoute(
+                        path: 'workouts/:sessionId',
+                        parentNavigatorKey: root,
+                        // Le libellé du retour : l'écran d'où la séance a été ouverte, le calendrier par défaut.
+                        builder: (context, state) => _pastWorkout(
+                          state.pathParameters['sessionId']!,
+                          (vm) =>
+                              PastWorkoutScreen(viewModel: vm, backLabel: state.extra as String? ?? En.calendarTitle),
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'sets/:setId',
+                            parentNavigatorKey: root,
+                            builder: (context, state) => _pastWorkout(
+                              state.pathParameters['sessionId']!,
+                              setId: state.pathParameters['setId'],
+                              (vm) => PastSetScreen(viewModel: vm),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'lifts',
@@ -361,6 +388,17 @@ Widget _progress(Widget Function(ProgressViewModel vm) screen) => ChangeNotifier
   ),
   child: Consumer<ProgressViewModel>(builder: (context, vm, _) => screen(vm)),
 );
+
+/// Une séance passée, ou la série [setId] à corriger, avec son ViewModel : chaque écran relit la séance (AD-1).
+Widget _pastWorkout(String sessionId, Widget Function(PastWorkoutViewModel vm) screen, {String? setId}) =>
+    ChangeNotifierProvider(
+      create: (context) => PastWorkoutViewModel(
+        sessionId: sessionId,
+        setId: setId,
+        workoutRepository: context.read<WorkoutRepository>(),
+      ),
+      child: Consumer<PastWorkoutViewModel>(builder: (context, vm, _) => screen(vm)),
+    );
 
 /// Un écran des Réglages avec son ViewModel des mouvements à faire progresser.
 Widget _focus(Widget Function(FocusViewModel vm) screen) => ChangeNotifierProvider(

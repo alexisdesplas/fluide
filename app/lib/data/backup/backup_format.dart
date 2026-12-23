@@ -23,7 +23,9 @@ typedef BackupTables = Map<String, List<Map<String, Object?>>>;
 /// Transforme les tables d'un schéma `from` en tables du schéma `from + 1`.
 typedef BackupMigration = BackupTables Function(BackupTables tables);
 
-/// Migrations de production, par schéma de départ. Un schéma absent n'a rien à transformer.
+/// Migrations de production, par schéma de départ. Un schéma absent n'a rien à transformer : 14 → 15 ajoute
+/// `template_items.reference_session_id` et la référence d'avant (`previous_reference_weight_kg`, `_reps`, `_rpe`),
+/// tous vides comme à la migration de la base (W7, E06-REQ-43.5).
 const Map<int, BackupMigration> backupMigrations = {
   8: _addOriginalTargets,
   10: _markReplacedByHand,

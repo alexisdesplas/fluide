@@ -171,6 +171,71 @@ abstract final class En {
     return isDeload ? 'Deload · $workouts' : (hasBlock ? workouts : '$workouts · no block');
   }
 
+  // ——— Séance passée (E06, story 7 ; maquettes 16.1 à 16.5)
+
+  /// Sous le titre du calendrier complet : « Since Nov 9 · 10 workouts · tap a week to open it ».
+  static String calendarSinceTap(DateTime monday, int workouts) =>
+      '${calendarSince(monday, workouts)} · tap a week to open it';
+
+  /// « Tue, Dec 15 ».
+  static String weekdayDate(DateTime d) => '${weekdays[d.weekday - 1].substring(0, 3)}, ${shortDate(d)}';
+
+  /// Ce qu'une séance a fait : « 16 sets », « 8 rounds », « 16 sets + Tabata ».
+  static String workoutAmount({required int sets, required int rounds, required List<String> formats}) =>
+      sets > 0 || formats.isEmpty ? [_count(sets, 'set', 'sets'), ...formats].join(' + ') : En.rounds(rounds);
+
+  /// La feuille d'une semaine à plusieurs séances (16.5) : « Week of Dec 14 · 4 workouts ».
+  static String weekWorkoutsTitle(DateTime monday, int workouts) =>
+      'Week of ${shortDate(monday)} · ${_count(workouts, 'workout', 'workouts')}';
+
+  /// Une séance dans cette feuille : « Tue, Dec 15 · Gym · 21 sets ».
+  static String calendarWorkoutLine(DateTime startedAt, PlaceKind place, String amount) =>
+      '${weekdayDate(startedAt)} · ${placeName(place)} · $amount';
+
+  /// Sous le nom de la séance passée : « Tue, Dec 15 · Gym · 21 sets + Shoulders Tabata ».
+  static String pastWorkoutSummary({
+    required DateTime day,
+    required PlaceKind place,
+    required bool isDeload,
+    required String amount,
+  }) => [weekdayDate(day), placeName(place), if (isDeload) deload, amount].join(' · ');
+  static const pastWorkoutHint = 'Tap a set to fix it.';
+  static String plannedLine(String what) => 'Planned: $what';
+
+  /// Une série d'une séance passée, pour le lecteur d'écran : « Set 2: 70 kg × 11 · RPE 9. Edit it ».
+  static String pastSetLabel(int n, String set) => 'Set $n: $set. Edit it';
+
+  /// Les rounds d'un format : « 10 rounds · 6 at 5 kg, 4 at 8 kg · 12 reps each ».
+  static String roundsAt(int n, String load) => '$n at $load';
+  static String repsEach(int n) => '${reps('$n')} each';
+
+  /// Un format ne se compte qu'en séries équivalentes (AD-4) et n'entre pas dans les tendances (E06-REQ-44).
+  static String countsAsSetsFor(int sets, Muscle? muscle) =>
+      'Counts as ${_count(sets, 'set', 'sets')}${muscle == null ? '' : ' for ${musclePhrase(muscle)}'}. '
+      'Not used for trends.';
+  static const deleteWorkout = 'Delete workout';
+  static const deleteWorkoutTitle = 'Delete this workout?';
+  static String deleteWorkoutSummary(String name, DateTime day, String amount) =>
+      '$name · ${weekdayDate(day)} · $amount.';
+  static const deleteWorkoutBody = 'Fluide updates your weeks and the loads it proposes. This can\'t be undone.';
+  static const delete = 'Delete';
+  static const keepIt = 'Keep it';
+  static const workoutGone = 'This workout is no longer in Fluide.';
+  static const pastWorkoutReadError = 'This workout couldn\'t be read.';
+  static const deleteWorkoutError = 'The workout couldn\'t be deleted. Nothing changed, try again.';
+  static const backToCalendar = 'Back to the calendar';
+
+  /// Corriger une série d'une séance passée (16.3).
+  static const editSet = 'Edit set';
+  static String editSetSubtitle(String exercise, int n, DateTime day) => '$exercise · set $n · ${weekdayDate(day)}';
+  static const setGone = 'This set is no longer in the workout.';
+  static const lessEffort = 'Less effort';
+  static const moreEffort = 'More effort';
+
+  /// La valeur de l'effort : « RPE 9 », sans effort « – ».
+  static String effortValue(double? rpe) => rpe == null ? '–' : rpeOf(rpe);
+  static const editSetNote = 'After you save, Fluide updates this week and the loads it proposes.';
+
   /// Le bandeau après l'import de la PWA (E06-REQ-32.7).
   static const historyInTitle = 'Your history is in';
   static String historyInBody(int workouts, DateTime first, DateTime last) =>

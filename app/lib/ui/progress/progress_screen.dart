@@ -251,7 +251,11 @@ class _CalendarCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CalendarWeeks(weeks: shown, today: overview.day),
+          CalendarWeeks(
+            weeks: shown,
+            today: overview.day,
+            onOpen: (week) => openWeek(context, week, backLabel: En.progressTitle),
+          ),
           if (hasWorkouts && !usesLargeText(context)) ...[
             const SizedBox(height: 16),
             CalendarLegend(current: regularity.current),

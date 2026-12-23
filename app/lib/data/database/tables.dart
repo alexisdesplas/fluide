@@ -264,6 +264,18 @@ class TemplateItems extends Table {
   /// calculées ; la séance propose alors le haut de la fourchette.
   IntColumn get referenceReps => integer().nullable()();
 
+  /// La séance dont la fin a écrit la charge de référence (AD-8, W7, E06-REQ-43.3) : corrigée ou supprimée, elle répare
+  /// cette charge. Sans clé étrangère, comme `sessions.program_id` : la suppression d'une séance passée répare d'abord,
+  /// puis efface. `null` : la charge vient d'ailleurs (départ, choix à la main, deload, séance d'avant le schéma 15).
+  TextColumn get referenceSessionId => text().nullable()();
+
+  /// La charge, les reps et le RPE de référence de l'élément avant que la séance de [referenceSessionId] les écrive (W7,
+  /// E06-REQ-43.5) : cette séance supprimée, ils reviennent ; corrigée, la charge recalculée part d'eux. `null` avec
+  /// [referenceSessionId].
+  RealColumn get previousReferenceWeightKg => real().nullable()();
+  IntColumn get previousReferenceReps => integer().nullable()();
+  RealColumn get previousReferenceRpe => real().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 
