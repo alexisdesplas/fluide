@@ -219,6 +219,17 @@ void main() {
       expect(await replaced(entry.id, bandRdl), 20);
     });
 
+    for (final (target, kg) in [(barbellRdl, 40.0), ('souleve-de-terre-roumain-avec-halteres', 20.0)]) {
+      test('loaded at 60 kg, it doesn\'t give its load to $target, never done', () async {
+        await (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
+          const TemplateItemsCompanion(exerciseId: Value(bandRdl), referenceWeightKg: Value(60)),
+        );
+        final entry = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+        expect(entry.plannedWeightKg, 60);
+        expect(await replaced(entry.id, target), kg);
+      });
+    }
+
     test('noted at 0 last time, it never takes the 80 kg of the barbell', () async {
       final first = (await launchAt(upperId, PlaceKind.gym)).entries.first;
       await replaced(first.id, bandRdl);
