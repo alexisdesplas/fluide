@@ -79,11 +79,11 @@ double convertWeight(Equipment from, Equipment to, double kg, {StackSetting? sta
   return nearestWeight(to, converted, stack: stack);
 }
 
-/// La charge d'un autre matériel dit-elle quelque chose de celle à prendre avec [equipment] ? Non au poids du corps, en
-/// kettlebell et à l'élastique, dont la tension ne se compare pas à un poids : un exercice jamais fait y part de sa
-/// charge courante ([typicalLoad]). Pour l'élastique, la PWA convertit la charge (`convertWeight`).
-bool isLoadConvertedTo(Equipment equipment) => switch (equipment) {
-  Equipment.bodyweight || Equipment.kettlebell || Equipment.band => false,
+/// La charge prise avec [from] dit-elle quelque chose de celle à prendre avec [equipment] ? Non vers le poids du corps
+/// et la kettlebell, ni vers ou depuis un élastique, dont la tension ne se compare pas à un poids : un exercice jamais
+/// fait y part de sa charge courante ([typicalLoad]). Pour l'élastique, la PWA convertit la charge (`convertWeight`).
+bool isLoadConvertedTo(Equipment equipment, {required Equipment from}) => switch ((from, equipment)) {
+  (Equipment.band, _) || (_, Equipment.band || Equipment.bodyweight || Equipment.kettlebell) => false,
   _ => true,
 };
 
