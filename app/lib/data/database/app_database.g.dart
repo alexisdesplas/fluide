@@ -8889,6 +8889,860 @@ class BlocksCompanion extends UpdateCompanion<Block> {
   }
 }
 
+class $BlockReviewsTable extends BlockReviews
+    with TableInfo<$BlockReviewsTable, BlockReviewRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BlockReviewsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _startWeekMeta = const VerificationMeta(
+    'startWeek',
+  );
+  @override
+  late final GeneratedColumn<String> startWeek = GeneratedColumn<String>(
+    'start_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _openedAtMeta = const VerificationMeta(
+    'openedAt',
+  );
+  @override
+  late final GeneratedColumn<int> openedAt = GeneratedColumn<int>(
+    'opened_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [startWeek, openedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'block_reviews';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BlockReviewRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('start_week')) {
+      context.handle(
+        _startWeekMeta,
+        startWeek.isAcceptableOrUnknown(data['start_week']!, _startWeekMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startWeekMeta);
+    }
+    if (data.containsKey('opened_at')) {
+      context.handle(
+        _openedAtMeta,
+        openedAt.isAcceptableOrUnknown(data['opened_at']!, _openedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_openedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {startWeek};
+  @override
+  BlockReviewRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BlockReviewRow(
+      startWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_week'],
+      )!,
+      openedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}opened_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BlockReviewsTable createAlias(String alias) {
+    return $BlockReviewsTable(attachedDatabase, alias);
+  }
+}
+
+class BlockReviewRow extends DataClass implements Insertable<BlockReviewRow> {
+  final String startWeek;
+  final int openedAt;
+  const BlockReviewRow({required this.startWeek, required this.openedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['start_week'] = Variable<String>(startWeek);
+    map['opened_at'] = Variable<int>(openedAt);
+    return map;
+  }
+
+  BlockReviewsCompanion toCompanion(bool nullToAbsent) {
+    return BlockReviewsCompanion(
+      startWeek: Value(startWeek),
+      openedAt: Value(openedAt),
+    );
+  }
+
+  factory BlockReviewRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BlockReviewRow(
+      startWeek: serializer.fromJson<String>(json['startWeek']),
+      openedAt: serializer.fromJson<int>(json['openedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'startWeek': serializer.toJson<String>(startWeek),
+      'openedAt': serializer.toJson<int>(openedAt),
+    };
+  }
+
+  BlockReviewRow copyWith({String? startWeek, int? openedAt}) => BlockReviewRow(
+    startWeek: startWeek ?? this.startWeek,
+    openedAt: openedAt ?? this.openedAt,
+  );
+  BlockReviewRow copyWithCompanion(BlockReviewsCompanion data) {
+    return BlockReviewRow(
+      startWeek: data.startWeek.present ? data.startWeek.value : this.startWeek,
+      openedAt: data.openedAt.present ? data.openedAt.value : this.openedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlockReviewRow(')
+          ..write('startWeek: $startWeek, ')
+          ..write('openedAt: $openedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(startWeek, openedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BlockReviewRow &&
+          other.startWeek == this.startWeek &&
+          other.openedAt == this.openedAt);
+}
+
+class BlockReviewsCompanion extends UpdateCompanion<BlockReviewRow> {
+  final Value<String> startWeek;
+  final Value<int> openedAt;
+  final Value<int> rowid;
+  const BlockReviewsCompanion({
+    this.startWeek = const Value.absent(),
+    this.openedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BlockReviewsCompanion.insert({
+    required String startWeek,
+    required int openedAt,
+    this.rowid = const Value.absent(),
+  }) : startWeek = Value(startWeek),
+       openedAt = Value(openedAt);
+  static Insertable<BlockReviewRow> custom({
+    Expression<String>? startWeek,
+    Expression<int>? openedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (startWeek != null) 'start_week': startWeek,
+      if (openedAt != null) 'opened_at': openedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BlockReviewsCompanion copyWith({
+    Value<String>? startWeek,
+    Value<int>? openedAt,
+    Value<int>? rowid,
+  }) {
+    return BlockReviewsCompanion(
+      startWeek: startWeek ?? this.startWeek,
+      openedAt: openedAt ?? this.openedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (startWeek.present) {
+      map['start_week'] = Variable<String>(startWeek.value);
+    }
+    if (openedAt.present) {
+      map['opened_at'] = Variable<int>(openedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlockReviewsCompanion(')
+          ..write('startWeek: $startWeek, ')
+          ..write('openedAt: $openedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BlockAdjustmentsTable extends BlockAdjustments
+    with TableInfo<$BlockAdjustmentsTable, BlockAdjustmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BlockAdjustmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _startWeekMeta = const VerificationMeta(
+    'startWeek',
+  );
+  @override
+  late final GeneratedColumn<String> startWeek = GeneratedColumn<String>(
+    'start_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _templateItemIdMeta = const VerificationMeta(
+    'templateItemId',
+  );
+  @override
+  late final GeneratedColumn<String> templateItemId = GeneratedColumn<String>(
+    'template_item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES template_items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _exerciseIdMeta = const VerificationMeta(
+    'exerciseId',
+  );
+  @override
+  late final GeneratedColumn<String> exerciseId = GeneratedColumn<String>(
+    'exercise_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Muscle, String> muscle =
+      GeneratedColumn<String>(
+        'muscle',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<Muscle>($BlockAdjustmentsTable.$convertermuscle);
+  static const VerificationMeta _setsFromMeta = const VerificationMeta(
+    'setsFrom',
+  );
+  @override
+  late final GeneratedColumn<int> setsFrom = GeneratedColumn<int>(
+    'sets_from',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _setsToMeta = const VerificationMeta('setsTo');
+  @override
+  late final GeneratedColumn<int> setsTo = GeneratedColumn<int>(
+    'sets_to',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isAcceptedMeta = const VerificationMeta(
+    'isAccepted',
+  );
+  @override
+  late final GeneratedColumn<bool> isAccepted = GeneratedColumn<bool>(
+    'is_accepted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_accepted" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _appliesOnMeta = const VerificationMeta(
+    'appliesOn',
+  );
+  @override
+  late final GeneratedColumn<String> appliesOn = GeneratedColumn<String>(
+    'applies_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _appliedAtMeta = const VerificationMeta(
+    'appliedAt',
+  );
+  @override
+  late final GeneratedColumn<int> appliedAt = GeneratedColumn<int>(
+    'applied_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _droppedAtMeta = const VerificationMeta(
+    'droppedAt',
+  );
+  @override
+  late final GeneratedColumn<int> droppedAt = GeneratedColumn<int>(
+    'dropped_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    startWeek,
+    templateItemId,
+    exerciseId,
+    muscle,
+    setsFrom,
+    setsTo,
+    isAccepted,
+    appliesOn,
+    appliedAt,
+    droppedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'block_adjustments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BlockAdjustmentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('start_week')) {
+      context.handle(
+        _startWeekMeta,
+        startWeek.isAcceptableOrUnknown(data['start_week']!, _startWeekMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startWeekMeta);
+    }
+    if (data.containsKey('template_item_id')) {
+      context.handle(
+        _templateItemIdMeta,
+        templateItemId.isAcceptableOrUnknown(
+          data['template_item_id']!,
+          _templateItemIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_templateItemIdMeta);
+    }
+    if (data.containsKey('exercise_id')) {
+      context.handle(
+        _exerciseIdMeta,
+        exerciseId.isAcceptableOrUnknown(data['exercise_id']!, _exerciseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_exerciseIdMeta);
+    }
+    if (data.containsKey('sets_from')) {
+      context.handle(
+        _setsFromMeta,
+        setsFrom.isAcceptableOrUnknown(data['sets_from']!, _setsFromMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_setsFromMeta);
+    }
+    if (data.containsKey('sets_to')) {
+      context.handle(
+        _setsToMeta,
+        setsTo.isAcceptableOrUnknown(data['sets_to']!, _setsToMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_setsToMeta);
+    }
+    if (data.containsKey('is_accepted')) {
+      context.handle(
+        _isAcceptedMeta,
+        isAccepted.isAcceptableOrUnknown(data['is_accepted']!, _isAcceptedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_isAcceptedMeta);
+    }
+    if (data.containsKey('applies_on')) {
+      context.handle(
+        _appliesOnMeta,
+        appliesOn.isAcceptableOrUnknown(data['applies_on']!, _appliesOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appliesOnMeta);
+    }
+    if (data.containsKey('applied_at')) {
+      context.handle(
+        _appliedAtMeta,
+        appliedAt.isAcceptableOrUnknown(data['applied_at']!, _appliedAtMeta),
+      );
+    }
+    if (data.containsKey('dropped_at')) {
+      context.handle(
+        _droppedAtMeta,
+        droppedAt.isAcceptableOrUnknown(data['dropped_at']!, _droppedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {startWeek, templateItemId};
+  @override
+  BlockAdjustmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BlockAdjustmentRow(
+      startWeek: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_week'],
+      )!,
+      templateItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_item_id'],
+      )!,
+      exerciseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exercise_id'],
+      )!,
+      muscle: $BlockAdjustmentsTable.$convertermuscle.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}muscle'],
+        )!,
+      ),
+      setsFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sets_from'],
+      )!,
+      setsTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sets_to'],
+      )!,
+      isAccepted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_accepted'],
+      )!,
+      appliesOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}applies_on'],
+      )!,
+      appliedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}applied_at'],
+      ),
+      droppedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dropped_at'],
+      ),
+    );
+  }
+
+  @override
+  $BlockAdjustmentsTable createAlias(String alias) {
+    return $BlockAdjustmentsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Muscle, String> $convertermuscle =
+      const EnumKeyConverter(Muscle.values);
+}
+
+class BlockAdjustmentRow extends DataClass
+    implements Insertable<BlockAdjustmentRow> {
+  final String startWeek;
+  final String templateItemId;
+  final String exerciseId;
+  final Muscle muscle;
+  final int setsFrom;
+  final int setsTo;
+  final bool isAccepted;
+
+  /// Le lundi du bloc suivant.
+  final String appliesOn;
+
+  /// Instant où [setsTo] est entré dans la séance type ; `null` : pas encore, ou refusé.
+  final int? appliedAt;
+
+  /// Instant où, le lundi venu, l'accord ne valait plus : [setsTo] n'entre pas dans la séance type. La ligne s'efface une
+  /// fois l'utilisateur prévenu.
+  final int? droppedAt;
+  const BlockAdjustmentRow({
+    required this.startWeek,
+    required this.templateItemId,
+    required this.exerciseId,
+    required this.muscle,
+    required this.setsFrom,
+    required this.setsTo,
+    required this.isAccepted,
+    required this.appliesOn,
+    this.appliedAt,
+    this.droppedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['start_week'] = Variable<String>(startWeek);
+    map['template_item_id'] = Variable<String>(templateItemId);
+    map['exercise_id'] = Variable<String>(exerciseId);
+    {
+      map['muscle'] = Variable<String>(
+        $BlockAdjustmentsTable.$convertermuscle.toSql(muscle),
+      );
+    }
+    map['sets_from'] = Variable<int>(setsFrom);
+    map['sets_to'] = Variable<int>(setsTo);
+    map['is_accepted'] = Variable<bool>(isAccepted);
+    map['applies_on'] = Variable<String>(appliesOn);
+    if (!nullToAbsent || appliedAt != null) {
+      map['applied_at'] = Variable<int>(appliedAt);
+    }
+    if (!nullToAbsent || droppedAt != null) {
+      map['dropped_at'] = Variable<int>(droppedAt);
+    }
+    return map;
+  }
+
+  BlockAdjustmentsCompanion toCompanion(bool nullToAbsent) {
+    return BlockAdjustmentsCompanion(
+      startWeek: Value(startWeek),
+      templateItemId: Value(templateItemId),
+      exerciseId: Value(exerciseId),
+      muscle: Value(muscle),
+      setsFrom: Value(setsFrom),
+      setsTo: Value(setsTo),
+      isAccepted: Value(isAccepted),
+      appliesOn: Value(appliesOn),
+      appliedAt: appliedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appliedAt),
+      droppedAt: droppedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(droppedAt),
+    );
+  }
+
+  factory BlockAdjustmentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BlockAdjustmentRow(
+      startWeek: serializer.fromJson<String>(json['startWeek']),
+      templateItemId: serializer.fromJson<String>(json['templateItemId']),
+      exerciseId: serializer.fromJson<String>(json['exerciseId']),
+      muscle: serializer.fromJson<Muscle>(json['muscle']),
+      setsFrom: serializer.fromJson<int>(json['setsFrom']),
+      setsTo: serializer.fromJson<int>(json['setsTo']),
+      isAccepted: serializer.fromJson<bool>(json['isAccepted']),
+      appliesOn: serializer.fromJson<String>(json['appliesOn']),
+      appliedAt: serializer.fromJson<int?>(json['appliedAt']),
+      droppedAt: serializer.fromJson<int?>(json['droppedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'startWeek': serializer.toJson<String>(startWeek),
+      'templateItemId': serializer.toJson<String>(templateItemId),
+      'exerciseId': serializer.toJson<String>(exerciseId),
+      'muscle': serializer.toJson<Muscle>(muscle),
+      'setsFrom': serializer.toJson<int>(setsFrom),
+      'setsTo': serializer.toJson<int>(setsTo),
+      'isAccepted': serializer.toJson<bool>(isAccepted),
+      'appliesOn': serializer.toJson<String>(appliesOn),
+      'appliedAt': serializer.toJson<int?>(appliedAt),
+      'droppedAt': serializer.toJson<int?>(droppedAt),
+    };
+  }
+
+  BlockAdjustmentRow copyWith({
+    String? startWeek,
+    String? templateItemId,
+    String? exerciseId,
+    Muscle? muscle,
+    int? setsFrom,
+    int? setsTo,
+    bool? isAccepted,
+    String? appliesOn,
+    Value<int?> appliedAt = const Value.absent(),
+    Value<int?> droppedAt = const Value.absent(),
+  }) => BlockAdjustmentRow(
+    startWeek: startWeek ?? this.startWeek,
+    templateItemId: templateItemId ?? this.templateItemId,
+    exerciseId: exerciseId ?? this.exerciseId,
+    muscle: muscle ?? this.muscle,
+    setsFrom: setsFrom ?? this.setsFrom,
+    setsTo: setsTo ?? this.setsTo,
+    isAccepted: isAccepted ?? this.isAccepted,
+    appliesOn: appliesOn ?? this.appliesOn,
+    appliedAt: appliedAt.present ? appliedAt.value : this.appliedAt,
+    droppedAt: droppedAt.present ? droppedAt.value : this.droppedAt,
+  );
+  BlockAdjustmentRow copyWithCompanion(BlockAdjustmentsCompanion data) {
+    return BlockAdjustmentRow(
+      startWeek: data.startWeek.present ? data.startWeek.value : this.startWeek,
+      templateItemId: data.templateItemId.present
+          ? data.templateItemId.value
+          : this.templateItemId,
+      exerciseId: data.exerciseId.present
+          ? data.exerciseId.value
+          : this.exerciseId,
+      muscle: data.muscle.present ? data.muscle.value : this.muscle,
+      setsFrom: data.setsFrom.present ? data.setsFrom.value : this.setsFrom,
+      setsTo: data.setsTo.present ? data.setsTo.value : this.setsTo,
+      isAccepted: data.isAccepted.present
+          ? data.isAccepted.value
+          : this.isAccepted,
+      appliesOn: data.appliesOn.present ? data.appliesOn.value : this.appliesOn,
+      appliedAt: data.appliedAt.present ? data.appliedAt.value : this.appliedAt,
+      droppedAt: data.droppedAt.present ? data.droppedAt.value : this.droppedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlockAdjustmentRow(')
+          ..write('startWeek: $startWeek, ')
+          ..write('templateItemId: $templateItemId, ')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('muscle: $muscle, ')
+          ..write('setsFrom: $setsFrom, ')
+          ..write('setsTo: $setsTo, ')
+          ..write('isAccepted: $isAccepted, ')
+          ..write('appliesOn: $appliesOn, ')
+          ..write('appliedAt: $appliedAt, ')
+          ..write('droppedAt: $droppedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    startWeek,
+    templateItemId,
+    exerciseId,
+    muscle,
+    setsFrom,
+    setsTo,
+    isAccepted,
+    appliesOn,
+    appliedAt,
+    droppedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BlockAdjustmentRow &&
+          other.startWeek == this.startWeek &&
+          other.templateItemId == this.templateItemId &&
+          other.exerciseId == this.exerciseId &&
+          other.muscle == this.muscle &&
+          other.setsFrom == this.setsFrom &&
+          other.setsTo == this.setsTo &&
+          other.isAccepted == this.isAccepted &&
+          other.appliesOn == this.appliesOn &&
+          other.appliedAt == this.appliedAt &&
+          other.droppedAt == this.droppedAt);
+}
+
+class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
+  final Value<String> startWeek;
+  final Value<String> templateItemId;
+  final Value<String> exerciseId;
+  final Value<Muscle> muscle;
+  final Value<int> setsFrom;
+  final Value<int> setsTo;
+  final Value<bool> isAccepted;
+  final Value<String> appliesOn;
+  final Value<int?> appliedAt;
+  final Value<int?> droppedAt;
+  final Value<int> rowid;
+  const BlockAdjustmentsCompanion({
+    this.startWeek = const Value.absent(),
+    this.templateItemId = const Value.absent(),
+    this.exerciseId = const Value.absent(),
+    this.muscle = const Value.absent(),
+    this.setsFrom = const Value.absent(),
+    this.setsTo = const Value.absent(),
+    this.isAccepted = const Value.absent(),
+    this.appliesOn = const Value.absent(),
+    this.appliedAt = const Value.absent(),
+    this.droppedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BlockAdjustmentsCompanion.insert({
+    required String startWeek,
+    required String templateItemId,
+    required String exerciseId,
+    required Muscle muscle,
+    required int setsFrom,
+    required int setsTo,
+    required bool isAccepted,
+    required String appliesOn,
+    this.appliedAt = const Value.absent(),
+    this.droppedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : startWeek = Value(startWeek),
+       templateItemId = Value(templateItemId),
+       exerciseId = Value(exerciseId),
+       muscle = Value(muscle),
+       setsFrom = Value(setsFrom),
+       setsTo = Value(setsTo),
+       isAccepted = Value(isAccepted),
+       appliesOn = Value(appliesOn);
+  static Insertable<BlockAdjustmentRow> custom({
+    Expression<String>? startWeek,
+    Expression<String>? templateItemId,
+    Expression<String>? exerciseId,
+    Expression<String>? muscle,
+    Expression<int>? setsFrom,
+    Expression<int>? setsTo,
+    Expression<bool>? isAccepted,
+    Expression<String>? appliesOn,
+    Expression<int>? appliedAt,
+    Expression<int>? droppedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (startWeek != null) 'start_week': startWeek,
+      if (templateItemId != null) 'template_item_id': templateItemId,
+      if (exerciseId != null) 'exercise_id': exerciseId,
+      if (muscle != null) 'muscle': muscle,
+      if (setsFrom != null) 'sets_from': setsFrom,
+      if (setsTo != null) 'sets_to': setsTo,
+      if (isAccepted != null) 'is_accepted': isAccepted,
+      if (appliesOn != null) 'applies_on': appliesOn,
+      if (appliedAt != null) 'applied_at': appliedAt,
+      if (droppedAt != null) 'dropped_at': droppedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BlockAdjustmentsCompanion copyWith({
+    Value<String>? startWeek,
+    Value<String>? templateItemId,
+    Value<String>? exerciseId,
+    Value<Muscle>? muscle,
+    Value<int>? setsFrom,
+    Value<int>? setsTo,
+    Value<bool>? isAccepted,
+    Value<String>? appliesOn,
+    Value<int?>? appliedAt,
+    Value<int?>? droppedAt,
+    Value<int>? rowid,
+  }) {
+    return BlockAdjustmentsCompanion(
+      startWeek: startWeek ?? this.startWeek,
+      templateItemId: templateItemId ?? this.templateItemId,
+      exerciseId: exerciseId ?? this.exerciseId,
+      muscle: muscle ?? this.muscle,
+      setsFrom: setsFrom ?? this.setsFrom,
+      setsTo: setsTo ?? this.setsTo,
+      isAccepted: isAccepted ?? this.isAccepted,
+      appliesOn: appliesOn ?? this.appliesOn,
+      appliedAt: appliedAt ?? this.appliedAt,
+      droppedAt: droppedAt ?? this.droppedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (startWeek.present) {
+      map['start_week'] = Variable<String>(startWeek.value);
+    }
+    if (templateItemId.present) {
+      map['template_item_id'] = Variable<String>(templateItemId.value);
+    }
+    if (exerciseId.present) {
+      map['exercise_id'] = Variable<String>(exerciseId.value);
+    }
+    if (muscle.present) {
+      map['muscle'] = Variable<String>(
+        $BlockAdjustmentsTable.$convertermuscle.toSql(muscle.value),
+      );
+    }
+    if (setsFrom.present) {
+      map['sets_from'] = Variable<int>(setsFrom.value);
+    }
+    if (setsTo.present) {
+      map['sets_to'] = Variable<int>(setsTo.value);
+    }
+    if (isAccepted.present) {
+      map['is_accepted'] = Variable<bool>(isAccepted.value);
+    }
+    if (appliesOn.present) {
+      map['applies_on'] = Variable<String>(appliesOn.value);
+    }
+    if (appliedAt.present) {
+      map['applied_at'] = Variable<int>(appliedAt.value);
+    }
+    if (droppedAt.present) {
+      map['dropped_at'] = Variable<int>(droppedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlockAdjustmentsCompanion(')
+          ..write('startWeek: $startWeek, ')
+          ..write('templateItemId: $templateItemId, ')
+          ..write('exerciseId: $exerciseId, ')
+          ..write('muscle: $muscle, ')
+          ..write('setsFrom: $setsFrom, ')
+          ..write('setsTo: $setsTo, ')
+          ..write('isAccepted: $isAccepted, ')
+          ..write('appliesOn: $appliesOn, ')
+          ..write('appliedAt: $appliedAt, ')
+          ..write('droppedAt: $droppedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8919,6 +9773,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $OriginalMuscleTargetsTable originalMuscleTargets =
       $OriginalMuscleTargetsTable(this);
   late final $BlocksTable blocks = $BlocksTable(this);
+  late final $BlockReviewsTable blockReviews = $BlockReviewsTable(this);
+  late final $BlockAdjustmentsTable blockAdjustments = $BlockAdjustmentsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8942,6 +9800,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     seenExplanations,
     originalMuscleTargets,
     blocks,
+    blockReviews,
+    blockAdjustments,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9021,6 +9881,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('active_workouts', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'template_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('block_adjustments', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -12224,6 +13091,26 @@ final class $$TemplateItemsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$BlockAdjustmentsTable, List<BlockAdjustmentRow>>
+  _blockAdjustmentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.blockAdjustments,
+    aliasName: 'template_items__id__block_adjustments__template_item_id',
+  );
+
+  $$BlockAdjustmentsTableProcessedTableManager get blockAdjustmentsRefs {
+    final manager = $$BlockAdjustmentsTableTableManager(
+      $_db,
+      $_db.blockAdjustments,
+    ).filter((f) => f.templateItemId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _blockAdjustmentsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TemplateItemsTableFilterComposer
@@ -12383,6 +13270,31 @@ class $$TemplateItemsTableFilterComposer
           }) => $$SessionEntriesTableFilterComposer(
             $db: $db,
             $table: $db.sessionEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> blockAdjustmentsRefs(
+    Expression<bool> Function($$BlockAdjustmentsTableFilterComposer f) f,
+  ) {
+    final $$BlockAdjustmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.blockAdjustments,
+      getReferencedColumn: (t) => t.templateItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BlockAdjustmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.blockAdjustments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -12682,6 +13594,31 @@ class $$TemplateItemsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> blockAdjustmentsRefs<T extends Object>(
+    Expression<T> Function($$BlockAdjustmentsTableAnnotationComposer a) f,
+  ) {
+    final $$BlockAdjustmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.blockAdjustments,
+      getReferencedColumn: (t) => t.templateItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BlockAdjustmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.blockAdjustments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TemplateItemsTableTableManager
@@ -12701,6 +13638,7 @@ class $$TemplateItemsTableTableManager
             bool templateId,
             bool circuitId,
             bool sessionEntriesRefs,
+            bool blockAdjustmentsRefs,
           })
         > {
   $$TemplateItemsTableTableManager(_$AppDatabase db, $TemplateItemsTable table)
@@ -12815,11 +13753,13 @@ class $$TemplateItemsTableTableManager
                 templateId = false,
                 circuitId = false,
                 sessionEntriesRefs = false,
+                blockAdjustmentsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (sessionEntriesRefs) db.sessionEntries,
+                    if (blockAdjustmentsRefs) db.blockAdjustments,
                   ],
                   addJoins:
                       <
@@ -12884,6 +13824,26 @@ class $$TemplateItemsTableTableManager
                           referencedColumn: 'template_item_id',
                           typedResults: items,
                         ),
+                      if (blockAdjustmentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          TemplateItem,
+                          $TemplateItemsTable,
+                          BlockAdjustmentRow,
+                          $BlockAdjustmentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TemplateItemsTableReferences
+                              ._blockAdjustmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TemplateItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).blockAdjustmentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'template_item_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -12908,6 +13868,7 @@ typedef $$TemplateItemsTableProcessedTableManager =
         bool templateId,
         bool circuitId,
         bool sessionEntriesRefs,
+        bool blockAdjustmentsRefs,
       })
     >;
 typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
@@ -16612,6 +17573,587 @@ typedef $$BlocksTableProcessedTableManager =
       Block,
       PrefetchHooks Function()
     >;
+typedef $$BlockReviewsTableCreateCompanionBuilder =
+    BlockReviewsCompanion Function({
+      required String startWeek,
+      required int openedAt,
+      Value<int> rowid,
+    });
+typedef $$BlockReviewsTableUpdateCompanionBuilder =
+    BlockReviewsCompanion Function({
+      Value<String> startWeek,
+      Value<int> openedAt,
+      Value<int> rowid,
+    });
+
+class $$BlockReviewsTableFilterComposer
+    extends Composer<_$AppDatabase, $BlockReviewsTable> {
+  $$BlockReviewsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get startWeek => $composableBuilder(
+    column: $table.startWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get openedAt => $composableBuilder(
+    column: $table.openedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BlockReviewsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BlockReviewsTable> {
+  $$BlockReviewsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get startWeek => $composableBuilder(
+    column: $table.startWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get openedAt => $composableBuilder(
+    column: $table.openedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BlockReviewsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BlockReviewsTable> {
+  $$BlockReviewsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get startWeek =>
+      $composableBuilder(column: $table.startWeek, builder: (column) => column);
+
+  GeneratedColumn<int> get openedAt =>
+      $composableBuilder(column: $table.openedAt, builder: (column) => column);
+}
+
+class $$BlockReviewsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BlockReviewsTable,
+          BlockReviewRow,
+          $$BlockReviewsTableFilterComposer,
+          $$BlockReviewsTableOrderingComposer,
+          $$BlockReviewsTableAnnotationComposer,
+          $$BlockReviewsTableCreateCompanionBuilder,
+          $$BlockReviewsTableUpdateCompanionBuilder,
+          (
+            BlockReviewRow,
+            BaseReferences<_$AppDatabase, $BlockReviewsTable, BlockReviewRow>,
+          ),
+          BlockReviewRow,
+          PrefetchHooks Function()
+        > {
+  $$BlockReviewsTableTableManager(_$AppDatabase db, $BlockReviewsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BlockReviewsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BlockReviewsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BlockReviewsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> startWeek = const Value.absent(),
+                Value<int> openedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlockReviewsCompanion(
+                startWeek: startWeek,
+                openedAt: openedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String startWeek,
+                required int openedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BlockReviewsCompanion.insert(
+                startWeek: startWeek,
+                openedAt: openedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BlockReviewsTable, BlockReviewRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BlockReviewsTable,
+                    BlockReviewRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BlockReviewsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BlockReviewsTable,
+      BlockReviewRow,
+      $$BlockReviewsTableFilterComposer,
+      $$BlockReviewsTableOrderingComposer,
+      $$BlockReviewsTableAnnotationComposer,
+      $$BlockReviewsTableCreateCompanionBuilder,
+      $$BlockReviewsTableUpdateCompanionBuilder,
+      (
+        BlockReviewRow,
+        BaseReferences<_$AppDatabase, $BlockReviewsTable, BlockReviewRow>,
+      ),
+      BlockReviewRow,
+      PrefetchHooks Function()
+    >;
+typedef $$BlockAdjustmentsTableCreateCompanionBuilder =
+    BlockAdjustmentsCompanion Function({
+      required String startWeek,
+      required String templateItemId,
+      required String exerciseId,
+      required Muscle muscle,
+      required int setsFrom,
+      required int setsTo,
+      required bool isAccepted,
+      required String appliesOn,
+      Value<int?> appliedAt,
+      Value<int?> droppedAt,
+      Value<int> rowid,
+    });
+typedef $$BlockAdjustmentsTableUpdateCompanionBuilder =
+    BlockAdjustmentsCompanion Function({
+      Value<String> startWeek,
+      Value<String> templateItemId,
+      Value<String> exerciseId,
+      Value<Muscle> muscle,
+      Value<int> setsFrom,
+      Value<int> setsTo,
+      Value<bool> isAccepted,
+      Value<String> appliesOn,
+      Value<int?> appliedAt,
+      Value<int?> droppedAt,
+      Value<int> rowid,
+    });
+
+final class $$BlockAdjustmentsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $BlockAdjustmentsTable,
+          BlockAdjustmentRow
+        > {
+  $$BlockAdjustmentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $TemplateItemsTable _templateItemIdTable(_$AppDatabase db) => db
+      .templateItems
+      .createAlias('block_adjustments__template_item_id__template_items__id');
+
+  $$TemplateItemsTableProcessedTableManager get templateItemId {
+    final $_column = $_itemColumn<String>('template_item_id')!;
+
+    final manager = $$TemplateItemsTableTableManager(
+      $_db,
+      $_db.templateItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateItemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$BlockAdjustmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $BlockAdjustmentsTable> {
+  $$BlockAdjustmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get startWeek => $composableBuilder(
+    column: $table.startWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Muscle, Muscle, String> get muscle =>
+      $composableBuilder(
+        column: $table.muscle,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<int> get setsFrom => $composableBuilder(
+    column: $table.setsFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get setsTo => $composableBuilder(
+    column: $table.setsTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isAccepted => $composableBuilder(
+    column: $table.isAccepted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get appliesOn => $composableBuilder(
+    column: $table.appliesOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get appliedAt => $composableBuilder(
+    column: $table.appliedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get droppedAt => $composableBuilder(
+    column: $table.droppedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$TemplateItemsTableFilterComposer get templateItemId {
+    final $$TemplateItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateItemId,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.templateItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BlockAdjustmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BlockAdjustmentsTable> {
+  $$BlockAdjustmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get startWeek => $composableBuilder(
+    column: $table.startWeek,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get muscle => $composableBuilder(
+    column: $table.muscle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get setsFrom => $composableBuilder(
+    column: $table.setsFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get setsTo => $composableBuilder(
+    column: $table.setsTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isAccepted => $composableBuilder(
+    column: $table.isAccepted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get appliesOn => $composableBuilder(
+    column: $table.appliesOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get appliedAt => $composableBuilder(
+    column: $table.appliedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get droppedAt => $composableBuilder(
+    column: $table.droppedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$TemplateItemsTableOrderingComposer get templateItemId {
+    final $$TemplateItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateItemId,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.templateItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BlockAdjustmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BlockAdjustmentsTable> {
+  $$BlockAdjustmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get startWeek =>
+      $composableBuilder(column: $table.startWeek, builder: (column) => column);
+
+  GeneratedColumn<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Muscle, String> get muscle =>
+      $composableBuilder(column: $table.muscle, builder: (column) => column);
+
+  GeneratedColumn<int> get setsFrom =>
+      $composableBuilder(column: $table.setsFrom, builder: (column) => column);
+
+  GeneratedColumn<int> get setsTo =>
+      $composableBuilder(column: $table.setsTo, builder: (column) => column);
+
+  GeneratedColumn<bool> get isAccepted => $composableBuilder(
+    column: $table.isAccepted,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get appliesOn =>
+      $composableBuilder(column: $table.appliesOn, builder: (column) => column);
+
+  GeneratedColumn<int> get appliedAt =>
+      $composableBuilder(column: $table.appliedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get droppedAt =>
+      $composableBuilder(column: $table.droppedAt, builder: (column) => column);
+
+  $$TemplateItemsTableAnnotationComposer get templateItemId {
+    final $$TemplateItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateItemId,
+      referencedTable: $db.templateItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TemplateItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.templateItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BlockAdjustmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BlockAdjustmentsTable,
+          BlockAdjustmentRow,
+          $$BlockAdjustmentsTableFilterComposer,
+          $$BlockAdjustmentsTableOrderingComposer,
+          $$BlockAdjustmentsTableAnnotationComposer,
+          $$BlockAdjustmentsTableCreateCompanionBuilder,
+          $$BlockAdjustmentsTableUpdateCompanionBuilder,
+          (BlockAdjustmentRow, $$BlockAdjustmentsTableReferences),
+          BlockAdjustmentRow,
+          PrefetchHooks Function({bool templateItemId})
+        > {
+  $$BlockAdjustmentsTableTableManager(
+    _$AppDatabase db,
+    $BlockAdjustmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BlockAdjustmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BlockAdjustmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BlockAdjustmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> startWeek = const Value.absent(),
+                Value<String> templateItemId = const Value.absent(),
+                Value<String> exerciseId = const Value.absent(),
+                Value<Muscle> muscle = const Value.absent(),
+                Value<int> setsFrom = const Value.absent(),
+                Value<int> setsTo = const Value.absent(),
+                Value<bool> isAccepted = const Value.absent(),
+                Value<String> appliesOn = const Value.absent(),
+                Value<int?> appliedAt = const Value.absent(),
+                Value<int?> droppedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlockAdjustmentsCompanion(
+                startWeek: startWeek,
+                templateItemId: templateItemId,
+                exerciseId: exerciseId,
+                muscle: muscle,
+                setsFrom: setsFrom,
+                setsTo: setsTo,
+                isAccepted: isAccepted,
+                appliesOn: appliesOn,
+                appliedAt: appliedAt,
+                droppedAt: droppedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String startWeek,
+                required String templateItemId,
+                required String exerciseId,
+                required Muscle muscle,
+                required int setsFrom,
+                required int setsTo,
+                required bool isAccepted,
+                required String appliesOn,
+                Value<int?> appliedAt = const Value.absent(),
+                Value<int?> droppedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlockAdjustmentsCompanion.insert(
+                startWeek: startWeek,
+                templateItemId: templateItemId,
+                exerciseId: exerciseId,
+                muscle: muscle,
+                setsFrom: setsFrom,
+                setsTo: setsTo,
+                isAccepted: isAccepted,
+                appliesOn: appliesOn,
+                appliedAt: appliedAt,
+                droppedAt: droppedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BlockAdjustmentsTable, BlockAdjustmentRow>(
+                    table,
+                  ),
+                  $$BlockAdjustmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({templateItemId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (templateItemId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.templateItemId,
+                        referencedTable: $$BlockAdjustmentsTableReferences
+                            ._templateItemIdTable(db),
+                        referencedColumn: $$BlockAdjustmentsTableReferences
+                            ._templateItemIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$BlockAdjustmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BlockAdjustmentsTable,
+      BlockAdjustmentRow,
+      $$BlockAdjustmentsTableFilterComposer,
+      $$BlockAdjustmentsTableOrderingComposer,
+      $$BlockAdjustmentsTableAnnotationComposer,
+      $$BlockAdjustmentsTableCreateCompanionBuilder,
+      $$BlockAdjustmentsTableUpdateCompanionBuilder,
+      (BlockAdjustmentRow, $$BlockAdjustmentsTableReferences),
+      BlockAdjustmentRow,
+      PrefetchHooks Function({bool templateItemId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16652,4 +18194,8 @@ class $AppDatabaseManager {
       $$OriginalMuscleTargetsTableTableManager(_db, _db.originalMuscleTargets);
   $$BlocksTableTableManager get blocks =>
       $$BlocksTableTableManager(_db, _db.blocks);
+  $$BlockReviewsTableTableManager get blockReviews =>
+      $$BlockReviewsTableTableManager(_db, _db.blockReviews);
+  $$BlockAdjustmentsTableTableManager get blockAdjustments =>
+      $$BlockAdjustmentsTableTableManager(_db, _db.blockAdjustments);
 }

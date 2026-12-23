@@ -104,7 +104,8 @@ class IconNote extends StatelessWidget {
   );
 }
 
-/// Une phrase à ne pas manquer : jaune, le lieu ne permet rien (7.5) ; rouge, les lieux sont illisibles (7.7).
+/// Une phrase à ne pas manquer : jaune, le lieu ne permet rien (7.5) ou des séries acceptées n'ont pas été ajoutées ;
+/// rouge, les lieux sont illisibles (7.7).
 class PlaceAlert extends StatelessWidget {
   const PlaceAlert(this.message, {super.key, this.isError = false});
   final String message;

@@ -6,8 +6,8 @@ import 'dart:math' as math;
 
 import 'enums.dart';
 import 'format_proposal.dart';
+import 'item_slot.dart';
 import 'program_generator.dart';
-import 'volume.dart';
 import 'week_gap.dart';
 
 /// Séries d'un muscle dans une séance au-delà desquelles l'adaptation n'ajoute plus rien (E04-REQ-11.1).
@@ -105,8 +105,8 @@ WeekAdaptation? adaptToWeek({
   int? minutes,
   bool pairsToFit = false,
 }) {
-  var slots = [for (final item in session) _Slot(item, item.sets)];
-  final planned = _countedByMuscle(slots);
+  var slots = [for (final item in session) ItemSlot(item, item.sets)];
+  final planned = countedByMuscle(slots);
 
   for (final gap in gaps) {
     final muscle = gap.muscle, plannedSets = planned[muscle] ?? 0;
@@ -122,9 +122,9 @@ WeekAdaptation? adaptToWeek({
   }
   if (!slots.any((s) => s.sets > s.plannedSets)) return null;
 
-  AdaptedItem adapted(_Slot s, MuscleGap gap) =>
+  AdaptedItem adapted(ItemSlot s, MuscleGap gap) =>
       AdaptedItem(id: s.item.id, plannedSets: s.plannedSets, sets: s.sets, gap: gap, isAdded: s.isAdded);
-  List<AdaptedItem> where(Iterable<MuscleGap> order, bool Function(_Slot) test) => [
+  List<AdaptedItem> where(Iterable<MuscleGap> order, bool Function(ItemSlot) test) => [
     for (final gap in order)
       for (final s in slots)
         if (s.item.muscle == gap.muscle && test(s)) adapted(s, gap),
@@ -141,9 +141,9 @@ WeekAdaptation? adaptToWeek({
 
 /// Ajoute une série au muscle (E04-REQ-08.2, 10.1) : aux exercices de la séance d'abord, puis à un exercice connu, placé
 /// à la fin. Faux si aucun exercice ne peut la recevoir.
-bool _addSet(List<_Slot> slots, List<AdaptableItem> known, Muscle muscle) {
+bool _addSet(List<ItemSlot> slots, List<AdaptableItem> known, Muscle muscle) {
   for (final s in slots) {
-    if (s.item.muscle != muscle || !_isInSets(s.item) || s.item.isDiscarded) continue;
+    if (s.item.muscle != muscle || !isInSets(s.item) || s.item.isDiscarded) continue;
     if (s.isAdded ? s.sets < maxSetsPerExercise : s.sets < s.plannedSets + maxSetsAddedPerExercise) {
       s.sets++;
       return true;
@@ -151,8 +151,8 @@ bool _addSet(List<_Slot> slots, List<AdaptableItem> known, Muscle muscle) {
   }
   final present = {for (final s in slots) ?s.item.exerciseId};
   for (final item in known) {
-    if (item.muscle != muscle || !_isInSets(item) || item.isDiscarded || present.contains(item.exerciseId)) continue;
-    slots.add(_Slot(item, 0, isAdded: true)..sets = 1);
+    if (item.muscle != muscle || !isInSets(item) || item.isDiscarded || present.contains(item.exerciseId)) continue;
+    slots.add(ItemSlot(item, 0, isAdded: true)..sets = 1);
     return true;
   }
   return false;
@@ -161,7 +161,7 @@ bool _addSet(List<_Slot> slots, List<AdaptableItem> known, Muscle muscle) {
 /// Ramène la séance à [minutes] en retirant des séries aux muscles moins en retard que [served], le moins en retard
 /// d'abord (E04-REQ-12). Faux si cela ne suffit pas.
 bool _fitTime(
-  List<_Slot> slots,
+  List<ItemSlot> slots,
   MuscleGap served,
   List<MuscleGap> gaps,
   Map<Muscle, int> planned,
@@ -170,15 +170,15 @@ bool _fitTime(
 }) {
   if (minutes == null) return true;
   while ((pairsToFit ? minutesWithSupersets(slots, minutes) : estimateMinutes(slots)) > minutes) {
-    final counted = _countedByMuscle(slots);
-    _Slot? cut;
+    final counted = countedByMuscle(slots);
+    ItemSlot? cut;
     for (final gap in gaps.reversed) {
       // Seulement les séries dont la semaine n'a plus besoin ; une séance type au-dessus du plafond reste telle quelle
       // (E04-REQ-11.2).
       if (!_isLessLate(gap, served) || (counted[gap.muscle] ?? 0) <= gap.missing) continue;
       if ((planned[gap.muscle] ?? 0) > maxAdaptedSetsPerMuscle) continue;
       cut = slots
-          .where((s) => s.item.muscle == gap.muscle && _isInSets(s.item) && !s.item.isFocus && s.sets > 1)
+          .where((s) => s.item.muscle == gap.muscle && isInSets(s.item) && !s.item.isFocus && s.sets > 1)
           .lastOrNull;
       if (cut != null) break;
     }
@@ -188,65 +188,5 @@ bool _fitTime(
   return true;
 }
 
-/// En séries classiques, seul : ni circuit, ni format chronométré.
-bool _isInSets(AdaptableItem item) =>
-    item.format == ExerciseFormat.series && !item.isCircuit && item.exerciseId != null;
-
 /// [a] est strictement moins en retard que [b], en part de la cible ; fractions comparées en entiers.
 bool _isLessLate(MuscleGap a, MuscleGap b) => a.missing * b.target < b.missing * a.target;
-
-/// Séries comptées par muscle, par le compteur de volume (AD-4).
-Map<Muscle, int> _countedByMuscle(List<_Slot> slots) => volumeOf([
-  for (final s in slots)
-    if (s.item.muscle case final muscle?)
-      VolumeItem(
-        muscle: muscle,
-        format: s.format,
-        // Les séries changent, jamais les rounds d'un format.
-        sets: _isInSets(s.item) ? s.sets : s.item.volumeSets,
-        workSeconds: s.workSeconds,
-      ),
-]);
-
-/// Un exercice de la séance en construction, avec ses séries du moment.
-class _Slot implements PairableItem {
-  _Slot(this.item, this.plannedSets, {this.isAdded = false}) : sets = plannedSets;
-
-  _Slot copy() => _Slot(item, plannedSets, isAdded: isAdded)..sets = sets;
-
-  final AdaptableItem item;
-
-  /// Séries de la séance type ; 0 pour un exercice ajouté.
-  final int plannedSets;
-  @override
-  int sets;
-
-  /// Pris dans une autre séance type.
-  final bool isAdded;
-
-  @override
-  Muscle? get muscle => item.muscle;
-
-  /// Un exercice ajouté vient d'une autre séance type : il reste seul.
-  @override
-  bool get canPair => !isAdded && _isInSets(item) && !item.isFocus && !item.isDiscarded && item.groupKey == null;
-
-  @override
-  ExerciseFormat get format => item.format;
-  @override
-  int get restSeconds => item.restSeconds;
-
-  /// Un exercice ajouté est seul, hors du superset qu'il a dans l'autre séance type.
-  @override
-  String? get groupKey => isAdded ? null : item.groupKey;
-  @override
-  int? get rounds => item.rounds;
-  @override
-  int? get everySeconds => item.everySeconds;
-  @override
-  int? get workSeconds => item.workSeconds;
-  @override
-  int? get offSeconds => item.offSeconds;
-  @override
-  int? get timeSeconds => item.timeSeconds;
-}

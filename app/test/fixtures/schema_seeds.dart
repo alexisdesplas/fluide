@@ -5,6 +5,7 @@
 import 'schema_v1.dart';
 import 'schema_v10.dart';
 import 'schema_v11.dart';
+import 'schema_v12.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
 import 'schema_v4.dart';
@@ -29,7 +30,8 @@ const schemaSeeds = <int, SchemaSeed>{
   8: seedV8,
   9: _seedV9,
   10: seedV10,
-  11: _seedV11,
+  11: seedV11,
+  12: seedV12,
 };
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
@@ -313,21 +315,30 @@ void seedV10(dynamic raw) {
   for (final statement in schemaV10) {
     raw.execute(statement);
   }
+  _fillV10(raw);
+  raw.execute('PRAGMA user_version = 10');
+}
+
+void _fillV10(dynamic raw) {
   _fillV9(raw);
   raw.execute("INSERT INTO blocks VALUES ('2026-12-07', '2026-12-21')");
   raw.execute(
     "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at, is_deload) "
     "VALUES ('s2', 't1', 'Haut A', 'p1', 3000, 4000, 1)",
   );
-  raw.execute('PRAGMA user_version = 10');
 }
 
 /// Une base v11 : les données de la v9 et un bloc, une maison choisie en dernier, et une séance faite chez soi avec un
 /// exercice changé par le lieu puis un autre remplacé à la main.
-void _seedV11(dynamic raw) {
+void seedV11(dynamic raw) {
   for (final statement in schemaV11) {
     raw.execute(statement);
   }
+  _fillV11(raw);
+  raw.execute('PRAGMA user_version = 11');
+}
+
+void _fillV11(dynamic raw) {
   _fillV9(raw);
   raw.execute("INSERT INTO blocks VALUES ('2026-12-07', '2026-12-21')");
   raw.execute(
@@ -346,5 +357,17 @@ void _seedV11(dynamic raw) {
     "INSERT INTO session_entries (id, session_id, position, exercise_id, format, swapped_from_exercise_id, "
     "swap_reason, is_replaced_by_hand) VALUES ('e3', 's2', 1, 'crunch', 'series', 'traction', 'machine_taken', 1)",
   );
-  raw.execute('PRAGMA user_version = 11');
+}
+
+/// Une base v12 : les données de la v11, le bilan de son bloc ouvert, et un ajustement accepté qui attend lundi.
+void seedV12(dynamic raw) {
+  for (final statement in schemaV12) {
+    raw.execute(statement);
+  }
+  _fillV11(raw);
+  raw.execute("INSERT INTO block_reviews VALUES ('2026-12-07', 6000)");
+  raw.execute(
+    "INSERT INTO block_adjustments VALUES ('2026-12-07', 'i1', 'traction', 'back', 3, 5, 1, '2026-12-28', NULL, NULL)",
+  );
+  raw.execute('PRAGMA user_version = 12');
 }

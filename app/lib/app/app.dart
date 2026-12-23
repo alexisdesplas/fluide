@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/catalogue/catalogue.dart';
 import '../data/database/app_database.dart';
 import '../data/repositories/block_repository.dart';
+import '../data/repositories/block_review_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/format_history_repository.dart';
@@ -131,6 +132,15 @@ class _FluideAppState extends State<FluideApp> {
           ),
         ),
         Provider(create: (_) => BlockRepository(widget.database, widget.catalogue, now: widget.now)),
+        Provider(
+          create: (context) => BlockReviewRepository(
+            widget.database,
+            widget.catalogue,
+            context.read<ProgramRepository>(),
+            context.read<ProgressRepository>(),
+            now: widget.now,
+          ),
+        ),
         Provider(create: (_) => ExplanationRepository(widget.database, now: widget.now)),
         Provider(create: (_) => FocusRepository(widget.database, widget.catalogue, now: widget.now)),
         Provider<RestAlarm>.value(value: _restAlarm),

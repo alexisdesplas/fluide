@@ -2,8 +2,10 @@
 // semaine dans son bloc, puis la confirmation pour avancer le deload à cette semaine.
 
 import 'package:fluide_engine/fluide_engine.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../l10n/en.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
@@ -56,9 +58,19 @@ class BlockBadge extends StatelessWidget {
   }
 }
 
-/// La feuille du bloc ; « Deload this week instead » la remplace par sa confirmation.
+enum _BlockAction { deload, review }
+
+/// La feuille du bloc ; « Deload this week instead » la remplace par sa confirmation, « See the block review » ouvre le
+/// bilan (E06-REQ-18). Un deload avancé ouvre le sien aussitôt, s'il y a une semaine finie à regarder.
 Future<void> showBlockSheet(BuildContext context, BlockController controller) async {
-  final wantsDeload = await showFluideSheet<bool>(
+  // Gardé d'avance : avancer le deload redessine l'écran, et la pastille touchée peut ne plus être là.
+  final router = GoRouter.of(context);
+  void openReview() {
+    controller.reviewOpened();
+    router.push(Routes.blockReview);
+  }
+
+  final action = await showFluideSheet<_BlockAction>(
     context,
     builder: (context) => ListenableBuilder(
       listenable: controller,
@@ -68,8 +80,14 @@ Future<void> showBlockSheet(BuildContext context, BlockController controller) as
       },
     ),
   );
-  if (wantsDeload != true || !context.mounted) return;
-  await showFluideSheet<void>(context, builder: (context) => _AdvanceDeloadSheet(controller: controller));
+  if (action == _BlockAction.review) return openReview();
+  if (action != _BlockAction.deload || !context.mounted) return;
+  final hasReview = (controller.block?.weeksDone ?? 0) >= 1;
+  final isAdvanced = await showFluideSheet<bool>(
+    context,
+    builder: (context) => _AdvanceDeloadSheet(controller: controller),
+  );
+  if (isAdvanced == true && hasReview) openReview();
 }
 
 /// Où en est le bloc (9.2), ou la semaine de deload (9.5).
@@ -93,7 +111,13 @@ class _BlockSheet extends StatelessWidget {
           key: const ValueKey('deload-now'),
           label: En.deloadInstead,
           icon: FluideIcons.calendar,
-          onPressed: () => Navigator.of(context).pop(true),
+          onPressed: () => Navigator.of(context).pop(_BlockAction.deload),
+        ),
+      if (block.isDeload && block.weeksDone >= 1)
+        FlatActionButton(
+          key: const ValueKey('see-review'),
+          label: En.seeBlockReview,
+          onPressed: () => Navigator.of(context).pop(_BlockAction.review),
         ),
     ],
     children: [
@@ -193,7 +217,7 @@ class _AdvanceDeloadSheetState extends State<_AdvanceDeloadSheet> {
     await command.execute();
     // Feuille fermée pendant l'écriture : ne pas fermer l'écran dessous.
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
-    if (command.completed) return Navigator.of(context).pop();
+    if (command.completed) return Navigator.of(context).pop(true);
     setState(() => _failed = true);
   }
 

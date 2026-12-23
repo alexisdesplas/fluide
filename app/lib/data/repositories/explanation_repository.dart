@@ -17,7 +17,10 @@ enum Explanation {
   placeAdaptation('place_adaptation'),
 
   /// La semaine ne peut plus être complète : une fois par semaine, sous la clé `week_incomplete:<lundi>`.
-  weekIncomplete('week_incomplete');
+  weekIncomplete('week_incomplete'),
+
+  /// À quoi sert le bilan de bloc (E06-REQ-29).
+  blockReview('block_review');
 
   const Explanation(this.key);
   final String key;

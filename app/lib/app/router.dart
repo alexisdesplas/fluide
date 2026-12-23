@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import '../data/catalogue/catalogue.dart';
 import '../data/repositories/block_repository.dart';
+import '../data/repositories/block_review_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
 import '../data/repositories/import_repository.dart';
@@ -29,6 +30,9 @@ import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
 import '../data/services/screen_wake.dart';
 import '../utils/clock.dart';
+import '../ui/block_review/block_adjustments_screen.dart';
+import '../ui/block_review/block_review_screen.dart';
+import '../ui/block_review/block_review_view_model.dart';
 import '../ui/data/data_screen.dart';
 import '../ui/data/data_view_model.dart';
 import '../ui/data_import/pwa_import_screen.dart';
@@ -138,6 +142,7 @@ GoRouter createRouter({
                     workoutRepository: context.read<WorkoutRepository>(),
                     weekRepository: context.read<WeekRepository>(),
                     blockRepository: context.read<BlockRepository>(),
+                    blockReviewRepository: context.read<BlockReviewRepository>(),
                     explanationRepository: context.read<ExplanationRepository>(),
                     placesRepository: context.read<PlacesRepository>(),
                     adaptationRepository: context.read<PlaceAdaptationRepository>(),
@@ -217,6 +222,27 @@ GoRouter createRouter({
           ),
           child: Consumer<SessionChangesViewModel>(builder: (context, vm, _) => SessionChangesScreen(viewModel: vm)),
         ),
+      ),
+      ShellRoute(
+        builder: (context, state, child) => ChangeNotifierProvider(
+          create: (context) => BlockReviewViewModel(
+            blockReviewRepository: context.read<BlockReviewRepository>(),
+            explanationRepository: context.read<ExplanationRepository>(),
+          ),
+          child: Builder(
+            builder: (context) => BlockReviewFlow(viewModel: context.read<BlockReviewViewModel>(), child: child),
+          ),
+        ),
+        routes: [
+          GoRoute(
+            path: Routes.blockReview,
+            builder: (context, state) => BlockReviewScreen(viewModel: context.read<BlockReviewViewModel>()),
+          ),
+          GoRoute(
+            path: Routes.blockReviewAdjustments,
+            builder: (context, state) => BlockAdjustmentsScreen(viewModel: context.read<BlockReviewViewModel>()),
+          ),
+        ],
       ),
       GoRoute(
         path: Routes.data,
