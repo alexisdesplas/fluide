@@ -1,6 +1,6 @@
 // Banc de mesure de Progress (O6.2) : deux ans d'historique en base, lus et calculés en moins de 150 ms sur Mac,
-// médiane de 5 lectures après une lecture de chauffe. Tagué `perf` : `flutter test -x perf` l'écarte. L'iPhone a
-// 300 ms ; il se mesure à la main (Instruments), pas ici.
+// médiane de 5 lectures après une lecture de chauffe. Tagué `perf`, sauté par défaut (O6.5) :
+// `flutter test --run-skipped -t perf` le lance seul. L'iPhone a 300 ms ; il se mesure à la main (Instruments), pas ici.
 @Tags(['perf'])
 library;
 

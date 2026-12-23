@@ -14,7 +14,8 @@ abstract final class FluideColors {
   static const red = Color(0xFFFF6B5E);
   static const redSoft = Color(0xFF311A17);
   static const blueSoft = Color(0xFF14264D);
-  static const green = Color(0xFF6FE08A);
+  // #6FE18A depuis la 6.15 (au lieu de #6FE08A) : 3:1 sur la piste `outline` de la jauge de Today (E06-REQ-74.10).
+  static const green = Color(0xFF6FE18A);
   static const greenSoft = Color(0xFF1A2C1E);
   static const pink = Color(0xFFF49AC1);
   static const pinkSoft = Color(0xFF2F2127);
@@ -25,6 +26,7 @@ abstract final class FluideColors {
   static const white = Color(0xFFFFFFFF);
   static const textBase = Color(0xFFC3CCDA);
   static const textMuted = Color(0xFF93A0B4);
+  static const textFaint = Color(0xFF7384A0);
   static const fieldBorder = Color(0xFF5F7190);
   static const divider = Color(0xFF243044);
   static const raised = Color(0xFF1C2638);
@@ -47,6 +49,7 @@ class FluideAccents extends ThemeExtension<FluideAccents> {
     this.danger = FluideColors.red,
     this.dangerSoft = FluideColors.redSoft,
     this.textMuted = FluideColors.textMuted,
+    this.textUpcoming = FluideColors.textFaint,
   });
 
   /// Fait, progrès.
@@ -70,6 +73,9 @@ class FluideAccents extends ThemeExtension<FluideAccents> {
   /// Texte discret : sous-titres, détails.
   final Color textMuted;
 
+  /// Texte de ce qui vient : les jours à venir du calendrier, plus discrets que les jours passés (4,68:1 sur la carte).
+  final Color textUpcoming;
+
   /// Les accents du thème ; ceux de la DA bleue si le thème n'en a pas.
   static FluideAccents of(BuildContext context) =>
       Theme.of(context).extension<FluideAccents>() ?? const FluideAccents();
@@ -88,6 +94,7 @@ class FluideAccents extends ThemeExtension<FluideAccents> {
     Color? danger,
     Color? dangerSoft,
     Color? textMuted,
+    Color? textUpcoming,
   }) => FluideAccents(
     done: done ?? this.done,
     doneSoft: doneSoft ?? this.doneSoft,
@@ -101,6 +108,7 @@ class FluideAccents extends ThemeExtension<FluideAccents> {
     danger: danger ?? this.danger,
     dangerSoft: dangerSoft ?? this.dangerSoft,
     textMuted: textMuted ?? this.textMuted,
+    textUpcoming: textUpcoming ?? this.textUpcoming,
   );
 
   // Un seul thème, sombre : pas de transition entre deux palettes.

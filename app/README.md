@@ -99,7 +99,14 @@ sonne toujours. Au plus 60 notifications sont programmées à la fois, la fin co
 ```sh
 flutter analyze
 (cd packages/fluide_engine && dart test)
-flutter test
+flutter test -j 1
+```
+
+Le banc de perf de Progress (étiquette `perf`) est sauté par défaut : en parallèle avec le reste de la suite, il
+dépasse son budget de 150 ms. Il se lance seul, la machine au calme :
+
+```sh
+flutter test --run-skipped -t perf
 ```
 
 ## Vérifier la sauvegarde Android

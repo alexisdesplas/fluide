@@ -100,7 +100,8 @@ class FluideTabBar extends StatelessWidget {
   }
 }
 
-/// L'icône d'un onglet de côté, dans sa place de 40 × 32 ; ouvert, la place a un fond arrondi.
+/// L'icône d'un onglet de côté, dans sa place de 40 × 32 ; ouvert, la place a un fond arrondi en `outline`, à 3,96:1
+/// sur la barre (E06-REQ-74.9).
 class _SideIcon extends StatelessWidget {
   const _SideIcon(this.icon, {required this.isActive});
   final FluideIcons icon;
@@ -115,7 +116,7 @@ class _SideIcon extends StatelessWidget {
       height: 32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isActive ? scheme.surfaceContainerHighest : Colors.transparent,
+        color: isActive ? scheme.outline : Colors.transparent,
         borderRadius: const BorderRadius.all(Radius.circular(16)),
       ),
       child: FluideIcon(icon, size: 24, color: isActive ? scheme.onSurface : FluideAccents.of(context).textMuted),

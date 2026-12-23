@@ -39,6 +39,7 @@ void main() {
       'done on page': (accents.done, scheme.surface),
       'done on its soft background': (accents.done, accents.doneSoft),
       'done on card': (accents.done, scheme.surfaceContainerLow),
+      'done on raised': (accents.done, scheme.surfaceContainerHighest),
       'effort on page': (accents.effort, scheme.surface),
       'chosen effort': (scheme.surface, accents.effort),
       'number in the current badge': (scheme.surface, scheme.primary),
@@ -85,6 +86,40 @@ void main() {
     expect(_contrast(scheme.onSurfaceVariant, card), greaterThanOrEqualTo(4.5), reason: 'x/y');
     expect(_contrast(scheme.primary, card), greaterThanOrEqualTo(4.5), reason: 'Now');
     expect(_contrast(scheme.tertiary, card), greaterThanOrEqualTo(4.5), reason: 'Deload');
+  });
+
+  // Les quatre points reportés de la 6.6, d'après la planche avant/après de Sally (501:10067).
+  test('E06-REQ-74.10 the Today gauge: track, done and aim mark are seen on the card and the track (3:1)', () {
+    final card = scheme.surfaceContainerLow;
+    final (track, done, aim) = (scheme.outline, accents.done, scheme.onSurface);
+    final pairs = {
+      'track on card': (track, card),
+      'done on card': (done, card),
+      'aim mark on card': (aim, card),
+      'aim mark on track': (aim, track),
+      // Aussi le remplissage des barres de muscles de Progress, sur la même piste.
+      'done on track': (done, track),
+    };
+    for (final MapEntry(key: name, value: (a, b)) in pairs.entries) {
+      expect(_contrast(a, b), greaterThanOrEqualTo(3), reason: name);
+    }
+    // Le vert passe de #6FE08A à #6FE18A pour tenir 3:1 sur la piste (décision d'Alexis du 2026-12-23).
+    // Une paire reste sous 3:1, acceptée par Alexis : le repère sur le vert, 1,64:1, quand le fait atteint le visé.
+    // Le repère dépasse de 4 en haut et en bas, et ces bouts se voient sur la carte (17,7:1) ; la géométrie est
+    // testée dans today_screen_test.
+    expect(_contrast(aim, done), closeTo(1.64, 0.01));
+  });
+
+  test('E06-REQ-74.8 upcoming days read at 4.5:1 on the card, and stay quieter than past days', () {
+    final card = scheme.surfaceContainerLow;
+    expect(accents.textUpcoming, FluideColors.textFaint);
+    expect(_contrast(accents.textUpcoming, card), greaterThanOrEqualTo(4.5));
+    expect(_contrast(accents.textUpcoming, card), lessThan(_contrast(accents.textMuted, card)));
+  });
+
+  test('E06-REQ-74.9 the active tab background is seen on the bar (3:1), its white icon too', () {
+    expect(_contrast(scheme.outline, scheme.surface), greaterThanOrEqualTo(3));
+    expect(_contrast(scheme.onSurface, scheme.outline), greaterThanOrEqualTo(3));
   });
 
   test('the fold cuts only the bottom right corner', () {
