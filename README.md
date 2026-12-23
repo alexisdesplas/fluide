@@ -41,7 +41,7 @@ Flutter, MVVM following the official Flutter architecture guide.
 - `app/lib/pwa_import/`: import from the previous version
 - `app/assets/`: exercise catalogue, photos, sounds, font
 
-Run, generate and test: see [`app/README.md`](app/README.md).
+Run, generate and test: see [`app/README.md`](app/README.md). Branches, pull requests and releases: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ```sh
 cd app
