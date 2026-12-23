@@ -48,6 +48,17 @@ enum FluideIcons {
     stroke: 1.75,
     path: 'M 13 0 L 7 6 L 4.5 3.5 L 0 8 M 13 0 L 13 4 M 13 0 L 9 0',
   ),
+
+  /// Une tendance qui baisse (E06-REQ-45) : la flèche de [trend], vers le bas.
+  trendDown(
+    box: 16,
+    offset: Offset(1.5, 4.5),
+    stroke: 1.75,
+    path: 'M 13 8 L 7 2 L 4.5 4.5 L 0 0 M 13 8 L 13 4 M 13 8 L 9 8',
+  ),
+
+  /// Une tendance stable : une flèche vers la droite.
+  arrowRight(box: 16, offset: Offset(2, 3.5), stroke: 1.75, path: 'M 0 4.5 L 11.5 4.5 M 7 0 L 11.5 4.5 L 7 9'),
   pencil(
     box: 20,
     offset: Offset(3.75, 4.063),

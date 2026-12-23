@@ -1,6 +1,6 @@
 // Progress sur l'export PWA réel (E06, story 4) : Today et Progress affichent le même pourcentage chaque semaine, et
 // changer le matériel d'un exercice ne change rien à ses séances passées. Le fichier n'est jamais dans le dépôt : il est
-// lu par la variable FLUIDE_PWA_EXPORT. Sans elle, le test est ignoré.
+// lu par la variable FLUIDE_PWA_EXPORT. Sans elle, le test est ignoré. Story 8 : les tendances du jour de l'export.
 //
 //   FLUIDE_PWA_EXPORT=/chemin/vers/fluide-export.json flutter test test/pwa_import/real_progress_test.dart
 
@@ -14,6 +14,7 @@ import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
+import 'package:fluide/utils/search.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -81,7 +82,7 @@ void main() {
   test('E06-REQ-51.3 the equipment of every lift changed: its past sessions keep theirs', () async {
     now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 6, 20);
     final before = okValue(await progressAt().load());
-    final lifts = [...before.focusLifts, ...before.otherLifts].where((l) => l.progress != null).toList();
+    final lifts = before.lifts.where((l) => l.progress != null).toList();
     expect(lifts, isNotEmpty);
     for (final l in lifts) {
       final other = l.equipment == Equipment.machine ? Equipment.dumbbell : Equipment.machine;
@@ -99,6 +100,33 @@ void main() {
         reason: l.exerciseId,
       );
     }
+  }, skip: skip);
+
+  test('E06 story 8 the trends of the real history, its last logged week (as the mockups)', () async {
+    // Le lundi 21, la période part du 16 novembre et laisse le 65 kg du 9 : les maquettes jugent la semaine du 14.
+    now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 6, 20);
+    final overview = okValue(await progressAt().load());
+    String? trendOf(String name) {
+      final lift = overview.lifts.firstWhere((l) => l.name == name);
+      return lift.progress?.periodState == LiftPeriodState.trend ? lift.trend?.name : lift.progress?.periodState.name;
+    }
+
+    expect([
+      for (final l in overview.lifts)
+        if (matchesSearch(l.name, 'row')) l.name,
+    ], isNotEmpty);
+    expect(trendOf('Barbell bench press'), 'up');
+    expect(overview.lifts.firstWhere((l) => l.name == 'Barbell bench press').progress!.delta?.weight, isNotNull);
+    expect(trendOf('Romanian deadlift'), 'down');
+    expect(trendOf('Wide-grip lat pulldown'), 'oneWeek');
+  }, skip: skip);
+
+  test('E06 story 8 the bench press at the real date, Wednesday Dec 23: down by 2 reps', () async {
+    now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 9, 20);
+    // La période de 6 semaines part alors du 16 novembre (E06-REQ-50.1) : le « Up +15 kg » des maquettes ne tient que
+    // jusqu'à la semaine du 14 décembre.
+    final bench = okValue(await progressAt().load()).lifts.firstWhere((l) => l.name == 'Barbell bench press').progress!;
+    expect((bench.periodState, bench.trend, bench.delta?.reps), (LiftPeriodState.trend, LiftTrend.down, -2));
   }, skip: skip);
 
   test('O6.2 Progress on the real history: read and computed in less than 150 ms (median of 5)', () async {

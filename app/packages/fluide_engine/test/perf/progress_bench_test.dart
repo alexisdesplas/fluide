@@ -17,15 +17,16 @@ void main() {
   final targets = {for (final m in Muscle.tracked) m: 12};
   final blocks = [TrainingBlock(startWeek: weekStart(sessions.first.startedAt))];
 
-  /// Ce que Progress calcule : chaque exercice, sa courbe, et chaque semaine face à ses cibles.
+  /// Ce que Progress calcule : chaque exercice, sa tendance et ses barres, et chaque semaine face à ses cibles.
   int progress() {
+    final programs = programBoundaries([for (final s in sessions) (startedAt: s.startedAt, programId: null)]);
     final block = blockAt(blocks, today);
     var weeks = 0;
     for (final sets in liftSetsOf(sessions).values) {
       final lift = liftProgress(sets, day: today, block: block);
       if (lift == null) continue;
-      liftCurve(lift, day: today, block: block);
-      lift.trend;
+      liftBars(lift, day: today, blocks: blocks, programStarts: programs);
+      (lift.trend, lift.delta, lift.periodState, lift.blockTrend);
       weeks += lift.weeks.length;
     }
     // Chaque semaine face à ses cibles, ses séries rangées par semaine d'abord, comme `readWeeksProgress` : bien plus

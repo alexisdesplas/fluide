@@ -94,17 +94,34 @@ void main() {
   });
 
   group('E06-REQ-14, 15 lifts', () {
-    test(
-      'two focus lifts and ten lifts done: both first, in the order they were chosen, then the latest done',
-      () async {
-        await seedSixWeeks(db);
-        final overview = await load();
-        expect([for (final l in overview.focusLifts) l.exerciseId], [bench, pullUp]);
-        expect([for (final l in overview.otherLifts) l.exerciseId], otherLifts);
-        expect(overview.focusLiftsGoingUp, 2);
-        expect(overview.liftOf(bench)!.progress!.weeks, hasLength(6));
-      },
-    );
+    test('E06-REQ-55.1, 54.1, 15.2 two focus lifts and eight lifts done: grouped by muscle, the set ones first, each focus '
+        'lift on top of its muscle', () async {
+      await seedSixWeeks(db);
+      final overview = await load();
+      expect([for (final l in overview.focusLifts) l.exerciseId], [bench, pullUp]);
+      // Pecs, dos, quadriceps et ischios ont un réglage (à faire progresser) ; biceps et abdos, aucun : en dernier.
+      expect(
+        [for (final g in overview.liftGroups) (g.muscle, g.status, g.lifts.map((l) => l.exerciseId).join(', '))],
+        [
+          (Muscle.chest, MuscleStatus.progress, bench),
+          (Muscle.back, MuscleStatus.progress, '$pullUp, $row'),
+          (Muscle.quads, MuscleStatus.progress, '$squat, souleve-de-terre, extension-des-jambes'),
+          (Muscle.hamstrings, MuscleStatus.progress, legCurl),
+          (Muscle.biceps, null, '$barbellCurl, curl-prise-marteau'),
+          (Muscle.abs, null, 'crunchs-abdominaux'),
+        ],
+      );
+      expect(overview.liftOf(bench)!.progress!.weeks, hasLength(6));
+      // E06-REQ-45.7 : 35 kg × 8 le 17 novembre, 40 kg × 8 cette semaine ; les tractions de 5 à 8 reps.
+      expect(
+        (overview.liftOf(bench)!.trend, overview.liftOf(bench)!.progress!.delta),
+        (LiftTrend.up, (weight: 5.0, reps: null)),
+      );
+      expect(overview.liftOf(pullUp)!.progress!.delta, (weight: null, reps: 3));
+      expect(overview.trendCounts, {LiftTrend.up: 2});
+      expect((overview.oneWeekLifts, overview.deloadOnlyLifts), (8, 0));
+      expect(overview.liftOf(bench)!.bars, hasLength(6));
+    });
 
     test('E06-REQ-17.1 slow tempo and Tabata sets are not in it', () async {
       await seedSixWeeks(db);
@@ -116,6 +133,7 @@ void main() {
       await chooseFocus(db, bench, 1);
       final overview = await load();
       expect((overview.focusLifts.single.progress, overview.hasLifts), (null, false));
+      expect([for (final l in overview.lifts) l.exerciseId], [bench], reason: 'dans son muscle, sans progression');
     });
 
     test('the running workout and an unknown exercise stay out; another equipment is its own history', () async {
@@ -129,7 +147,7 @@ void main() {
         DoneLift(bench, [(60, 8)]),
       ], isRunning: true);
       final overview = await load();
-      expect([for (final l in overview.otherLifts) l.exerciseId], [bench, barbellCurl]);
+      expect([for (final l in overview.lifts) l.exerciseId], [bench, barbellCurl]);
       expect(overview.liftOf(bench)!.progress!.latest.best.weightKg, 40);
       // E06-REQ-51.1 : le curl fait à la machine (PWA) se compare à lui-même, sous sa clé.
       expect(overview.liftOf(barbellCurl)!.equipment, Equipment.machine);
@@ -147,8 +165,98 @@ void main() {
         DoneLift(bench, [(30, 8)]),
       ], isDeload: true);
       final lift = (await load()).liftOf(bench)!;
-      expect((lift.progress!.latest.isDeload, lift.hasProgressed), (true, true));
+      expect((lift.progress!.latest.isDeload, lift.wentUpInBlock, lift.trend), (true, true, LiftTrend.up));
     });
+
+    test('E06-REQ-46.1 a muscle on maintain today: flat is Holding; set to progress, it is Flat again', () async {
+      await db.update(db.muscleSettings).write(const MuscleSettingsCompanion(status: Value(MuscleStatus.maintain)));
+      for (final day in [1, 15]) {
+        await insertLifts(db, december(day), const [
+          DoneLift(bench, [(40, 8)]),
+        ]);
+      }
+      final overview = await load();
+      expect(
+        (overview.liftOf(bench)!.trend, overview.liftGroups.single.status),
+        (LiftTrend.holding, MuscleStatus.maintain),
+      );
+      await (db.update(db.muscleSettings)..where((m) => m.muscle.equals(Muscle.chest.key))).write(
+        const MuscleSettingsCompanion(status: Value(MuscleStatus.weakPoint)),
+      );
+      expect((await load()).liftOf(bench)!.trend, LiftTrend.flat);
+    });
+
+    test('15.1 the trend counts in the order of the chips: Up, Holding, Flat, Down', () async {
+      await (db.update(db.muscleSettings)..where((m) => m.muscle.equals(Muscle.chest.key))).write(
+        const MuscleSettingsCompanion(status: Value(MuscleStatus.maintain)),
+      );
+      for (final (day, kg) in [(1, 40.0), (15, 45.0)]) {
+        await insertLifts(db, december(day), [
+          DoneLift(legCurl, [(kg == 40 ? 50 : 40, 10)]),
+          DoneLift(squat, [(60, 8)]),
+          DoneLift(bench, [(40, 8)]),
+          DoneLift(row, [(kg, 10)]),
+        ]);
+      }
+      final counts = (await load()).trendCounts;
+      expect(counts.keys, [LiftTrend.up, LiftTrend.holding, LiftTrend.flat, LiftTrend.down]);
+      expect(counts.values, [1, 1, 1, 1]);
+    });
+
+    test('E06-REQ-54.1 weak points first, then progress, then maintain', () async {
+      for (final (muscle, status) in [
+        (Muscle.chest, MuscleStatus.maintain),
+        (Muscle.back, MuscleStatus.weakPoint),
+        (Muscle.quads, MuscleStatus.progress),
+      ]) {
+        await (db.update(
+          db.muscleSettings,
+        )..where((m) => m.muscle.equals(muscle.key))).write(MuscleSettingsCompanion(status: Value(status)));
+      }
+      await insertLifts(db, december(15), const [
+        DoneLift(bench, [(40, 8)]),
+        DoneLift(squat, [(60, 8)]),
+        DoneLift(row, [(30, 10)]),
+      ]);
+      expect([for (final g in (await load()).liftGroups) g.muscle], [Muscle.back, Muscle.quads, Muscle.chest]);
+    });
+
+    test('E06-REQ-43.12 a set corrected down: the trend is read again, down', () async {
+      for (final (day, kg) in [(1, 40.0), (15, 45.0)]) {
+        await insertLifts(db, december(day), [
+          DoneLift(bench, [(kg, 8)]),
+        ]);
+      }
+      expect((await load()).liftOf(bench)!.trend, LiftTrend.up);
+      await (db.update(
+        db.workoutSets,
+      )..where((s) => s.weightKg.equals(45))).write(const WorkoutSetsCompanion(weightKg: Value(35)));
+      expect((await load()).liftOf(bench)!.trend, LiftTrend.down);
+    });
+
+    test(
+      'E06-REQ-48.3, 48.4 a new program: a boundary named after it; deleted: Previous program; free: none',
+      () async {
+        await db.into(db.programs).insert(ProgramsCompanion.insert(id: 'old', name: 'Old', isActive: false));
+        for (final (day, program) in [(1, 'old'), (8, null), (15, 'week'), (22, 'gone')]) {
+          await insertLifts(db, december(day), const [
+            DoneLift(bench, [(40, 8)]),
+          ], programId: program);
+        }
+        final lift = (await load()).liftOf(bench)!;
+        expect([for (final b in lift.bars) b.programId], [null, null, 'week', 'gone']);
+        expect((lift.programNames['week'], lift.programNames['gone']), ('Haut / Jambes', null));
+        expect(
+          [for (final b in lift.bars) b.week?.bestSessionId],
+          [
+            'lifts-${december(1).toIso8601String()}',
+            'lifts-${december(8).toIso8601String()}',
+            'lifts-${december(15).toIso8601String()}',
+            'lifts-${december(22).toIso8601String()}',
+          ],
+        );
+      },
+    );
   });
 
   test('a new choice of focus lift is seen without reopening', () async {
@@ -183,6 +291,7 @@ void main() {
         DoneLift(row, [(30, 10)], pulleyRatio: 1),
       ]);
       final progress = (await load()).liftOf(row)!.progress!;
+      // E06-REQ-51.5 : « 2 sets left out (other equipment) ».
       expect((progress.weeks.length, progress.excludedSets), (1, 2));
       expect(progress.key.pulleyRatio, 1);
     });

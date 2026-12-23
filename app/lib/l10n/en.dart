@@ -88,9 +88,6 @@ abstract final class En {
   static const progressTitle = 'Progress';
   static String percent(int value) => '$value%';
   static String setsOfTarget(int done, int target) => '$done of $target sets';
-  static const yourLifts = 'Your lifts';
-  static String focusLiftsGoingUp(int n) => n == 1 ? '1 focus lift going up' : '$n focus lifts going up';
-  static const liftsWeekByWeek = 'Every exercise, week by week';
   static const liftsNotYet = 'They show up after your first workout.';
   static const byMuscle = 'By muscle';
   static String shortWeek(int week) => 'W$week';
@@ -148,7 +145,7 @@ abstract final class En {
   }) => [
     'Week of ${shortDate(monday)}',
     if (isDeload) 'deload' else if (!hasBlock) 'no block',
-    if (isCurrent) thisWeek else if (isDone && isPerfect) 'perfect' else if (isDone) 'done' else 'not done',
+    if (isCurrent) 'this week' else if (isDone && isPerfect) 'perfect' else if (isDone) 'done' else 'not done',
     workoutsOf(done, planned),
   ].join(', ');
 
@@ -247,35 +244,109 @@ abstract final class En {
   static const nothingYetBody = 'Log your first workout and Progress fills in: your weeks and your streak.';
   static const goToToday = 'Go to Today';
 
-  // « Your lifts » et l'écran d'un exercice
-  static const otherExercises = 'Other exercises';
-  static const liftUp = 'Up';
-  static const liftGoingUp = 'Going up';
+  // Les exercices (E06, story 8, maquettes 15.1, 18.1 à 18.6)
+  static const liftsTitle = 'Lifts';
+  static String allLifts(int n) => 'All $n';
+  static const liftsPeriod = 'Last 6 weeks, deloads left out';
+  static String liftsSubtitle(int n) => '${_count(n, 'lift', 'lifts')} · last 6 weeks, deloads left out';
+  static String liftCount(int n) => _count(n, 'lift', 'lifts');
+  static const searchLift = 'Search a lift';
+  static const clearSearch = 'Clear search';
+  static String liftsFound(int n, List<Muscle> muscles) =>
+      '${_count(n, 'lift', 'lifts')} in ${muscles.length == 1 ? muscleName(muscles.single) : '${muscles.length} muscles'}';
+  static String noLiftCalled(String query) => 'No lift called “$query” yet';
+  static const noLiftBody = 'Lifts show up here once you log them in a workout.';
+
+  /// Les exercices dont la période n'a qu'une semaine, et ceux faits seulement en deload (18.1) ; null sans les uns ni
+  /// les autres.
+  static String? oneWeekLifts(int oneWeek, int deloadOnly) {
+    final parts = [
+      if (oneWeek > 0) oneWeek == 1 ? '1 lift has only one week so far.' : '$oneWeek lifts have only one week so far.',
+      if (deloadOnly > 0)
+        oneWeek > 0
+            ? (deloadOnly == 1 ? '1 was done only in a deload week.' : '$deloadOnly were done only in a deload week.')
+            : (deloadOnly == 1
+                  ? '1 lift was done only in a deload week.'
+                  : '$deloadOnly lifts were done only in a deload week.'),
+    ];
+    return parts.isEmpty ? null : parts.join(' ');
+  }
+
+  static String trendName(LiftTrend t) => switch (t) {
+    LiftTrend.up => 'Up',
+    LiftTrend.holding => 'Holding',
+    LiftTrend.flat => 'Flat',
+    LiftTrend.down => 'Down',
+  };
+
+  /// « Up +15 kg », « Down −10 kg », « Holding ».
+  static String trendTag(LiftTrend t, String? delta) => delta == null ? trendName(t) : '${trendName(t)} $delta';
+  static String trendCount(LiftTrend t, int n) => '${trendName(t)} $n';
+  static String trendCountLabel(LiftTrend t, int n) => '${_count(n, 'lift', 'lifts')} ${trendName(t).toLowerCase()}';
+  static const liftOneWeek = 'One week';
+  static const liftDeloadOnly = 'Deload only';
+  static const liftNotInPeriod = 'Not in 6 weeks';
   static const liftNotLogged = 'Not logged yet';
+
+  /// Sous le nom d'un exercice : sa dernière meilleure série et le jour de sa séance (E06-REQ-47.5).
+  static String liftLine(String set, String date) => '$set · $date';
+
+  // L'écran d'un exercice
+  static String liftSubtitle(Muscle m, MuscleStatus? status, Equipment e) =>
+      [muscleName(m), if (status != null) statusName(status), equipmentName(e)].join(' · ');
+  static String setOn(String set, String date) => '$set on $date';
+  static String fromSetOn(String set, String date) => 'From $set on $date';
+  static String sameAsOn(String date) => 'Same as on $date';
+  static const oneWeekSoFar = 'One week so far';
+  static const doItAgain = 'Do it again to see a trend.';
+  static const deloadOnlyBody =
+      'Done only in a deload week lately, and a deload makes no trend. Do it again to see one.';
+  static const notInPeriodBody = 'Not done in the last 6 weeks. Do it again to see a trend.';
+  static String setsLeftOut(int n) => '${_count(n, 'set', 'sets')} left out (other equipment)';
+  static const bestSetEachWeek = 'Best set each week';
+  static const barsLegend = 'Taller bar = stronger set. Dashed = no workout that week.';
+  static const bestWeek = 'Best';
+  static const previousProgram = 'Previous program';
+
+  /// Une barre pour le lecteur d'écran : « Week of Nov 16: 80 kg × 12, best » ; « Week of Nov 23: no workout ».
+  static String liftBarLabel(
+    DateTime monday,
+    String? set, {
+    bool isDeload = false,
+    bool isCurrent = false,
+    bool isBest = false,
+    bool isBlockStart = false,
+    String? program,
+  }) => [
+    '${isCurrent ? 'This week' : 'Week of ${shortDate(monday)}'}: ${set ?? 'no workout'}',
+    if (isDeload) 'deload',
+    if (isBest) 'best',
+    if (isBlockStart) 'new block',
+    if (program != null) 'new program: $program',
+  ].join(', ');
+  static const weeksTitle = 'Weeks';
+  static const tapAWeek = 'Tap a week to open the workout';
+  static String setsCount(int n) => _count(n, 'set', 'sets');
+
+  /// Une baisse sur un muscle à maintenir (E06-REQ-46.2) : le changement, sans reproche.
+  static String downOnMaintainTitle({required bool isLighter, required bool hasMoreReps}) =>
+      isLighter ? (hasMoreReps ? 'Lighter, with more reps' : 'Lighter') : 'Fewer reps';
+  static String downOnMaintainBody(Muscle m) =>
+      '${muscleName(m)} ${m == Muscle.chest || m == Muscle.back ? 'is' : 'are'} on maintain, so this is not a '
+      'warning. Fluide just shows the change.';
+  static const bestSetNote = 'Best set of each week. Slow tempo, EMOM, Tabata and AMRAP sets aren\'t included.';
+
+  // Le bilan de bloc : un mouvement depuis la semaine 1 du bloc (E06-REQ-21.2)
+  static const liftUp = 'Up';
   static String sinceWeek1(String set, String week1) => '$set · week 1: $week1';
   static String sameAsWeek1(String set) => '$set · same as week 1';
   static String firstWeek1(String set) => '$set · week 1';
   static String firstTimeThisBlock(String set) => '$set · first time this block';
   static String notDoneInWeek1(String set) => '$set · not done in week 1';
   static String notDoneThisBlock(String set) => '$set · not done this block';
-  static String equipmentAndMuscle(Equipment e, Muscle m) => '${equipmentName(e)} · ${musclePhrase(m)}';
-  static const thisWeek = 'this week';
-  static const lastWeek = 'last week';
-  static String weekOf(String monday) => 'week of $monday';
-  static const notDoneInSixWeeks = 'Not done in the last 6 weeks.';
-  static const curveStartsLater = 'The curve starts with your second week on this exercise.';
-  static const blockStart = 'Block start';
-  static const weekByWeek = 'Week by week';
   static String withDeload(String what) => '$what · deload';
-  static const bestSetNote = 'Best set of each week. Slow tempo, EMOM, Tabata and AMRAP sets aren\'t included.';
 
-  /// La courbe pour le lecteur d'écran ; ses valeurs sont dans la liste en dessous.
-  static String liftCurveLabel(DateTime from, DateTime to, {required bool isInReps, DateTime? blockStart}) =>
-      '${isInReps ? 'Reps' : 'Weight'} from ${dayOfMonth(from)} to ${dayOfMonth(to)}'
-      '${blockStart == null ? '' : ', block started ${dayOfMonth(blockStart)}'}';
-
-  /// « October 26 », « Oct 26 ».
-  static String dayOfMonth(DateTime d) => '${months[d.month - 1]} ${d.day}';
+  /// « Oct 26 ».
   static String shortDate(DateTime d) => '${months[d.month - 1].substring(0, 3)} ${d.day}';
 
   // Dimanche, séance faite

@@ -1,5 +1,6 @@
-// Ce que montre Progress (E06, stories 2, 4 et 6) : la série de semaines et le calendrier, la semaine face à ses cibles,
-// l'objectif de chaque semaine du bloc, et la progression de chaque exercice. Les calculs viennent du moteur (AD-3).
+// Ce que montre Progress (E06, stories 2, 4, 6 et 8) : la série de semaines et le calendrier, la semaine face à ses
+// cibles, l'objectif de chaque semaine du bloc, et la progression de chaque exercice, groupée par muscle. Les calculs
+// viennent du moteur (AD-3).
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -11,7 +12,7 @@ class ProgressOverview {
     required this.week,
     required this.blockWeeks,
     required this.focusLifts,
-    required this.otherLifts,
+    required this.liftGroups,
     this.regularity = const Regularity(streak: 0, best: 0, weeks: []),
     this.blockNumber,
     this.importedHistory,
@@ -24,11 +25,11 @@ class ProgressOverview {
   /// Les 4 semaines du bloc puis son deload (E06-REQ-13) ; vide avant tout bloc.
   final List<BlockWeek> blockWeeks;
 
-  /// Les mouvements à faire progresser, dans l'ordre du choix, même jamais faits (E06-REQ-15).
+  /// Les mouvements à faire progresser, dans l'ordre du choix, même jamais faits (E06-REQ-15) : le bilan de bloc les lit.
   final List<LiftOverview> focusLifts;
 
-  /// Les autres exercices faits, le plus récent d'abord.
-  final List<LiftOverview> otherLifts;
+  /// Chaque exercice fait et chaque mouvement choisi, groupés par muscle, points faibles d'abord (E06-REQ-54, 55).
+  final List<LiftGroup> liftGroups;
 
   /// La série de semaines faites et le calendrier, sur tout l'historique (E06-REQ-32, 35).
   final Regularity regularity;
@@ -42,15 +43,32 @@ class ProgressOverview {
   /// Une séance au moins est faite : sans elle, Progress montre son état vide (E06-REQ-32.8).
   bool get hasWorkouts => regularity.workouts > 0;
 
-  /// Un exercice au moins a une progression à montrer.
-  bool get hasLifts => otherLifts.isNotEmpty || focusLifts.any((l) => l.progress != null);
+  /// Chaque exercice de la liste, dans son ordre.
+  Iterable<LiftOverview> get lifts => liftGroups.expand((g) => g.lifts);
 
-  /// Mouvements à faire progresser qui ont monté depuis la semaine 1 du bloc (tendance Up, AD-14).
-  int get focusLiftsGoingUp => focusLifts.where((l) => l.hasProgressed).length;
+  /// Un exercice au moins a une progression à montrer.
+  bool get hasLifts => lifts.any((l) => l.progress != null);
 
   /// L'exercice [exerciseId] ; null s'il n'est ni fait ni choisi.
-  LiftOverview? liftOf(String exerciseId) =>
-      [...focusLifts, ...otherLifts].where((l) => l.exerciseId == exerciseId).firstOrNull;
+  LiftOverview? liftOf(String exerciseId) => lifts.where((l) => l.exerciseId == exerciseId).firstOrNull;
+
+  /// Exercices par tendance sur la période (15.1, 18.1) ; une tendance sans exercice n'y est pas.
+  Map<LiftTrend, int> get trendCounts {
+    final counts = <LiftTrend, int>{};
+    for (final l in lifts) {
+      if (l.trend case final trend?) counts.update(trend, (n) => n + 1, ifAbsent: () => 1);
+    }
+    // L'ordre des pastilles (15.1) : Up, Holding, Flat, Down.
+    return {
+      for (final t in const [LiftTrend.up, LiftTrend.holding, LiftTrend.flat, LiftTrend.down]) t: ?counts[t],
+    };
+  }
+
+  /// Exercices dont la période n'a qu'une semaine hors deload (E06-REQ-49.1).
+  int get oneWeekLifts => lifts.where((l) => l.progress?.periodState == LiftPeriodState.oneWeek).length;
+
+  /// Exercices faits seulement en deload dans la période.
+  int get deloadOnlyLifts => lifts.where((l) => l.progress?.periodState == LiftPeriodState.deloadOnly).length;
 }
 
 /// Où en est une semaine du bloc.
@@ -87,8 +105,11 @@ class LiftOverview {
     required this.name,
     required this.muscle,
     required this.equipment,
+    this.status,
+    this.focusOrder,
     this.progress,
-    this.curve,
+    this.bars = const [],
+    this.programNames = const {},
   });
 
   final String exerciseId;
@@ -98,12 +119,86 @@ class LiftOverview {
   /// Le matériel de ses séries comparées (sa clé, AD-17) ; jamais fait : celui de l'exercice aujourd'hui.
   final Equipment equipment;
 
+  /// Le statut de son muscle aujourd'hui ; null sans réglage.
+  final MuscleStatus? status;
+
+  /// Son rang parmi les mouvements choisis (E06-REQ-15.2) ; null s'il n'est pas choisi.
+  final int? focusOrder;
+
   /// null : aucune série qui compte.
   final LiftProgress? progress;
-  final LiftCurve? curve;
 
-  /// Il a monté depuis la semaine 1 du bloc : sa tendance est Up (E06-REQ-45, AD-14).
-  bool get hasProgressed => progress?.hasProgressed ?? false;
+  /// Une barre par semaine, de sa première à celle en cours (E06-REQ-14.2) ; vide sans progression.
+  final List<LiftBar> bars;
+
+  /// Le nom des programmes en vigueur, par id : un programme supprimé n'y est plus (E06-REQ-48.4).
+  final Map<String, String> programNames;
+
+  bool get isFocus => focusOrder != null;
+
+  /// Sa tendance sur les 6 dernières semaines (E06-REQ-45) ; null sans deux semaines à comparer.
+  LiftTrend? get trend => progress?.trend;
+
+  /// Il a monté depuis la semaine 1 du bloc : ce que compte le bilan de bloc (E06-REQ-21.2).
+  bool get wentUpInBlock => progress?.wentUpInBlock ?? false;
+}
+
+/// Les exercices d'un muscle (E06-REQ-55.1) : son statut, puis ses exercices dans leur ordre.
+class LiftGroup {
+  const LiftGroup({required this.muscle, required this.status, required this.lifts});
+  final Muscle muscle;
+
+  /// null : le muscle n'a pas de réglage.
+  final MuscleStatus? status;
+  final List<LiftOverview> lifts;
+}
+
+/// [items] triés par [compare], dans leur ordre à égalité : un tri stable.
+List<T> _ordered<T>(List<T> items, int Function(T a, T b) compare) {
+  final indexed = items.indexed.toList()
+    ..sort((a, b) {
+      final byCompare = compare(a.$2, b.$2);
+      return byCompare != 0 ? byCompare : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, item) in indexed) item];
+}
+
+/// L'ordre des statuts : points faibles, puis à faire progresser, puis à maintenir, puis sans réglage (E06-REQ-54.1).
+const _statusOrder = [MuscleStatus.weakPoint, MuscleStatus.progress, MuscleStatus.maintain, null];
+
+/// L'ordre des exercices dans leur muscle : choisis, puis avec une tendance, une semaine, du deload seul, hors période.
+const _periodOrder = [
+  LiftPeriodState.trend,
+  LiftPeriodState.oneWeek,
+  LiftPeriodState.deloadOnly,
+  LiftPeriodState.outside,
+];
+
+/// [lifts] groupés par muscle (E06-REQ-54, 55) : les muscles par statut, puis dans l'ordre de `Muscle` ; dans un
+/// muscle, les mouvements choisis dans l'ordre du choix (E06-REQ-15.2), puis les autres par état de leur période, et à
+/// égalité le plus récent d'abord : [lifts] vient le dernier fait d'abord, et le même jour dans l'ordre de la séance.
+List<LiftGroup> liftGroups(Iterable<LiftOverview> lifts) {
+  final byMuscle = <Muscle, List<LiftOverview>>{};
+  for (final l in lifts) {
+    byMuscle.putIfAbsent(l.muscle, () => []).add(l);
+  }
+  int rankOf(LiftOverview l) =>
+      l.isFocus ? -1 : _periodOrder.indexOf(l.progress?.periodState ?? LiftPeriodState.outside);
+  final groups = [
+    for (final MapEntry(key: muscle, value: members) in byMuscle.entries)
+      LiftGroup(
+        muscle: muscle,
+        status: members.first.status,
+        lifts: _ordered(members, (x, y) {
+          if (x.isFocus && y.isFocus) return x.focusOrder!.compareTo(y.focusOrder!);
+          return rankOf(x).compareTo(rankOf(y));
+        }),
+      ),
+  ];
+  return groups..sort((a, b) {
+    final byStatus = _statusOrder.indexOf(a.status).compareTo(_statusOrder.indexOf(b.status));
+    return byStatus != 0 ? byStatus : a.muscle.index.compareTo(b.muscle.index);
+  });
 }
 
 /// La régularité (E06-REQ-32 à 38) : la série de semaines faites d'affilée, la meilleure, et chaque semaine du

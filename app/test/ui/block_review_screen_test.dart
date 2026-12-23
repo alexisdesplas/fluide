@@ -439,12 +439,18 @@ void main() {
       expect(find.text(En.nothingToAdjust), findsNothing);
     });
 
-    reviewTest('E06-REQ-21.1 Progress names the same lifts as up, the same day', (tester) async {
+    reviewTest('E06-REQ-21.1 the row is up here and in Progress; the bench, flat in the block, is up over 6 weeks', (
+      tester,
+    ) async {
       await pumpApp(tester);
       await tap(tester, key('close-review'));
       await tap(tester, key('tab-progress'));
-      await tester.scrollUntilVisible(key('your-lifts'), 300, scrollable: find.byType(Scrollable).last);
-      expect(find.text('1 focus lift going up'), findsOneWidget);
+      await tester.scrollUntilVisible(key('all-lifts'), 300, scrollable: find.byType(Scrollable).last);
+      await tap(tester, key('all-lifts'));
+      // Le rowing est monté dans le bilan comme dans Progress. Le développé reste à 60 kg dans le bloc (21.2), mais les
+      // six semaines de Progress partent des 55 kg de la PWA, avant le bloc : il y est en hausse (story 8).
+      expect(find.descendant(of: key('lift-$row'), matching: find.textContaining('UP')), findsOneWidget);
+      expect(find.descendant(of: key('lift-$bench'), matching: find.textContaining('UP +5 KG')), findsOneWidget);
     });
 
     reviewTest('14.4 nothing to adjust: said, and Done closes', (tester) async {

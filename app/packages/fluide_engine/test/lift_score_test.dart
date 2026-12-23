@@ -117,4 +117,42 @@ void main() {
       expect(liftKey('row', Equipment.machine, 0.5) == liftKey('row', Equipment.cable, 0.5), isFalse);
     });
   });
+
+  group('E06-REQ-46 holding on a muscle to maintain', () {
+    test('flat becomes Holding; a heavier load that is not up is Holding too; down stays Down', () {
+      expect(liftTrend(set(60, 8), set(60, 8), isBodyweight: false, isMaintain: true), LiftTrend.holding);
+      expect(liftTrend(set(100, 12), set(102.5, 8), isBodyweight: false, isMaintain: true), LiftTrend.holding);
+      expect(liftTrend(set(60, 10), set(50, 17), isBodyweight: false, isMaintain: true), LiftTrend.down);
+      expect(liftTrend(set(80, 10), set(80, 11), isBodyweight: false, isMaintain: true), LiftTrend.up);
+    });
+  });
+
+  group('E06-REQ-47.1 to 47.4 the concrete change', () {
+    test('47.1 the same load, one more rep: +1 rep', () {
+      expect(liftDelta(set(80, 10), set(80, 11), equipment: Equipment.barbell), (weight: null, reps: 1));
+    });
+
+    test('47.2 the load changed: the difference of the loads, reps aside', () {
+      expect(liftDelta(set(65, 12), set(80, 10), equipment: Equipment.barbell), (weight: 15.0, reps: null));
+      expect(liftDelta(set(60, 10), set(50, 16), equipment: Equipment.barbell), (weight: -10.0, reps: null));
+      expect(liftDelta(set(22.5, 10), set(25, 10), equipment: Equipment.dumbbell), (weight: 2.5, reps: null));
+    });
+
+    test('47.3 a machine: +5 lbs, the difference of what the stack shows', () {
+      expect(liftDelta(set(lbsToKg(135), 15), set(lbsToKg(140), 15), equipment: Equipment.machine), (
+        weight: 5.0,
+        reps: null,
+      ));
+      expect(liftDelta(set(lbsToKg(120), 15), set(lbsToKg(140), 12), equipment: Equipment.cable), (
+        weight: 20.0,
+        reps: null,
+      ));
+    });
+
+    test('47.4 bodyweight: the reps; an added load is the load', () {
+      expect(liftDelta(set(0, 10), set(0, 15), equipment: Equipment.bodyweight), (weight: null, reps: 5));
+      expect(liftDelta(set(0, 10), set(5, 8), equipment: Equipment.bodyweight), (weight: 5.0, reps: null));
+      expect(liftDelta(set(0, 15), set(0, 15), equipment: Equipment.bodyweight), (weight: null, reps: 0));
+    });
+  });
 }

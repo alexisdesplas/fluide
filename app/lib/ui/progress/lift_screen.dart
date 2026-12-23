@@ -1,13 +1,19 @@
-// Un exercice (E06, story 2, maquettes 13.4 à 13.6) : sa dernière meilleure série, sa courbe sur 6 semaines avec le
-// début du bloc (E06-REQ-31), puis chaque semaine (E06-REQ-14).
+// Un exercice (E06, story 8, maquettes 18.3 à 18.6) : sa tendance sur les 6 dernières semaines et son écart concret
+// (E06-REQ-45, 47), les séries écartées pour un autre matériel (E06-REQ-51.5), ses barres sur tout son historique
+// (E06-REQ-14.2, 48), puis chaque semaine, qui ouvre la séance de sa meilleure série. Une baisse sur un muscle à
+// maintenir se dit sans reproche (E06-REQ-46.2). Aucun score ni 1RM estimé (E06-REQ-44.7).
 
+import 'package:fluide_engine/fluide_engine.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/routes.dart';
 import '../../data/models/progress_overview.dart';
 import '../../l10n/en.dart';
 import '../core/fluide_components.dart';
+import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
-import 'lift_chart.dart';
+import 'lift_bars.dart';
 import 'lift_format.dart';
 import 'progress_view_model.dart';
 import 'progress_widgets.dart';
@@ -19,7 +25,7 @@ class LiftScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ProgressDetailScaffold(
-    backLabel: En.yourLifts,
+    backLabel: En.liftsTitle,
     viewModel: viewModel,
     builder: (context, overview) {
       final lift = overview.liftOf(exerciseId), progress = lift?.progress;
@@ -29,29 +35,39 @@ class LiftScreen extends StatelessWidget {
           const NoteText(En.liftNotLogged),
         ];
       }
+      final isDownOnMaintain = lift.trend == LiftTrend.down && lift.status == MuscleStatus.maintain;
       return [
         DisplayTitle(lift.name, size: 40),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            NoteText(En.equipmentAndMuscle(lift.equipment, lift.muscle)),
-            if (lift.hasProgressed) const LiftUpTag(En.liftGoingUp),
-          ],
-        ),
+        const SizedBox(height: 4),
+        NoteText(En.liftSubtitle(lift.muscle, lift.status, lift.equipment)),
         const SizedBox(height: 20),
-        _CurveCard(lift: lift, day: overview.day),
-        const SizedBox(height: 20),
-        Semantics(header: true, child: const DisplayText(En.weekByWeek, size: 24)),
-        for (final week in progress.weeks.reversed) ...[
-          const SizedBox(height: 4),
-          _WeekRow(
-            date: formatLiftWeek(week, day: overview.day),
-            set: formatLiftSet(week, lift.equipment),
-          ),
+        _TrendCard(lift: lift, day: overview.day),
+        if (progress.excludedSets > 0) ...[
+          const SizedBox(height: 8),
+          NoteText(En.setsLeftOut(progress.excludedSets), key: const ValueKey('lift-left-out')),
         ],
+        const SizedBox(height: 16),
+        FluideTile(
+          key: const ValueKey('lift-bars-card'),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(header: true, child: Text(En.bestSetEachWeek, style: Theme.of(context).textTheme.titleMedium)),
+              const SizedBox(height: 12),
+              LiftBars(lift: lift),
+              const SizedBox(height: 12),
+              Text(En.barsLegend, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Semantics(header: true, child: const DisplayText(En.weeksTitle, size: 24)),
+        const SizedBox(height: 4),
+        const NoteText(En.tapAWeek),
+        const SizedBox(height: 12),
+        _Weeks(lift: lift, day: overview.day),
+        if (isDownOnMaintain) ...[const SizedBox(height: 16), _DownOnMaintain(lift: lift)],
         const SizedBox(height: 20),
         Text(En.bestSetNote, style: Theme.of(context).textTheme.bodySmall),
       ];
@@ -59,72 +75,167 @@ class LiftScreen extends StatelessWidget {
   );
 }
 
-class _CurveCard extends StatelessWidget {
-  const _CurveCard({required this.lift, required this.day});
+/// La tendance (18.3 à 18.6) : l'étiquette, la dernière meilleure série de la période et son jour, puis d'où elle part.
+/// Une seule semaine : « One week so far » et ce qu'il faut faire pour voir une tendance (E06-REQ-49.1).
+class _TrendCard extends StatelessWidget {
+  const _TrendCard({required this.lift, required this.day});
   final LiftOverview lift;
   final DateTime day;
 
   @override
   Widget build(BuildContext context) {
-    final progress = lift.progress!, curve = lift.curve!, latest = progress.latest;
+    final progress = lift.progress!, state = progress.periodState;
+    final last = progress.periodLast ?? progress.latest, first = progress.periodFirst;
+    String setOf(LiftWeek week) => formatLiftSet(week, lift.equipment);
+    String dateOf(LiftWeek week) => formatLiftDate(week.bestAt, day: day);
+    final tag = switch (state) {
+      LiftPeriodState.trend => TrendTag(trend: lift.trend!, label: formatTrendTag(lift)!),
+      LiftPeriodState.oneWeek => const NeutralTag(En.oneWeekSoFar),
+      LiftPeriodState.deloadOnly => const NeutralTag(En.liftDeloadOnly),
+      LiftPeriodState.outside => const NeutralTag(En.liftNotInPeriod),
+    };
+    final note = switch (state) {
+      LiftPeriodState.trend when setOf(first!) == setOf(last) => En.sameAsOn(dateOf(first)),
+      LiftPeriodState.trend => En.fromSetOn(setOf(first!), dateOf(first)),
+      LiftPeriodState.oneWeek => En.doItAgain,
+      LiftPeriodState.deloadOnly => En.deloadOnlyBody,
+      LiftPeriodState.outside => En.notInPeriodBody,
+    };
     return FluideTile(
       key: const ValueKey('lift-card'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.all(16),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            tag,
+            const SizedBox(height: 8),
+            Text(En.setOn(setOf(last), dateOf(last)), style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            NoteText(note),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Chaque semaine, la plus récente d'abord (18.3) : sa date, « Deload », sa meilleure série et ses séries. Touchée, elle
+/// ouvre la séance de sa meilleure série.
+class _Weeks extends StatelessWidget {
+  const _Weeks({required this.lift, required this.day});
+  final LiftOverview lift;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), isLarge = usesLargeText(context);
+    final weeks = lift.progress!.weeks.reversed.toList();
+    return FluideTile(
+      key: const ValueKey('lift-weeks'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.end,
-            children: [
-              MediaQuery.withClampedTextScaling(
-                maxScaleFactor: DisplayTitle.maxTextScale,
-                child: DisplayText(
-                  formatLiftSet(latest, lift.equipment),
-                  size: 40,
-                  color: FluideAccents.of(context).done,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: NoteText(formatLiftWhen(latest, day: day, equipment: lift.equipment)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Une seule semaine (13.6) : pas encore de courbe.
-          if (progress.weeks.length == 1)
-            const NoteText(En.curveStartsLater)
-          else if (curve.points.isEmpty)
-            const NoteText(En.notDoneInSixWeeks)
-          else
-            LiftChart(curve: curve, equipment: lift.equipment),
+          for (final (i, week) in weeks.indexed) ...[
+            if (i > 0)
+              Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: theme.colorScheme.outlineVariant),
+            _WeekRow(lift: lift, week: week, day: day, isLarge: isLarge),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Une semaine : sa date, puis sa meilleure série à droite.
 class _WeekRow extends StatelessWidget {
-  const _WeekRow({required this.date, required this.set});
-  final String date;
-  final String set;
+  const _WeekRow({required this.lift, required this.week, required this.day, required this.isLarge});
+  final LiftOverview lift;
+  final LiftWeek week;
+  final DateTime day;
+  final bool isLarge;
 
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(child: NoteText(date)),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(set, textAlign: TextAlign.end, style: Theme.of(context).textTheme.titleMedium),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final session = week.bestSessionId;
+    final date = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(formatLiftDate(week.monday, day: day), style: theme.textTheme.bodySmall),
+        if (week.isDeload)
+          Text(En.deload, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.tertiary)),
+      ],
+    );
+    final set = Text(formatLiftSet(week, lift.equipment), style: theme.textTheme.titleMedium);
+    final sets = Text(
+      En.setsCount(week.sets),
+      style: theme.textTheme.bodySmall?.copyWith(color: FluideAccents.of(context).textMuted),
+    );
+    return Semantics(
+      button: session != null,
+      child: InkWell(
+        key: ValueKey('lift-week-${mondayKey(week.monday)}'),
+        onTap: session == null ? null : () => context.push(Routes.pastWorkout(session), extra: lift.name),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                if (isLarge)
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [date, set, sets]),
+                  )
+                else ...[
+                  SizedBox(width: MediaQuery.textScalerOf(context).scale(72), child: date),
+                  const SizedBox(width: 12),
+                  Expanded(child: set),
+                  const SizedBox(width: 8),
+                  sets,
+                ],
+                if (session != null) ...[
+                  const SizedBox(width: 8),
+                  FluideIcon(FluideIcons.caretRight, color: theme.colorScheme.onSurfaceVariant),
+                ],
+              ],
+            ),
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// Une baisse sur un muscle à maintenir (18.4, E06-REQ-46.2) : le changement, en neutre, et pourquoi ce n'est pas une
+/// alerte.
+class _DownOnMaintain extends StatelessWidget {
+  const _DownOnMaintain({required this.lift});
+  final LiftOverview lift;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = lift.progress!, first = progress.periodFirst!.best, last = progress.periodLast!.best;
+    return FluideTile(
+      key: const ValueKey('lift-maintain-note'),
+      padding: const EdgeInsets.all(16),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              En.downOnMaintainTitle(
+                isLighter: last.realWeightKg < first.realWeightKg - 0.01,
+                hasMoreReps: last.reps > first.reps,
+              ),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            NoteText(En.downOnMaintainBody(lift.muscle)),
+          ],
+        ),
+      ),
+    );
+  }
 }

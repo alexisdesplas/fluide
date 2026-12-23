@@ -232,7 +232,7 @@ class BlockReviewRepository {
     return (
       goal: averageGoal(goals),
       // Monté : la tendance d'AD-14 de la semaine 1 à la dernière semaine d'entraînement, comme sur Progress (E06-REQ-21.2).
-      liftsUp: lifts.any((l) => l.progress?.blockLatest != null) ? lifts.where((l) => l.hasProgressed).length : null,
+      liftsUp: lifts.any((l) => l.progress?.blockLatest != null) ? lifts.where((l) => l.wentUpInBlock).length : null,
     );
   }
 

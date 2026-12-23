@@ -210,14 +210,14 @@ void main() {
         await seedReviewProgram(db);
         await seedReviewedBlock(db);
         final review = await load();
-        expect([for (final l in review.focusLifts) (l.exerciseId, l.hasProgressed)], [(row, true), (bench, false)]);
+        expect([for (final l in review.focusLifts) (l.exerciseId, l.wentUpInBlock)], [(row, true), (bench, false)]);
         expect((review.canCompareLifts, review.focusLiftsUp), (true, 1));
         expect((review.weightAcceptance.accepted, review.weightAcceptance.proposed), (7, 10));
         expect([for (final w in review.weeks) w.rpe10Sets], [0, 0, 2, 0]);
       },
     );
 
-    test('E06-REQ-21.2 the row at the same load, 8 then 11 reps: up in the review, as in Progress', () async {
+    test('E06-REQ-21.2 the row at the same load, 8 then 11 reps: up in the review, the block rule kept', () async {
       await seedReviewProgram(db);
       await startBlock(db, reviewStart);
       await chooseFocus(db, row, 1);
@@ -229,9 +229,9 @@ void main() {
       ]);
       final review = await load();
       final lift = review.focusLifts.single;
-      expect((lift.progress!.trend, lift.hasProgressed), (LiftTrend.up, true));
+      expect((lift.progress!.blockTrend, lift.wentUpInBlock), (LiftTrend.up, true));
       expect((review.canCompareLifts, review.focusLiftsUp), (true, 1));
-      expect(okValue(await progress.load()).focusLiftsGoingUp, 1);
+      expect(okValue(await progress.load()).liftOf(row)!.wentUpInBlock, isTrue);
     });
 
     test('E06-REQ-21.1 a deload brought forward midweek: the same lifts are up here and in Progress', () async {
@@ -258,14 +258,14 @@ void main() {
       final review = await load();
       final overview = okValue(await progress.load());
       expect(
-        [for (final l in review.focusLifts) (l.exerciseId, l.hasProgressed)],
+        [for (final l in review.focusLifts) (l.exerciseId, l.wentUpInBlock)],
         [(bench, true), (row, false), (squat, false)],
       );
       expect(
-        [for (final l in overview.focusLifts) (l.exerciseId, l.hasProgressed)],
-        [for (final l in review.focusLifts) (l.exerciseId, l.hasProgressed)],
+        [for (final l in overview.focusLifts) (l.exerciseId, l.wentUpInBlock)],
+        [for (final l in review.focusLifts) (l.exerciseId, l.wentUpInBlock)],
       );
-      expect(review.focusLiftsUp, overview.focusLiftsGoingUp);
+      expect(review.focusLiftsUp, overview.focusLifts.where((l) => l.wentUpInBlock).length);
       expect(
         review.focusLifts.first.progress!.blockLatest!.best.weightKg,
         62.5,
