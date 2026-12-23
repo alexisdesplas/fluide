@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'amrap.dart';
 import 'enums.dart';
 import 'focus.dart';
+import 'intervals.dart';
 import 'profile.dart';
 import 'volume.dart';
 
@@ -389,8 +390,25 @@ int _estimateSeconds(Iterable<EstimatedItem> items) {
   for (final (i, it) in list.indexed) {
     switch (it.format) {
       case ExerciseFormat.tabata:
-        final rounds = it.rounds ?? 0;
-        seconds += rounds * (it.workSeconds ?? 0) + math.max(0, rounds - 1) * (it.offSeconds ?? 0) + it.restSeconds;
+        final key = it.groupKey;
+        if (key == null) {
+          final rounds = it.rounds ?? 0;
+          seconds += rounds * (it.workSeconds ?? 0) + math.max(0, rounds - 1) * (it.offSeconds ?? 0) + it.restSeconds;
+          continue;
+        }
+        // Le Tabata de la maison est un seul chrono, porté par son dernier exercice : tous les rounds du groupe, en
+        // blocs de 8 avec une minute de repos entre deux (E07-REQ-35.3), puis son repos.
+        if (i + 1 < list.length && list[i + 1].groupKey == key) continue;
+        final rounds = _groupAround(list, i).fold(0, (sum, c) => sum + (c.rounds ?? 0));
+        if (rounds > 0) {
+          seconds += IntervalPlan.tabata(
+            rounds: rounds,
+            workSeconds: it.workSeconds ?? 0,
+            offSeconds: it.offSeconds ?? 0,
+            blockRounds: homeTabataBlockRounds,
+          ).totalSeconds;
+        }
+        seconds += it.restSeconds;
       case ExerciseFormat.emom:
         seconds += (it.rounds ?? 0) * (it.everySeconds ?? 0) + it.restSeconds;
       case ExerciseFormat.amrap:
