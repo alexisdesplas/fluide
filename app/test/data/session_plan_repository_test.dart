@@ -394,6 +394,26 @@ void main() {
       expect(await templateRows(db), before);
     });
 
+    test(
+      'E05-REQ-10.1, E07-REQ-23 short on time at home with 5 kg: the slow-tempo raise is never in a superset',
+      () async {
+        await seedWeekToCatchUp(db, minutes: 15, backTarget: 24);
+        // Sans le développé couché, le rowing n'a que l'élévation latérale pour partenaire.
+        await (db.delete(db.templateItems)..where((i) => i.id.equals(benchItem))).go();
+        await describePlace(db, homeWith([5]), chosen: true);
+        final plan = await load();
+        final tempo = (plan.adaptedAtPlace ?? plan.plannedAtPlace).changes.whereType<SlowTempo>().map((c) => c.item.id);
+        expect(tempo, [raiseItem], reason: 'l\'élévation latérale prévue à 6 kg, en tempo lent à 5 kg');
+        for (final group in plan.format?.proposal.groups ?? const <List<FormattedItem>>[]) {
+          expect(group.map((i) => i.id), isNot(contains(raiseItem)));
+        }
+        final raise = plan.adapted!.items.firstWhere((i) => i.id == raiseItem);
+        expect((raise.isTempo, raise.groupKey, raise.format), (true, null, ExerciseFormat.series), reason: 'seule');
+        final (shown, launched) = await shownAndLaunched(plan);
+        expect(launched, shown);
+      },
+    );
+
     test('short on time in a deload, at home: supersets, each set halved once, launched as shown', () async {
       await seedWeekToCatchUp(db, minutes: 15, backTarget: 24);
       await seedDeload(db);

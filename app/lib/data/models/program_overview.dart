@@ -415,7 +415,8 @@ class _EstimatedTemplateItem implements AdaptableItem {
 }
 
 /// Une ligne de séance type vue par la proposition de format : seule, en séries, ni circuit ni mouvement à faire
-/// progresser, ni écarté ; un exercice ajouté par la semaine reste seul, un exercice qu'elle a changé garde son format.
+/// progresser, ni écarté, ni en tempo lent (E05-REQ-10.1) ; un exercice ajouté par la semaine reste seul, un exercice
+/// qu'elle a changé garde son format.
 class _FormatTemplateItem extends _EstimatedTemplateItem implements FormatItem {
   _FormatTemplateItem(super._item, {required this.isAdded, required this.isChanged});
   final bool isAdded, isChanged;
@@ -432,6 +433,7 @@ class _FormatTemplateItem extends _EstimatedTemplateItem implements FormatItem {
       _item.exerciseId != null &&
       !_item.isFocus &&
       !_item.isDiscarded &&
+      !_item.isTempo &&
       _item.groupKey == null;
   @override
   bool get canConvert => canPair && !isChanged;
