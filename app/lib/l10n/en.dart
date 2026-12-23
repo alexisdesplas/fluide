@@ -89,10 +89,8 @@ abstract final class En {
   static String percent(int value) => '$value%';
   static String setsOfTarget(int done, int target) => '$done of $target sets';
   static const liftsNotYet = 'They show up after your first workout.';
-  static const byMuscle = 'By muscle';
   static String shortWeek(int week) => 'W$week';
   static String weekNumber(int week) => 'Week $week';
-  static const cappedByMuscle = 'A muscle counts up to its target: extra sets don\'t raise the total.';
   static const progressReadError = 'Your progress couldn\'t be read. Your workouts are still on this phone.';
 
   // La régularité (E06, story 6) : la pastille numérotée, la série, le calendrier, le bandeau de l'import, l'état vide
@@ -342,6 +340,51 @@ abstract final class En {
       '${muscleName(m)} ${m == Muscle.chest || m == Muscle.back ? 'is' : 'are'} on maintain, so this is not a '
       'warning. Fluide just shows the change.';
   static const bestSetNote = 'Best set of each week. Slow tempo, EMOM, Tabata and AMRAP sets aren\'t included.';
+
+  // Les muscles (E06, story 9, maquettes 15.1, 17.1 à 17.3)
+  static const musclesTitle = 'Muscles';
+  static const musclesNote = 'Sets this week · weak points first, then most behind';
+  static const muscleNotFollowed = 'Fluide doesn\'t follow this muscle.';
+
+  /// Une ligne de muscle pour le lecteur d'écran : « Shoulders, weak point, 7 of 18 sets, target reached ».
+  static String muscleRowLabel(Muscle m, MuscleStatus? status, int done, int target) => [
+    muscleName(m),
+    if (status != null) statusName(status).toLowerCase(),
+    setsOfTarget(done, target),
+    if (done >= target) 'target reached',
+  ].join(', ');
+
+  /// Sous le nom du muscle (17.1, 17.2) : « Weak point · aims for 18 sets a week », « Maintain · 8 sets a week ».
+  static String muscleAim(MuscleStatus status, int target) => status == MuscleStatus.maintain
+      ? '${statusName(status)} · ${_count(target, 'set', 'sets')} a week'
+      : '${statusName(status)} · aims for ${_count(target, 'set', 'sets')} a week';
+  static const thisWeek = 'This week';
+  static const thisWeekDeload = 'This week · Deload';
+
+  /// À côté du nombre de séries de la semaine : « of 18 sets » ; sans cible, « sets ».
+  static String ofTargetSets(int target) => 'of ${_count(target, 'set', 'sets')}';
+  static String setsWord(int n) => n == 1 ? 'set' : 'sets';
+
+  /// Ce qui reste à faire (17.1, 17.2) : « 11 to go · 2 workouts left this week », « 5 to go · enough to hold your
+  /// level ».
+  static String muscleToGo(int missing, {required int workoutsLeft, required bool isMaintain}) => isMaintain
+      ? '$missing to go · enough to hold your level'
+      : workoutsLeft > 0
+      ? '$missing to go · ${_count(workoutsLeft, 'workout', 'workouts')} left this week'
+      : '$missing to go';
+  static const targetReachedThisWeek = 'Target reached this week';
+  static const noTargetThisWeek = 'No target for this muscle. Its sets still count.';
+  static const pastWeeksTitle = 'Past weeks';
+  static const pastWeeksNote = 'Sets per week. Deload weeks are lighter on purpose.';
+  static const noPastWeeks = 'Your past weeks show up here once this one is over.';
+  static const noMuscleSets = 'No sets logged for this muscle yet.';
+
+  /// Une semaine passée pour le lecteur d'écran : « Week of Nov 9: 6 sets », « Week of Dec 7: 15 sets, deload ».
+  static String muscleWeekLabel(String date, int sets, {required bool isDeload}) =>
+      'Week of $date: ${setsCount(sets)}${isDeload ? ', deload' : ''}';
+  static String noMuscleLift(Muscle m) => 'No ${musclePhrase(m)} lift logged yet.';
+  static const holdingNote =
+      'Your best sets stay where they were, within 3%. That is the goal for a muscle you maintain.';
 
   // Le bilan de bloc : un mouvement depuis la semaine 1 du bloc (E06-REQ-21.2)
   static const liftUp = 'Up';

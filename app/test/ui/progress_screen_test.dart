@@ -15,6 +15,7 @@ import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/core/fluide_icon.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide/ui/core/tab_bar.dart';
@@ -24,6 +25,7 @@ import 'package:fluide/ui/progress/calendar_widgets.dart';
 import 'package:fluide/ui/progress/lift_bars.dart';
 import 'package:fluide/ui/progress/lift_screen.dart';
 import 'package:fluide/ui/progress/lifts_screen.dart';
+import 'package:fluide/ui/progress/muscle_screen.dart';
 import 'package:fluide/ui/progress/progress_screen.dart';
 import 'package:fluide/ui/progress/progress_view_model.dart';
 import 'package:fluide/ui/progress/progress_widgets.dart';
@@ -382,7 +384,7 @@ void main() {
       for (final absent in ['streak', 'lifts-section', 'full-calendar', 'calendar-legend']) {
         expect(key(absent), findsNothing, reason: absent);
       }
-      expect(find.text(En.byMuscle.toUpperCase()), findsNothing);
+      expect(find.text(En.musclesTitle.toUpperCase()), findsNothing);
       await tap(tester, key('go-to-today'));
       expect(find.byType(ProgressScreen), findsNothing);
       expect(find.byType(FluideTabBar), findsOneWidget);
@@ -538,6 +540,9 @@ void main() {
       expect(inside('lift-$row', find.text(En.liftOneWeek)), findsOneWidget);
       expect(inside('lift-$row', find.text('44 lbs × 10 · Dec 14')), findsOneWidget);
       for (final id in [bench, pullUp, ...otherLifts]) {
+        // Chaque fois depuis le haut : la liste ne construit que ce qui est près de l'écran.
+        await tester.fling(list(), const Offset(0, 4000), 4000);
+        await tester.pumpAndSettle();
         await tester.scrollUntilVisible(key('lift-$id'), 100, scrollable: list());
         await tap(tester, key('lift-$id'));
         expect(display(catalogue.byId(id)!.name), findsOneWidget);
@@ -790,8 +795,8 @@ void main() {
 
       await scrollToEnd();
       expect(key('lifts-section'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text(En.cappedByMuscle), -300, scrollable: list());
-      expect(find.text(En.cappedByMuscle), findsOneWidget);
+      await tester.scrollUntilVisible(find.text(En.musclesNote), -300, scrollable: list());
+      expect(find.text(En.musclesNote), findsOneWidget);
       await tester.scrollUntilVisible(key('full-calendar'), -300, scrollable: list());
       await tap(tester, key('full-calendar'));
       await scrollToEnd();
@@ -815,6 +820,265 @@ void main() {
       expect(find.text(En.bestSetNote), findsOneWidget);
     });
   }
+
+  group('E06 story 9 a muscle opens on its weeks', () {
+    const raise = 'elevation-laterale-avec-halteres', crunch = 'crunchs-abdominaux';
+    Future<void> setMuscle(Muscle m, MuscleStatus status, int target) => db
+        .into(db.muscleSettings)
+        .insertOnConflictUpdate(
+          MuscleSettingsCompanion.insert(muscle: m, status: status, targetSets: target, goal: TrainingGoal.hypertrophy),
+        );
+    List<DoneLift> lifts(String id, int sets, {double kg = 10, int reps = 12}) => [
+      DoneLift(id, List.filled(sets, (kg, reps))),
+    ];
+
+    /// Épaules et abdos en points faibles, le dos à maintenir (17.1, 17.2) : bloc du 9 novembre, deload du 7 décembre.
+    /// Les épaules : 6, 10, rien, 10, 15 en deload, 20, puis 7 cette semaine ; le rowing tenu, 3 séries cette semaine.
+    Future<void> seedMuscles({int shouldersThisWeek = 7}) async {
+      await setMuscle(Muscle.shoulders, MuscleStatus.weakPoint, 18);
+      await setMuscle(Muscle.abs, MuscleStatus.weakPoint, 16);
+      await setMuscle(Muscle.back, MuscleStatus.maintain, 8);
+      await startBlock(db, '2026-11-09');
+      await insertLifts(db, DateTime(2026, 11, 10, 18), lifts(raise, 6));
+      await insertLifts(db, DateTime(2026, 11, 17, 18), [...lifts(raise, 10), ...lifts(row, 3, kg: 40, reps: 10)]);
+      await insertLifts(db, DateTime(2026, 12, 1, 18), lifts(raise, 10));
+      await insertLifts(db, december(8), lifts(raise, 15), isDeload: true);
+      await insertLifts(db, december(15), lifts(raise, 20));
+      await insertLifts(db, december(22), [
+        ...lifts(raise, shouldersThisWeek),
+        ...lifts(crunch, 4),
+        ...lifts(row, 3, kg: 40, reps: 10),
+      ]);
+    }
+
+    Future<void> openMuscle(WidgetTester tester, Muscle muscle) async {
+      await tester.scrollUntilVisible(key('muscle-${muscle.key}'), 200, scrollable: list());
+      await tap(tester, key('muscle-${muscle.key}'));
+    }
+
+    progressTest('15.1, E06-REQ-12.2, 54.3 Muscles: weak points first, the status under the name, x / target, each '
+        'row a button', (tester) async {
+      await pumpProgress(tester, seed: seedMuscles);
+      await tester.scrollUntilVisible(key('muscle-${Muscle.back.key}'), 200, scrollable: list());
+      expect(display(En.musclesTitle), findsOneWidget);
+      expect(find.text(En.musclesNote), findsOneWidget);
+      double top(Muscle m) => tester.getTopLeft(key('muscle-${m.key}')).dy;
+      // 4 sur 16, puis 7 sur 18 : le plus en retard d'abord ; le dos à maintenir, en dernier.
+      expect(top(Muscle.abs), lessThan(top(Muscle.shoulders)));
+      expect(top(Muscle.shoulders), lessThan(top(Muscle.chest)));
+      expect(top(Muscle.chest), lessThan(top(Muscle.back)));
+      expect(inside('muscle-${Muscle.shoulders.key}', find.text('7 / 18')), findsOneWidget);
+      expect(
+        inside('muscle-${Muscle.shoulders.key}', find.text(En.statusName(MuscleStatus.weakPoint))),
+        findsOneWidget,
+      );
+      expect(inside('muscle-${Muscle.back.key}', find.text(En.statusName(MuscleStatus.maintain))), findsOneWidget);
+      expect(key('muscle-${Muscle.biceps.key}'), findsNothing, reason: 'sans cible, pas dans la liste');
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      final data = tester.getSemantics(key('muscle-${Muscle.shoulders.key}')).getSemanticsData();
+      expect(data.label, 'Shoulders, weak point, 7 of 18 sets');
+      expect(data.flagsCollection.isButton, isTrue);
+      handle.dispose();
+    });
+
+    progressTest('17.1, E06-REQ-52.1, 53.1, 53.3, 48.6 shoulders: 7 of 18, 11 to go; the past weeks in raw sets, the '
+        'deload and the empty week marked; its lifts open at two taps from the tab (O3)', (tester) async {
+      await pumpProgress(tester, seed: seedMuscles);
+      await openMuscle(tester, Muscle.shoulders);
+      expect(find.byType(MuscleScreen), findsOneWidget);
+      expect(find.byType(FluideTabBar), findsNothing);
+      expect(find.text(En.progressTitle), findsOneWidget, reason: 'le retour nomme Progress');
+      expect(display('Shoulders'), findsOneWidget);
+      expect(inside('muscle-aim', display('Weak point · aims for 18 sets a week')), findsOneWidget);
+      expect(inside('muscle-this-week', find.text(En.thisWeek)), findsOneWidget);
+      expect(inside('muscle-this-week', display('7')), findsOneWidget);
+      expect(inside('muscle-this-week', find.text('of 18 sets')), findsOneWidget);
+      expect(inside('muscle-this-week', find.text('11 to go · 3 workouts left this week')), findsOneWidget);
+      expect(inside('muscle-this-week', find.byType(MuscleGauge)), findsOneWidget);
+      // Les semaines finies, la plus ancienne d'abord, sans cible (D19).
+      final weeks = ['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'];
+      for (final (i, monday) in weeks.indexed.skip(1)) {
+        expect(
+          tester.getTopLeft(key('muscle-week-${weeks[i - 1]}')).dy,
+          lessThan(tester.getTopLeft(key('muscle-week-$monday')).dy),
+        );
+      }
+      expect(key('muscle-week-2026-12-21'), findsNothing, reason: 'la semaine en cours est dans sa carte');
+      expect(inside('muscle-week-2026-11-16', find.text('10 sets')), findsOneWidget);
+      expect(inside('muscle-week-2026-11-23', find.text('0 sets')), findsOneWidget);
+      expect(tester.getSize(key('muscle-week-bar-2026-11-23')).width, 0, reason: 'une semaine vide : la piste seule');
+      expect(inside('muscle-week-2026-12-07', find.text(En.deload)), findsOneWidget);
+      expect(inside('muscle-week-2026-11-30', find.text(En.deload)), findsNothing);
+      final deload = tester.widget<DecoratedBox>(key('muscle-week-bar-2026-12-07')).decoration as BoxDecoration;
+      expect(deload.color, fluideTheme.colorScheme.tertiary);
+      expect(
+        tester.getSize(key('muscle-week-bar-2026-12-14')).width,
+        greaterThan(tester.getSize(key('muscle-week-bar-2026-12-07')).width),
+        reason: '20 est la semaine la plus chargée',
+      );
+      expect(find.textContaining('of 18'), findsOneWidget, reason: 'aucune cible sur une semaine passée');
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      expect(tester.getSemantics(key('muscle-week-2026-12-07')).label, 'Week of Dec 7: 15 sets, deload');
+      handle.dispose();
+      // E06-REQ-52.2, 52.3 : ses exercices, avec leur tendance ; un tap ouvre l'exercice, qui revient au muscle.
+      await tester.scrollUntilVisible(key('lift-$raise'), 200, scrollable: list());
+      expect(find.descendant(of: find.byType(MuscleScreen), matching: key('lift-$raise')), findsOneWidget);
+      expect(inside('lift-$raise', display(En.trendName(LiftTrend.flat))), findsOneWidget);
+      expect(find.descendant(of: find.byType(MuscleScreen), matching: key('lift-$bench')), findsNothing);
+      await tap(tester, key('lift-$raise'));
+      expect(find.byType(LiftScreen), findsOneWidget);
+      expect(tester.widget<LiftScreen>(find.byType(LiftScreen)).backLabel, 'Shoulders');
+      expect(find.text('Shoulders'), findsOneWidget);
+      await tester.tap(find.byType(IconButton).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(LiftScreen), findsNothing);
+      expect(find.byType(MuscleScreen), findsOneWidget);
+    });
+
+    progressTest('17.3, E06-REQ-53.2 18 of 18: the gauge green, the check and Target reached this week', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedMuscles(shouldersThisWeek: 18));
+      await tester.scrollUntilVisible(key('muscle-${Muscle.shoulders.key}'), 200, scrollable: list());
+      expect(
+        inside('muscle-${Muscle.shoulders.key}', find.byType(FluideIcon)),
+        findsNWidgets(2),
+        reason: 'coche, chevron',
+      );
+      await openMuscle(tester, Muscle.shoulders);
+      expect(inside('muscle-this-week', display('18')), findsOneWidget);
+      expect(inside('muscle-target-reached', find.text(En.targetReachedThisWeek)), findsOneWidget);
+      expect(find.descendant(of: key('muscle-target-reached'), matching: find.byType(FluideIcon)), findsOneWidget);
+      expect(find.textContaining('to go'), findsNothing);
+      final accents = fluideTheme.extension<FluideAccents>()!;
+      final fill = tester.widget<DecoratedBox>(
+        find.descendant(of: find.byType(MuscleGauge), matching: find.byType(DecoratedBox)),
+      );
+      expect((fill.decoration as BoxDecoration).color, accents.done);
+    });
+
+    progressTest('E06-REQ-53.2 a deload week: This week · Deload, the target halved', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await setMuscle(Muscle.shoulders, MuscleStatus.weakPoint, 18);
+          await startBlock(db, '2026-11-23');
+          await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-11-23', openedAt: 0));
+          await insertLifts(db, december(22), lifts(raise, 4), isDeload: true);
+        },
+      );
+      await openMuscle(tester, Muscle.shoulders);
+      expect(inside('muscle-this-week', find.text(En.thisWeekDeload)), findsOneWidget);
+      expect(inside('muscle-this-week', find.text('of 9 sets')), findsOneWidget);
+      // E06-REQ-53.3 : aucune semaine finie, une phrase.
+      expect(key('muscle-no-past-weeks'), findsOneWidget);
+      expect(find.text(En.noPastWeeks), findsOneWidget);
+    });
+
+    progressTest('17.2, E06-REQ-46.3 back on maintain: 5 to go, enough to hold; the row Holding, and the note', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: seedMuscles);
+      await openMuscle(tester, Muscle.back);
+      expect(inside('muscle-aim', display('Maintain · 8 sets a week')), findsOneWidget);
+      expect(inside('muscle-this-week', find.text('5 to go · enough to hold your level')), findsOneWidget);
+      await tester.scrollUntilVisible(key('muscle-holding-note'), 200, scrollable: list());
+      expect(inside('lift-$row', display(En.trendName(LiftTrend.holding))), findsOneWidget);
+      expect(inside('muscle-holding-note', find.text(En.holdingNote)), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-52.1 a muscle without a target, from the Lifts list: N sets without a gauge, its formats, '
+        'back to Lifts', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await seedSixWeeks(db);
+          await insertLifts(db, december(22, 9), [
+            ...lifts(barbellCurl, 3),
+            const DoneLift(barbellCurl, [(10, 10)], format: ExerciseFormat.tabata),
+          ]);
+        },
+      );
+      await openLifts(tester);
+      await tester.scrollUntilVisible(key('lift-group-open-${Muscle.biceps.key}'), 200, scrollable: list());
+      await tap(tester, key('lift-group-open-${Muscle.biceps.key}'));
+      expect(find.byType(MuscleScreen), findsOneWidget);
+      expect(find.text(En.liftsTitle), findsOneWidget, reason: 'le retour nomme Lifts');
+      expect(key('muscle-aim'), findsNothing);
+      // 3 séries et un Tabata d'une ronde (au moins 1 série).
+      expect(inside('muscle-this-week', display('4')), findsOneWidget);
+      expect(inside('muscle-this-week', find.text('sets')), findsOneWidget);
+      expect(inside('muscle-this-week', find.byType(MuscleGauge)), findsNothing);
+      expect(inside('muscle-this-week', find.text(En.noTargetThisWeek)), findsOneWidget);
+      await tester.scrollUntilVisible(
+        key('lift-format-${Muscle.biceps.key}-${ExerciseFormat.tabata.key}'),
+        200,
+        scrollable: list(),
+      );
+      expect(find.text(En.formatRowNote), findsOneWidget);
+      expect(
+        tester.getTopLeft(key('lift-$barbellCurl')).dy,
+        lessThan(tester.getTopLeft(key('lift-format-${Muscle.biceps.key}-${ExerciseFormat.tabata.key}')).dy),
+      );
+      await tester.tap(find.byType(IconButton).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(LiftsScreen), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-52.2 a muscle with no lift: a sentence', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await setMuscle(Muscle.calves, MuscleStatus.maintain, 4);
+          await insertLifts(db, december(22), lifts(bench, 3));
+        },
+      );
+      await openMuscle(tester, Muscle.calves);
+      await tester.scrollUntilVisible(key('muscle-no-lift'), 200, scrollable: list());
+      expect(find.text(En.noMuscleLift(Muscle.calves)), findsOneWidget);
+      expect(inside('muscle-this-week', find.text('of 4 sets')), findsOneWidget);
+      // Jamais travaillé : pas de « once this one is over », qui promettrait des semaines.
+      expect(find.text(En.noMuscleSets), findsOneWidget);
+      expect(find.text(En.noPastWeeks), findsNothing);
+    });
+
+    progressTest('E06-REQ-53.1 a target set to 0: no aim tag, no target this week', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await setMuscle(Muscle.biceps, MuscleStatus.maintain, 0);
+          await insertLifts(db, december(22), lifts(barbellCurl, 3));
+        },
+      );
+      // Sans cible, le muscle n'est pas dans la section Muscles : il s'ouvre depuis ses exercices.
+      await openLifts(tester);
+      await tester.scrollUntilVisible(key('lift-group-open-${Muscle.biceps.key}'), 200, scrollable: list());
+      await tap(tester, key('lift-group-open-${Muscle.biceps.key}'));
+      expect(find.byType(MuscleScreen), findsOneWidget);
+      expect(key('muscle-aim'), findsNothing);
+      expect(find.text(En.noTargetThisWeek), findsOneWidget);
+    });
+
+    for (final (size, text) in [
+      (const Size(320, 568), 1.0),
+      (const Size(320, 568), 1.6),
+      (const Size(390, 844), 2.0),
+    ]) {
+      progressTest('text × $text at ${size.width.toInt()} px: the muscle row and screen fit, down to their end', (
+        tester,
+      ) async {
+        await pumpProgress(tester, size: size, text: text, seed: seedMuscles);
+        await openMuscle(tester, Muscle.shoulders);
+        expect(tester.takeException(), isNull);
+        await tester.fling(list(), const Offset(0, -4000), 4000);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(key('lift-$raise'), findsOneWidget);
+      });
+    }
+  });
 
   group('E06 story 7 a week of the calendar opens its workouts', () {
     Finder open(String monday) => key('calendar-open-$monday');

@@ -197,11 +197,21 @@ class _Tag extends StatelessWidget {
 /// ou son état. Un tap ouvre son écran ; un mouvement choisi jamais fait n'a rien à ouvrir (E06-REQ-15.2). Texte agrandi,
 /// l'étiquette passe sous le nom.
 class LiftRow extends StatelessWidget {
-  const LiftRow({super.key, required this.lift, required this.day, this.hasChevron = false, this.padding});
+  const LiftRow({
+    super.key,
+    required this.lift,
+    required this.day,
+    this.hasChevron = false,
+    this.padding,
+    this.backLabel,
+  });
   final LiftOverview lift;
   final DateTime day;
   final bool hasChevron;
   final EdgeInsets? padding;
+
+  /// Le nom de cet écran, au retour de l'exercice ; null : « Lifts ».
+  final String? backLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +227,7 @@ class LiftRow extends StatelessWidget {
       button: isOpen,
       child: InkWell(
         key: ValueKey('lift-${lift.exerciseId}'),
-        onTap: isOpen ? () => context.push(Routes.progressLift(lift.exerciseId)) : null,
+        onTap: isOpen ? () => context.push(Routes.progressLift(lift.exerciseId), extra: backLabel) : null,
         child: Padding(
           padding: padding ?? const EdgeInsets.symmetric(vertical: 8),
           child: ConstrainedBox(
@@ -345,4 +355,56 @@ class TrendCounts extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// Les séries d'un muscle face à sa cible (15.1, 17.1, 17.3) : une piste à 3:1 (E06-REQ-74.2) et la part faite en vert,
+/// à 3:1 sur la piste ; la cible atteinte se dit par une coche et un mot (E06-REQ-74).
+class MuscleGauge extends StatelessWidget {
+  const MuscleGauge({super.key, required this.done, required this.target});
+  final int done, target;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    return ClipRRect(
+      borderRadius: const BorderRadius.all(Radius.circular(8)),
+      child: SizedBox(
+        height: 8,
+        child: ColoredBox(
+          color: theme.colorScheme.outline,
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: target <= 0 ? 0 : (done / target).clamp(0, 1).toDouble(),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                // Vert dans les deux cas : le bleu sur la piste ne fait que 2,3:1 (E06-REQ-74 demande 3:1). La cible
+                // atteinte se lit par la coche et son mot.
+                color: accents.done,
+                borderRadius: const BorderRadius.all(Radius.circular(8)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Le statut et la cible réglés d'un muscle (17.1, 17.2) : « Weak point · aims for 18 sets a week », en rose pour un
+/// point faible, en neutre sinon.
+class MuscleAimTag extends StatelessWidget {
+  const MuscleAimTag({super.key, required this.status, required this.target});
+  final MuscleStatus status;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    final isWeak = status == MuscleStatus.weakPoint;
+    return _Tag(
+      color: isWeak ? accents.late : theme.colorScheme.onSurfaceVariant,
+      background: isWeak ? accents.lateSoft : theme.colorScheme.surfaceContainerHighest,
+      label: En.muscleAim(status, target),
+    );
+  }
 }

@@ -19,13 +19,16 @@ import 'progress_view_model.dart';
 import 'progress_widgets.dart';
 
 class LiftScreen extends StatelessWidget {
-  const LiftScreen({super.key, required this.viewModel, required this.exerciseId});
+  const LiftScreen({super.key, required this.viewModel, required this.exerciseId, this.backLabel = En.liftsTitle});
   final ProgressViewModel viewModel;
   final String exerciseId;
 
+  /// Le nom de l'écran d'avant : la liste des exercices, ou le muscle d'où il a été ouvert (E06-REQ-52.3).
+  final String backLabel;
+
   @override
   Widget build(BuildContext context) => ProgressDetailScaffold(
-    backLabel: En.liftsTitle,
+    backLabel: backLabel,
     viewModel: viewModel,
     builder: (context, overview) {
       final lift = overview.liftOf(exerciseId), progress = lift?.progress;

@@ -9,6 +9,9 @@ abstract final class Routes {
   static const progressLifts = '/progress/lifts';
   static String progressLift(String exerciseId) => '$progressLifts/${Uri.encodeComponent(exerciseId)}';
 
+  /// Un muscle ouvert depuis Progress ou ses exercices : sa semaine, ses semaines passées, ses exercices (E06-REQ-52).
+  static String progressMuscle(Muscle muscle) => '$progress/muscles/${muscle.key}';
+
   /// Le calendrier complet, par mois (E06-REQ-32.4).
   static const progressCalendar = '/progress/calendar';
 

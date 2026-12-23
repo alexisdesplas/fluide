@@ -229,6 +229,9 @@ void main() {
     expect([for (final l in overview.focusLifts) l.progress?.trend], everyElement(isNotNull));
     expect([for (final l in overview.focusLifts) l.bars.length], everyElement(greaterThan(100)));
     expect(overview.lifts.length, greaterThan(20));
+    // Les semaines de chaque muscle, sur tout l'historique (E06, story 9).
+    expect(overview.muscleOf(Muscle.chest)!.weeks, hasLength(104));
+    expect(overview.muscleOf(Muscle.chest)!.pastWeeks.where((w) => w.isDeload), isNotEmpty);
     final runs = <Duration>[];
     for (var i = 0; i < 5; i++) {
       final watch = Stopwatch()..start();

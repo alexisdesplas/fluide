@@ -325,6 +325,166 @@ void main() {
     });
   });
 
+  group('E06, story 9 muscles', () {
+    const raise = 'elevation-laterale-avec-halteres', crunch = 'crunchs-abdominaux';
+    Future<void> setMuscle(Muscle m, MuscleStatus status, int target) => db
+        .into(db.muscleSettings)
+        .insertOnConflictUpdate(
+          MuscleSettingsCompanion.insert(muscle: m, status: status, targetSets: target, goal: TrainingGoal.hypertrophy),
+        );
+    List<DoneLift> lifts(String id, int sets) => [DoneLift(id, List.filled(sets, (10, 12)))];
+
+    test('E06-REQ-54.4 at equal status, the lowest share done first; an equal share keeps the order of the muscles, '
+        'whatever the sets missing', () {
+      MuscleGap gap(Muscle m, int done, int target) => MuscleGap(muscle: m, target: target, done: done);
+      final muscles = muscleOverviews(
+        // L'ordre de Today, qui départage par les séries manquantes : 2 sur 12 avant 1 sur 6.
+        gaps: [gap(Muscle.glutes, 2, 12), gap(Muscle.biceps, 1, 6), gap(Muscle.chest, 3, 8), gap(Muscle.back, 3, 8)],
+        weeks: const {},
+        statuses: {
+          for (final m in [Muscle.glutes, Muscle.biceps, Muscle.chest, Muscle.back]) m: MuscleStatus.maintain,
+        },
+      );
+      expect(
+        [
+          for (final m in muscles)
+            if (m.gap != null) m.muscle,
+        ],
+        [Muscle.biceps, Muscle.glutes, Muscle.chest, Muscle.back],
+      );
+    });
+
+    test('E06-REQ-54.4 the order of 15.1 (Dec 23, illustrative): abs and shoulders, then by share done', () {
+      const weak = {Muscle.shoulders, Muscle.abs};
+      final week = {
+        Muscle.shoulders: (7, 18),
+        Muscle.abs: (4, 16),
+        Muscle.chest: (3, 8),
+        Muscle.back: (3, 8),
+        Muscle.quads: (2, 6),
+        Muscle.biceps: (1, 6),
+        Muscle.triceps: (1, 6),
+        Muscle.hamstrings: (1, 6),
+        Muscle.glutes: (1, 4),
+        Muscle.calves: (0, 4),
+      };
+      final muscles = muscleOverviews(
+        gaps: muscleGaps(
+          targets: {for (final MapEntry(:key, :value) in week.entries) key: value.$2},
+          done: {for (final MapEntry(:key, :value) in week.entries) key: value.$1},
+        ),
+        weeks: const {},
+        statuses: {for (final m in week.keys) m: weak.contains(m) ? MuscleStatus.weakPoint : MuscleStatus.maintain},
+      );
+      expect(
+        [
+          for (final m in muscles)
+            if (m.gap case final gap?) '${m.muscle.key} ${gap.done}/${gap.target}',
+        ],
+        [
+          'abs 4/16',
+          'shoulders 7/18',
+          'calves 0/4',
+          'biceps 1/6',
+          'triceps 1/6',
+          'hamstrings 1/6',
+          'glutes 1/4',
+          'quads 2/6',
+          'chest 3/8',
+          'back 3/8',
+        ],
+      );
+    });
+
+    test('E06-REQ-12.2, 54.3 weak points first, then progress, then maintain; at equal status the most behind first; '
+        'muscles without a target last', () async {
+      await setMuscle(Muscle.shoulders, MuscleStatus.weakPoint, 18);
+      await setMuscle(Muscle.abs, MuscleStatus.weakPoint, 16);
+      await setMuscle(Muscle.back, MuscleStatus.maintain, 8);
+      await insertLifts(db, december(22), [
+        ...lifts(raise, 7),
+        ...lifts(crunch, 4),
+        ...lifts(pullUp, 3),
+        ...lifts(bench, 3),
+        ...lifts(barbellCurl, 2),
+      ]);
+      final overview = await load();
+      expect(
+        [for (final m in overview.muscles) (m.muscle, m.status, m.gap?.done, m.gap?.target)],
+        [
+          // 4 sur 16 (75 % à faire) avant 7 sur 18 (61 %).
+          (Muscle.abs, MuscleStatus.weakPoint, 4, 16),
+          (Muscle.shoulders, MuscleStatus.weakPoint, 7, 18),
+          // À faire progresser, le plus en retard d'abord : rien sur 6, puis 3 sur 6.
+          (Muscle.quads, MuscleStatus.progress, 0, 6),
+          (Muscle.hamstrings, MuscleStatus.progress, 0, 6),
+          (Muscle.chest, MuscleStatus.progress, 3, 6),
+          (Muscle.back, MuscleStatus.maintain, 3, 8),
+          // Sans cible : dans l'ordre des muscles.
+          (Muscle.biceps, null, null, null),
+          (Muscle.triceps, null, null, null),
+          (Muscle.glutes, null, null, null),
+          (Muscle.calves, null, null, null),
+        ],
+      );
+      // La semaine en cours, la même que Today (AD-16) ; les séries de la semaine, le même compteur.
+      final today = okValue(await WeekRepository(db, catalogue, now: clock.now).load());
+      for (final gap in today.gaps) {
+        final muscle = overview.muscleOf(gap.muscle)!;
+        expect((muscle.gap!.done, muscle.gap!.target), (gap.done, gap.target), reason: '${gap.muscle}');
+        expect(muscle.weeks.lastOrNull?.sets ?? 0, gap.done, reason: '${gap.muscle}');
+      }
+      expect(overview.muscleOf(Muscle.shoulders)!.targetSets, 18);
+      expect(overview.muscleOf(Muscle.biceps)!.setsThisWeek, 2);
+      expect(overview.muscleOf(Muscle.warmup), isNull);
+    });
+
+    test('E06-REQ-53.3, 48.6, 57.4 every week of the history in raw sets: empty weeks at 0, the deload marked, every '
+        'program and the PWA counted, the running workout and secondary muscles left out', () async {
+      await setMuscle(Muscle.shoulders, MuscleStatus.weakPoint, 18);
+      // Bloc du 9 novembre : 4 semaines, puis le deload du 7 décembre ; le 14, un nouveau bloc.
+      await startBlock(db, '2026-11-09');
+      await insertLifts(db, DateTime(2026, 11, 10, 18), lifts(raise, 6), programId: 'a');
+      await insertLifts(db, DateTime(2026, 11, 17, 18), lifts(raise, 4), programId: 'b');
+      await insertDone(db, DateTime(2026, 11, 19, 18), [
+        (exercise: raise, circuit: null, format: ExerciseFormat.series, sets: 6),
+      ]);
+      await insertLifts(db, DateTime(2026, 12, 1, 18), lifts(raise, 10));
+      await insertLifts(db, december(8), lifts(raise, 15), isDeload: true);
+      await insertLifts(db, december(15), lifts(raise, 20));
+      await insertLifts(db, december(22), [...lifts(raise, 7), ...lifts(bench, 8)]);
+      await insertLifts(db, december(23, 9), lifts(raise, 5), isRunning: true);
+      final overview = await load();
+      final shoulders = overview.muscleOf(Muscle.shoulders)!;
+      expect(
+        [for (final w in shoulders.weeks) (w.monday, w.sets, w.isDeload, w.isCurrent)],
+        [
+          (DateTime(2026, 11, 9), 6, false, false),
+          (DateTime(2026, 11, 16), 10, false, false),
+          (DateTime(2026, 11, 23), 0, false, false),
+          (DateTime(2026, 11, 30), 10, false, false),
+          (DateTime(2026, 12, 7), 15, true, false),
+          (DateTime(2026, 12, 14), 20, false, false),
+          (DateTime(2026, 12, 21), 7, false, true),
+        ],
+      );
+      expect(shoulders.pastWeeks, hasLength(6));
+      expect((shoulders.gap!.done, shoulders.gap!.target, shoulders.setsThisWeek), (7, 18, 7));
+      // Le développé couché compte pour les pecs seuls.
+      expect([for (final w in overview.muscleOf(Muscle.chest)!.weeks) w.sets], [8]);
+      expect(overview.muscleOf(Muscle.triceps)!.weeks, isEmpty);
+    });
+
+    test('E06-REQ-53.2 a deload week: the target halved, this week marked', () async {
+      await setMuscle(Muscle.shoulders, MuscleStatus.weakPoint, 18);
+      await startBlock(db, '2026-11-23');
+      await insertLifts(db, december(22), lifts(raise, 4), isDeload: true);
+      final shoulders = (await load()).muscleOf(Muscle.shoulders)!;
+      expect((shoulders.gap!.done, shoulders.gap!.target), (4, 9));
+      expect(shoulders.weeks.single.isDeload, isTrue);
+    });
+  });
+
   test('E06-REQ-39.3 47 of 84 sets: Today and Progress read the same goal, 55% this week of the block', () async {
     await db.update(db.muscleSettings).write(const MuscleSettingsCompanion(targetSets: Value(21)));
     await startBlock(db, '2026-12-21');

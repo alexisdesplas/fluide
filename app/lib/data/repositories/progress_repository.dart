@@ -1,7 +1,7 @@
-// Progress (E06, stories 2, 4, 6 et 8) : la régularité, la semaine, le bloc et la progression des exercices, lus d'un
-// seul tenant dans la base du téléphone, sans réseau (INV-5, INV-6). Rien n'est écrit. Les règles de calcul sont dans le
-// moteur (`weekRecords`, `currentStreak`, `liftProgress`, `liftBars`, `programBoundaries`, `muscleGaps`,
-// `goalPercentOf`).
+// Progress (E06, stories 2, 4, 6, 8 et 9) : la régularité, la semaine, le bloc, les semaines de chaque muscle et la
+// progression des exercices, lus d'un seul tenant dans la base du téléphone, sans réseau (INV-5, INV-6). Rien n'est
+// écrit. Les règles de calcul sont dans le moteur (`weekRecords`, `currentStreak`, `liftProgress`, `liftBars`,
+// `programBoundaries`, `muscleGaps`, `muscleWeeks`, `goalPercentOf`).
 //
 // Une lecture (O6.1, AD-15) : une transaction, une requête par table, aucune par semaine. L'historique d'un exercice
 // couvre toutes les séances faites, tous programmes et reprise PWA compris (E06-REQ-57.2), chaque série jugée avec le
@@ -92,13 +92,16 @@ class ProgressRepository {
     readCount++;
     final week = await _weeks.read(day);
     final lifts = await _lifts(day, week.block);
-    final regularity = await _regularity(day, week);
+    final blocks = await readTrainingBlocks(_db);
+    final done = await readDoneSessions(_db);
+    final regularity = await _regularity(day, week, blocks, done);
     return ProgressOverview(
       day: day,
       week: week,
       blockWeeks: await _blockWeeks(week.block, week.goal),
       focusLifts: lifts.focus,
       liftGroups: lifts.groups,
+      muscles: await _muscles(day, week, blocks, {for (final s in done) s.id: s.startedAt}),
       regularity: regularity.regularity,
       blockNumber: regularity.blockNumber,
       importedHistory: regularity.importedHistory,
@@ -112,8 +115,9 @@ class ProgressRepository {
   Future<({Regularity regularity, int? blockNumber, ImportedHistory? importedHistory})> _regularity(
     DateTime day,
     WeekOverview week,
+    List<TrainingBlock> blocks,
+    List<DoneSession> done,
   ) async {
-    final done = await readDoneSessions(_db);
     final sessions = [for (final s in done) s.startedAt];
     final workoutsByWeek = <DateTime, List<CalendarWorkout>>{};
     for (final s in done) {
@@ -132,7 +136,6 @@ class ProgressRepository {
           );
     }
     final rows = {for (final w in await _db.select(_db.plannedWeeks).get()) DateTime.parse(w.weekStart): w};
-    final blocks = await readTrainingBlocks(_db);
     final current = weekStart(day);
     final records = weekRecords(
       sessions: sessions,
@@ -206,6 +209,40 @@ class ProgressRepository {
       importedHistory: imported.isEmpty || isSeen
           ? null
           : ImportedHistory(workouts: imported.length, first: imported.first, last: imported.last),
+    );
+  }
+
+  /// Chaque muscle suivi (E06-REQ-12, 52, 53) : son statut et sa cible réglés, la semaine en cours face à sa cible, celle
+  /// de Today (AD-16), et ses séries de chaque semaine sur tout l'historique, avec le même compteur (AD-4) : toutes les
+  /// séances faites, tous programmes et reprise PWA compris (E06-REQ-57.4). Une semaine est un deload selon les blocs
+  /// (`blockAt`), comme au calendrier. [sessions] : les séances faites du calendrier. Trois requêtes de plus, aucune par
+  /// semaine (O6).
+  Future<List<MuscleOverview>> _muscles(
+    DateTime day,
+    WeekOverview week,
+    List<TrainingBlock> blocks,
+    Map<String, DateTime> sessions,
+  ) async {
+    final settings = await _db.select(_db.muscleSettings).get();
+    final items = await readVolumeItems(_db, _catalogue, sessions: sessions);
+    final current = weekStart(day);
+    final first = [for (final i in items) weekStart(i.at!)].fold<DateTime>(current, (a, b) => b.isBefore(a) ? b : a);
+    return muscleOverviews(
+      gaps: week.gaps,
+      weeks: muscleWeeks(
+        items,
+        day: day,
+        deloadWeeks: {
+          for (
+            var monday = first;
+            !monday.isAfter(current);
+            monday = DateTime(monday.year, monday.month, monday.day + 7)
+          )
+            if (blockAt(blocks, monday)?.isDeload ?? false) monday,
+        },
+      ),
+      statuses: {for (final m in settings) m.muscle: m.status},
+      targets: {for (final m in settings) m.muscle: m.targetSets},
     );
   }
 
