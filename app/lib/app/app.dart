@@ -9,6 +9,7 @@ import '../data/database/app_database.dart';
 import '../data/repositories/block_repository.dart';
 import '../data/repositories/explanation_repository.dart';
 import '../data/repositories/focus_repository.dart';
+import '../data/repositories/format_history_repository.dart';
 import '../data/repositories/import_repository.dart';
 import '../data/repositories/place_adaptation_repository.dart';
 import '../data/repositories/places_repository.dart';
@@ -126,6 +127,7 @@ class _FluideAppState extends State<FluideApp> {
             context.read<WeekRepository>(),
             context.read<PlacesRepository>(),
             context.read<PlaceAdaptationRepository>(),
+            FormatHistoryRepository(widget.database, now: widget.now),
           ),
         ),
         Provider(create: (_) => BlockRepository(widget.database, widget.catalogue, now: widget.now)),
