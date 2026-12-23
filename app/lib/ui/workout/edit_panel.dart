@@ -19,7 +19,8 @@ class CorrectPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entry = vm.correctingEntry!, set = vm.correctingSet!, draft = vm.correction!;
-    final number = entry.sets.indexOf(set) + 1;
+    // Un round garde son numéro, même après un round retiré avant lui (Tabata de la maison).
+    final number = entry.roundOfSet(entry.sets.indexOf(set));
     final canRemove = vm.canRemoveCorrectedSet;
     return _EditFrame(
       vm: vm,

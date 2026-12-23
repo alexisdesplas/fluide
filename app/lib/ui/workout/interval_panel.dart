@@ -168,8 +168,9 @@ class IntervalPanel extends StatelessWidget {
       final (nextFirst, nextLast) = plan.roundsOf(st.block + 1);
       notes = En.nextBlock(noted, st.block + 1, nextFirst, nextLast);
     } else if (plan.hasBlocks) {
-      final inBlock = (noted < last ? noted : last) - first + 1;
-      notes = '${En.blockRoundsNoted(st.block, st.blocks, inBlock < 0 ? 0 : inBlock)} ${En.roundsFixLater}';
+      // Les rounds notés du bloc, un round retiré au milieu compris (voir `WorkoutEntry.setRounds`).
+      final inBlock = [for (var i = 0; i < noted; i++) entry.roundOfSet(i)].where((r) => r >= first && r <= last);
+      notes = '${En.blockRoundsNoted(st.block, st.blocks, inBlock.length)} ${En.roundsFixLater}';
     } else {
       notes = noted == 0 ? '${En.roundsNoted(0)}.' : '${En.roundsNoted(noted)}. ${En.roundsFixLater}';
     }
@@ -203,16 +204,15 @@ class IntervalPanel extends StatelessWidget {
         ChipGrid(
           columns: last - first + 1 > 8 ? 5 : 4,
           chips: [
+            // Chaque puce à son round. Un round retiré avant le dernier noté ne se note plus : il reste « pas noté »,
+            // les suivants gardent leur place. Le round en cours est celui du chrono (pendant un repos, le suivant).
             for (var round = first; round <= last; round++)
-              round <= entry.sets.length
-                  ? NotedSetChip(vm: vm, entry: entry, set: entry.sets[round - 1], number: round, hasCheck: true)
-                  : _ComingRound(
-                      vm: vm,
-                      round: round,
-                      reps: draft.reps,
-                      set: set,
-                      isCurrent: round == entry.sets.length + 1,
-                    ),
+              if (entry.setOfRound(round) case final noted?)
+                NotedSetChip(vm: vm, entry: entry, set: noted, number: round, hasCheck: true)
+              else if (round < entry.lastNotedRound)
+                _MissedRound(round: round)
+              else
+                _ComingRound(vm: vm, round: round, reps: draft.reps, set: set, isCurrent: round == st.roundsDone + 1),
           ],
         ),
       ],
@@ -258,7 +258,7 @@ class IntervalPanel extends StatelessWidget {
         ValueLabel(En.roundsDone, color: FluideAccents.of(context).done),
         const SizedBox(height: 8),
         ResultValue('$done / ${plan.rounds}', textKey: const ValueKey('rounds-done')),
-        if (vm.clockWasStopped || done >= plan.rounds) ...[
+        if (vm.clockWasStopped || entry.lastNotedRound >= plan.rounds) ...[
           const SizedBox(height: 8),
           NoteText(vm.clockWasStopped ? En.clockStopped : En.clockOverTitle, align: TextAlign.center),
         ],
@@ -269,7 +269,7 @@ class IntervalPanel extends StatelessWidget {
           columns: plan.rounds > 8 ? 5 : 4,
           chips: [
             for (final (i, set) in entry.sets.indexed)
-              NotedSetChip(vm: vm, entry: entry, set: set, number: i + 1, hasCheck: true),
+              NotedSetChip(vm: vm, entry: entry, set: set, number: entry.roundOfSet(i), hasCheck: true),
           ],
         ),
       ],
@@ -306,6 +306,25 @@ class _Members extends StatelessWidget {
 }
 
 /// Un round pas encore noté : en cours (contour bleu) ou à venir. Un tap règle les prochains rounds.
+/// Un round passé sans série (retiré pendant le chrono) : ni à venir ni en cours, sans tap.
+class _MissedRound extends StatelessWidget {
+  const _MissedRound({required this.round});
+  final int round;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: En.roundNotLogged(round),
+    excludeSemantics: true,
+    child: ValueChip(
+      key: ValueKey('missed-round:$round'),
+      text: En.noMeasure,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      textColor: FluideAccents.of(context).textMuted,
+    ),
+  );
+}
+
 class _ComingRound extends StatelessWidget {
   const _ComingRound({
     required this.vm,

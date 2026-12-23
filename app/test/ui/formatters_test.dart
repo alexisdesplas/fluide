@@ -149,4 +149,12 @@ void main() {
     expect(formatLoadIncrease(next(60, ProgressionHint.step, from: 60), barbell), isNull);
     expect(formatLoadIncrease(next(lbsToKg(50), ProgressionHint.step, from: lbsToKg(50)), cable), isNull);
   });
+
+  test('1.9.1 an exercise name mid-sentence: lowercase first letter, except a proper noun or an acronym', () {
+    expect(inSentence('Dumbbell lunge'), 'dumbbell lunge');
+    expect(inSentence('Bulgarian split squat'), 'Bulgarian split squat');
+    expect(inSentence('Zercher squat'), 'Zercher squat');
+    expect(inSentence('TRX row'), 'TRX row');
+    expect(inSentence(''), '');
+  });
 }

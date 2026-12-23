@@ -390,8 +390,9 @@ int _estimateSeconds(Iterable<EstimatedItem> items) {
   for (final (i, it) in list.indexed) {
     switch (it.format) {
       case ExerciseFormat.tabata:
+        // Seul le Tabata de la maison se mène en groupe ; un Tabata groupé d'un import reste un Tabata seul.
         final key = it.groupKey;
-        if (key == null) {
+        if (!isHomeTabataKey(key)) {
           final rounds = it.rounds ?? 0;
           seconds += rounds * (it.workSeconds ?? 0) + math.max(0, rounds - 1) * (it.offSeconds ?? 0) + it.restSeconds;
           continue;

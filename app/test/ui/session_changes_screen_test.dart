@@ -381,7 +381,7 @@ void main() {
       expect(within(row, display('+2 sets')), findsOneWidget);
       expect(within(row, display(En.tagSwapped)), findsOneWidget);
       expect(within(row, find.text('Back: 8 sets missing this week.')), findsOneWidget);
-      expect(within(row, find.text('Instead of Bent-over barbell row. No barbell at Home.')), findsOneWidget);
+      expect(within(row, find.text('Instead of bent-over barbell row. No barbell at Home.')), findsOneWidget);
       expect(within(row, find.textContaining('3 sets planned')), findsOneWidget);
       expect(within(cable, display('New')), findsOneWidget);
       expect(within(cable, display(En.tagSwapped)), findsOneWidget);
@@ -920,8 +920,12 @@ void main() {
       await tester.dragUntilVisible(key(card), key('changes-list'), const Offset(0, -200));
       await tester.pumpAndSettle();
       expect(within('member:a-squat', find.text('Burpee')), findsOneWidget);
-      expect(within(card, find.textContaining('Burpees instead of ')), findsOneWidget);
+      // En milieu de phrase, le nom de l'exercice remplacé commence par une minuscule.
+      expect(within(card, find.textContaining(RegExp(r'Burpees instead of [a-z]'))), findsOneWidget);
       expect(within(card, find.textContaining('count as 3 sets for your quads.')), findsOneWidget);
+      // Ce que montre la maquette 11.10.
+      expect(within('member:a-squat', find.text('12 rounds · bodyweight')), findsOneWidget);
+      expect(within(card, find.text('12 rounds · 2 blocks')), findsOneWidget);
     });
 
     changesTest('two quads exercises turned into burpees: one name, one count for the quads', (tester) async {

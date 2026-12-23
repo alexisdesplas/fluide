@@ -847,7 +847,7 @@ void main() {
                 rounds: const Value(12),
                 workSeconds: const Value(20),
                 offSeconds: const Value(10),
-                groupKey: const Value('format-1'),
+                groupKey: Value(homeTabataKey(1)),
               ),
             );
       }
@@ -924,6 +924,38 @@ void main() {
       expect(find.descendant(of: members.last, matching: find.text(dumbbellRow)), findsOneWidget);
       expect(key('photo:assets/photos/Barbell_Bench_Press_-_Medium_Grip-0.jpg'), findsOneWidget);
       expect(key('photo:assets/photos/Barbell_Bench_Press_-_Medium_Grip-1.jpg'), findsNothing, reason: 'la première');
+    });
+
+    testWidgets('1.9.1 a logged round deleted while the clock runs: shown as not logged, never logged again', (
+      tester,
+    ) async {
+      await pumpApp(tester, template: homeId, before: seedHomeTabata);
+      await tapAndSettle(tester, key('start-clock'));
+      // Rounds 1 à 3 finis à 80 s ; le round 4 en cours.
+      await tick(tester, 89);
+      expect(noted('Block 1 / 3 · 3 rounds logged. Tap a logged round to correct it.'), findsOneWidget);
+      Future<List<WorkoutSet>> sets() async => (await tester.runAsync(() => db.select(db.workoutSets).get()))!;
+      // Le round 2, celui du rowing : sa première série.
+      final second = (await sets()).firstWhere((s) => s.position == 1);
+      await tester.runAsync(() => WorkoutRepository(db, catalogue, now: clock.now).removeSet(second.id));
+      await tick(tester, 1);
+      // Le round 2, passé, n'est pas noté : ni à venir ni en cours, sans tap. Le round en cours reste celui du chrono.
+      expect(key('missed-round:2'), findsOneWidget, reason: 'pas noté');
+      expect(key('coming-round:2'), findsNothing);
+      expect(find.bySemanticsLabel(En.roundNotLogged(2)), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Round 4: .*, ${En.nowMove}\$')), findsOneWidget);
+      expect(key('coming-round:3'), findsNothing, reason: 'le round 3 reste noté, à sa place');
+      expect(noted('Block 1 / 3 · 2 rounds logged. Tap a logged round to correct it.'), findsOneWidget);
+      await tester.tap(key('missed-round:2'));
+      await tester.pump();
+      expect(shown(En.prepareRounds), findsNothing, reason: 'sans tap');
+      await tick(tester, 30);
+      expect([for (final s in await sets()) s.position + 1]..sort(), [1, 3, 4]);
+      expect(key('missed-round:2'), findsOneWidget);
+      // Corriger le round 3 : son titre garde son numéro.
+      final third = (await sets()).firstWhere((s) => s.position == 2);
+      await tapAndSettle(tester, key('set:${third.id}'));
+      expect(shown(En.correctRound(3)), findsOneWidget);
     });
 
     testWidgets('320 px, text × 1.6: the home Tabata before and during the clock, nothing overflows', (tester) async {

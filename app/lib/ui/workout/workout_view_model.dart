@@ -500,7 +500,8 @@ class WorkoutViewModel extends ChangeNotifier {
     if (e != null && e.isAmrap && end != null) return end.isAfter(_now()) ? const Result.ok(null) : _closeAmrap();
     if (e == null || end == null || plan == null) return const Result.ok(null);
     final st = intervalStateAt(plan, end, _now());
-    if (st.roundsDone <= e.sets.length && !st.isFinished) return const Result.ok(null);
+    // Par round : un round retiré au milieu ne fait pas rappeler le dépôt à chaque seconde.
+    if (st.roundsDone <= e.lastNotedRound && !st.isFinished) return const Result.ok(null);
     _catchingUp = true;
     try {
       final d = _intervalDraftOf(e);

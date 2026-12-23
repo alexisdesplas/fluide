@@ -71,6 +71,7 @@ class WorkoutEntry {
     this.blockRounds,
     this.moveOrder = const [],
     this.tabataMembers = const [],
+    this.setRounds = const [],
   });
 
   final String id;
@@ -158,6 +159,24 @@ class WorkoutEntry {
   /// Tabata de la maison de plusieurs exercices : ses entrées, dans l'ordre de la séance (voir [TabataGroup]) ; vide
   /// sinon.
   final List<WorkoutEntry> tabataMembers;
+
+  /// Le numéro de round de chaque série de [sets], dans le même ordre ; vide : les séries sont les rounds 1, 2, 3…
+  /// Seul le Tabata de la maison de plusieurs exercices peut avoir un round retiré au milieu (voir [TabataGroup]).
+  final List<int> setRounds;
+
+  /// Le round (à partir de 1) de la série [index] de [sets].
+  int roundOfSet(int index) => setRounds.isEmpty ? index + 1 : setRounds[index];
+
+  /// La série notée du round [round] ; null s'il n'est pas noté (pas encore, ou retiré).
+  NotedSet? setOfRound(int round) {
+    for (var i = 0; i < sets.length; i++) {
+      if (roundOfSet(i) == round) return sets[i];
+    }
+    return null;
+  }
+
+  /// Le dernier round noté d'un EMOM ou d'un Tabata ; 0 sans round noté. Les rounds suivants partent de lui.
+  int get lastNotedRound => sets.isEmpty ? 0 : roundOfSet(sets.length - 1);
 
   /// L'exercice a au moins une série notée dans une autre séance, de n'importe quel format, reprises de la PWA
   /// comprises ; faux : jamais fait, ses photos s'ouvrent à sa première série (E02-REQ-66.2). Vrai sans exercice
@@ -334,15 +353,25 @@ Amrap? amrapIn(List<WorkoutEntry> entries, WorkoutEntry entry) {
   return Amrap([for (final i in amrapMembers(keys, index)) entries[i]]);
 }
 
-/// Le Tabata de la maison de [entry] parmi [entries] (E07-REQ-35) : les entrées en Tabata qui se suivent avec son
-/// groupe ; null hors Tabata, ou pour un Tabata sans groupe (celui d'un programme, qui n'a pas de blocs).
+/// Le Tabata de la maison de [entry] parmi [entries] (E07-REQ-35) : les entrées en Tabata qui se suivent avec sa clé
+/// réservée ([isHomeTabataKey]), ou avec une clé « format-n » dans une séance de la maison commencée en 1.9.0. Null
+/// hors Tabata, ou pour un autre Tabata, groupé ou non (un programme, un import de la PWA) : il se mène seul, sans
+/// blocs.
 TabataGroup? tabataIn(List<WorkoutEntry> entries, WorkoutEntry entry) {
   final index = entries.indexWhere((e) => e.id == entry.id);
-  if (index < 0 || entry.format != ExerciseFormat.tabata || entry.groupKey == null) return null;
-  final keys = [for (final e in entries) e.format == ExerciseFormat.tabata && !e.isCircuit ? e.groupKey : null];
+  if (index < 0) return null;
+  final keys = [for (final e in entries) _isHomeTabata(e) ? e.groupKey : null];
   if (keys[index] == null) return null;
   return TabataGroup([for (final i in amrapMembers(keys, index)) entries[i]]);
 }
+
+/// Une entrée du Tabata de la maison : sa clé réservée, ou celle de la 1.9.0 (« format-n »). Seules les entrées d'une
+/// séance gardent cette clé de la 1.9.0 : un import de la PWA a des clés uuid, le programme ne groupe aucun Tabata et
+/// Garder n'écrit jamais le format de la maison dans la séance type.
+bool _isHomeTabata(WorkoutEntry e) =>
+    e.format == ExerciseFormat.tabata &&
+    !e.isCircuit &&
+    (isHomeTabataKey(e.groupKey) || (e.groupKey?.startsWith('format-') ?? false));
 
 /// [entries] telles que l'écran les mène : chaque Tabata de la maison devient une seule entrée ([TabataGroup.asEntry]),
 /// à la place de son premier exercice.
@@ -382,18 +411,36 @@ class TabataGroup {
   /// L'exercice du round [round], à partir de 1.
   WorkoutEntry memberOf(int round) => members[order[round - 1]];
 
-  /// Les rounds notés, dans l'ordre des rounds : la n-ième série d'un exercice est son n-ième round. S'arrête au
-  /// premier round qui manque.
-  List<NotedSet> get sets {
+  /// Les séries sont rangées par round : la position d'une série est l'index de son round, et un round retiré au
+  /// milieu laisse un trou sans décaler les suivants. Vrai à la clé réservée, à plusieurs exercices. Faux pour un
+  /// Tabata de la 1.9.0 (clé « format-n ») : les positions se suivent par exercice, lues et écrites comme avant. Seul,
+  /// toujours faux : ses séries se suivent.
+  bool get isByRound => members.length > 1 && isHomeTabataKey(lead.groupKey);
+
+  /// Les rounds notés, dans l'ordre des rounds, avec leur numéro. Par round, la série à la position p est le round
+  /// p + 1. Sinon, la n-ième série d'un exercice est son n-ième round, jusqu'au premier round qui manque.
+  late final List<(int round, NotedSet set)> noted = () {
+    if (isByRound) {
+      return [
+        for (final m in members)
+          for (final s in m.sets) (s.position + 1, s),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+    }
     final used = List.filled(members.length, 0);
-    final out = <NotedSet>[];
+    final out = <(int, NotedSet)>[];
     for (final i in order) {
-      final noted = members[i].sets;
-      if (used[i] >= noted.length) break;
-      out.add(noted[used[i]++]);
+      final sets = members[i].sets;
+      if (used[i] >= sets.length) break;
+      out.add((out.length + 1, sets[used[i]++]));
     }
     return out;
-  }
+  }();
+
+  /// Les séries des rounds notés, dans l'ordre des rounds.
+  List<NotedSet> get sets => [for (final n in noted) n.$2];
+
+  /// Le dernier round noté ; 0 sans round noté.
+  int get lastNotedRound => noted.isEmpty ? 0 : noted.last.$1;
 
   /// L'entrée que l'écran mène : l'id du premier exercice, tous les rounds, un mouvement par round, les rounds notés
   /// dans l'ordre, des blocs de 8. Seul, l'exercice garde tout le reste. À plusieurs, les reps se règlent pour tous et
@@ -410,6 +457,7 @@ class TabataGroup {
       format: ExerciseFormat.tabata,
       isCircuit: false,
       sets: alone ? l.sets : sets,
+      setRounds: alone ? const [] : [for (final n in noted) n.$1],
       plannedSets: l.plannedSets,
       repsMin: l.repsMin,
       repsMax: l.repsMax,

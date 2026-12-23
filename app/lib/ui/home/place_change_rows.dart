@@ -66,8 +66,8 @@ PlaceChangeRow _rowOf(PlaceChange change, PlaceKind place) => switch (change) {
     name: item.name,
     tag: En.tagSwapped,
     detail: _detailOf(item),
-    reason: '${En.insteadOf(planned.name)} ${_whySwapped(change, place)}',
-    shortReason: '${En.insteadOf(planned.name)} ${_whySwapped(change, place, isShort: true)}',
+    reason: '${En.insteadOf(inSentence(planned.name))} ${_whySwapped(change, place)}',
+    shortReason: '${En.insteadOf(inSentence(planned.name))} ${_whySwapped(change, place, isShort: true)}',
   ),
   LoadChanged(:final item, :final plannedKg) => PlaceChangeRow(
     id: item.id!,
