@@ -104,100 +104,109 @@ class WorkoutRepository {
   /// une seule fois. Seule la copie prend ses exercices, leur ordre, leurs séries, leur superset, leurs charges, repos
   /// et durée ; le reste est relu dans la ligne de séance type de chacun, celle d'une autre séance type pour un
   /// exercice ajouté. Un exercice changé garde celui de la séance type dans
-  /// `swapped_from_exercise_id`, pour la raison « lieu » (E05-REQ-17). Une ligne disparue : rien n'est créé.
-  Future<Result<String>> launch(String templateId, {TemplateOverview? adapted, PlaceKind place = PlaceKind.gym}) =>
-      _guard(
-        () => _db.transaction(() async {
-          if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
-          final template = await (_db.select(
-            _db.sessionTemplates,
-          )..where((t) => t.id.equals(templateId))).getSingleOrNull();
-          if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
-          final focus = await _focusIds();
-          // Les mouvements à faire progresser se lisent sur l'exercice prévu : son remplaçant passe à sa place.
-          var items = focusFirst(
-            adapted == null
-                ? await (_db.select(_db.templateItems)
-                        ..where((i) => i.templateId.equals(templateId))
-                        ..orderBy([(i) => OrderingTerm(expression: i.position)]))
-                      .get()
-                : await _adaptedItems(adapted),
-            groupKeyOf: (i) => i.groupKey,
-            isFocus: (i) => focus.contains(i.exerciseId),
-          );
-          if (items.isEmpty) throw const WorkoutException(WorkoutFailure.emptyTemplate);
-          final now = _now();
-          // Le deload passe en dernier : il divise la copie telle que la séance la fera.
-          final isDeload = (await readBlock(_db, now))?.isDeload ?? false;
-          if (isDeload) {
-            items = deloadItems(items, {for (final c in await _db.select(_db.circuits).get()) c.id: c});
-          }
-          final today = {for (final i in adapted?.items ?? const <TemplateItemOverview>[]) i.id: i};
-
-          final sessionId = _uuid.v4();
-          await _db
-              .into(_db.sessions)
-              .insert(
-                SessionsCompanion.insert(
-                  id: sessionId,
-                  templateId: Value(template.id),
-                  name: template.name,
-                  placeId: await placeIdOf(_db, place, newId: _uuid.v4),
-                  startedAt: now.millisecondsSinceEpoch,
-                  isDeload: Value(isDeload),
-                ),
-              );
-          final entryIds = <String>[];
-          for (final (position, item) in items.indexed) {
-            final id = _uuid.v4(), exerciseId = today[item.id]?.exerciseId ?? item.exerciseId;
-            final isSwapped = exerciseId != item.exerciseId;
-            entryIds.add(id);
-            await _db
-                .into(_db.sessionEntries)
-                .insert(
-                  SessionEntriesCompanion.insert(
-                    id: id,
-                    sessionId: sessionId,
-                    position: position,
-                    exerciseId: Value(exerciseId),
-                    circuitId: Value(item.circuitId),
-                    format: item.format,
-                    workSeconds: Value(item.workSeconds),
-                    plannedSets: Value(item.sets),
-                    repsMin: Value(item.repsMin),
-                    repsMax: Value(item.repsMax),
-                    restSeconds: Value(item.restSeconds),
-                    plannedWeightKg: Value(
-                      exerciseId == null
-                          ? item.referenceWeightKg
-                          : await referenceOrStartingWeight(_db, _catalogue, exerciseId, item.referenceWeightKg),
-                    ),
-                    // Les reps visées sont celles de l'exercice de la séance type : un remplaçant ne les reprend pas.
-                    plannedReps: Value(isSwapped ? null : item.referenceReps),
-                    groupKey: Value(item.groupKey),
-                    rounds: Value(item.rounds),
-                    everySeconds: Value(item.everySeconds),
-                    offSeconds: Value(item.offSeconds),
-                    timeSeconds: Value(item.timeSeconds),
-                    templateItemId: Value(item.id),
-                    swappedFromExerciseId: Value(isSwapped ? item.exerciseId : null),
-                    swapReason: Value(isSwapped ? SwapReason.place : null),
-                  ),
-                );
-          }
-          await _db
-              .into(_db.activeWorkouts)
-              .insert(
-                ActiveWorkoutsCompanion.insert(
-                  id: const Value(_activeId),
-                  sessionId: sessionId,
-                  currentEntryId: Value(entryIds.first),
-                ),
-              );
-          await _commitPoint('launch');
-          return sessionId;
-        }),
+  /// `swapped_from_exercise_id`, pour la raison « lieu » (E05-REQ-17). Un exercice que le format du jour transforme
+  /// (E07-REQ-27.1) prend aussi son format, son chrono et ses reps par round. Une ligne disparue : rien n'est créé.
+  ///
+  /// [keep] : le format proposé, gardé dans la séance type (E07-REQ-28.1, INV-1), dans la même transaction : seulement
+  /// son format et l'ordre de ses exercices, jamais les séries de la semaine (E07-REQ-31.2).
+  Future<Result<String>> launch(
+    String templateId, {
+    TemplateOverview? adapted,
+    PlaceKind place = PlaceKind.gym,
+    FormatProposal? keep,
+  }) => _guard(
+    () => _db.transaction(() async {
+      if (await _activeRow() != null) throw const WorkoutException(WorkoutFailure.alreadyRunning);
+      final template = await (_db.select(
+        _db.sessionTemplates,
+      )..where((t) => t.id.equals(templateId))).getSingleOrNull();
+      if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
+      if (keep != null) await _keepFormat(templateId, keep);
+      final focus = await _focusIds();
+      // Les mouvements à faire progresser se lisent sur l'exercice prévu : son remplaçant passe à sa place.
+      var items = focusFirst(
+        adapted == null
+            ? await (_db.select(_db.templateItems)
+                    ..where((i) => i.templateId.equals(templateId))
+                    ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+                  .get()
+            : await _adaptedItems(adapted),
+        groupKeyOf: (i) => i.groupKey,
+        isFocus: (i) => focus.contains(i.exerciseId),
       );
+      if (items.isEmpty) throw const WorkoutException(WorkoutFailure.emptyTemplate);
+      final now = _now();
+      // Le deload passe en dernier : il divise la copie telle que la séance la fera.
+      final isDeload = (await readBlock(_db, now))?.isDeload ?? false;
+      if (isDeload) {
+        items = deloadItems(items, {for (final c in await _db.select(_db.circuits).get()) c.id: c});
+      }
+      final today = {for (final i in adapted?.items ?? const <TemplateItemOverview>[]) i.id: i};
+
+      final sessionId = _uuid.v4();
+      await _db
+          .into(_db.sessions)
+          .insert(
+            SessionsCompanion.insert(
+              id: sessionId,
+              templateId: Value(template.id),
+              name: template.name,
+              placeId: await placeIdOf(_db, place, newId: _uuid.v4),
+              startedAt: now.millisecondsSinceEpoch,
+              isDeload: Value(isDeload),
+            ),
+          );
+      final entryIds = <String>[];
+      for (final (position, item) in items.indexed) {
+        final id = _uuid.v4(), exerciseId = today[item.id]?.exerciseId ?? item.exerciseId;
+        final isSwapped = exerciseId != item.exerciseId;
+        entryIds.add(id);
+        await _db
+            .into(_db.sessionEntries)
+            .insert(
+              SessionEntriesCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                position: position,
+                exerciseId: Value(exerciseId),
+                circuitId: Value(item.circuitId),
+                format: item.format,
+                workSeconds: Value(item.workSeconds),
+                plannedSets: Value(item.sets),
+                repsMin: Value(item.repsMin),
+                repsMax: Value(item.repsMax),
+                restSeconds: Value(item.restSeconds),
+                plannedWeightKg: Value(
+                  exerciseId == null
+                      ? item.referenceWeightKg
+                      : await referenceOrStartingWeight(_db, _catalogue, exerciseId, item.referenceWeightKg),
+                ),
+                // Les reps visées sont celles de l'exercice de la séance type : un remplaçant ne les reprend pas.
+                plannedReps: Value(isSwapped ? null : item.referenceReps),
+                groupKey: Value(item.groupKey),
+                rounds: Value(item.rounds),
+                everySeconds: Value(item.everySeconds),
+                offSeconds: Value(item.offSeconds),
+                timeSeconds: Value(item.timeSeconds),
+                templateItemId: Value(item.id),
+                swappedFromExerciseId: Value(isSwapped ? item.exerciseId : null),
+                swapReason: Value(isSwapped ? SwapReason.place : null),
+              ),
+            );
+      }
+      await _db
+          .into(_db.activeWorkouts)
+          .insert(
+            ActiveWorkoutsCompanion.insert(
+              id: const Value(_activeId),
+              sessionId: sessionId,
+              currentEntryId: Value(entryIds.first),
+            ),
+          );
+      await _commitPoint('launch');
+      return sessionId;
+    }),
+  );
 
   /// Les lignes de séance type d'une séance adaptée, avec ses séries, supersets, charges, repos et durées (INV-2 :
   /// rien n'est écrit). L'exercice reste celui de la séance type : le lancement lit son remplaçant dans [adapted].
@@ -210,14 +219,79 @@ class WorkoutRepository {
     };
     return [
       for (final item in adapted.items)
-        (rows[item.id] ?? (throw const WorkoutException(WorkoutFailure.templateNotFound))).copyWith(
-          sets: Value(item.sets),
-          groupKey: Value(item.groupKey),
-          referenceWeightKg: Value(item.referenceWeightKg),
-          restSeconds: Value(item.restSeconds),
-          timeSeconds: Value(item.timeSeconds),
-        ),
+        if (rows[item.id] case final row?)
+          // Un format du jour : la copie prend aussi son chrono et ses reps ; les reps visées des séries n'y valent rien.
+          item.format == row.format
+              ? row.copyWith(
+                  sets: Value(item.sets),
+                  groupKey: Value(item.groupKey),
+                  referenceWeightKg: Value(item.referenceWeightKg),
+                  restSeconds: Value(item.restSeconds),
+                  timeSeconds: Value(item.timeSeconds),
+                )
+              : row.copyWith(
+                  format: item.format,
+                  sets: Value(item.sets),
+                  groupKey: Value(item.groupKey),
+                  referenceWeightKg: Value(item.referenceWeightKg),
+                  restSeconds: Value(item.restSeconds),
+                  timeSeconds: Value(item.timeSeconds),
+                  repsMin: Value(item.repsMin),
+                  repsMax: Value(item.repsMax),
+                  referenceReps: Value(item.referenceReps),
+                  rounds: Value(item.rounds),
+                  everySeconds: Value(item.everySeconds),
+                  workSeconds: Value(item.workSeconds),
+                  offSeconds: Value(item.offSeconds),
+                )
+        else
+          throw const WorkoutException(WorkoutFailure.templateNotFound),
     ];
+  }
+
+  /// Écrit le format [proposal] dans la séance type [templateId] (E07-REQ-28.1) : le format de chaque exercice transformé,
+  /// puis l'ordre de ses exercices. Séries, charges et repos ne changent pas. Un exercice d'une autre séance type : rien
+  /// n'est écrit, le format ne se garde que dans celle-ci.
+  Future<void> _keepFormat(String templateId, FormatProposal proposal) async {
+    final rows =
+        await (_db.select(_db.templateItems)
+              ..where((i) => i.templateId.equals(templateId))
+              ..orderBy([(i) => OrderingTerm(expression: i.position)]))
+            .get();
+    final own = {for (final r in rows) r.id: r};
+    for (final change in proposal.changed) {
+      if (!own.containsKey(change.id)) throw const WorkoutException(WorkoutFailure.templateNotFound);
+      final timed = change.isTimed;
+      await (_db.update(_db.templateItems)..where((i) => i.id.equals(change.id))).write(
+        TemplateItemsCompanion(
+          format: Value(change.format),
+          groupKey: Value(change.groupKey),
+          // Un EMOM ou un Tabata prévoit ses rounds, pas des séries (E08-REQ-05.16).
+          sets: timed ? const Value(null) : const Value.absent(),
+          repsMin: change.reps == null ? const Value.absent() : Value(change.reps),
+          repsMax: change.reps == null ? const Value.absent() : Value(change.reps),
+          referenceReps: timed ? const Value(null) : const Value.absent(),
+          rounds: timed ? Value(change.rounds) : const Value.absent(),
+          everySeconds: timed ? Value(change.everySeconds) : const Value.absent(),
+          workSeconds: timed ? Value(change.workSeconds) : const Value.absent(),
+          offSeconds: timed ? Value(change.offSeconds) : const Value.absent(),
+        ),
+      );
+    }
+    final order = [
+      for (final id in proposal.order)
+        if (own.containsKey(id)) id,
+    ];
+    final rest = [
+      for (final r in rows)
+        if (!order.contains(r.id)) r.id,
+    ];
+    for (final (position, id) in [...order, ...rest].indexed) {
+      if (own[id]!.position == position) continue;
+      await (_db.update(
+        _db.templateItems,
+      )..where((i) => i.id.equals(id))).write(TemplateItemsCompanion(position: Value(position)));
+    }
   }
 
   /// Les mouvements à faire progresser (story 3.3) : les exercices dont le réglage porte un instant de choix.

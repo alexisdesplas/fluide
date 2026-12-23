@@ -73,6 +73,11 @@ class TemplateOverview {
   /// Séries prévues de la séance : les séries, ou les rounds d'un EMOM ou d'un Tabata (E02-REQ-48).
   int get plannedSets => items.fold(0, (sum, i) => sum + i.plannedSets);
 
+  /// Séries que compte le volume (AD-4) : 3 rounds d'EMOM font une série, 80 s d'effort de Tabata aussi. C'est ce que
+  /// compare un format proposé, à séries égales (E07-REQ-25.1).
+  int get volumeSets =>
+      items.fold(0, (sum, i) => sum + countedSets(i.format, i.plannedSets, workSeconds: i.workSeconds));
+
   /// Durée estimée en minutes, comme pour un programme proposé, formats compris (E02-REQ-48).
   int get estimatedMinutes => estimateMinutes([for (final i in items) _EstimatedTemplateItem(i)]);
 
@@ -157,6 +162,42 @@ class TemplateItemOverview {
 
   /// Vue par l'adaptation à la semaine ; pour une ligne enregistrée en base seulement ([id]).
   AdaptableItem get adaptable => _EstimatedTemplateItem(this);
+
+  /// Vue par la proposition de format (E07, story 4) ; pour une ligne enregistrée en base seulement ([id]). [isAdded] :
+  /// prise dans une autre séance type par la semaine ; [isChanged] : ses séries changées par la semaine.
+  FormatItem formattable({bool isAdded = false, bool isChanged = false}) =>
+      _FormatTemplateItem(this, isAdded: isAdded, isChanged: isChanged);
+
+  /// La même ligne dans le format proposé (E07-REQ-27.1) : en EMOM ou en Tabata, ses rounds, son chrono et ses reps par
+  /// round, sans séries ni reps visées de séries ; en superset ou en circuit AMRAP, son groupe. Séries, charge et repos
+  /// ne changent pas.
+  TemplateItemOverview withFormat(FormattedItem change) {
+    final timed = change.isTimed;
+    return TemplateItemOverview(
+      id: id,
+      exerciseId: exerciseId,
+      name: name,
+      equipment: equipment,
+      format: change.format,
+      isCircuit: isCircuit,
+      sets: timed ? null : sets,
+      repsMin: change.reps ?? repsMin,
+      repsMax: change.reps ?? repsMax,
+      referenceReps: timed ? null : referenceReps,
+      referenceWeightKg: referenceWeightKg,
+      pulleyRatio: pulleyRatio,
+      groupKey: change.groupKey,
+      rounds: timed ? change.rounds : rounds,
+      everySeconds: timed ? change.everySeconds : everySeconds,
+      workSeconds: timed ? change.workSeconds : workSeconds,
+      offSeconds: timed ? change.offSeconds : offSeconds,
+      timeSeconds: timeSeconds,
+      restSeconds: restSeconds,
+      muscle: muscle,
+      isFocus: isFocus,
+      isDiscarded: isDiscarded,
+    );
+  }
 
   bool get isTimed => format == ExerciseFormat.emom || format == ExerciseFormat.tabata;
 
@@ -327,4 +368,27 @@ class _EstimatedTemplateItem implements AdaptableItem {
     final amrapRounds = _item.format == ExerciseFormat.amrap ? _item.rounds ?? 0 : 0;
     return _plan?.rounds ?? (amrapRounds > 0 ? amrapRounds : sets);
   }
+}
+
+/// Une ligne de séance type vue par la proposition de format : seule, en séries, ni circuit ni mouvement à faire
+/// progresser, ni écarté ; un exercice ajouté par la semaine reste seul, un exercice qu'elle a changé garde son format.
+class _FormatTemplateItem extends _EstimatedTemplateItem implements FormatItem {
+  _FormatTemplateItem(super._item, {required this.isAdded, required this.isChanged});
+  final bool isAdded, isChanged;
+
+  @override
+  int? get repsMin => _item.repsMin;
+  @override
+  int? get repsMax => _item.repsMax;
+  @override
+  bool get canPair =>
+      !isAdded &&
+      _item.format == ExerciseFormat.series &&
+      !_item.isCircuit &&
+      _item.exerciseId != null &&
+      !_item.isFocus &&
+      !_item.isDiscarded &&
+      _item.groupKey == null;
+  @override
+  bool get canConvert => canPair && !isChanged;
 }
