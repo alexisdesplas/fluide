@@ -256,9 +256,9 @@ T _valueOf<T>(Result<T> result) => switch (result) {
 };
 
 /// Écrit dans les séances types les ajustements acceptés dont le lundi est arrivé, une seule fois (E06-REQ-28). Si le
-/// programme n'est plus actif, si l'exercice a été remplacé, si ses séries ont changé ou si la séance type dépasserait
-/// ses limites (E06-REQ-26), l'accord ne vaut plus : l'ajustement est abandonné et sa ligne s'efface, pour ne pas revenir
-/// en cours de bloc. À appeler dans une transaction.
+/// programme n'est plus actif, si l'exercice a été remplacé ou a pris un format (E07-REQ-28.1), si ses séries ont changé
+/// ou si la séance type dépasserait ses limites (E06-REQ-26), l'accord ne vaut plus : l'ajustement est abandonné et sa
+/// ligne s'efface, pour ne pas revenir en cours de bloc. À appeler dans une transaction.
 Future<void> applyDueAdjustments(AppDatabase db, Catalogue catalogue, DateTime now) async {
   final due = await (db.select(
     db.blockAdjustments,
@@ -275,6 +275,7 @@ Future<void> applyDueAdjustments(AppDatabase db, Catalogue catalogue, DateTime n
             .getSingleOrNull();
     if (item == null ||
         item.exerciseId != a.exerciseId ||
+        item.format != ExerciseFormat.series ||
         (item.sets ?? defaultPlannedSets) != a.setsFrom ||
         !await _fitsTemplate(db, catalogue, item, a.setsTo, minutes)) {
       await db.delete(db.blockAdjustments).delete(a);

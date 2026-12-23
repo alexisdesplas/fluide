@@ -1,5 +1,6 @@
 // La séance à lancer, comparée à ce que la semaine demande (E04, story 2), puis au lieu du jour (E05, story 2) : telle
 // que prévue et, s'il y a lieu, adaptée. Le lieu s'applique aux deux versions : le matériel qui manque manque aux deux.
+// Le format proposé (E07, story 4) vient en dernier, sur la version suggérée seulement.
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -14,6 +15,8 @@ class SessionPlan {
     required this.remainingSessions,
     this.minutesPerSession,
     this.isDeload = false,
+    this.format,
+    this.formatted,
   });
 
   /// La séance type au lieu du jour ; inchangée à la salle.
@@ -28,9 +31,17 @@ class SessionPlan {
   /// La version « As planned » : la séance type, avec ce que le lieu change. Entière elle aussi.
   TemplateOverview get asPlanned => plannedAtPlace.adapted;
 
-  /// La version « Suggested » ; null s'il n'y a rien à adapter à la semaine. Entière elle aussi : c'est elle que reçoit
-  /// le lancement, qui la divise une seule fois pendant un deload (E06-REQ-09).
-  TemplateOverview? get adapted => adaptedAtPlace?.adapted;
+  /// La version « Suggested » : adaptée à la semaine, au lieu, puis dans le format proposé ; null sans adaptation ni
+  /// format. Entière elle aussi : c'est elle que reçoit le lancement, qui la divise une seule fois pendant un deload
+  /// (E06-REQ-09).
+  TemplateOverview? get adapted => formatted ?? adaptedAtPlace?.adapted;
+
+  /// Le format proposé, dans la même proposition que la semaine et le lieu, après eux (E07-REQ-22.2, 32.1) ; null sans
+  /// format.
+  final SessionFormat? format;
+
+  /// La version suggérée dans le format proposé ; null sans [format].
+  final TemplateOverview? formatted;
 
   /// Où la séance se fait.
   PlaceKind get place => plannedAtPlace.place;
@@ -49,7 +60,7 @@ class SessionPlan {
   final bool isDeload;
 
   /// La semaine ou le lieu change la séance : à voir avant de la lancer (E04-REQ-13.1, E05-REQ-06.2).
-  bool get needsReview => adaptedAtPlace != null || plannedAtPlace.isChanged;
+  bool get needsReview => adapted != null || plannedAtPlace.isChanged;
 
   /// Aucun exercice de la séance type ne se fait au lieu du jour (E05-REQ-13).
   bool get isNothingFeasible => plannedAtPlace.isNothingFeasible;
@@ -66,9 +77,10 @@ class SessionPlan {
   /// Exercices de la séance type que la version suggérée, ou prévue, laisse tels quels.
   int unchangedCount({required bool isSuggested}) {
     final changedIds = {
-      ...(isSuggested ? adaptedAtPlace! : plannedAtPlace).changedIds,
+      ...(isSuggested ? adaptedAtPlace ?? plannedAtPlace : plannedAtPlace).changedIds,
       if (isSuggested)
         for (final c in changes) c.item.id,
+      if (isSuggested) ...?format?.ids,
     };
     return planned.items.where((i) => !changedIds.contains(i.id)).length;
   }
@@ -92,4 +104,20 @@ class SessionChange {
 
   bool get isAdded => originTemplateName != null;
   int get setsDelta => item.plannedSets - plannedSets;
+}
+
+/// Le format proposé au lancement (E07-REQ-22) et les exercices qu'il transforme.
+class SessionFormat {
+  const SessionFormat({required this.proposal, required this.before});
+
+  final FormatProposal proposal;
+
+  /// Chaque exercice transformé, tel qu'avant le format, avec les séries que la séance fera.
+  final Map<String, TemplateItemOverview> before;
+
+  TrainingFormat get format => proposal.format;
+  FormatReason get reason => proposal.reason;
+
+  /// Les exercices transformés.
+  Set<String> get ids => {for (final c in proposal.changed) c.id};
 }

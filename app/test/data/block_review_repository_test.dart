@@ -390,6 +390,22 @@ void main() {
         expect(await templateSets(), {...whole, reviewCalfItem: 4});
       });
 
+      test('E07-REQ-28.1 the exercise kept as an EMOM: no sets written on it', () async {
+        await accept();
+        await (db.update(db.templateItems)..where((i) => i.id.equals(reviewLateralItem))).write(
+          const TemplateItemsCompanion(
+            format: Value(ExerciseFormat.emom),
+            sets: Value(null),
+            rounds: Value(9),
+            everySeconds: Value(60),
+          ),
+        );
+        await monday();
+        final item = await (db.select(db.templateItems)..where((i) => i.id.equals(reviewLateralItem))).getSingle();
+        expect([item.format, item.sets, item.rounds], [ExerciseFormat.emom, null, 9]);
+        expect((await stored()).map((a) => a.$1), isNot(contains(reviewLateralItem)));
+      });
+
       test('its sets changed', () async {
         await accept();
         await (db.update(

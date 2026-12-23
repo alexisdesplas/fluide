@@ -1,6 +1,8 @@
 // « Ce qui change » (E04, story 2), avec les vraies polices : « Start » sur Aujourd'hui et sur « Change », la version
 // proposée et la version prévue, le lancement de chacune, le retour, et le calcul impossible (maquettes 8.2 à 8.4, 8.7).
 
+import 'dart:ui' show CheckedState;
+
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/app/app.dart';
@@ -185,17 +187,30 @@ void main() {
     expect(display('+1 set'), findsOneWidget);
   });
 
-  changesTest('E04-REQ-12.2 short on time: the sets removed, and why', (tester) async {
+  changesTest('E04-REQ-12.2, E07-REQ-33.1 short on time: a superset first, then the sets removed, and why', (
+    tester,
+  ) async {
     await pumpApp(tester, minutes: 30);
     await tap(tester, key('start-today'));
+    // Comme la maquette 11.6 : la semaine, puis le temps, son superset et les séries retirées.
     final raise = 'change:$raiseItem';
-    expect(within(raise, display('−2 sets')), findsOneWidget);
-    expect(within(raise, find.text('1 × 12–15 reps · 6 kg · 3 sets planned')), findsOneWidget);
+    await tester.dragUntilVisible(key('change:$benchItem'), key('changes-list'), const Offset(0, -200));
+    double top(Finder f) => tester.getTopLeft(f).dy;
+    expect(top(display('To catch up')), lessThan(top(key('change:$rowItem'))));
+    expect(top(key('change:$rowItem')), lessThan(top(display('To fit in 30 min'))));
+    expect(top(display('To fit in 30 min')), lessThan(top(key('change:$benchItem'))));
+    expect(within('change:$benchItem', find.text('5 rounds · rest 1:30')), findsOneWidget);
+    await tester.dragUntilVisible(key(raise), key('changes-list'), const Offset(0, -200));
+    expect(top(key('change:$benchItem')), lessThan(top(key(raise))));
+    // Le superset du développé et du rowing fait gagner du temps : une seule série part, au lieu de deux.
+    expect(within(raise, display('−1 set')), findsOneWidget);
+    expect(within(raise, find.text('2 × 12–15 reps · 6 kg · 3 sets planned')), findsOneWidget);
     expect(
-      within(raise, find.text('Your week no longer needs these 2 shoulder sets. Removed to fit your 30 min.')),
+      within(raise, find.text('Your week no longer needs this shoulder set. Removed to fit your 30 min.')),
       findsOneWidget,
     );
-    expect(find.text('1 exercise doesn\'t change.'), findsOneWidget, reason: 'sans la phrase sur le temps');
+    expect(find.textContaining('exercise doesn\'t change'), findsNothing, reason: 'tous changent');
+    expect(find.textContaining('Within your'), findsNothing, reason: 'des séries sont retirées');
   });
 
   test('E04-REQ-12.2 the reason follows the muscle', () {
@@ -561,5 +576,174 @@ void main() {
     await tap(tester, key('version:asPlanned'));
     await scrollThrough('changes-list');
     expect(key('start-version').hitTestable(), findsOneWidget);
+  });
+
+  // ——— Le format proposé au lancement (E07, story 4, maquettes 11.1 à 11.5)
+
+  /// Une séance faite le 1er décembre : plus de deux semaines d'historique, sans aucun format.
+  Future<void> oldHistory() =>
+      insertDone(db, december(1), [(exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3)]);
+
+  /// Les lignes de la séance en cours : leur élément de séance type, leur format et leur groupe.
+  Future<List<(String?, ExerciseFormat, String?)>> runningFormats(WidgetTester tester) => read(tester, () async {
+    final active = await db.select(db.activeWorkouts).getSingle();
+    final entries = await (db.select(db.sessionEntries)..where((e) => e.sessionId.equals(active.sessionId))).get()
+      ..sort((a, b) => a.position.compareTo(b.position));
+    return [for (final e in entries) (e.templateItemId, e.format, e.groupKey)];
+  });
+
+  changesTest('E07-REQ-22.1, 23.1, 23.2, 26.1 short on time alone: a superset, before and after, and why', (
+    tester,
+  ) async {
+    await pumpApp(tester, minutes: 20, backTarget: 6);
+    final before = await read(tester, () => templateRows(db));
+    await tap(tester, key('start-today'));
+    expect(display('Upper in supersets'), findsOneWidget);
+    expect(within('change-minutes', find.text('21')), findsOneWidget);
+    expect(
+      within(
+        'format-note',
+        find.text('Planned at 25 min, and your week allows 20. Supersets save 4 min, with the same sets.'),
+      ),
+      findsOneWidget,
+    );
+    final group = 'change:$benchItem';
+    expect(within(group, display('Superset')), findsOneWidget);
+    expect(within(group, find.text('3 rounds · rest 1:30')), findsOneWidget);
+    expect(within('member:$benchItem', find.text('Barbell bench press')), findsOneWidget);
+    expect(within('member:$benchItem', find.text('3 × 6–10 · 40 kg')), findsOneWidget);
+    expect(within('member:$rowItem', find.text('Bent-over barbell row')), findsOneWidget);
+    expect(find.text('1 exercise doesn\'t change.'), findsOneWidget, reason: 'la tuile dit le temps');
+    expect(find.text('Keep this superset in Upper'), findsOneWidget);
+
+    await tap(tester, key('start-version'));
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+    final running = await runningFormats(tester);
+    expect([for (final r in running) r.$1], [benchItem, rowItem, raiseItem]);
+    expect(running[0].$3, isNotNull);
+    expect(running[1].$3, running[0].$3, reason: 'le développé et le rowing en superset');
+    expect(running[2].$3, isNull);
+    expect(await read(tester, () => templateRows(db)), before, reason: 'sans « Keep », la séance type reste (INV-2)');
+  });
+
+  changesTest('E07-REQ-24.1, 26.1 no EMOM for 2 weeks: the raise in EMOM, what it replaces and what it counts', (
+    tester,
+  ) async {
+    await pumpApp(tester, backTarget: 6, seed: oldHistory);
+    await tap(tester, key('start-today'));
+    expect(display('Upper with an EMOM'), findsOneWidget);
+    expect(within('change-sets', find.text('9')), findsOneWidget, reason: 'les mêmes séries (E07-REQ-25.1)');
+    expect(
+      within('format-note', find.text('No EMOM for 2 weeks: a change of pace for your shoulders, with the same sets.')),
+      findsOneWidget,
+    );
+    final raise = 'change:$raiseItem';
+    final tag = within(raise, display('EMOM'));
+    expect(tester.widget<Text>(tag).style?.color, FluideColors.orange);
+    expect(within(raise, find.text('EMOM · 9 min · 6 reps every minute · 6 kg')), findsOneWidget);
+    expect(
+      within(raise, find.text('Instead of 3 × 12–15 reps. 9 rounds count as 3 sets for your shoulders.')),
+      findsOneWidget,
+    );
+    expect(find.text('2 exercises don\'t change.'), findsOneWidget);
+    await tap(tester, key('start-version'));
+    expect((await runningFormats(tester))[2], (raiseItem, ExerciseFormat.emom, null));
+  });
+
+  changesTest('E07-REQ-23.1 As planned, over the time: how much, and nothing to keep', (tester) async {
+    await pumpApp(tester, minutes: 20, backTarget: 6);
+    await tap(tester, key('start-today'));
+    await tap(tester, key('version:asPlanned'));
+    expect(display('Upper, as planned'), findsOneWidget);
+    expect(within('format-note', find.text('About 25 min: 5 min over the 20 min of your week.')), findsOneWidget);
+    expect(key('keep-format'), findsNothing, reason: 'sur Suggested seulement (E07-REQ-31.2)');
+    await tap(tester, key('start-version'));
+    expect(await runningFormats(tester), [
+      (benchItem, ExerciseFormat.series, null),
+      (rowItem, ExerciseFormat.series, null),
+      (raiseItem, ExerciseFormat.series, null),
+    ]);
+  });
+
+  changesTest('E07-REQ-28.1 Keep checked: what it changes is said, and Upper opens with the superset from now on', (
+    tester,
+  ) async {
+    await pumpApp(tester, minutes: 20, backTarget: 6);
+    await tap(tester, key('start-today'));
+    expect(
+      tester.getSemantics(key('keep-format')).flagsCollection.isChecked,
+      CheckedState.isFalse,
+      reason: 'décochée à l\'ouverture',
+    );
+    await tap(tester, key('keep-format'));
+    expect(
+      within(
+        'format-note',
+        find.text('Upper will open with this superset from now on. You can change it in your program.'),
+      ),
+      findsOneWidget,
+    );
+    // « As planned » ne garde rien : la case revient cochée sur Suggested.
+    await tap(tester, key('version:asPlanned'));
+    expect(key('keep-format'), findsNothing);
+    await tap(tester, key('version:suggested'));
+    expect(tester.getSemantics(key('keep-format')).flagsCollection.isChecked, CheckedState.isTrue);
+    await tap(tester, key('start-version'));
+    expect(find.byType(WorkoutScreen), findsOneWidget);
+    final rows = {for (final r in await read(tester, () => templateRows(db))) r.id: r};
+    expect(rows[benchItem]!.groupKey, isNotNull);
+    expect(rows[rowItem]!.groupKey, rows[benchItem]!.groupKey);
+    expect([rows[benchItem]!.sets, rows[rowItem]!.sets, rows[raiseItem]!.sets], [3, 3, 3]);
+  });
+
+  changesTest('E07-REQ-22.2, 32.1 the week and the format together: one screen, the week first, then the format', (
+    tester,
+  ) async {
+    await pumpApp(tester, seed: oldHistory);
+    await tap(tester, key('start-today'));
+    expect(display('Upper, last of the week'), findsOneWidget, reason: 'le titre de la semaine');
+    expect(display('To catch up'), findsOneWidget);
+    expect(key('format-note'), findsNothing, reason: 'sa section suffit');
+    await tester.dragUntilVisible(key('change:$raiseItem'), key('changes-list'), const Offset(0, -200));
+    expect(display('Change of pace'), findsOneWidget);
+    expect(tester.getTopLeft(display('To catch up')).dy, lessThan(tester.getTopLeft(display('Change of pace')).dy));
+    expect(find.text('Keep this EMOM in Upper'), findsOneWidget);
+  });
+
+  changesTest('E07-REQ-32.1 the week, the place and the format: three sections, in this order', (tester) async {
+    // Un écran très haut : toute la liste est construite, les titres se comparent sans défiler.
+    await pumpApp(
+      tester,
+      size: const Size(390, 3200),
+      seed: () async {
+        await oldHistory();
+        await describePlace(db, homeWith([6, 20]), chosen: true);
+      },
+    );
+    await tap(tester, key('start-today'));
+    final tops = [
+      for (final title in [En.catchUpSection, En.atPlace(PlaceKind.home), En.changeOfPace])
+        tester.getTopLeft(display(title)).dy,
+    ];
+    expect(tops, orderedEquals([...tops]..sort()));
+    expect(key('format-note'), findsNothing, reason: 'avec la semaine et le lieu, sa section suffit');
+    expect(find.text('Keep this EMOM in Upper'), findsOneWidget);
+  });
+
+  changesTest('E07 320 px, text × 1.6: the EMOM, its reason and Keep stay readable, nothing overflows', (tester) async {
+    await pumpApp(tester, backTarget: 6, seed: oldHistory, size: const Size(320, 568), text: 1.6);
+    await tap(tester, key('start-today'));
+    expect(tester.takeException(), isNull);
+    await tap(tester, key('keep-format'));
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(key('changes-list'), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    expect(key('start-version').hitTestable(), findsOneWidget);
+    await tester.drag(key('changes-list'), const Offset(0, 4000));
+    await tester.pumpAndSettle();
+    await tap(tester, key('version:asPlanned'));
+    expect(tester.takeException(), isNull);
   });
 }

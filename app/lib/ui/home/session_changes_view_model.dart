@@ -1,7 +1,7 @@
 // « Ce qui change » (E04-REQ-13 à 16, E05-REQ-06.2, 18, 24) : la séance prévue face à sa version adaptée à la semaine,
 // toutes deux au lieu du jour, celle qui est montrée, et son lancement. Rien n'est créé avant « Start ».
 
-import 'package:fluide_engine/fluide_engine.dart' show PlaceKind;
+import 'package:fluide_engine/fluide_engine.dart' show ExerciseFormat, PlaceKind;
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/program_overview.dart';
@@ -70,9 +70,23 @@ class SessionChangesViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Le lieu change la version montrée.
+  bool _keep = false;
+
+  /// « Keep… in Upper » (E07-REQ-28.1, 31.2) : seulement sur Suggested, quand un format est proposé ; décochée à
+  /// l'ouverture.
+  bool get canKeep => version == SessionVersion.suggested && _plan?.format != null;
+  bool get keep => canKeep && _keep;
+
+  void setKeep(bool keep) {
+    _keep = keep;
+    notifyListeners();
+  }
+
+  /// Le lieu change la version montrée. Sans adaptation à la semaine, la suggérée est au lieu comme la prévue.
   bool get isChangedByPlace => switch (_plan) {
-    final plan? => (version == SessionVersion.suggested ? plan.adaptedAtPlace! : plan.plannedAtPlace).isChanged,
+    final plan? =>
+      (version == SessionVersion.suggested ? plan.adaptedAtPlace ?? plan.plannedAtPlace : plan.plannedAtPlace)
+          .isChanged,
     null => false,
   };
 
@@ -147,19 +161,22 @@ class SessionChangesViewModel extends ChangeNotifier {
         SessionVersion.asPlanned => plan?.plannedAtPlace.isChanged ?? false ? plan!.asPlanned : null,
       },
       place: plan?.place ?? await _sessionPlanRepository.placeOfTheDay(),
+      keep: keep ? plan?.format?.proposal : null,
     );
     _message = launchMessageOf(result);
     return result;
   }
 
-  /// Ce que « Start » copierait, dans l'ordre : l'exercice, ses séries et sa charge, et le lieu ; null sans séance
-  /// montrée.
-  List<(PlaceKind, String?, String?, int, int?, double?)>? _copyShown() => switch ((_plan, shown)) {
-    (final plan?, final shown?) => [
-      for (final i in shown.items) (plan.place, i.id, i.exerciseId, i.plannedSets, i.timeSeconds, i.referenceWeightKg),
-    ],
-    _ => null,
-  };
+  /// Ce que « Start » copierait, dans l'ordre : l'exercice, ses séries, sa charge, son format et son groupe, et le lieu ;
+  /// null sans séance montrée.
+  List<(PlaceKind, String?, String?, int, int?, double?, ExerciseFormat, String?)>? _copyShown() =>
+      switch ((_plan, shown)) {
+        (final plan?, final shown?) => [
+          for (final i in shown.items)
+            (plan.place, i.id, i.exerciseId, i.plannedSets, i.timeSeconds, i.referenceWeightKg, i.format, i.groupKey),
+        ],
+        _ => null,
+      };
 
   @override
   void dispose() {

@@ -3,6 +3,7 @@
 import 'package:drift/drift.dart' show InsertMode, Value;
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
+import 'package:fluide/data/repositories/format_history_repository.dart';
 import 'package:fluide/data/repositories/place_adaptation_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
@@ -50,7 +51,7 @@ Future<void> forbidReplacements(AppDatabase db, Catalogue catalogue, Muscle musc
   }
 });
 
-/// La séance à lancer, face à la semaine et au lieu, comme l'app la construit.
+/// La séance à lancer, face à la semaine, au lieu et à l'historique des formats, comme l'app la construit.
 SessionPlanRepository sessionPlans(
   AppDatabase db,
   Catalogue catalogue,
@@ -61,6 +62,7 @@ SessionPlanRepository sessionPlans(
   WeekRepository(db, catalogue, now: now),
   PlacesRepository(db, now: now),
   adaptations ?? placeAdaptations(db, catalogue, now),
+  FormatHistoryRepository(db, now: now),
 );
 
 /// Le dépôt des adaptations sur [db], comme l'app le construit.

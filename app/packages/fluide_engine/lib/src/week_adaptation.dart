@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 
 import 'enums.dart';
+import 'format_proposal.dart';
 import 'item_slot.dart';
 import 'program_generator.dart';
 import 'week_gap.dart';
@@ -93,12 +94,16 @@ class WeekAdaptation {
 /// ordre. [remaining] : séances qui restent, celle-ci comprise. [minutes] : temps par séance ; null, sans limite.
 ///
 /// Un muscle que la séance ne travaille pas attend la sienne, sauf à la dernière séance de la semaine.
+///
+/// [pairsToFit] : la séance passe en supersets avant de perdre des séries (E07-REQ-33.1) ; le temps se juge alors sur
+/// la séance liée comme le proposera `proposeFormat`, et des séries ne se retirent que si cela ne suffit pas (33.2).
 WeekAdaptation? adaptToWeek({
   required List<AdaptableItem> session,
   required List<AdaptableItem> known,
   required List<MuscleGap> gaps,
   required int remaining,
   int? minutes,
+  bool pairsToFit = false,
 }) {
   var slots = [for (final item in session) ItemSlot(item, item.sets)];
   final planned = countedByMuscle(slots);
@@ -111,7 +116,7 @@ WeekAdaptation? adaptToWeek({
       // Chaque série est un essai sur une copie : si elle ne tient pas, rien de l'essai n'est gardé.
       final attempt = [for (final s in slots) s.copy()];
       if (!_addSet(attempt, known, muscle)) break;
-      if (!_fitTime(attempt, gap, gaps, planned, minutes)) break;
+      if (!_fitTime(attempt, gap, gaps, planned, minutes, pairsToFit: pairsToFit)) break;
       slots = attempt;
     }
   }
@@ -155,9 +160,16 @@ bool _addSet(List<ItemSlot> slots, List<AdaptableItem> known, Muscle muscle) {
 
 /// Ramène la séance à [minutes] en retirant des séries aux muscles moins en retard que [served], le moins en retard
 /// d'abord (E04-REQ-12). Faux si cela ne suffit pas.
-bool _fitTime(List<ItemSlot> slots, MuscleGap served, List<MuscleGap> gaps, Map<Muscle, int> planned, int? minutes) {
+bool _fitTime(
+  List<ItemSlot> slots,
+  MuscleGap served,
+  List<MuscleGap> gaps,
+  Map<Muscle, int> planned,
+  int? minutes, {
+  required bool pairsToFit,
+}) {
   if (minutes == null) return true;
-  while (estimateMinutes(slots) > minutes) {
+  while ((pairsToFit ? minutesWithSupersets(slots, minutes) : estimateMinutes(slots)) > minutes) {
     final counted = countedByMuscle(slots);
     ItemSlot? cut;
     for (final gap in gaps.reversed) {

@@ -2,7 +2,7 @@
 // ajustements d'un bloc ; interne au moteur.
 
 import 'enums.dart';
-import 'program_generator.dart';
+import 'format_proposal.dart';
 import 'volume.dart';
 import 'week_adaptation.dart';
 
@@ -23,7 +23,7 @@ Map<Muscle, int> countedByMuscle(List<ItemSlot> slots) => volumeOf([
 ]);
 
 /// Un exercice de la séance en construction, avec ses séries du moment.
-class ItemSlot implements EstimatedItem {
+class ItemSlot implements PairableItem {
   ItemSlot(this.item, this.plannedSets, {this.isAdded = false}) : sets = plannedSets;
 
   ItemSlot copy() => ItemSlot(item, plannedSets, isAdded: isAdded)..sets = sets;
@@ -37,6 +37,13 @@ class ItemSlot implements EstimatedItem {
 
   /// Pris dans une autre séance type.
   final bool isAdded;
+
+  @override
+  Muscle? get muscle => item.muscle;
+
+  /// Un exercice ajouté vient d'une autre séance type : il reste seul.
+  @override
+  bool get canPair => !isAdded && isInSets(item) && !item.isFocus && !item.isDiscarded && item.groupKey == null;
 
   @override
   ExerciseFormat get format => item.format;
