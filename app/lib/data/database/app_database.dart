@@ -42,11 +42,20 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
+      // ALTER TABLE n'a pas de IF NOT EXISTS : une étape rejouée après une coupure n'ajoute que ce qui manque.
+      Future<void> addOnce(TableInfo table, GeneratedColumn column) async {
+        final added = await customSelect(
+          'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+          variables: [Variable(table.actualTableName), Variable(column.name)],
+        ).get();
+        if (added.isEmpty) await m.addColumn(table, column);
+      }
+
       if (from < 2) {
         // v2 (E02) : prescription copiée dans la séance, RPE de référence, séance en cours.
         await m.addColumn(sessionEntries, sessionEntries.plannedSets);
@@ -125,14 +134,6 @@ class AppDatabase extends _$AppDatabase {
       if (from < 11) {
         // v11 (E05, story 2) : le dernier lieu choisi, et ce qui est remplacé à la main pendant la séance. Rejouée
         // après une coupure, l'étape n'échoue pas non plus.
-        Future<void> addOnce(TableInfo table, GeneratedColumn column) async {
-          final added = await customSelect(
-            'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
-            variables: [Variable(table.actualTableName), Variable(column.name)],
-          ).get();
-          if (added.isEmpty) await m.addColumn(table, column);
-        }
-
         await addOnce(places, places.lastChosenAt);
         await addOnce(sessionEntries, sessionEntries.isReplacedByHand);
         // Avant le lieu du jour, tout remplacement fait dans l'app l'était à la main, et porte sa raison ; sans raison,
@@ -147,11 +148,43 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(blockReviews);
         await m.createTable(blockAdjustments);
       }
+      if (from < 13) {
+        // v13 (E06, story 4) : la séance copie son programme et le matériel de ses exercices (AD-15, AD-17), la mesure
+        // de la semaine garde ses séries (AD-16), et 4 index pour lire tout l'historique d'un coup (O6). Les séances
+        // déjà là reçoivent leur copie ; les semaines déjà mesurées gardent leur part. Même règle pour une sauvegarde :
+        // `_copySessionSnapshots`. Rejouée après une coupure, l'étape ne remplit que ce qui est vide.
+        await addOnce(sessions, sessions.programId);
+        await addOnce(sessionEntries, sessionEntries.equipment);
+        await addOnce(plannedWeeks, plannedWeeks.goalDoneSets);
+        await addOnce(plannedWeeks, plannedWeeks.goalTargetSets);
+        await copySessionSnapshots();
+        for (final index in [setsEntryId, sessionEntriesSessionId, sessionEntriesExerciseId, sessionsStartedAt]) {
+          await m.createIndex(index);
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Le programme et le matériel des séances qui ne les ont pas copiés (AD-15) : celles d'avant le schéma 13, et celles
+  /// d'un import de la PWA. Le programme est celui de la séance type ; le matériel, celui de la PWA
+  /// (`equipment_override`), sinon celui réglé sur l'exercice, sinon celui du catalogue (`null`). À appeler une seule
+  /// fois sur ces séances : relancée plus tard, elle prendrait un matériel réglé après elles.
+  Future<void> copySessionSnapshots() async {
+    await customStatement('''
+      UPDATE sessions SET program_id = (SELECT program_id FROM session_templates WHERE id = sessions.template_id)
+      WHERE program_id IS NULL
+    ''');
+    await customStatement('''
+      UPDATE session_entries SET equipment = COALESCE(
+        equipment_override,
+        (SELECT equipment FROM exercise_settings WHERE exercise_id = session_entries.exercise_id)
+      )
+      WHERE equipment IS NULL
+    ''');
+  }
 
   /// Tables de l'utilisateur, des feuilles vers les racines : l'ordre d'effacement qui respecte les clés étrangères.
   List<TableInfo> get userTablesLeavesFirst => [

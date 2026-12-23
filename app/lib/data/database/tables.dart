@@ -75,6 +75,12 @@ class PlannedWeeks extends Table {
   /// les cibles du moment de la mesure (E04-REQ-19.2, 19.3).
   BoolColumn get isAssumed => boolean().withDefault(const Constant(false))();
 
+  /// Séries de l'objectif Fluide, chaque muscle plafonné à sa cible, et séries cibles (E06-REQ-39.5) : le pourcentage
+  /// exact de la semaine (AD-16). `null` : pas encore mesurée, ou mesurée avant le schéma 13, qui n'avait que
+  /// [fluideGoal].
+  IntColumn get goalDoneSets => integer().nullable()();
+  IntColumn get goalTargetSets => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {weekStart};
 }
@@ -260,6 +266,7 @@ class TemplateItems extends Table {
 }
 
 /// Séance faite. Sa date (`started_at`) est aussi celle de ses séries.
+@TableIndex.sql('CREATE INDEX IF NOT EXISTS sessions_started_at ON sessions (started_at)')
 class Sessions extends Table {
   TextColumn get id => text()();
   TextColumn get templateId => text().nullable().references(SessionTemplates, #id, onDelete: KeyAction.setNull)();
@@ -273,10 +280,16 @@ class Sessions extends Table {
   /// Lancée pendant un deload (E06-REQ-05) : sa copie est divisée, et sa fin ne fait rien progresser (E06-REQ-07).
   BoolColumn get isDeload => boolean().withDefault(const Constant(false))();
 
+  /// Le programme de sa séance type, copié au lancement (AD-7, E06-REQ-57.1) : il reste quand la séance type est
+  /// supprimée. Sans clé étrangère, pour qu'un programme supprimé ne l'efface pas. `null` : séance sans séance type.
+  TextColumn get programId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
 
+@TableIndex.sql('CREATE INDEX IF NOT EXISTS session_entries_session_id ON session_entries (session_id)')
+@TableIndex.sql('CREATE INDEX IF NOT EXISTS session_entries_exercise_id ON session_entries (exercise_id)')
 class SessionEntries extends Table {
   TextColumn get id => text()();
   TextColumn get sessionId => text().references(Sessions, #id, onDelete: KeyAction.cascade)();
@@ -331,6 +344,11 @@ class SessionEntries extends Table {
   /// l'adaptation suffit. Nullable comme [isKeptInTemplate], pour la reprise PWA ; `null` : on ne sait pas.
   BoolColumn get isReplacedByHand => boolean().nullable().withDefault(const Constant(false))();
 
+  /// Le matériel en vigueur de l'exercice au lancement (E06-REQ-51.2, AD-17) : changer celui de l'exercice ensuite ne
+  /// réinterprète pas les séances passées. `null` : celui du catalogue ; pour une séance d'avant le schéma 13 sans
+  /// valeur, [equipmentOverride] dit le matériel de la PWA.
+  TextColumn get equipment => text().nullable().map(const EnumKeyConverter(Equipment.values))();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -340,6 +358,7 @@ class SessionEntries extends Table {
 
 /// Série (AD-6) : charge affichée en kg et rapport de la poulie ; la charge réelle se calcule, jamais stockée.
 @DataClassName('WorkoutSet')
+@TableIndex.sql('CREATE INDEX IF NOT EXISTS sets_entry_id ON sets (entry_id)')
 class WorkoutSets extends Table {
   @override
   String get tableName => 'sets';

@@ -70,8 +70,24 @@ void main() {
       expect([for (final g in reached) g.muscle], [Muscle.back, Muscle.abs, Muscle.chest]);
     });
 
-    test('a missing set never reads 100 %', () {
-      expect([goalPercent(1), goalPercent(299 / 300), goalPercent(0.555), goalPercent(0)], [100, 99, 56, 0]);
+    test('a missing set never reads 100 %; a share is rounded down', () {
+      expect([goalPercent(1), goalPercent(299 / 300), goalPercent(0.555), goalPercent(0)], [100, 99, 55, 0]);
+    });
+
+    test('E06-REQ-39.1, 39.2 one percentage, rounded down: 47/84 is 55, 83/84 is 98, 84/84 is 100', () {
+      expect([goalPercentOf(47, 84), goalPercentOf(83, 84), goalPercentOf(84, 84)], [55, 98, 100]);
+    });
+
+    test('E06-REQ-39.1 no target: no percentage', () {
+      expect(goalPercentOf(0, 0), isNull);
+    });
+
+    test('a measure kept as a share before schema 13 reads the same percentage as its sets', () {
+      for (var target = 1; target <= 200; target++) {
+        for (var done = 0; done <= target; done++) {
+          expect(goalPercent(done / target), goalPercentOf(done, target), reason: '$done / $target');
+        }
+      }
     });
   });
 

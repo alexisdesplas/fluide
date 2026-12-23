@@ -2501,4 +2501,62 @@ void main() {
       expect((await active(repository)).ledFormats, {ExerciseFormat.emom, ExerciseFormat.amrap});
     });
   });
+
+  group('E06-REQ-51.2, 57.1 the session copies its program and the equipment of its exercises (AD-15, AD-17)', () {
+    Future<void> equip(String exerciseId, Equipment equipment) => db
+        .into(db.exerciseSettings)
+        .insertOnConflictUpdate(ExerciseSettingsCompanion.insert(exerciseId: exerciseId, equipment: Value(equipment)));
+
+    Future<Map<String?, Equipment?>> equipmentOf(String sessionId) async => {
+      for (final e in await (db.select(db.sessionEntries)..where((e) => e.sessionId.equals(sessionId))).get())
+        e.exerciseId: e.equipment,
+    };
+
+    test('launch: the program of the template, the equipment in use; none set: the catalogue (null)', () async {
+      await equip(bench, Equipment.dumbbell);
+      final id = okValue(await repository.launch(upperId));
+      final session = await db.select(db.sessions).getSingle();
+      expect(session.programId, 'prog');
+      expect(await equipmentOf(id), {bench: Equipment.dumbbell, cableCrunch: null, pullUp: null});
+    });
+
+    test('51.3 the equipment changed after 3 sessions: the 3 keep theirs', () async {
+      await equip(bench, Equipment.dumbbell);
+      final ids = <String>[];
+      for (var day = 1; day <= 3; day++) {
+        clock.current = DateTime(2026, 12, day, 18);
+        ids.add(okValue(await repository.launch(upperId)));
+        okValue(await repository.noteSet(entryId: (await active(repository)).entries.first.id, weightKg: 20, reps: 8));
+        okValue(await repository.finish());
+      }
+      await equip(bench, Equipment.machine);
+      clock.current = DateTime(2026, 12, 4, 18);
+      final fourth = okValue(await repository.launch(upperId));
+      for (final id in ids) {
+        expect((await equipmentOf(id))[bench], Equipment.dumbbell);
+      }
+      expect((await equipmentOf(fourth))[bench], Equipment.machine);
+    });
+
+    test('a replacement takes the equipment in use of the new exercise, even after sets are done', () async {
+      const x = 'developpe-couche-avec-halteres';
+      await equip(x, Equipment.machine);
+      final id = okValue(await repository.launch(upperId));
+      final first = (await active(repository)).entries.first.id;
+      okValue(await repository.noteSet(entryId: first, weightKg: 60, reps: 8));
+      okValue(await repository.replaceExercise(first, x, SwapReason.machineTaken));
+      final entries = await (db.select(db.sessionEntries)..where((e) => e.sessionId.equals(id))).get();
+      expect({for (final e in entries) e.exerciseId: e.equipment}, containsPair(x, Equipment.machine));
+      expect({for (final e in entries) e.exerciseId: e.equipment}, containsPair(bench, null));
+    });
+
+    test('57.3 the template deleted: the session stays, with its program', () async {
+      final id = okValue(await repository.launch(upperId));
+      okValue(await repository.noteSet(entryId: (await active(repository)).entries.first.id, weightKg: 60, reps: 8));
+      okValue(await repository.finish());
+      await (db.delete(db.sessionTemplates)..where((t) => t.id.equals(upperId))).go();
+      final session = await (db.select(db.sessions)..where((s) => s.id.equals(id))).getSingle();
+      expect((session.templateId, session.programId), (null, 'prog'));
+    });
+  });
 }

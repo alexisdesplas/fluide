@@ -144,7 +144,8 @@ void main() {
           DoneLift(pullUp, List.filled(3, (0, 8))),
         ]),
       );
-      expect(inside('week-goal', find.text('38%')), findsOneWidget);
+      // 9 sur 24 : 37,5 %, arrondi vers le bas, le même que Today (AD-16).
+      expect(inside('week-goal', find.text('37%')), findsOneWidget);
       expect(find.text('9 of 24 sets'), findsOneWidget);
       double top(Muscle m) => tester.getTopLeft(key('muscle-${m.key}')).dy;
       expect(top(Muscle.quads), lessThan(top(Muscle.back)));

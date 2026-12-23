@@ -1,5 +1,7 @@
 // Écriture de l'import en une transaction (E01-REQ-18.3, AD-1, AD-6).
 
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -108,6 +110,21 @@ void main() {
     expect(week.weekStart, plannedWeekKey(DateTime.fromMillisecondsSinceEpoch(session.startedAt)));
     expect((week.plannedSessions, week.isComplete, week.isAssumed), (perWeek, perWeek == 1, true));
     expect(week.fluideGoal, isNotNull);
+  });
+
+  test('E06-REQ-51.2, 57.1 each imported session gets its program and the equipment of its exercises', () async {
+    // Le développé couché réglé aux haltères dans la PWA ; une séance faite à la machine, notée sur la séance.
+    final json = sampleExport().replaceFirst('"equip":"barre"', '"equip":"halteres"');
+    final root = jsonDecode(json) as Map<String, dynamic>;
+    ((root['sessions'] as List).single['entries'] as List)[1]['equip'] = 'machine';
+    await repository.replaceAll(translate(jsonEncode(root)));
+    final session = await db.select(db.sessions).getSingle();
+    final template = await db.select(db.sessionTemplates).getSingle();
+    expect(session.programId, template.programId);
+    expect(
+      {for (final e in await db.select(db.sessionEntries).get()) e.exerciseId: e.equipment},
+      {'developpe-couche-avec-barre': Equipment.dumbbell, 'rowing-assis-a-la-poulie': Equipment.machine},
+    );
   });
 
   test('AD-6: displayed load and pulley ratio stored, no real load column', () async {

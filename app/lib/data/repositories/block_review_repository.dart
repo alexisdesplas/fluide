@@ -187,8 +187,9 @@ class BlockReviewRepository {
     final active = await (_db.select(_db.programs)..where((p) => p.isActive.equals(true))).get();
     final createdAt = active.firstOrNull?.createdAt;
     final weeks = <ReviewedWeek>[];
+    final progresses = await readWeeksProgress(_db, _catalogue, mondays);
     for (final (i, monday) in mondays.indexed) {
-      final progress = await readWeekProgress(_db, _catalogue, monday);
+      final progress = progresses[monday]!;
       if (createdAt != null && progress.sessions.any((s) => s.millisecondsSinceEpoch < createdAt)) continue;
       weeks.add(ReviewedWeek(week: i + 1, isComplete: complete.contains(plannedWeekKey(monday)), gaps: progress.gaps));
     }
@@ -211,14 +212,19 @@ class BlockReviewRepository {
     if (weeks.isEmpty) return (goal: null, liftsUp: null);
 
     final targets = {for (final t in await _db.select(_db.originalMuscleTargets).get()) t.muscle: t.targetSets};
+    final progresses = targets.isEmpty
+        ? const <DateTime, ({List<MuscleGap> gaps, List<DateTime> sessions})>{}
+        : await readWeeksProgress(_db, _catalogue, [
+            for (final w in weeks) DateTime.parse(w.weekStart),
+          ], targets: targets);
     final goals = <double?>[
       if (targets.isNotEmpty)
-        for (final w in weeks)
-          fluideGoal((await readWeekProgress(_db, _catalogue, DateTime.parse(w.weekStart), targets: targets)).gaps),
+        for (final w in weeks) fluideGoal(progresses[DateTime.parse(w.weekStart)]!.gaps),
     ];
     final lifts = await _progress.focusLiftsIn(startingPointBlock(DateTime.parse(weeks.last.weekStart)));
     return (
       goal: averageGoal(goals),
+      // Monté : la tendance d'AD-14 de la semaine 1 à la dernière semaine d'entraînement, comme sur Progress (E06-REQ-21.2).
       liftsUp: lifts.any((l) => l.progress?.blockLatest != null) ? lifts.where((l) => l.hasProgressed).length : null,
     );
   }

@@ -77,8 +77,10 @@ class WeekRepository {
     final isWeekOver = trainingDaysLeft(sessions: progress.sessions, day: day) == 0;
     final block = await readBlock(_db, day);
     final volumes = await _templateVolumes(isDeload: block?.isDeload ?? false);
+    final goal = fluideGoalSets(progress.gaps);
     return WeekOverview(
       gaps: progress.gaps,
+      goal: goal.target == 0 ? null : goal,
       plannedSessions: planned,
       doneSessions: progress.sessions.length,
       remainingSessions: remainingSessions(planned: planned ?? 0, sessions: progress.sessions, day: day),
@@ -194,27 +196,57 @@ Future<void> _assumePlannedWeeks(AppDatabase db, DateTime now) async {
   }
 }
 
-/// Écrit la mesure de la semaine de [day] (E04-REQ-19, OKR-2) : objectif Fluide aux cibles en place, et si toutes ses
-/// séances prévues sont faites. Une semaine sans séances prévues enregistrées n'est pas mesurée. À appeler dans la
-/// transaction qui change la semaine : fin de séance, nouveau programme.
+/// Écrit la mesure de la semaine de [day] (E04-REQ-19, OKR-2) : objectif Fluide aux cibles en place, ses séries
+/// (E06-REQ-39.5, AD-16), et si toutes ses séances prévues sont faites. Une semaine sans séances prévues enregistrées
+/// n'est pas mesurée. À appeler dans la transaction qui change la semaine : fin de séance, nouveau programme.
 Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day) async {
   final planned = await _plannedSessions(db, day);
   if (planned == null) return;
   final progress = await readWeekProgress(db, catalogue, day);
+  final sets = fluideGoalSets(progress.gaps);
+  final hasTarget = sets.target > 0;
   await (db.update(db.plannedWeeks)..where((w) => w.weekStart.equals(plannedWeekKey(day)))).write(
     PlannedWeeksCompanion(
       fluideGoal: Value(fluideGoal(progress.gaps)),
+      goalDoneSets: Value(hasTarget ? sets.done : null),
+      goalTargetSets: Value(hasTarget ? sets.target : null),
       isComplete: Value(isWeekComplete(planned: planned, done: progress.sessions.length)),
     ),
   );
 }
 
-/// Objectif Fluide de la semaine de [day] : celui mesuré à l'époque, sinon calculé aux cibles en place. null sans cible.
-Future<double?> readWeekGoal(AppDatabase db, Catalogue catalogue, DateTime day) async {
-  final measured = await (db.select(
-    db.plannedWeeks,
-  )..where((w) => w.weekStart.equals(plannedWeekKey(day)))).getSingleOrNull();
-  return measured?.fluideGoal ?? fluideGoal((await readWeekProgress(db, catalogue, day)).gaps);
+/// L'objectif atteint d'une semaine : la part de ses séries cibles faites, et son pourcentage (AD-16).
+typedef MeasuredGoal = ({double share, int percent});
+
+/// L'objectif atteint de chaque semaine de [mondays] : celui mesuré à l'époque, en séries, ou en part seule pour une
+/// mesure d'avant le schéma 13 ; sinon calculé aux cibles en place. Absent : sans cible. Une requête pour les mesures,
+/// puis [readWeeksProgress] pour les semaines jamais mesurées : aucune requête par semaine (O6.1).
+Future<Map<DateTime, MeasuredGoal>> readWeekGoals(AppDatabase db, Catalogue catalogue, List<DateTime> mondays) async {
+  if (mondays.isEmpty) return const {};
+  final keys = {for (final monday in mondays) plannedWeekKey(monday): weekStart(monday)};
+  final measured = {
+    for (final w in await (db.select(db.plannedWeeks)..where((w) => w.weekStart.isIn(keys.keys))).get())
+      keys[w.weekStart]!: w,
+  };
+  final goals = <DateTime, MeasuredGoal>{};
+  final unmeasured = <DateTime>[];
+  for (final monday in keys.values) {
+    final week = measured[monday];
+    if ((week?.goalDoneSets, week?.goalTargetSets) case (final done?, final target?) when target > 0) {
+      goals[monday] = (share: done / target, percent: goalPercentOf(done, target)!);
+    } else if (week?.fluideGoal case final share?) {
+      goals[monday] = (share: share, percent: goalPercent(share));
+    } else {
+      unmeasured.add(monday);
+    }
+  }
+  for (final MapEntry(key: monday, value: progress) in (await readWeeksProgress(db, catalogue, unmeasured)).entries) {
+    final sets = fluideGoalSets(progress.gaps);
+    if (goalPercentOf(sets.done, sets.target) case final percent?) {
+      goals[monday] = (share: sets.done / sets.target, percent: percent);
+    }
+  }
+  return goals;
 }
 
 /// Séances prévues enregistrées pour la semaine de [day] ; null si elles ne le sont pas.
@@ -229,9 +261,20 @@ Future<({List<MuscleGap> gaps, List<DateTime> sessions})> readWeekProgress(
   Catalogue catalogue,
   DateTime day, {
   Map<Muscle, int>? targets,
+}) async => (await readWeeksProgress(db, catalogue, [day], targets: targets))[weekStart(day)]!;
+
+/// [readWeekProgress] de chaque semaine de [days], par son lundi, avec les mêmes règles : une requête par table pour
+/// toutes les semaines, jamais une par semaine (O6.1).
+Future<Map<DateTime, ({List<MuscleGap> gaps, List<DateTime> sessions})>> readWeeksProgress(
+  AppDatabase db,
+  Catalogue catalogue,
+  Iterable<DateTime> days, {
+  Map<Muscle, int>? targets,
 }) async {
+  final mondays = {for (final day in days) weekStart(day)};
+  if (mondays.isEmpty) return const {};
   final sessions = {
-    for (final s in await _doneSessions(db, week: day)) s.id: DateTime.fromMillisecondsSinceEpoch(s.startedAt),
+    for (final s in await _doneSessions(db, weeks: mondays)) s.id: DateTime.fromMillisecondsSinceEpoch(s.startedAt),
   };
   final entries = await (db.select(db.sessionEntries)..where((e) => e.sessionId.isIn(sessions.keys))).get();
   final count = db.workoutSets.id.count();
@@ -245,29 +288,45 @@ Future<({List<MuscleGap> gaps, List<DateTime> sessions})> readWeekProgress(
       row.read(db.workoutSets.entryId)!: row.read(count)!,
   };
   final circuits = await _circuits(db);
-  final items = [
-    for (final e in entries)
-      // Seul le burpee de la maison, remplacé pour le lieu, compte pour les quadriceps (E07-REQ-36.1).
-      if ((e.swapReason == SwapReason.place
-              ? countedMuscle(e.exerciseId, _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]), e.format)
-              : _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]))
-          case final muscle?)
-        VolumeItem(
-          muscle: muscle,
-          format: e.format,
-          sets: counts[e.id] ?? 0,
-          at: sessions[e.sessionId],
-          workSeconds: e.workSeconds ?? circuits[e.circuitId]?.workSeconds,
-        ),
-  ];
-  final isDeload = (await readBlock(db, day))?.isDeload ?? false;
+  final itemsByWeek = {for (final monday in mondays) monday: <VolumeItem>[]};
+  for (final e in entries) {
+    final at = sessions[e.sessionId]!;
+    // Seul le burpee de la maison, remplacé pour le lieu, compte pour les quadriceps (E07-REQ-36.1).
+    final muscle = e.swapReason == SwapReason.place
+        ? countedMuscle(e.exerciseId, _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]), e.format)
+        : _muscleOf(catalogue, e.exerciseId, circuits[e.circuitId]);
+    if (muscle == null) continue;
+    itemsByWeek[weekStart(at)]?.add(
+      VolumeItem(
+        muscle: muscle,
+        format: e.format,
+        sets: counts[e.id] ?? 0,
+        at: at,
+        workSeconds: e.workSeconds ?? circuits[e.circuitId]?.workSeconds,
+      ),
+    );
+  }
+  final blocks = await readTrainingBlocks(db);
   final whole = targets ?? {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m.targetSets};
-  final weekTargets = isDeload ? whole.map((m, sets) => MapEntry(m, deloadTarget(sets))) : whole;
-  return (gaps: muscleGaps(targets: weekTargets, done: weeklyVolume(items, day)), sessions: sessions.values.toList());
+  return {
+    for (final monday in mondays)
+      monday: (
+        gaps: muscleGaps(
+          targets: (blockAt(blocks, monday)?.isDeload ?? false)
+              ? whole.map((m, sets) => MapEntry(m, deloadTarget(sets)))
+              : whole,
+          done: weeklyVolume(itemsByWeek[monday]!, monday),
+        ),
+        sessions: [
+          for (final at in sessions.values)
+            if (weekStart(at) == monday) at,
+        ],
+      ),
+  };
 }
 
-/// Séances faites : pas celle en cours, et au moins une série notée. [week] : celles de la semaine de ce jour.
-Future<List<Session>> _doneSessions(AppDatabase db, {DateTime? week}) {
+/// Séances faites : pas celle en cours, et au moins une série notée. [weeks] : celles des semaines de ces lundis.
+Future<List<Session>> _doneSessions(AppDatabase db, {Set<DateTime>? weeks}) {
   final hasSets = existsQuery(
     db.select(db.workoutSets).join([
       innerJoin(db.sessionEntries, db.sessionEntries.id.equalsExp(db.workoutSets.entryId), useColumns: false),
@@ -275,13 +334,13 @@ Future<List<Session>> _doneSessions(AppDatabase db, {DateTime? week}) {
   );
   final running = db.selectOnly(db.activeWorkouts)..addColumns([db.activeWorkouts.sessionId]);
   final query = db.select(db.sessions)..where((s) => s.id.isNotInQuery(running) & hasSets);
-  if (week != null) {
-    final from = weekStart(week);
-    final to = DateTime(from.year, from.month, from.day + 7);
+  if (weeks != null) {
     query.where(
-      (s) =>
+      (s) => Expression.or([
+        for (final from in weeks)
           s.startedAt.isBiggerOrEqualValue(from.millisecondsSinceEpoch) &
-          s.startedAt.isSmallerThanValue(to.millisecondsSinceEpoch),
+              s.startedAt.isSmallerThanValue(DateTime(from.year, from.month, from.day + 7).millisecondsSinceEpoch),
+      ], ifEmpty: const Constant(false)),
     );
   }
   return query.get();

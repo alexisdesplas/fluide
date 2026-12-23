@@ -143,8 +143,13 @@ double? fluideGoal(Iterable<MuscleGap> gaps) {
   return (done: done, target: target);
 }
 
-/// Un objectif de 0 à 1 en pour cent entier. 100 seulement s'il est atteint : une série qui manque se voit.
-int goalPercent(double goal) => goal >= 1 ? 100 : math.min(99, (goal * 100).round());
+/// Le seul pourcentage de l'objectif atteint (AD-16, E06-REQ-39.1, 39.2) : [done] séries faites sur [target] séries
+/// cibles, arrondi vers le bas. 100 seulement si tout est fait : une série qui manque se voit. null sans cible.
+int? goalPercentOf(int done, int target) => target <= 0 ? null : math.min(done, target) * 100 ~/ target;
+
+/// Une part de 0 à 1 en pour cent entier, arrondie vers le bas comme [goalPercentOf] : la mesure d'une semaine d'avant
+/// le schéma 13, qui n'a gardé que la part, et les moyennes du bilan. 100 seulement si elle est atteinte.
+int goalPercent(double goal) => goal >= 1 ? 100 : math.min(99, (goal * 100 + 1e-9).floor());
 
 /// Toutes les séances prévues de la semaine sont-elles faites ? (E04-REQ-19, OKR-2)
 bool isWeekComplete({required int planned, required int done}) => done >= planned;

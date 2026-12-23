@@ -63,13 +63,16 @@ class BlockRepository {
 }
 
 /// La semaine de [day] dans son bloc ; null avant tout bloc.
-Future<BlockPosition?> readBlock(AppDatabase db, DateTime day) async => blockAt([
+Future<BlockPosition?> readBlock(AppDatabase db, DateTime day) async => blockAt(await readTrainingBlocks(db), day);
+
+/// Les blocs enregistrés, à passer à `blockAt` pour plusieurs semaines d'une seule lecture.
+Future<List<TrainingBlock>> readTrainingBlocks(AppDatabase db) async => [
   for (final b in await db.select(db.blocks).get())
     TrainingBlock(
       startWeek: DateTime.parse(b.startWeek),
       deloadWeek: b.deloadWeek == null ? null : DateTime.parse(b.deloadWeek!),
     ),
-], day);
+];
 
 /// Un programme actif et aucun bloc commencé : un bloc commence la semaine de [now] (E06-REQ-02). Regénérer le programme
 /// ne relance donc pas le bloc. À appeler dans la transaction qui met le programme en place.

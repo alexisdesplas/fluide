@@ -143,6 +143,9 @@ class WorkoutRepository {
         items = deloadItems(items, {for (final c in await _db.select(_db.circuits).get()) c.id: c});
       }
       final today = {for (final i in adapted?.items ?? const <TemplateItemOverview>[]) i.id: i};
+      // Le matériel en vigueur de chaque exercice est copié dans la séance (E06-REQ-51.2) : le changer ensuite ne
+      // réinterprète pas ce qui a été fait. Sans réglage, celui du catalogue (null).
+      final equipment = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s.equipment};
 
       final sessionId = _uuid.v4();
       await _db
@@ -151,6 +154,8 @@ class WorkoutRepository {
             SessionsCompanion.insert(
               id: sessionId,
               templateId: Value(template.id),
+              // Copié lui aussi : il reste si la séance type est supprimée (E06-REQ-57.1, 57.3).
+              programId: Value(template.programId),
               name: template.name,
               placeId: await placeIdOf(_db, place, newId: _uuid.v4),
               startedAt: now.millisecondsSinceEpoch,
@@ -172,6 +177,7 @@ class WorkoutRepository {
                 exerciseId: Value(exerciseId),
                 circuitId: Value(item.circuitId),
                 format: item.format,
+                equipment: Value(equipment[exerciseId]),
                 workSeconds: Value(item.workSeconds),
                 plannedSets: Value(item.sets),
                 repsMin: Value(item.repsMin),
@@ -1093,6 +1099,12 @@ class WorkoutRepository {
       final swap = SessionEntriesCompanion(
         exerciseId: Value(exerciseId),
         equipmentOverride: const Value(null),
+        // Le matériel en vigueur du remplaçant, copié comme au lancement (E06-REQ-51.2).
+        equipment: Value(
+          (await (_db.select(
+            _db.exerciseSettings,
+          )..where((s) => s.exerciseId.equals(exerciseId))).getSingleOrNull())?.equipment,
+        ),
         swappedFromExerciseId: Value(replaced),
         swapReason: Value(replaced == null ? null : (kept ? SwapReason.preferred : reason)),
         isKeptInTemplate: Value(kept),
@@ -1159,6 +1171,7 @@ class WorkoutRepository {
                   .copyWith(
                     exerciseId: swap.exerciseId,
                     equipmentOverride: swap.equipmentOverride,
+                    equipment: swap.equipment,
                     swappedFromExerciseId: swap.swappedFromExerciseId,
                     swapReason: swap.swapReason,
                     isKeptInTemplate: swap.isKeptInTemplate,

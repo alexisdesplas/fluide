@@ -33,7 +33,7 @@ class ProgressScreen extends StatelessWidget {
           return [
             _TitleRow(viewModel: viewModel),
             const SizedBox(height: 4),
-            if (gaps.isNotEmpty) ...[_WeekGoal(gaps: gaps), const SizedBox(height: 16)],
+            if (overview.week.goal case final goal?) ...[_WeekGoal(goal: goal), const SizedBox(height: 16)],
             _LiftsTile(overview: overview),
             if (gaps.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -85,20 +85,20 @@ class _TitleRow extends StatelessWidget {
   }
 }
 
-/// « 55% of your week, 47 of 84 sets » (E06-REQ-11).
+/// « 55% of your week, 47 of 84 sets » (E06-REQ-11) : la même lecture que Today (AD-16, E06-REQ-39.3).
 class _WeekGoal extends StatelessWidget {
-  const _WeekGoal({required this.gaps});
-  final List<MuscleGap> gaps;
+  const _WeekGoal({required this.goal});
+  final ({int done, int target}) goal;
 
   @override
   Widget build(BuildContext context) {
-    final sets = fluideGoalSets(gaps);
+    final sets = goal;
     // Le pourcentage est déjà immense : il ne grandit pas avec le texte du téléphone.
     final percent = MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: DisplayText(
-          En.percent(goalPercent(fluideGoal(gaps)!)),
+          En.percent(goalPercentOf(goal.done, goal.target)!),
           size: 112,
           lineHeight: 96,
           color: FluideAccents.of(context).done,
@@ -284,7 +284,7 @@ class _BlockWeekBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context), scheme = theme.colorScheme, accents = FluideAccents.of(context);
     final isCurrent = week.stage == BlockWeekStage.current;
-    final goal = week.goal, percent = goal == null ? null : goalPercent(goal);
+    final goal = week.goal, percent = week.percent;
     // Multiple de 4, au moins 8 : une semaine à 0 % se voit encore.
     final height = goal == null ? 8.0 : (goal * _fullHeight ~/ 4 * 4).clamp(8, _fullHeight).toDouble();
     return Semantics(

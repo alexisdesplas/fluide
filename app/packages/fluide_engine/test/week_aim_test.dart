@@ -198,4 +198,13 @@ void main() {
     expect(deload.aimPercent, 40);
     expect(worked(deload.sessions.single), {Muscle.chest: 4, Muscle.back: 4, Muscle.quads: 4});
   });
+
+  test('AD-16, E06-REQ-39.1 what is done reads the one percentage of the week, rounded down: 47 of 84 is 55 %', () {
+    final gaps = gapsOf({Muscle.chest: (20, 28), Muscle.back: (17, 28), Muscle.quads: (10, 28)});
+    final aim = aimWeek(templates: [full()], gaps: gaps, remaining: 0);
+    final sets = fluideGoalSets(gaps);
+    expect((sets.done, sets.target), (47, 84));
+    expect(aim.donePercent, goalPercentOf(sets.done, sets.target));
+    expect(aim.donePercent, 55);
+  });
 }

@@ -16,6 +16,7 @@ import '../fixtures/pwa_export.dart';
 import '../fixtures/schema_seeds.dart';
 import '../fixtures/schema_v10.dart';
 import '../fixtures/schema_v12.dart';
+import '../fixtures/schema_v13.dart';
 import '../fixtures/schema_v9.dart';
 
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
@@ -33,6 +34,15 @@ Future<Map<String, List<String>>> _columns(AppDatabase db) async {
 
 const _schemaQuery =
     "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+
+/// Les index de la base, par nom (O6.1) : ceux des clés primaires, que SQLite crée seul, n'y sont pas.
+Future<Map<String, String>> _indexes(AppDatabase db) async => {
+  for (final row
+      in await db
+          .customSelect("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL ORDER BY name")
+          .get())
+    row.read<String>('name'): row.read<String>('sql'),
+};
 
 /// Une base d'essai relue en valeurs brutes, juste après l'avoir remplie et avant que drift la migre.
 class _RawSeed {
@@ -319,6 +329,7 @@ void main() {
       addTearDown(migrated.close);
       addTearDown(fresh.close);
       expect(await _columns(migrated), await _columns(fresh));
+      expect(await _indexes(migrated), await _indexes(fresh));
     });
   }
 
@@ -560,6 +571,93 @@ void main() {
     final waiting = await db.select(db.blockAdjustments).getSingle();
     expect([waiting.templateItemId, waiting.setsTo, waiting.isAccepted, waiting.appliedAt], ['i1', 5, true, null]);
     expect(waiting.droppedAt, isNull);
+  });
+
+  group('v12 → v13 (E06, story 4)', () {
+    /// La v12, avec un matériel réglé sur la traction et un crunch noté à la machine par la PWA.
+    void seedV12WithEquipment(dynamic raw) {
+      seedV12(raw);
+      raw.execute(
+        "INSERT INTO exercise_settings (exercise_id, preference, is_absent_at_gym, equipment) "
+        "VALUES ('traction', 'neutral', 0, 'machine')",
+      );
+      raw.execute("UPDATE session_entries SET equipment_override = 'dumbbell' WHERE id = 'e3'");
+      raw.execute("INSERT INTO sessions (id, name, place_id, started_at) VALUES ('s9', 'Libre', 'p1', 9000)");
+    }
+
+    Future<void> expectFilled(AppDatabase db) async {
+      expect(
+        {for (final s in await db.select(db.sessions).get()) s.id: s.programId},
+        {'s1': 'prog', 's2': 'prog', 's9': null},
+        reason: 'le programme de la séance type ; sans séance type, aucun',
+      );
+      expect(
+        {for (final e in await db.select(db.sessionEntries).get()) e.id: e.equipment},
+        {'e1': Equipment.machine, 'e2': null, 'e3': Equipment.dumbbell},
+        reason: 'le matériel de la PWA, sinon celui réglé, sinon le catalogue (null)',
+      );
+      final week = await db.select(db.plannedWeeks).getSingle();
+      expect(
+        (week.fluideGoal, week.goalDoneSets, week.goalTargetSets),
+        (0.75, null, null),
+        reason: 'mesurée avant : sa part reste, sans séries',
+      );
+      expect((await _indexes(db)).keys, [
+        'session_entries_exercise_id',
+        'session_entries_session_id',
+        'sessions_started_at',
+        'sets_entry_id',
+      ]);
+    }
+
+    test('E06-REQ-51.2, 57.1 the program and the equipment of each session are copied, the measures kept', () async {
+      final db = AppDatabase(NativeDatabase.memory(setup: seedV12WithEquipment));
+      addTearDown(db.close);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 13);
+      await expectFilled(db);
+    });
+
+    test('cut in the middle of the step: the next opening runs it again and fills the rest', () async {
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            seedV12WithEquipment(raw);
+            // Coupée après deux colonnes et un index : la base est restée en v12.
+            raw.execute('ALTER TABLE sessions ADD COLUMN program_id TEXT NULL');
+            raw.execute('ALTER TABLE session_entries ADD COLUMN equipment TEXT NULL');
+            raw.execute(schemaV13.singleWhere((sql) => sql.contains('sets_entry_id')));
+            raw.execute("UPDATE sessions SET program_id = 'prog' WHERE id = 's1'");
+          },
+        ),
+      );
+      addTearDown(db.close);
+      await expectFilled(db);
+    });
+
+    test('a v12 backup restored gets the same copies as the migrated base (AD-12)', () async {
+      final raw = _RawSeed(seedV12WithEquipment);
+      final migrated = AppDatabase(NativeDatabase.memory(setup: raw.call));
+      addTearDown(migrated.close);
+      final now = DateTime(2026, 12, 23, 18);
+      await ensureBlockStarted(migrated, now);
+      final restored = AppDatabase(NativeDatabase.memory());
+      addTearDown(restored.close);
+      final repository = ImportRepository(restored, loadTestCatalogue(), now: () => now);
+      final file = repository.readFile(encodeBackup(schema: 12, exportedAt: DateTime.utc(2026), tables: raw.tables));
+      expect(await repository.replaceWith((file as Ok<ImportFile>).value), isA<Ok<void>>());
+      expect(await _dump(restored), await _dump(migrated));
+      await expectFilled(restored);
+    });
+  });
+
+  test('v13 keeps the copies of its sessions and the sets of its measured week', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV13));
+    addTearDown(db.close);
+    final session = await (db.select(db.sessions)..where((s) => s.id.equals('s3'))).getSingle();
+    final entry = await (db.select(db.sessionEntries)..where((e) => e.id.equals('e4'))).getSingle();
+    expect((session.programId, entry.equipment), ('prog', Equipment.machine));
+    final week = await (db.select(db.plannedWeeks)..where((w) => w.weekStart.equals('2026-12-21'))).getSingle();
+    expect((week.goalDoneSets, week.goalTargetSets), (47, 84));
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

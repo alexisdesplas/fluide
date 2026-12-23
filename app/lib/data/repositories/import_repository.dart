@@ -203,24 +203,31 @@ class ImportRepository {
   /// Efface toutes les données de l'utilisateur et écrit celles de l'import, dans une seule transaction :
   /// si une écriture échoue, la base reste celle d'avant. Les semaines passées de la PWA sont mesurées aussitôt, avec Ta
   /// semaine et les cibles du fichier (E04-REQ-19.2). Ces cibles sont aussi gardées comme cibles d'origine
-  /// (E01-REQ-26.1).
-  Future<Result<void>> replaceAll(ImportedData data) => _replaceInTransaction((b) {
-    if (data.weekSetting case final week?) b.insert(_db.weekSettings, week);
-    b.insertAll(_db.places, data.places);
-    b.insertAll(_db.circuits, data.circuits);
-    b.insertAll(_db.muscleSettings, data.muscleSettings);
-    b.insertAll(_db.originalMuscleTargets, [
-      for (final m in data.muscleSettings) OriginalMuscleTarget(muscle: m.muscle, targetSets: m.targetSets),
-    ]);
-    b.insertAll(_db.exerciseSettings, data.exerciseSettings);
-    b.insertAll(_db.programs, data.programs);
-    b.insertAll(_db.sessionTemplates, data.sessionTemplates);
-    b.insertAll(_db.programWeekDays, data.programWeekDays);
-    b.insertAll(_db.templateItems, data.templateItems);
-    b.insertAll(_db.sessions, data.sessions);
-    b.insertAll(_db.sessionEntries, data.sessionEntries);
-    b.insertAll(_db.workoutSets, data.sets);
-  }, then: () => recordDueMeasures(_db, _catalogue, _now()));
+  /// (E01-REQ-26.1). Chaque séance reprise reçoit son programme et le matériel de ses exercices, comme au lancement
+  /// (E06-REQ-51.2, 57.1).
+  Future<Result<void>> replaceAll(ImportedData data) => _replaceInTransaction(
+    (b) {
+      if (data.weekSetting case final week?) b.insert(_db.weekSettings, week);
+      b.insertAll(_db.places, data.places);
+      b.insertAll(_db.circuits, data.circuits);
+      b.insertAll(_db.muscleSettings, data.muscleSettings);
+      b.insertAll(_db.originalMuscleTargets, [
+        for (final m in data.muscleSettings) OriginalMuscleTarget(muscle: m.muscle, targetSets: m.targetSets),
+      ]);
+      b.insertAll(_db.exerciseSettings, data.exerciseSettings);
+      b.insertAll(_db.programs, data.programs);
+      b.insertAll(_db.sessionTemplates, data.sessionTemplates);
+      b.insertAll(_db.programWeekDays, data.programWeekDays);
+      b.insertAll(_db.templateItems, data.templateItems);
+      b.insertAll(_db.sessions, data.sessions);
+      b.insertAll(_db.sessionEntries, data.sessionEntries);
+      b.insertAll(_db.workoutSets, data.sets);
+    },
+    then: () async {
+      await _db.copySessionSnapshots();
+      await recordDueMeasures(_db, _catalogue, _now());
+    },
+  );
 
   /// [insert] écrit les données, [then] les mesure. Un programme repris sans bloc en commence un entre les deux
   /// (E06-REQ-02) : la PWA, une sauvegarde d'avant le schéma 10. Une sauvegarde faite entre un bilan et le lundi suivant
