@@ -105,10 +105,19 @@ void main() {
       expect(fresh(Equipment.dumbbell, from: Equipment.band, kg: 10), 5);
     });
 
+    test('in place of a band without a load, the one of its usual load', () {
+      for (final kg in [null, 0.0]) {
+        expect(fresh(Equipment.barbell, from: Equipment.band, kg: kg), 20);
+        expect(fresh(Equipment.dumbbell, from: Equipment.band, kg: kg), 10);
+      }
+    });
+
     test('the usual load without a load to convert, or when it says nothing', () {
       for (final from in Equipment.values) {
-        expect(fresh(Equipment.barbell, from: from), 40);
-        expect(fresh(Equipment.barbell, from: from, kg: 0), 40);
+        if (from != Equipment.band) {
+          expect(fresh(Equipment.barbell, from: from), 40);
+          expect(fresh(Equipment.barbell, from: from, kg: 0), 40);
+        }
         expect(fresh(Equipment.band, from: from, kg: 80), 20);
         expect(fresh(Equipment.kettlebell, from: from, kg: 80), 16);
         expect(fresh(Equipment.bodyweight, from: from, kg: 80), 0);

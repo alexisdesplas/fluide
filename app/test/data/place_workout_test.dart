@@ -245,17 +245,20 @@ void main() {
     });
 
     for (final (target, kg) in [
-      ('souleve-de-terre-roumain-avec-halteres', 20.0),
+      (barbellRdl, 20.0),
+      ('souleve-de-terre-roumain-avec-halteres', 10.0),
       ('souleve-de-terre-roumain-a-la-smith-machine', 20.0),
     ]) {
-      test('0 kg just noted: $target starts from its usual load', () async {
-        await (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
-          const TemplateItemsCompanion(exerciseId: Value(bandRdl), referenceWeightKg: Value(0)),
-        );
-        final entry = (await launchAt(upperId, PlaceKind.gym)).entries.first;
-        await note(entry.id, 1, kg: 0);
-        expect(await replaced(entry.id, target), kg);
-      });
+      for (final isNoted in [false, true]) {
+        test('without a load, ${isNoted ? '0 kg just noted' : 'never done'}: $target at $kg kg', () async {
+          await (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
+            const TemplateItemsCompanion(exerciseId: Value(bandRdl), referenceWeightKg: Value(0)),
+          );
+          final entry = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+          if (isNoted) await note(entry.id, 1, kg: 0);
+          expect(await replaced(entry.id, target), kg);
+        });
+      }
     }
   });
 

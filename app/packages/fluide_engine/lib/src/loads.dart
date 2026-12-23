@@ -91,7 +91,8 @@ bool isLoadConvertedTo(Equipment equipment) => switch (equipment) {
 
 /// Charge d'un exercice jamais fait, [pwaName], qui prend la place du même mouvement fait avec [from] à [fromKg] : cette
 /// charge convertie quand elle dit quelque chose ([isLoadConvertedTo]), sinon sa charge courante ([typicalLoad]). À la
-/// place d'un élastique, dont la tension ne se compare pas à un poids, la plus légère des deux.
+/// place d'un élastique, dont la tension ne se compare pas à un poids, la plus légère des deux ; sans charge notée,
+/// l'élastique compte pour sa charge courante.
 double freshLoad(
   Equipment equipment,
   Muscle muscle,
@@ -101,10 +102,13 @@ double freshLoad(
   StackSetting? stack,
 }) {
   final usual = typicalLoad(equipment, muscle, pwaName, stack: stack);
-  if (fromKg == null || fromKg <= 0 || !isLoadConvertedTo(equipment)) return usual;
-  final converted = convertWeight(from, equipment, fromKg, stack: stack);
+  if (!isLoadConvertedTo(equipment)) return usual;
+  final isBand = from == Equipment.band, hasLoad = fromKg != null && fromKg > 0;
+  if (!hasLoad && !isBand) return usual;
+  final kg = hasLoad ? fromKg : typicalLoad(from, muscle, pwaName);
+  final converted = convertWeight(from, equipment, kg, stack: stack);
   if (converted <= 0) return usual;
-  return from == Equipment.band ? min(converted, usual) : converted;
+  return isBand ? min(converted, usual) : converted;
 }
 
 /// Isolation : un petit mouvement, qui part d'une charge plus légère (`ISOLATION`, js/store.js).

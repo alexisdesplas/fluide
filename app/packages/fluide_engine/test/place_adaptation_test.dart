@@ -182,6 +182,10 @@ void main() {
     }
 
     for (final (bandKg, label, id, family, last, kg) in [
+      (null, 'a barbell never done', 'souleve-de-terre-roumain', EquipmentFamily.barbell, null, 20.0),
+      (null, 'dumbbells never done', 'souleve-de-terre-roumain-avec-halteres', EquipmentFamily.dumbbell, null, 10.0),
+      (0.0, 'a barbell never done', 'souleve-de-terre-roumain', EquipmentFamily.barbell, null, 20.0),
+      (0.0, 'dumbbells never done', 'souleve-de-terre-roumain-avec-halteres', EquipmentFamily.dumbbell, null, 10.0),
       (80.0, 'a barbell never done', 'souleve-de-terre-roumain', EquipmentFamily.barbell, null, 40.0),
       (80.0, 'dumbbells never done', 'souleve-de-terre-roumain-avec-halteres', EquipmentFamily.dumbbell, null, 20.0),
       (80.0, 'a barbell done at 50 kg', 'souleve-de-terre-roumain', EquipmentFamily.barbell, 50.0, 50.0),
