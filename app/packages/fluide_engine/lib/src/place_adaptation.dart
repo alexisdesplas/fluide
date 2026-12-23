@@ -194,7 +194,8 @@ class PlaceExercise {
   final Equipment equipment;
   final StackSetting? stack;
 
-  /// La charge la plus lourde de sa dernière séance finie ; null s'il n'a jamais été fait.
+  /// La charge la plus lourde de sa dernière séance finie où il en avait une ; 0 s'il n'a été noté qu'à 0 kg, null
+  /// s'il n'a jamais été fait.
   final double? lastLoadKg;
 
   String get _movement => movementKey(pwaName);
@@ -449,7 +450,10 @@ PlaceDecision _decide(
   ];
   for (final e in candidates.where(isSameMovement).followedBy(candidates.where((e) => !isSameMovement(e)))) {
     final isSame = isSameMovement(e);
-    final wanted = e._last ?? (isSame ? _converted(planned, e, target) : null) ?? e._usual;
+    // Déjà fait, mais à 0 kg : sa charge courante, comme en le choisissant à la main, jamais celle de
+    // l'exercice remplacé (E08-REQ-02).
+    final isNeverDone = e.lastLoadKg == null;
+    final wanted = e._last ?? (isSame && isNeverDone ? _converted(planned, e, target) : null) ?? e._usual;
     if (placeObstacle(place, e, wanted) != null) continue;
     return decide(
       isSame ? PlaceOutcome.sameMovement : PlaceOutcome.sameMuscle,
@@ -461,10 +465,10 @@ PlaceDecision _decide(
   return decide(PlaceOutcome.removed, obstacle: obstacle);
 }
 
-/// La charge de [from] passée au matériel de [to] ; null au poids du corps et en kettlebell, où elle ne dit rien.
+/// La charge de [from] passée au matériel de [to] ; null quand elle ne dit rien ([isLoadConvertedTo]).
 double? _converted(PlaceExercise from, PlaceExercise to, double? kg) {
   if (kg == null || kg <= 0) return null;
-  if (to.equipment == Equipment.kettlebell || to.equipment == Equipment.bodyweight) return null;
+  if (!isLoadConvertedTo(to.equipment)) return null;
   final converted = convertWeight(from.equipment, to.equipment, kg, stack: to.stack);
   return converted > 0 ? converted : null;
 }

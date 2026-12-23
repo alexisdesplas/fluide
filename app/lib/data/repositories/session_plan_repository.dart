@@ -1,6 +1,6 @@
 // La séance à lancer face à la semaine (E04, story 2), puis au lieu du jour (E05, story 2) : lit le programme en cours,
-// la semaine et le lieu, et laisse le moteur adapter la séance (AD-3), la semaine d'abord. N'écrit rien : c'est le
-// lancement qui copie la version choisie (INV-1, INV-2, INV-5).
+// la semaine et le lieu, et laisse le moteur adapter la séance (AD-3), la semaine d'abord, puis proposer un format
+// (E07, story 4). N'écrit rien : c'est le lancement qui copie la version choisie (INV-1, INV-2, INV-5).
 //
 // Pendant un deload, les cibles de la semaine sont déjà divisées (E06-REQ-08) : le moteur les compare aux séries que la
 // séance fera vraiment. La séance rendue, elle, reste entière, car le lancement la divise (E06-REQ-09).
@@ -12,6 +12,7 @@ import '../models/place_adaptation.dart';
 import '../models/program_overview.dart';
 import '../models/session_plan.dart';
 import '../models/week_overview.dart';
+import 'format_history_repository.dart';
 import 'place_adaptation_repository.dart';
 import 'places_repository.dart';
 import 'program_repository.dart';
@@ -23,11 +24,13 @@ class SessionPlanRepository {
     this._weekRepository,
     this._placesRepository,
     this._adaptationRepository,
+    this._formatHistoryRepository,
   );
   final ProgramRepository _programRepository;
   final WeekRepository _weekRepository;
   final PlacesRepository _placesRepository;
   final PlaceAdaptationRepository _adaptationRepository;
+  final FormatHistoryRepository _formatHistoryRepository;
 
   /// Le lieu choisi sur Aujourd'hui ; illisible, la salle, comme Aujourd'hui l'annonce (maquette 7.7).
   Future<PlaceKind> placeOfTheDay() async => switch (await _placesRepository.loadChosen()) {
@@ -36,22 +39,19 @@ class SessionPlanRepository {
   };
 
   /// La séance type [templateId] du programme en cours, et sa version adaptée à la semaine s'il y a lieu, toutes deux
-  /// au lieu du jour. Une lecture en échec, une séance type introuvable : une erreur, jamais une séance « sans
-  /// adaptation ».
+  /// au lieu du jour, la suggérée dans le format proposé s'il y en a un. Une lecture en échec, une séance type
+  /// introuvable : une erreur, jamais une séance « sans adaptation ».
   Future<Result<SessionPlan>> load(String templateId) async {
     final program = await _programRepository.loadActiveProgram();
     if (program is Error<ProgramOverview?>) return Result.error(program.error);
     final week = await _weekRepository.load();
     if (week is Error<WeekOverview>) return Result.error(week.error);
+    final history = await _formatHistoryRepository.load();
+    if (history is Error<FormatHistory>) return Result.error(history.error);
     try {
-      return Result.ok(
-        await _plan(
-          templateId,
-          (program as Ok<ProgramOverview?>).value,
-          (week as Ok<WeekOverview>).value,
-          await placeOfTheDay(),
-        ),
-      );
+      final w = (week as Ok<WeekOverview>).value;
+      final plan = await _plan(templateId, (program as Ok<ProgramOverview?>).value, w, await placeOfTheDay());
+      return Result.ok(_withFormat(plan, w, (history as Ok<FormatHistory>).value));
     } on Object catch (e) {
       return Result.error(e);
     }
@@ -140,6 +140,51 @@ class SessionPlanRepository {
       gaps: week.gaps,
       remaining: week.remainingSessions,
       minutes: week.minutesPerSession,
+      // Le temps se juge avec les supersets du format : des séries ne partent que s'ils ne suffisent pas (E07-REQ-33).
+      pairsToFit: true,
+    );
+  }
+
+  /// [plan] avec le format proposé sur sa version suggérée, telle qu'elle sera faite (E07-REQ-32.1) : la semaine et le
+  /// lieu d'abord. Un exercice que la semaine ou le lieu changent garde son format ; un exercice ajouté reste seul. Pas
+  /// de variété pendant un deload.
+  static SessionPlan _withFormat(SessionPlan plan, WeekOverview week, FormatHistory history) {
+    final base = (plan.adaptedAtPlace ?? plan.plannedAtPlace).adapted;
+    final done = _asDone(base, week);
+    final added = {
+      for (final c in plan.changes)
+        if (c.isAdded) c.item.id,
+    };
+    final changed = {
+      for (final c in plan.changes) c.item.id,
+      ...(plan.adaptedAtPlace ?? plan.plannedAtPlace).changedIds,
+    };
+    final proposal = proposeFormat(
+      session: [
+        for (final i in done.items) i.formattable(isAdded: added.contains(i.id), isChanged: changed.contains(i.id)),
+      ],
+      minutes: week.minutesPerSession,
+      lastDone: history.lastDone,
+      firstSession: history.firstSession,
+      today: history.today,
+      allowVariety: !week.isDeload,
+    );
+    if (proposal == null) return plan;
+    final items = {for (final i in base.items) i.id: i};
+    final changes = {for (final c in proposal.changed) c.id: c};
+    final doneById = {for (final i in done.items) i.id: i};
+    return SessionPlan(
+      plannedAtPlace: plan.plannedAtPlace,
+      adaptedAtPlace: plan.adaptedAtPlace,
+      changes: plan.changes,
+      remainingSessions: plan.remainingSessions,
+      minutesPerSession: plan.minutesPerSession,
+      isDeload: plan.isDeload,
+      format: SessionFormat(proposal: proposal, before: {for (final c in proposal.changed) c.id: doneById[c.id]!}),
+      formatted: base.withItems([
+        for (final id in proposal.order)
+          if (changes[id] case final change?) items[id]!.withFormat(change) else items[id]!,
+      ]),
     );
   }
 

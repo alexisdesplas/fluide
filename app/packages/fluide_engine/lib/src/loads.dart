@@ -79,6 +79,14 @@ double convertWeight(Equipment from, Equipment to, double kg, {StackSetting? sta
   return nearestWeight(to, converted, stack: stack);
 }
 
+/// La charge d'un autre matériel dit-elle quelque chose de celle à prendre avec [equipment] ? Non au poids du corps, en
+/// kettlebell et à l'élastique, dont la tension ne se compare pas à un poids : un exercice jamais fait y part de sa
+/// charge courante ([typicalLoad]). Pour l'élastique, la PWA convertit la charge (`convertWeight`).
+bool isLoadConvertedTo(Equipment equipment) => switch (equipment) {
+  Equipment.bodyweight || Equipment.kettlebell || Equipment.band => false,
+  _ => true,
+};
+
 /// Isolation : un petit mouvement, qui part d'une charge plus légère (`ISOLATION`, js/store.js).
 final _isolation = RegExp(
   r'élévation|écarté|curl|extension|kickback|oiseau|rotation|haussement|flexion|inclinaison|pull-over|volant|around',

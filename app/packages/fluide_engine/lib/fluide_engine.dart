@@ -6,6 +6,7 @@ export 'src/block.dart';
 export 'src/deload.dart';
 export 'src/enums.dart';
 export 'src/focus.dart';
+export 'src/format_proposal.dart';
 export 'src/intervals.dart';
 export 'src/lift_progress.dart';
 export 'src/load_measures.dart';

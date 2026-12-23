@@ -687,6 +687,46 @@ abstract final class En {
   static String unchangedExercises(int n) => n == 1 ? '1 exercise doesn\'t change.' : '$n exercises don\'t change.';
   static String withinTime(int minutes) => 'Within your $minutes min.';
 
+  // ——— Format proposé au lancement (E07, story 4)
+  static String formatTitle(String name, TrainingFormat f, {required bool forTime}) => switch (f) {
+    TrainingFormat.superset when forTime => '$name in supersets',
+    TrainingFormat.superset => '$name with a superset',
+    TrainingFormat.emom => '$name with an EMOM',
+    TrainingFormat.tabata => '$name with a Tabata',
+    TrainingFormat.amrap => '$name with an AMRAP',
+  };
+  static String fitInTime(int minutes) => 'To fit in $minutes min';
+  static const changeOfPace = 'Change of pace';
+  static String supersetsSave(int planned, int allowed, int saved) =>
+      'Planned at $planned min, and your week allows $allowed. Supersets save $saved min, with the same sets.';
+  static String formatDue(TrainingFormat f, List<Muscle> muscles) =>
+      'No ${trainingFormatName(f)} for 2 weeks: a change of pace for your '
+      '${_join([for (final m in muscles) musclePhrase(m)])}, with the same sets.';
+  static String trainingFormatName(TrainingFormat f) => switch (f) {
+    TrainingFormat.superset => 'superset',
+    TrainingFormat.emom => 'EMOM',
+    TrainingFormat.tabata => 'Tabata',
+    TrainingFormat.amrap => 'AMRAP',
+  };
+  static String _thisFormat(TrainingFormat f, bool plural) =>
+      plural ? 'these ${trainingFormatName(f)}s' : 'this ${trainingFormatName(f)}';
+
+  /// La case qui garde le format dans la séance type (maquettes 11.1, 11.4) : « Keep these supersets in Upper ».
+  static String keepFormat(TrainingFormat f, String name, {required bool plural}) =>
+      'Keep ${_thisFormat(f, plural)} in $name';
+  static String formatKept(TrainingFormat f, String name, {required bool plural}) =>
+      '$name will open with ${_thisFormat(f, plural)} from now on. You can change it in your program.';
+  static String supersetTitle(int n, int count) => count > 1 ? 'Superset $n' : 'Superset';
+  static String roundsAndRest(int n, String rest) => '${rounds(n)} · rest $rest';
+  static String tabataRhythm(int work, int off) => '$work s on, $off s off';
+  static String roundsCountAs(int rounds, int sets, Muscle m) =>
+      '${_count(rounds, 'round', 'rounds')} count as ${_count(sets, 'set', 'sets')} for your ${musclePhrase(m)}.';
+  static const amrapCounts = 'Each round counts as 1 set for each exercise.';
+
+  /// « As planned » quand la séance dépasse le temps de la semaine (maquette 11.3).
+  static String overTime(int planned, int allowed) =>
+      'About $planned min: ${planned - allowed} min over the $allowed min of your week.';
+
   /// Lu par le lecteur d'écran sur un chiffre qui change : « 19 sets instead of 15 ».
   static String factChange(int before, int after, String unit) => '$after $unit instead of $before';
 

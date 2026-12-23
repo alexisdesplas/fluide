@@ -341,6 +341,47 @@ void main() {
     });
   });
 
+  group('a band chosen or replaced by hand', () {
+    const barbellRdl = 'souleve-de-terre-roumain', bandRdl = 'souleve-de-terre-roumain-avec-elastique';
+    setUp(
+      () => (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
+        const TemplateItemsCompanion(exerciseId: Value(barbellRdl), referenceWeightKg: Value(80)),
+      ),
+    );
+    Future<double?> replaced(String entryId, String exerciseId) async {
+      okValue(await repository.replaceExercise(entryId, exerciseId, SwapReason.machineTaken));
+      return (await active(repository)).entries.firstWhere((e) => e.exerciseId == exerciseId).plannedWeightKg;
+    }
+
+    test('never done, it doesn\'t take the 80 kg of the barbell either', () async {
+      final entry = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+      expect(await replaced(entry.id, bandRdl), 20);
+    });
+
+    test('noted at 0 last time, it never takes the 80 kg of the barbell', () async {
+      final first = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+      await replaced(first.id, bandRdl);
+      await note(first.id, 1, kg: 0);
+      okValue(await repository.finish());
+      final entry = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+      expect(await replaced(entry.id, bandRdl), 20);
+    });
+
+    for (final (target, kg) in [
+      ('souleve-de-terre-roumain-avec-halteres', 20.0),
+      ('souleve-de-terre-roumain-a-la-smith-machine', 20.0),
+    ]) {
+      test('0 kg just noted: $target starts from its usual load', () async {
+        await (db.update(db.templateItems)..where((i) => i.id.equals('u1'))).write(
+          const TemplateItemsCompanion(exerciseId: Value(bandRdl), referenceWeightKg: Value(0)),
+        );
+        final entry = (await launchAt(upperId, PlaceKind.gym)).entries.first;
+        await note(entry.id, 1, kg: 0);
+        expect(await replaced(entry.id, target), kg);
+      });
+    }
+  });
+
   group('E05-REQ-17.1 finish', () {
     test('an adapted session done with its replacements: every template is the same', () async {
       await describePlace(db, streetPark);

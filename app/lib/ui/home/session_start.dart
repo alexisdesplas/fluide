@@ -2,7 +2,7 @@
 // au lieu du jour. Rien à adapter, elle part tout de suite ; sinon l'écran « ce qui change » s'ouvre (E04-REQ-13.1,
 // E05-REQ-06). Un calcul impossible garde l'écran, avec « As planned » et « Try again » (maquette 8.7).
 
-import 'package:fluide_engine/fluide_engine.dart' show PlaceKind;
+import 'package:fluide_engine/fluide_engine.dart' show FormatProposal, PlaceKind;
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/program_overview.dart';
@@ -93,16 +93,18 @@ class SessionStarter extends ChangeNotifier {
   }
 }
 
-/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour, faite à [place] ;
-/// sur le geste qui la lance, demande les notifications dont le bip de fin de repos a besoin (E02-REQ-11).
+/// Lance la séance type [templateId] (E02-REQ-01), telle quelle ou dans sa version [adapted] du jour, faite à [place],
+/// en gardant le format [keep] dans la séance type si demandé (E07-REQ-28.1) ; sur le geste qui la lance, demande les
+/// notifications dont le bip de fin de repos a besoin (E02-REQ-11).
 Future<Result<String>> launchTemplate(
   WorkoutRepository repository,
   RestAlarm alarm,
   String templateId, {
   TemplateOverview? adapted,
   PlaceKind place = PlaceKind.gym,
+  FormatProposal? keep,
 }) async {
-  final result = await repository.launch(templateId, adapted: adapted, place: place);
+  final result = await repository.launch(templateId, adapted: adapted, place: place, keep: keep);
   if (result is Ok<String>) await alarm.requestPermission();
   return result;
 }
