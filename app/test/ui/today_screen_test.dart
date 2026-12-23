@@ -733,6 +733,7 @@ void main() {
       [paint(segments.at(0)).color, paint(segments.at(1)).color, paint(key('week-gauge-aim')).color],
       [scheme.outline, fluideTheme.extension<FluideAccents>()!.done, scheme.onSurface],
     );
+    expect(paint(key('week-gauge-aim')).borderRadius, const BorderRadius.all(Radius.circular(4)));
     // Le fait passe sous le visé : chacun tient sur sa ligne.
     expect(tester.getSize(key('week-gauge')).height, 80);
     expect(

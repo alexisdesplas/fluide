@@ -100,7 +100,7 @@ class WeekGauge extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: theme.colorScheme.onSurface,
-                            borderRadius: const BorderRadius.all(Radius.circular(2)),
+                            borderRadius: const BorderRadius.all(Radius.circular(4)),
                           ),
                         ),
                       ),
@@ -116,7 +116,7 @@ class WeekGauge extends StatelessWidget {
   }
 }
 
-/// La piste de la jauge, et le repère du visé : 4 × 16, il dépasse de 4 en haut et en bas.
+/// La piste de la jauge, et le repère du visé : 4 × 16, rayon 4 (grille 4/8), il dépasse de 4 en haut et en bas.
 const _trackHeight = 8.0, _aimMarkWidth = 4.0, _aimMarkHeight = 16.0;
 
 /// Une part de la piste, depuis la gauche.

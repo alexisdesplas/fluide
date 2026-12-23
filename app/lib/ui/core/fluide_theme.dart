@@ -14,7 +14,8 @@ abstract final class FluideColors {
   static const red = Color(0xFFFF6B5E);
   static const redSoft = Color(0xFF311A17);
   static const blueSoft = Color(0xFF14264D);
-  static const green = Color(0xFF6FE08A);
+  // #6FE18A depuis la 6.15 (au lieu de #6FE08A) : 3:1 sur la piste `outline` de la jauge de Today (E06-REQ-74.10).
+  static const green = Color(0xFF6FE18A);
   static const greenSoft = Color(0xFF1A2C1E);
   static const pink = Color(0xFFF49AC1);
   static const pinkSoft = Color(0xFF2F2127);
