@@ -196,6 +196,12 @@ class PlaceExercise {
     final kg = typicalLoad(equipment, muscle, pwaName, stack: stack);
     return kg > 0 ? kg : null;
   }
+
+  /// Jamais fait, à la place du même mouvement [planned] prévu à [plannedKg] ([freshLoad]) ; null sans charge.
+  double? _freshFrom(PlaceExercise planned, double? plannedKg) {
+    final kg = freshLoad(equipment, muscle, pwaName, from: planned.equipment, fromKg: plannedKg, stack: stack);
+    return kg > 0 ? kg : null;
+  }
 }
 
 /// Une ligne de la séance du jour.
@@ -425,7 +431,7 @@ PlaceDecision _decide(
     // Déjà fait, mais à 0 kg : sa charge courante, comme en le choisissant à la main, jamais celle de
     // l'exercice remplacé (E08-REQ-02).
     final isNeverDone = e.lastLoadKg == null;
-    final wanted = e._last ?? (isSame && isNeverDone ? _converted(planned, e, target) : null) ?? e._usual;
+    final wanted = e._last ?? (isSame && isNeverDone ? e._freshFrom(planned, target) : e._usual);
     if (placeObstacle(place, e, wanted) != null) continue;
     return decide(
       isSame ? PlaceOutcome.sameMovement : PlaceOutcome.sameMuscle,
@@ -435,14 +441,6 @@ PlaceDecision _decide(
     );
   }
   return decide(PlaceOutcome.removed, obstacle: obstacle);
-}
-
-/// La charge de [from] passée au matériel de [to] ; null quand elle ne dit rien ([isLoadConvertedTo]).
-double? _converted(PlaceExercise from, PlaceExercise to, double? kg) {
-  if (kg == null || kg <= 0) return null;
-  if (!isLoadConvertedTo(to.equipment, from: from.equipment)) return null;
-  final converted = convertWeight(from.equipment, to.equipment, kg, stack: to.stack);
-  return converted > 0 ? converted : null;
 }
 
 /// Répare les supersets et les circuits AMRAP qui perdent un exercice : le nouveau dernier prend le plus court de son

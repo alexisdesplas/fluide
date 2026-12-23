@@ -186,6 +186,8 @@ void main() {
       }
 
       expect(await replacement(), (dumbbellRdl, 20), reason: 'pas 30 kg par haltère');
+      await (db.update(db.templateItems)).write(const TemplateItemsCompanion(referenceWeightKg: Value(20)));
+      expect(await replacement(), (dumbbellRdl, 10), reason: 'élastique léger : pas 20 kg par haltère');
       await doneBefore(dumbbellRdl, [34]);
       expect(await replacement(), (dumbbellRdl, 34));
     });
@@ -204,7 +206,7 @@ void main() {
       final never = (await adapt('t', PlaceKind.home)).adapted.items.single;
       await doneBefore(bandRdl, [0]);
       final noted = (await adapt('t', PlaceKind.home)).adapted.items.single;
-      expect((never.exerciseId, never.referenceWeightKg), ('souleve-de-terre-roumain-avec-halteres', 20));
+      expect((never.exerciseId, never.referenceWeightKg), ('souleve-de-terre-roumain-avec-halteres', 10));
       expect((noted.exerciseId, noted.referenceWeightKg), (never.exerciseId, never.referenceWeightKg));
     });
   });
