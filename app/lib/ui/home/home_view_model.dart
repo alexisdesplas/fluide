@@ -378,6 +378,9 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   /// Ce que la semaine peut encore donner (E04-REQ-17, 18) ; null s'il n'y a plus rien à jouer.
   WeekAim? get weekAim => _aim;
 
+  /// L'objectif atteint de la semaine, le même que Progress (AD-16, E06-REQ-39.3) ; null sans cible.
+  ({int done, int target})? get weekGoal => _week?.goal;
+
   bool get _isWeekIncomplete => !(_aim?.isComplete ?? true);
 
   /// Dire que la semaine ne sera pas complète : une fois par semaine (E04-REQ-17.1, 17.3).

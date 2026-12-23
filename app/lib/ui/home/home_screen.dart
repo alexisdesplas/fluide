@@ -297,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 16),
         ] else if (aim != null && viewModel.showWeekGauge) ...[
-          WeekGauge(aim: aim),
+          WeekGauge(aim: aim, goal: viewModel.weekGoal),
           const SizedBox(height: 16),
         ],
         if (planFailed) ...[

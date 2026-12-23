@@ -191,6 +191,56 @@ void main() {
     expect(seen.last, weekLegsId);
   });
 
+  group('O6.1 several weeks read at once', () {
+    test('readWeeksProgress gives each week what readWeekProgress gives it', () async {
+      await train(weekUpperId, december(8), sets: 2);
+      await train(weekUpperId, december(15), sets: 5);
+      await train(weekLegsId, december(16), sets: 3);
+      await train(weekUpperId, december(21), sets: 4);
+      final mondays = [december(7), december(14), december(21), december(28)];
+      final all = await readWeeksProgress(db, catalogue, mondays);
+      expect(all.keys, [for (final m in mondays) weekStart(m)]);
+      for (final monday in mondays) {
+        final one = await readWeekProgress(db, catalogue, monday);
+        final many = all[weekStart(monday)]!;
+        expect(many.sessions, one.sessions, reason: '$monday');
+        expect(
+          [for (final g in many.gaps) (g.muscle, g.done, g.target)],
+          [for (final g in one.gaps) (g.muscle, g.done, g.target)],
+          reason: '$monday',
+        );
+      }
+      expect(fluideGoalSets(all[weekStart(december(14))]!.gaps), (done: 16, target: 24));
+    });
+
+    test(
+      'a week measured before schema 13 keeps its share; one measured since, its sets; one never, computed',
+      () async {
+        await train(weekUpperId, december(15), sets: 6);
+        await db
+            .into(db.plannedWeeks)
+            .insert(
+              PlannedWeeksCompanion.insert(weekStart: '2026-11-30', plannedSessions: 4, fluideGoal: const Value(0.555)),
+            );
+        await db
+            .into(db.plannedWeeks)
+            .insert(
+              PlannedWeeksCompanion.insert(
+                weekStart: '2026-12-07',
+                plannedSessions: 4,
+                fluideGoal: const Value(47 / 84),
+                goalDoneSets: const Value(47),
+                goalTargetSets: const Value(84),
+              ),
+            );
+        final goals = await readWeekGoals(db, catalogue, [december(1), december(7), december(14)]);
+        expect(goals[weekStart(december(1))]!.percent, 55, reason: 'floor(fluide_goal × 100)');
+        expect(goals[weekStart(december(7))]!.percent, 55, reason: '47 sur 84');
+        expect(goals[weekStart(december(14))]!.percent, 50, reason: 'jamais mesurée : 12 sur 24');
+      },
+    );
+  });
+
   group('E04-REQ-19.1 (OKR-2) measured week', () {
     test('4 sessions on 4, Pecs above target: 100 % at most each, complete, stored with the last session', () async {
       okValue(await settings.recordPlannedWeeks(december(21)));
@@ -258,6 +308,41 @@ void main() {
     test('a week without planned sessions is not measured, and finishing still works', () async {
       await train(weekUpperId, december(21));
       expect(await db.select(db.plannedWeeks).get(), isEmpty);
+    });
+
+    test(
+      'E06-REQ-39.5 the end of a session writes the sets of the week with its share, in the same transaction',
+      () async {
+        okValue(await settings.recordPlannedWeeks(december(21)));
+        await train(weekUpperId, december(21), sets: 4);
+        var w = await stored('2026-12-21');
+        // Pecs 4 / 6, Dos 4 / 6, Quadris et Ischios 0 / 6 : 8 sur 24.
+        expect((w.goalDoneSets, w.goalTargetSets, w.fluideGoal), (8, 24, 8 / 24));
+        await train(weekUpperId, december(22), sets: 4);
+        w = await stored('2026-12-21');
+        expect((w.goalDoneSets, w.goalTargetSets), (12, 24), reason: 'plafonnés à leur cible');
+      },
+    );
+
+    test('E06-REQ-39.5 a cut at the end of a session writes no sets either', () async {
+      okValue(await settings.recordPlannedWeeks(december(21)));
+      await train(weekUpperId, december(21), finish: false);
+      workouts.beforeCommit = (_) async => throw StateError('coupure');
+      expect(await workouts.finish(), isA<Error<Object?>>());
+      final w = await stored('2026-12-21');
+      expect((w.goalDoneSets, w.goalTargetSets), (null, null));
+    });
+
+    test('E06-REQ-39.3 the week carries its goal in sets: the one number Today and Progress show', () async {
+      await train(weekUpperId, december(21), sets: 4);
+      final w = await week();
+      expect(w.goal, (done: 8, target: 24));
+      expect(goalPercentOf(w.goal!.done, w.goal!.target), 33);
+    });
+
+    test('without any target, the week has no goal', () async {
+      await db.update(db.muscleSettings).write(const MuscleSettingsCompanion(targetSets: Value(0)));
+      expect((await week()).goal, isNull);
     });
 
     group('E04-REQ-19.2, 19.3 weeks of the PWA, without planned sessions', () {

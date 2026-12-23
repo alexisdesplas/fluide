@@ -24,7 +24,11 @@ typedef BackupTables = Map<String, List<Map<String, Object?>>>;
 typedef BackupMigration = BackupTables Function(BackupTables tables);
 
 /// Migrations de production, par schéma de départ. Un schéma absent n'a rien à transformer.
-const Map<int, BackupMigration> backupMigrations = {8: _addOriginalTargets, 10: _markReplacedByHand};
+const Map<int, BackupMigration> backupMigrations = {
+  8: _addOriginalTargets,
+  10: _markReplacedByHand,
+  12: _copySessionSnapshots,
+};
 
 /// 8 → 9 : les cibles d'origine de la PWA (E01-REQ-26.3), selon la règle de la migration v9 d'`app_database.dart`. Un
 /// programme actif jamais regénéré : les cibles en usage sont celles d'origine. Une regénération écrit le même instant
@@ -58,6 +62,35 @@ BackupTables _markReplacedByHand(BackupTables tables) => {
             : {...entry, 'is_replaced_by_hand': entry['swap_reason'] == null ? null : 1},
     ],
 };
+
+/// 12 → 13 : le programme et le matériel copiés dans chaque séance (AD-15, AD-17), selon la règle de la migration v13
+/// d'`app_database.dart` (`copySessionSnapshots`) : le programme de la séance type, le matériel de la PWA, sinon celui
+/// réglé sur l'exercice. Les semaines mesurées gardent leur part, sans séries.
+BackupTables _copySessionSnapshots(BackupTables tables) {
+  final programOf = {
+    for (final template in tables['session_templates'] ?? const <Map<String, Object?>>[])
+      template['id']: template['program_id'],
+  };
+  final equipmentOf = {
+    for (final setting in tables['exercise_settings'] ?? const <Map<String, Object?>>[])
+      setting['exercise_id']: setting['equipment'],
+  };
+  return {
+    ...tables,
+    if (tables['sessions'] case final sessions?)
+      'sessions': [
+        for (final session in sessions)
+          session['program_id'] != null ? session : {...session, 'program_id': programOf[session['template_id']]},
+      ],
+    if (tables['session_entries'] case final entries?)
+      'session_entries': [
+        for (final entry in entries)
+          entry['equipment'] != null
+              ? entry
+              : {...entry, 'equipment': entry['equipment_override'] ?? equipmentOf[entry['exercise_id']]},
+      ],
+  };
+}
 
 /// Pourquoi un fichier n'est pas importé.
 enum BackupFailure {

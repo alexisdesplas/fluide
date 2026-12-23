@@ -1,7 +1,9 @@
 // La semaine ne peut plus être complète (E04, story 3) : le message, une fois par semaine, en rose sous le retard
 // (maquette 10.1), puis à la même place la jauge de l'objectif visé, vert = fait, gris = visé (maquettes 10.2, 10.3).
+// Le fait est celui de Progress, lu dans la même semaine (AD-16, E06-REQ-39.3) ; le visé se dit « Fluide aims for »
+// (E06-REQ-39.4).
 
-import 'package:fluide_engine/fluide_engine.dart' show WeekAim;
+import 'package:fluide_engine/fluide_engine.dart' show WeekAim, goalPercentOf;
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/en.dart';
@@ -44,36 +46,35 @@ class WeekNoticeTile extends StatelessWidget {
   }
 }
 
-/// « Aiming for 70% this week », « 24% done », et la barre : fait en vert, visé en gris, sur la piste.
+/// « Fluide aims for 70% this week », « 20 of 84 sets done », et la barre : fait en vert, visé en gris, sur la piste.
 class WeekGauge extends StatelessWidget {
-  const WeekGauge({super.key, required this.aim});
+  const WeekGauge({super.key, required this.aim, required this.goal});
   final WeekAim aim;
+
+  /// Le fait de la semaine (`WeekOverview.goal`) ; null sans cible.
+  final ({int done, int target})? goal;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context), accents = FluideAccents.of(context);
-    final title = DisplayText(En.aimingFor(aim.aimPercent), size: 20);
-    final done = Text(En.percentDone(aim.donePercent), style: theme.textTheme.bodySmall?.copyWith(color: accents.done));
+    final goal = this.goal;
+    final donePercent = goal == null ? 0 : goalPercentOf(goal.done, goal.target) ?? 0;
+    final title = DisplayText(En.aimsFor(aim.aimPercent), size: 20);
+    final done = goal == null
+        ? const SizedBox.shrink()
+        : Text(En.setsDone(goal.done, goal.target), style: theme.textTheme.bodySmall?.copyWith(color: accents.done));
     return Semantics(
       key: const ValueKey('week-gauge'),
       container: true,
       excludeSemantics: true,
-      label: En.weekGaugeLabel(aim.aimPercent, aim.donePercent),
+      label: En.weekGaugeLabel(aim.aimPercent, goal),
       child: FluideTile(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Texte agrandi : le fait passe sous le visé.
-            if (usesLargeText(context))
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, done])
-            else
-              Row(
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 8),
-                  done,
-                ],
-              ),
+            // Le fait sous le visé : « Fluide aims for … » tient sur une ligne, même à 320 px.
+            title,
+            done,
             const SizedBox(height: 8),
             SizedBox(
               height: 8,
@@ -82,7 +83,7 @@ class WeekGauge extends StatelessWidget {
                 children: [
                   _Segment(1, theme.colorScheme.surfaceContainerHighest),
                   _Segment(aim.aimPercent / 100, theme.colorScheme.outline),
-                  _Segment(aim.donePercent / 100, accents.done),
+                  _Segment(donePercent / 100, accents.done),
                 ],
               ),
             ),

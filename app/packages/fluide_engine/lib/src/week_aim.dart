@@ -59,7 +59,8 @@ class WeekAim {
   /// Objectif Fluide visé en fin de semaine, de 0 à 1.
   double get aim => fluideGoal(aimed) ?? 1;
 
-  /// Pourcentages arrondis à l'entier inférieur, en entiers : jamais « 100 % » sous la cible.
+  /// Pourcentages arrondis à l'entier inférieur par [goalPercentOf] (AD-16) : jamais « 100 % » sous la cible. Le fait
+  /// est celui que Today et Progress lisent dans la semaine ; le visé garde son calcul (E04-REQ-17).
   int get donePercent => _percent(now);
   int get aimPercent => _percent(aimed);
 
@@ -145,13 +146,10 @@ Map<Muscle, int> _countedSets(List<AdaptableItem> items) => volumeOf([
       VolumeItem(muscle: muscle, format: i.format, sets: i.volumeSets, workSeconds: i.workSeconds),
 ]);
 
+/// Sans cible, tout est fait.
 int _percent(List<MuscleGap> gaps) {
-  var filled = 0, total = 0;
-  for (final g in gaps) {
-    filled += g.target - g.missing;
-    total += g.target;
-  }
-  return total == 0 ? 100 : filled * 100 ~/ total;
+  final sets = fluideGoalSets(gaps);
+  return goalPercentOf(sets.done, sets.target) ?? 100;
 }
 
 /// Un exercice de la séance simulée, avec ses séries ; un exercice ajouté est seul, hors de son superset.

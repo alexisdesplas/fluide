@@ -850,11 +850,16 @@ abstract final class En {
       '${_count(done, 'workout', 'workouts')} done out of $planned. With the days left, Fluide aims for $aim% of your '
       'sets. Your workouts won\'t get longer.';
   static const gotIt = 'Got it';
-  static String aimingFor(int aim) => 'Aiming for $aim% this week';
-  static String percentDone(int done) => '$done% done';
+
+  /// Le visé d'E04, dit autrement que le fait (E06-REQ-39.4).
+  static String aimsFor(int aim) => 'Fluide aims for $aim% this week';
+
+  /// Le fait de la semaine, le même que Progress (E06-REQ-39.3, 39.4).
+  static String setsDone(int done, int target) => '$done of $target sets done';
 
   /// Lu par le lecteur d'écran sur la jauge de la semaine.
-  static String weekGaugeLabel(int aim, int done) => 'Aiming for $aim% of your sets this week, $done% done.';
+  static String weekGaugeLabel(int aim, ({int done, int target})? goal) =>
+      'Fluide aims for $aim% of your sets this week${goal == null ? '' : ', ${setsDone(goal.done, goal.target)}'}.';
 
   // ——— Séance : série à faire
   static String exerciseOf(String workout, int n, int total) => '$workout · exercise $n / $total';

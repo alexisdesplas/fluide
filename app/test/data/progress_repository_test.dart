@@ -36,7 +36,7 @@ void main() {
 
   Future<ProgressOverview> load() async => okValue(await progress.load());
   List<(int, BlockWeekStage, int?)> weeksOf(ProgressOverview o) => [
-    for (final w in o.blockWeeks) (w.week, w.stage, w.goal == null ? null : goalPercent(w.goal!)),
+    for (final w in o.blockWeeks) (w.week, w.stage, w.percent),
   ];
 
   group('E06-REQ-13.1 the weeks of the block', () {
@@ -51,7 +51,8 @@ void main() {
       await trained(22, 12);
       expect(weeksOf(await load()), [
         (1, BlockWeekStage.done, 25),
-        (2, BlockWeekStage.done, 13),
+        // 3 sur 24 : 12,5 %, arrondi vers le bas comme Today (AD-16).
+        (2, BlockWeekStage.done, 12),
         (3, BlockWeekStage.current, 25),
         (4, BlockWeekStage.upcoming, null),
         (5, BlockWeekStage.upcoming, null),
@@ -116,7 +117,7 @@ void main() {
       expect((overview.focusLifts.single.progress, overview.hasLifts), (null, false));
     });
 
-    test('the running workout, another equipment and an unknown exercise stay out', () async {
+    test('the running workout and an unknown exercise stay out; another equipment is its own history', () async {
       await insertLifts(db, december(21), const [
         DoneLift(bench, [(40, 8)]),
         DoneLift(bench, [(30, 8)], equipment: Equipment.barbell),
@@ -127,8 +128,10 @@ void main() {
         DoneLift(bench, [(60, 8)]),
       ], isRunning: true);
       final overview = await load();
-      expect([for (final l in overview.otherLifts) l.exerciseId], [bench]);
-      expect(overview.otherLifts.single.progress!.latest.best.weightKg, 40);
+      expect([for (final l in overview.otherLifts) l.exerciseId], [bench, barbellCurl]);
+      expect(overview.liftOf(bench)!.progress!.latest.best.weightKg, 40);
+      // E06-REQ-51.1 : le curl fait à la machine (PWA) se compare à lui-même, sous sa clé.
+      expect(overview.liftOf(barbellCurl)!.equipment, Equipment.machine);
     });
 
     test('a deload workout is known as such: it hides no progress', () async {
@@ -154,6 +157,102 @@ void main() {
     await pumpEventQueue();
     await chooseFocus(db, squat, 3);
     await expectation;
+  });
+
+  group('E06-REQ-51, 57 one history per lift, judged with the equipment of each session', () {
+    test('51.3 the equipment changed after 3 sessions: the 3 keep theirs, the lift keeps its key', () async {
+      for (final day in [7, 14, 21]) {
+        await insertLifts(db, december(day), const [
+          DoneLift(bench, [(20, 8)], copiedEquipment: Equipment.dumbbell),
+        ]);
+      }
+      await db
+          .into(db.exerciseSettings)
+          .insert(ExerciseSettingsCompanion.insert(exerciseId: bench, equipment: const Value(Equipment.machine)));
+      final lift = (await load()).liftOf(bench)!;
+      expect(lift.equipment, Equipment.dumbbell);
+      expect((lift.progress!.weeks.length, lift.progress!.excludedSets), (3, 0));
+    });
+
+    test('51.1 sets at another pulley ratio are out of the trend, and counted as excluded', () async {
+      await insertLifts(db, december(7), const [
+        DoneLift(row, [(40, 10), (40, 10)], pulleyRatio: 0.5),
+      ]);
+      await insertLifts(db, december(21), const [
+        DoneLift(row, [(30, 10)], pulleyRatio: 1),
+      ]);
+      final progress = (await load()).liftOf(row)!.progress!;
+      expect((progress.weeks.length, progress.excludedSets), (1, 2));
+      expect(progress.key.pulleyRatio, 1);
+    });
+
+    test('57.2 two programs and the PWA: one history; 57.3 the deleted template keeps its session', () async {
+      await insertLifts(db, december(1), const [
+        DoneLift(bench, [(40, 8)]),
+      ]);
+      await insertLifts(db, december(8), const [
+        DoneLift(bench, [(42.5, 8)]),
+      ], programId: 'old');
+      await insertLifts(db, december(15), const [
+        DoneLift(bench, [(45, 8)]),
+      ], programId: 'new');
+      final lift = (await load()).liftOf(bench)!;
+      expect([for (final w in lift.progress!.weeks) w.best.weightKg], [40, 42.5, 45]);
+    });
+  });
+
+  test('E06-REQ-39.3 47 of 84 sets: Today and Progress read the same goal, 55% this week of the block', () async {
+    await db.update(db.muscleSettings).write(const MuscleSettingsCompanion(targetSets: Value(21)));
+    await startBlock(db, '2026-12-21');
+    await insertLifts(db, december(22), [
+      DoneLift(bench, List.filled(20, (40, 8))),
+      DoneLift(pullUp, List.filled(17, (0, 8))),
+      DoneLift(squat, List.filled(10, (60, 8))),
+    ]);
+    final today = okValue(await WeekRepository(db, catalogue, now: clock.now).load()).goal;
+    final overview = await load();
+    expect(today, (done: 47, target: 84));
+    expect(overview.week.goal, today);
+    final current = overview.blockWeeks.singleWhere((w) => w.stage == BlockWeekStage.current);
+    expect((goalPercentOf(today!.done, today.target), current.percent), (55, 55));
+  });
+
+  group('O6.3, O6.4 re-reads', () {
+    /// Une série notée, comme pendant une séance : une ligne de séance par série.
+    Future<void> logTen(int hour) async {
+      for (var i = 0; i < 10; i++) {
+        await insertLifts(db, december(22, hour, i), const [
+          DoneLift(bench, [(40, 8)]),
+        ]);
+      }
+    }
+
+    test('10 sets logged unwatched: no read; watched, one read; 10 more in a row: one grouped re-read', () async {
+      final repository = ProgressRepository(
+        db,
+        catalogue,
+        WeekRepository(db, catalogue, now: clock.now),
+        now: clock.now,
+      );
+      final stream = repository.watch();
+      await logTen(10);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(repository.readCount, 0, reason: 'personne n\'écoute : rien n\'est lu (O6.4)');
+
+      final results = <Result<ProgressOverview>>[];
+      final subscription = stream.listen(results.add);
+      addTearDown(subscription.cancel);
+      while (results.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(repository.readCount, 1);
+
+      await logTen(12);
+      expect(repository.readCount, 1, reason: 'rien relu pendant les séries');
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      expect((repository.readCount, results.length), (2, 2), reason: 'une relecture, 300 ms après la dernière (O6.3)');
+      expect(okValue(results.last).liftOf(bench), isNotNull);
+    });
   });
 
   test('an unreadable base is an error, not an empty week', () async {

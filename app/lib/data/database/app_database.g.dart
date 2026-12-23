@@ -4477,6 +4477,17 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _programIdMeta = const VerificationMeta(
+    'programId',
+  );
+  @override
+  late final GeneratedColumn<String> programId = GeneratedColumn<String>(
+    'program_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4488,6 +4499,7 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
     feeling,
     note,
     isDeload,
+    programId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4554,6 +4566,12 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
         isDeload.isAcceptableOrUnknown(data['is_deload']!, _isDeloadMeta),
       );
     }
+    if (data.containsKey('program_id')) {
+      context.handle(
+        _programIdMeta,
+        programId.isAcceptableOrUnknown(data['program_id']!, _programIdMeta),
+      );
+    }
     return context;
   }
 
@@ -4601,6 +4619,10 @@ class $SessionsTable extends Sessions with TableInfo<$SessionsTable, Session> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_deload'],
       )!,
+      programId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}program_id'],
+      ),
     );
   }
 
@@ -4627,6 +4649,10 @@ class Session extends DataClass implements Insertable<Session> {
 
   /// Lancée pendant un deload (E06-REQ-05) : sa copie est divisée, et sa fin ne fait rien progresser (E06-REQ-07).
   final bool isDeload;
+
+  /// Le programme de sa séance type, copié au lancement (AD-7, E06-REQ-57.1) : il reste quand la séance type est
+  /// supprimée. Sans clé étrangère, pour qu'un programme supprimé ne l'efface pas. `null` : séance sans séance type.
+  final String? programId;
   const Session({
     required this.id,
     this.templateId,
@@ -4637,6 +4663,7 @@ class Session extends DataClass implements Insertable<Session> {
     this.feeling,
     required this.note,
     required this.isDeload,
+    this.programId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4658,6 +4685,9 @@ class Session extends DataClass implements Insertable<Session> {
     }
     map['note'] = Variable<String>(note);
     map['is_deload'] = Variable<bool>(isDeload);
+    if (!nullToAbsent || programId != null) {
+      map['program_id'] = Variable<String>(programId);
+    }
     return map;
   }
 
@@ -4678,6 +4708,9 @@ class Session extends DataClass implements Insertable<Session> {
           : Value(feeling),
       note: Value(note),
       isDeload: Value(isDeload),
+      programId: programId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(programId),
     );
   }
 
@@ -4696,6 +4729,7 @@ class Session extends DataClass implements Insertable<Session> {
       feeling: serializer.fromJson<Feeling?>(json['feeling']),
       note: serializer.fromJson<String>(json['note']),
       isDeload: serializer.fromJson<bool>(json['isDeload']),
+      programId: serializer.fromJson<String?>(json['programId']),
     );
   }
   @override
@@ -4711,6 +4745,7 @@ class Session extends DataClass implements Insertable<Session> {
       'feeling': serializer.toJson<Feeling?>(feeling),
       'note': serializer.toJson<String>(note),
       'isDeload': serializer.toJson<bool>(isDeload),
+      'programId': serializer.toJson<String?>(programId),
     };
   }
 
@@ -4724,6 +4759,7 @@ class Session extends DataClass implements Insertable<Session> {
     Value<Feeling?> feeling = const Value.absent(),
     String? note,
     bool? isDeload,
+    Value<String?> programId = const Value.absent(),
   }) => Session(
     id: id ?? this.id,
     templateId: templateId.present ? templateId.value : this.templateId,
@@ -4734,6 +4770,7 @@ class Session extends DataClass implements Insertable<Session> {
     feeling: feeling.present ? feeling.value : this.feeling,
     note: note ?? this.note,
     isDeload: isDeload ?? this.isDeload,
+    programId: programId.present ? programId.value : this.programId,
   );
   Session copyWithCompanion(SessionsCompanion data) {
     return Session(
@@ -4748,6 +4785,7 @@ class Session extends DataClass implements Insertable<Session> {
       feeling: data.feeling.present ? data.feeling.value : this.feeling,
       note: data.note.present ? data.note.value : this.note,
       isDeload: data.isDeload.present ? data.isDeload.value : this.isDeload,
+      programId: data.programId.present ? data.programId.value : this.programId,
     );
   }
 
@@ -4762,7 +4800,8 @@ class Session extends DataClass implements Insertable<Session> {
           ..write('endedAt: $endedAt, ')
           ..write('feeling: $feeling, ')
           ..write('note: $note, ')
-          ..write('isDeload: $isDeload')
+          ..write('isDeload: $isDeload, ')
+          ..write('programId: $programId')
           ..write(')'))
         .toString();
   }
@@ -4778,6 +4817,7 @@ class Session extends DataClass implements Insertable<Session> {
     feeling,
     note,
     isDeload,
+    programId,
   );
   @override
   bool operator ==(Object other) =>
@@ -4791,7 +4831,8 @@ class Session extends DataClass implements Insertable<Session> {
           other.endedAt == this.endedAt &&
           other.feeling == this.feeling &&
           other.note == this.note &&
-          other.isDeload == this.isDeload);
+          other.isDeload == this.isDeload &&
+          other.programId == this.programId);
 }
 
 class SessionsCompanion extends UpdateCompanion<Session> {
@@ -4804,6 +4845,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
   final Value<Feeling?> feeling;
   final Value<String> note;
   final Value<bool> isDeload;
+  final Value<String?> programId;
   final Value<int> rowid;
   const SessionsCompanion({
     this.id = const Value.absent(),
@@ -4815,6 +4857,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     this.feeling = const Value.absent(),
     this.note = const Value.absent(),
     this.isDeload = const Value.absent(),
+    this.programId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionsCompanion.insert({
@@ -4827,6 +4870,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     this.feeling = const Value.absent(),
     this.note = const Value.absent(),
     this.isDeload = const Value.absent(),
+    this.programId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -4842,6 +4886,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     Expression<String>? feeling,
     Expression<String>? note,
     Expression<bool>? isDeload,
+    Expression<String>? programId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4854,6 +4899,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
       if (feeling != null) 'feeling': feeling,
       if (note != null) 'note': note,
       if (isDeload != null) 'is_deload': isDeload,
+      if (programId != null) 'program_id': programId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4868,6 +4914,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     Value<Feeling?>? feeling,
     Value<String>? note,
     Value<bool>? isDeload,
+    Value<String?>? programId,
     Value<int>? rowid,
   }) {
     return SessionsCompanion(
@@ -4880,6 +4927,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
       feeling: feeling ?? this.feeling,
       note: note ?? this.note,
       isDeload: isDeload ?? this.isDeload,
+      programId: programId ?? this.programId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4916,6 +4964,9 @@ class SessionsCompanion extends UpdateCompanion<Session> {
     if (isDeload.present) {
       map['is_deload'] = Variable<bool>(isDeload.value);
     }
+    if (programId.present) {
+      map['program_id'] = Variable<String>(programId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4934,6 +4985,7 @@ class SessionsCompanion extends UpdateCompanion<Session> {
           ..write('feeling: $feeling, ')
           ..write('note: $note, ')
           ..write('isDeload: $isDeload, ')
+          ..write('programId: $programId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5251,6 +5303,15 @@ class $SessionEntriesTable extends SessionEntries
     defaultValue: const Constant(false),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<Equipment?, String> equipment =
+      GeneratedColumn<String>(
+        'equipment',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Equipment?>($SessionEntriesTable.$converterequipmentn);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     sessionId,
@@ -5278,6 +5339,7 @@ class $SessionEntriesTable extends SessionEntries
     isKeptInTemplate,
     plannedReps,
     isReplacedByHand,
+    equipment,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5585,6 +5647,12 @@ class $SessionEntriesTable extends SessionEntries
         DriftSqlType.bool,
         data['${effectivePrefix}is_replaced_by_hand'],
       ),
+      equipment: $SessionEntriesTable.$converterequipmentn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}equipment'],
+        ),
+      ),
     );
   }
 
@@ -5603,6 +5671,10 @@ class $SessionEntriesTable extends SessionEntries
       const EnumKeyConverter(SwapReason.values);
   static TypeConverter<SwapReason?, String?> $converterswapReasonn =
       NullAwareTypeConverter.wrap($converterswapReason);
+  static TypeConverter<Equipment, String> $converterequipment =
+      const EnumKeyConverter(Equipment.values);
+  static TypeConverter<Equipment?, String?> $converterequipmentn =
+      NullAwareTypeConverter.wrap($converterequipment);
 }
 
 class SessionEntry extends DataClass implements Insertable<SessionEntry> {
@@ -5648,6 +5720,11 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
   /// L'exercice a été remplacé à la main pendant la séance (E05-REQ-23) : avec le lieu de la séance, on sait si
   /// l'adaptation suffit. Nullable comme [isKeptInTemplate], pour la reprise PWA ; `null` : on ne sait pas.
   final bool? isReplacedByHand;
+
+  /// Le matériel en vigueur de l'exercice au lancement (E06-REQ-51.2, AD-17) : changer celui de l'exercice ensuite ne
+  /// réinterprète pas les séances passées. `null` : celui du catalogue ; pour une séance d'avant le schéma 13 sans
+  /// valeur, [equipmentOverride] dit le matériel de la PWA.
+  final Equipment? equipment;
   const SessionEntry({
     required this.id,
     required this.sessionId,
@@ -5675,6 +5752,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     this.isKeptInTemplate,
     this.plannedReps,
     this.isReplacedByHand,
+    this.equipment,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5755,6 +5833,11 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     if (!nullToAbsent || isReplacedByHand != null) {
       map['is_replaced_by_hand'] = Variable<bool>(isReplacedByHand);
     }
+    if (!nullToAbsent || equipment != null) {
+      map['equipment'] = Variable<String>(
+        $SessionEntriesTable.$converterequipmentn.toSql(equipment),
+      );
+    }
     return map;
   }
 
@@ -5826,6 +5909,9 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       isReplacedByHand: isReplacedByHand == null && nullToAbsent
           ? const Value.absent()
           : Value(isReplacedByHand),
+      equipment: equipment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(equipment),
     );
   }
 
@@ -5865,6 +5951,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       isKeptInTemplate: serializer.fromJson<bool?>(json['isKeptInTemplate']),
       plannedReps: serializer.fromJson<int?>(json['plannedReps']),
       isReplacedByHand: serializer.fromJson<bool?>(json['isReplacedByHand']),
+      equipment: serializer.fromJson<Equipment?>(json['equipment']),
     );
   }
   @override
@@ -5899,6 +5986,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       'isKeptInTemplate': serializer.toJson<bool?>(isKeptInTemplate),
       'plannedReps': serializer.toJson<int?>(plannedReps),
       'isReplacedByHand': serializer.toJson<bool?>(isReplacedByHand),
+      'equipment': serializer.toJson<Equipment?>(equipment),
     };
   }
 
@@ -5929,6 +6017,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     Value<bool?> isKeptInTemplate = const Value.absent(),
     Value<int?> plannedReps = const Value.absent(),
     Value<bool?> isReplacedByHand = const Value.absent(),
+    Value<Equipment?> equipment = const Value.absent(),
   }) => SessionEntry(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -5968,6 +6057,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     isReplacedByHand: isReplacedByHand.present
         ? isReplacedByHand.value
         : this.isReplacedByHand,
+    equipment: equipment.present ? equipment.value : this.equipment,
   );
   SessionEntry copyWithCompanion(SessionEntriesCompanion data) {
     return SessionEntry(
@@ -6027,6 +6117,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
       isReplacedByHand: data.isReplacedByHand.present
           ? data.isReplacedByHand.value
           : this.isReplacedByHand,
+      equipment: data.equipment.present ? data.equipment.value : this.equipment,
     );
   }
 
@@ -6058,7 +6149,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           ..write('swapReason: $swapReason, ')
           ..write('isKeptInTemplate: $isKeptInTemplate, ')
           ..write('plannedReps: $plannedReps, ')
-          ..write('isReplacedByHand: $isReplacedByHand')
+          ..write('isReplacedByHand: $isReplacedByHand, ')
+          ..write('equipment: $equipment')
           ..write(')'))
         .toString();
   }
@@ -6091,6 +6183,7 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
     isKeptInTemplate,
     plannedReps,
     isReplacedByHand,
+    equipment,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -6121,7 +6214,8 @@ class SessionEntry extends DataClass implements Insertable<SessionEntry> {
           other.swapReason == this.swapReason &&
           other.isKeptInTemplate == this.isKeptInTemplate &&
           other.plannedReps == this.plannedReps &&
-          other.isReplacedByHand == this.isReplacedByHand);
+          other.isReplacedByHand == this.isReplacedByHand &&
+          other.equipment == this.equipment);
 }
 
 class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
@@ -6151,6 +6245,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
   final Value<bool?> isKeptInTemplate;
   final Value<int?> plannedReps;
   final Value<bool?> isReplacedByHand;
+  final Value<Equipment?> equipment;
   final Value<int> rowid;
   const SessionEntriesCompanion({
     this.id = const Value.absent(),
@@ -6179,6 +6274,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.isKeptInTemplate = const Value.absent(),
     this.plannedReps = const Value.absent(),
     this.isReplacedByHand = const Value.absent(),
+    this.equipment = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionEntriesCompanion.insert({
@@ -6208,6 +6304,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     this.isKeptInTemplate = const Value.absent(),
     this.plannedReps = const Value.absent(),
     this.isReplacedByHand = const Value.absent(),
+    this.equipment = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sessionId = Value(sessionId),
@@ -6240,6 +6337,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Expression<bool>? isKeptInTemplate,
     Expression<int>? plannedReps,
     Expression<bool>? isReplacedByHand,
+    Expression<String>? equipment,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6270,6 +6368,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       if (isKeptInTemplate != null) 'is_kept_in_template': isKeptInTemplate,
       if (plannedReps != null) 'planned_reps': plannedReps,
       if (isReplacedByHand != null) 'is_replaced_by_hand': isReplacedByHand,
+      if (equipment != null) 'equipment': equipment,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6301,6 +6400,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     Value<bool?>? isKeptInTemplate,
     Value<int?>? plannedReps,
     Value<bool?>? isReplacedByHand,
+    Value<Equipment?>? equipment,
     Value<int>? rowid,
   }) {
     return SessionEntriesCompanion(
@@ -6331,6 +6431,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
       isKeptInTemplate: isKeptInTemplate ?? this.isKeptInTemplate,
       plannedReps: plannedReps ?? this.plannedReps,
       isReplacedByHand: isReplacedByHand ?? this.isReplacedByHand,
+      equipment: equipment ?? this.equipment,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6426,6 +6527,11 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
     if (isReplacedByHand.present) {
       map['is_replaced_by_hand'] = Variable<bool>(isReplacedByHand.value);
     }
+    if (equipment.present) {
+      map['equipment'] = Variable<String>(
+        $SessionEntriesTable.$converterequipmentn.toSql(equipment.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6461,6 +6567,7 @@ class SessionEntriesCompanion extends UpdateCompanion<SessionEntry> {
           ..write('isKeptInTemplate: $isKeptInTemplate, ')
           ..write('plannedReps: $plannedReps, ')
           ..write('isReplacedByHand: $isReplacedByHand, ')
+          ..write('equipment: $equipment, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7907,6 +8014,28 @@ class $PlannedWeeksTable extends PlannedWeeks
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _goalDoneSetsMeta = const VerificationMeta(
+    'goalDoneSets',
+  );
+  @override
+  late final GeneratedColumn<int> goalDoneSets = GeneratedColumn<int>(
+    'goal_done_sets',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _goalTargetSetsMeta = const VerificationMeta(
+    'goalTargetSets',
+  );
+  @override
+  late final GeneratedColumn<int> goalTargetSets = GeneratedColumn<int>(
+    'goal_target_sets',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     weekStart,
@@ -7914,6 +8043,8 @@ class $PlannedWeeksTable extends PlannedWeeks
     fluideGoal,
     isComplete,
     isAssumed,
+    goalDoneSets,
+    goalTargetSets,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7964,6 +8095,24 @@ class $PlannedWeeksTable extends PlannedWeeks
         isAssumed.isAcceptableOrUnknown(data['is_assumed']!, _isAssumedMeta),
       );
     }
+    if (data.containsKey('goal_done_sets')) {
+      context.handle(
+        _goalDoneSetsMeta,
+        goalDoneSets.isAcceptableOrUnknown(
+          data['goal_done_sets']!,
+          _goalDoneSetsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('goal_target_sets')) {
+      context.handle(
+        _goalTargetSetsMeta,
+        goalTargetSets.isAcceptableOrUnknown(
+          data['goal_target_sets']!,
+          _goalTargetSetsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -7993,6 +8142,14 @@ class $PlannedWeeksTable extends PlannedWeeks
         DriftSqlType.bool,
         data['${effectivePrefix}is_assumed'],
       )!,
+      goalDoneSets: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}goal_done_sets'],
+      ),
+      goalTargetSets: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}goal_target_sets'],
+      ),
     );
   }
 
@@ -8015,12 +8172,20 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
   /// Séances prévues supposées, pas enregistrées à l'époque : une semaine reprise de la PWA, mesurée avec Ta semaine et
   /// les cibles du moment de la mesure (E04-REQ-19.2, 19.3).
   final bool isAssumed;
+
+  /// Séries de l'objectif Fluide, chaque muscle plafonné à sa cible, et séries cibles (E06-REQ-39.5) : le pourcentage
+  /// exact de la semaine (AD-16). `null` : pas encore mesurée, ou mesurée avant le schéma 13, qui n'avait que
+  /// [fluideGoal].
+  final int? goalDoneSets;
+  final int? goalTargetSets;
   const PlannedWeek({
     required this.weekStart,
     required this.plannedSessions,
     this.fluideGoal,
     this.isComplete,
     required this.isAssumed,
+    this.goalDoneSets,
+    this.goalTargetSets,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8034,6 +8199,12 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       map['is_complete'] = Variable<bool>(isComplete);
     }
     map['is_assumed'] = Variable<bool>(isAssumed);
+    if (!nullToAbsent || goalDoneSets != null) {
+      map['goal_done_sets'] = Variable<int>(goalDoneSets);
+    }
+    if (!nullToAbsent || goalTargetSets != null) {
+      map['goal_target_sets'] = Variable<int>(goalTargetSets);
+    }
     return map;
   }
 
@@ -8048,6 +8219,12 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           ? const Value.absent()
           : Value(isComplete),
       isAssumed: Value(isAssumed),
+      goalDoneSets: goalDoneSets == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalDoneSets),
+      goalTargetSets: goalTargetSets == null && nullToAbsent
+          ? const Value.absent()
+          : Value(goalTargetSets),
     );
   }
 
@@ -8062,6 +8239,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       fluideGoal: serializer.fromJson<double?>(json['fluideGoal']),
       isComplete: serializer.fromJson<bool?>(json['isComplete']),
       isAssumed: serializer.fromJson<bool>(json['isAssumed']),
+      goalDoneSets: serializer.fromJson<int?>(json['goalDoneSets']),
+      goalTargetSets: serializer.fromJson<int?>(json['goalTargetSets']),
     );
   }
   @override
@@ -8073,6 +8252,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       'fluideGoal': serializer.toJson<double?>(fluideGoal),
       'isComplete': serializer.toJson<bool?>(isComplete),
       'isAssumed': serializer.toJson<bool>(isAssumed),
+      'goalDoneSets': serializer.toJson<int?>(goalDoneSets),
+      'goalTargetSets': serializer.toJson<int?>(goalTargetSets),
     };
   }
 
@@ -8082,12 +8263,18 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     Value<double?> fluideGoal = const Value.absent(),
     Value<bool?> isComplete = const Value.absent(),
     bool? isAssumed,
+    Value<int?> goalDoneSets = const Value.absent(),
+    Value<int?> goalTargetSets = const Value.absent(),
   }) => PlannedWeek(
     weekStart: weekStart ?? this.weekStart,
     plannedSessions: plannedSessions ?? this.plannedSessions,
     fluideGoal: fluideGoal.present ? fluideGoal.value : this.fluideGoal,
     isComplete: isComplete.present ? isComplete.value : this.isComplete,
     isAssumed: isAssumed ?? this.isAssumed,
+    goalDoneSets: goalDoneSets.present ? goalDoneSets.value : this.goalDoneSets,
+    goalTargetSets: goalTargetSets.present
+        ? goalTargetSets.value
+        : this.goalTargetSets,
   );
   PlannedWeek copyWithCompanion(PlannedWeeksCompanion data) {
     return PlannedWeek(
@@ -8102,6 +8289,12 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           ? data.isComplete.value
           : this.isComplete,
       isAssumed: data.isAssumed.present ? data.isAssumed.value : this.isAssumed,
+      goalDoneSets: data.goalDoneSets.present
+          ? data.goalDoneSets.value
+          : this.goalDoneSets,
+      goalTargetSets: data.goalTargetSets.present
+          ? data.goalTargetSets.value
+          : this.goalTargetSets,
     );
   }
 
@@ -8112,7 +8305,9 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           ..write('plannedSessions: $plannedSessions, ')
           ..write('fluideGoal: $fluideGoal, ')
           ..write('isComplete: $isComplete, ')
-          ..write('isAssumed: $isAssumed')
+          ..write('isAssumed: $isAssumed, ')
+          ..write('goalDoneSets: $goalDoneSets, ')
+          ..write('goalTargetSets: $goalTargetSets')
           ..write(')'))
         .toString();
   }
@@ -8124,6 +8319,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     fluideGoal,
     isComplete,
     isAssumed,
+    goalDoneSets,
+    goalTargetSets,
   );
   @override
   bool operator ==(Object other) =>
@@ -8133,7 +8330,9 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           other.plannedSessions == this.plannedSessions &&
           other.fluideGoal == this.fluideGoal &&
           other.isComplete == this.isComplete &&
-          other.isAssumed == this.isAssumed);
+          other.isAssumed == this.isAssumed &&
+          other.goalDoneSets == this.goalDoneSets &&
+          other.goalTargetSets == this.goalTargetSets);
 }
 
 class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
@@ -8142,6 +8341,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
   final Value<double?> fluideGoal;
   final Value<bool?> isComplete;
   final Value<bool> isAssumed;
+  final Value<int?> goalDoneSets;
+  final Value<int?> goalTargetSets;
   final Value<int> rowid;
   const PlannedWeeksCompanion({
     this.weekStart = const Value.absent(),
@@ -8149,6 +8350,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     this.fluideGoal = const Value.absent(),
     this.isComplete = const Value.absent(),
     this.isAssumed = const Value.absent(),
+    this.goalDoneSets = const Value.absent(),
+    this.goalTargetSets = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PlannedWeeksCompanion.insert({
@@ -8157,6 +8360,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     this.fluideGoal = const Value.absent(),
     this.isComplete = const Value.absent(),
     this.isAssumed = const Value.absent(),
+    this.goalDoneSets = const Value.absent(),
+    this.goalTargetSets = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : weekStart = Value(weekStart),
        plannedSessions = Value(plannedSessions);
@@ -8166,6 +8371,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     Expression<double>? fluideGoal,
     Expression<bool>? isComplete,
     Expression<bool>? isAssumed,
+    Expression<int>? goalDoneSets,
+    Expression<int>? goalTargetSets,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -8174,6 +8381,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
       if (fluideGoal != null) 'fluide_goal': fluideGoal,
       if (isComplete != null) 'is_complete': isComplete,
       if (isAssumed != null) 'is_assumed': isAssumed,
+      if (goalDoneSets != null) 'goal_done_sets': goalDoneSets,
+      if (goalTargetSets != null) 'goal_target_sets': goalTargetSets,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -8184,6 +8393,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     Value<double?>? fluideGoal,
     Value<bool?>? isComplete,
     Value<bool>? isAssumed,
+    Value<int?>? goalDoneSets,
+    Value<int?>? goalTargetSets,
     Value<int>? rowid,
   }) {
     return PlannedWeeksCompanion(
@@ -8192,6 +8403,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
       fluideGoal: fluideGoal ?? this.fluideGoal,
       isComplete: isComplete ?? this.isComplete,
       isAssumed: isAssumed ?? this.isAssumed,
+      goalDoneSets: goalDoneSets ?? this.goalDoneSets,
+      goalTargetSets: goalTargetSets ?? this.goalTargetSets,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -8214,6 +8427,12 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     if (isAssumed.present) {
       map['is_assumed'] = Variable<bool>(isAssumed.value);
     }
+    if (goalDoneSets.present) {
+      map['goal_done_sets'] = Variable<int>(goalDoneSets.value);
+    }
+    if (goalTargetSets.present) {
+      map['goal_target_sets'] = Variable<int>(goalTargetSets.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -8228,6 +8447,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
           ..write('fluideGoal: $fluideGoal, ')
           ..write('isComplete: $isComplete, ')
           ..write('isAssumed: $isAssumed, ')
+          ..write('goalDoneSets: $goalDoneSets, ')
+          ..write('goalTargetSets: $goalTargetSets, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9777,6 +9998,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BlockAdjustmentsTable blockAdjustments = $BlockAdjustmentsTable(
     this,
   );
+  late final Index sessionsStartedAt = Index(
+    'sessions_started_at',
+    'CREATE INDEX IF NOT EXISTS sessions_started_at ON sessions (started_at)',
+  );
+  late final Index sessionEntriesSessionId = Index(
+    'session_entries_session_id',
+    'CREATE INDEX IF NOT EXISTS session_entries_session_id ON session_entries (session_id)',
+  );
+  late final Index sessionEntriesExerciseId = Index(
+    'session_entries_exercise_id',
+    'CREATE INDEX IF NOT EXISTS session_entries_exercise_id ON session_entries (exercise_id)',
+  );
+  late final Index setsEntryId = Index(
+    'sets_entry_id',
+    'CREATE INDEX IF NOT EXISTS sets_entry_id ON sets (entry_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9802,6 +10039,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     blocks,
     blockReviews,
     blockAdjustments,
+    sessionsStartedAt,
+    sessionEntriesSessionId,
+    sessionEntriesExerciseId,
+    setsEntryId,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -13881,6 +14122,7 @@ typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
   Value<Feeling?> feeling,
   Value<String> note,
   Value<bool> isDeload,
+  Value<String?> programId,
   Value<int> rowid,
 });
 typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
@@ -13893,6 +14135,7 @@ typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
   Value<Feeling?> feeling,
   Value<String> note,
   Value<bool> isDeload,
+  Value<String?> programId,
   Value<int> rowid,
 });
 
@@ -14014,6 +14257,11 @@ class $$SessionsTableFilterComposer
 
   ColumnFilters<bool> get isDeload => $composableBuilder(
     column: $table.isDeload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get programId => $composableBuilder(
+    column: $table.programId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14158,6 +14406,11 @@ class $$SessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get programId => $composableBuilder(
+    column: $table.programId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionTemplatesTableOrderingComposer get templateId {
     final $$SessionTemplatesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -14234,6 +14487,9 @@ class $$SessionsTableAnnotationComposer
 
   GeneratedColumn<bool> get isDeload =>
       $composableBuilder(column: $table.isDeload, builder: (column) => column);
+
+  GeneratedColumn<String> get programId =>
+      $composableBuilder(column: $table.programId, builder: (column) => column);
 
   $$SessionTemplatesTableAnnotationComposer get templateId {
     final $$SessionTemplatesTableAnnotationComposer composer = $composerBuilder(
@@ -14374,6 +14630,7 @@ class $$SessionsTableTableManager
                 Value<Feeling?> feeling = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<bool> isDeload = const Value.absent(),
+                Value<String?> programId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionsCompanion(
                 id: id,
@@ -14385,6 +14642,7 @@ class $$SessionsTableTableManager
                 feeling: feeling,
                 note: note,
                 isDeload: isDeload,
+                programId: programId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14398,6 +14656,7 @@ class $$SessionsTableTableManager
                 Value<Feeling?> feeling = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<bool> isDeload = const Value.absent(),
+                Value<String?> programId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionsCompanion.insert(
                 id: id,
@@ -14409,6 +14668,7 @@ class $$SessionsTableTableManager
                 feeling: feeling,
                 note: note,
                 isDeload: isDeload,
+                programId: programId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -14570,6 +14830,7 @@ typedef $$SessionEntriesTableCreateCompanionBuilder =
       Value<bool?> isKeptInTemplate,
       Value<int?> plannedReps,
       Value<bool?> isReplacedByHand,
+      Value<Equipment?> equipment,
       Value<int> rowid,
     });
 typedef $$SessionEntriesTableUpdateCompanionBuilder =
@@ -14600,6 +14861,7 @@ typedef $$SessionEntriesTableUpdateCompanionBuilder =
       Value<bool?> isKeptInTemplate,
       Value<int?> plannedReps,
       Value<bool?> isReplacedByHand,
+      Value<Equipment?> equipment,
       Value<int> rowid,
     });
 
@@ -14844,6 +15106,12 @@ class $$SessionEntriesTableFilterComposer
     column: $table.isReplacedByHand,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<Equipment?, Equipment, String> get equipment =>
+      $composableBuilder(
+        column: $table.equipment,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   $$SessionsTableFilterComposer get sessionId {
     final $$SessionsTableFilterComposer composer = $composerBuilder(
@@ -15114,6 +15382,11 @@ class $$SessionEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get equipment => $composableBuilder(
+    column: $table.equipment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionsTableOrderingComposer get sessionId {
     final $$SessionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -15291,6 +15564,9 @@ class $$SessionEntriesTableAnnotationComposer
     column: $table.isReplacedByHand,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<Equipment?, String> get equipment =>
+      $composableBuilder(column: $table.equipment, builder: (column) => column);
 
   $$SessionsTableAnnotationComposer get sessionId {
     final $$SessionsTableAnnotationComposer composer = $composerBuilder(
@@ -15500,6 +15776,7 @@ class $$SessionEntriesTableTableManager
                 Value<bool?> isKeptInTemplate = const Value.absent(),
                 Value<int?> plannedReps = const Value.absent(),
                 Value<bool?> isReplacedByHand = const Value.absent(),
+                Value<Equipment?> equipment = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion(
                 id: id,
@@ -15528,6 +15805,7 @@ class $$SessionEntriesTableTableManager
                 isKeptInTemplate: isKeptInTemplate,
                 plannedReps: plannedReps,
                 isReplacedByHand: isReplacedByHand,
+                equipment: equipment,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -15558,6 +15836,7 @@ class $$SessionEntriesTableTableManager
                 Value<bool?> isKeptInTemplate = const Value.absent(),
                 Value<int?> plannedReps = const Value.absent(),
                 Value<bool?> isReplacedByHand = const Value.absent(),
+                Value<Equipment?> equipment = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionEntriesCompanion.insert(
                 id: id,
@@ -15586,6 +15865,7 @@ class $$SessionEntriesTableTableManager
                 isKeptInTemplate: isKeptInTemplate,
                 plannedReps: plannedReps,
                 isReplacedByHand: isReplacedByHand,
+                equipment: equipment,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -16884,6 +17164,8 @@ typedef $$PlannedWeeksTableCreateCompanionBuilder =
       Value<double?> fluideGoal,
       Value<bool?> isComplete,
       Value<bool> isAssumed,
+      Value<int?> goalDoneSets,
+      Value<int?> goalTargetSets,
       Value<int> rowid,
     });
 typedef $$PlannedWeeksTableUpdateCompanionBuilder =
@@ -16893,6 +17175,8 @@ typedef $$PlannedWeeksTableUpdateCompanionBuilder =
       Value<double?> fluideGoal,
       Value<bool?> isComplete,
       Value<bool> isAssumed,
+      Value<int?> goalDoneSets,
+      Value<int?> goalTargetSets,
       Value<int> rowid,
     });
 
@@ -16927,6 +17211,16 @@ class $$PlannedWeeksTableFilterComposer
 
   ColumnFilters<bool> get isAssumed => $composableBuilder(
     column: $table.isAssumed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get goalDoneSets => $composableBuilder(
+    column: $table.goalDoneSets,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get goalTargetSets => $composableBuilder(
+    column: $table.goalTargetSets,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -16964,6 +17258,16 @@ class $$PlannedWeeksTableOrderingComposer
     column: $table.isAssumed,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get goalDoneSets => $composableBuilder(
+    column: $table.goalDoneSets,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get goalTargetSets => $composableBuilder(
+    column: $table.goalTargetSets,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlannedWeeksTableAnnotationComposer
@@ -16995,6 +17299,16 @@ class $$PlannedWeeksTableAnnotationComposer
 
   GeneratedColumn<bool> get isAssumed =>
       $composableBuilder(column: $table.isAssumed, builder: (column) => column);
+
+  GeneratedColumn<int> get goalDoneSets => $composableBuilder(
+    column: $table.goalDoneSets,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get goalTargetSets => $composableBuilder(
+    column: $table.goalTargetSets,
+    builder: (column) => column,
+  );
 }
 
 class $$PlannedWeeksTableTableManager
@@ -17033,6 +17347,8 @@ class $$PlannedWeeksTableTableManager
                 Value<double?> fluideGoal = const Value.absent(),
                 Value<bool?> isComplete = const Value.absent(),
                 Value<bool> isAssumed = const Value.absent(),
+                Value<int?> goalDoneSets = const Value.absent(),
+                Value<int?> goalTargetSets = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion(
                 weekStart: weekStart,
@@ -17040,6 +17356,8 @@ class $$PlannedWeeksTableTableManager
                 fluideGoal: fluideGoal,
                 isComplete: isComplete,
                 isAssumed: isAssumed,
+                goalDoneSets: goalDoneSets,
+                goalTargetSets: goalTargetSets,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17049,6 +17367,8 @@ class $$PlannedWeeksTableTableManager
                 Value<double?> fluideGoal = const Value.absent(),
                 Value<bool?> isComplete = const Value.absent(),
                 Value<bool> isAssumed = const Value.absent(),
+                Value<int?> goalDoneSets = const Value.absent(),
+                Value<int?> goalTargetSets = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion.insert(
                 weekStart: weekStart,
@@ -17056,6 +17376,8 @@ class $$PlannedWeeksTableTableManager
                 fluideGoal: fluideGoal,
                 isComplete: isComplete,
                 isAssumed: isAssumed,
+                goalDoneSets: goalDoneSets,
+                goalTargetSets: goalTargetSets,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

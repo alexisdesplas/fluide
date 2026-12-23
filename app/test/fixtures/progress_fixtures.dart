@@ -15,6 +15,7 @@ class DoneLift {
     this.format = ExerciseFormat.series,
     this.isTempo = false,
     this.equipment,
+    this.copiedEquipment,
     this.pulleyRatio,
     this.plannedKg,
     this.rpe,
@@ -25,8 +26,11 @@ class DoneLift {
   final ExerciseFormat format;
   final bool isTempo;
 
-  /// Fait avec un autre matériel que le sien.
+  /// Fait avec un autre matériel que le sien, noté par la PWA (`equipment_override`).
   final Equipment? equipment;
+
+  /// Le matériel en vigueur copié au lancement (schéma 13, E06-REQ-51.2).
+  final Equipment? copiedEquipment;
   final double? pulleyRatio;
 
   /// Charge proposée au lancement.
@@ -43,6 +47,7 @@ Future<void> insertLifts(
   List<DoneLift> lifts, {
   bool isDeload = false,
   bool isRunning = false,
+  String? programId,
 }) async {
   await db
       .into(db.places)
@@ -60,6 +65,7 @@ Future<void> insertLifts(
           startedAt: at.millisecondsSinceEpoch,
           endedAt: Value(isRunning ? null : at.add(const Duration(hours: 1)).millisecondsSinceEpoch),
           isDeload: Value(isDeload),
+          programId: Value(programId),
         ),
       );
   if (isRunning) {
@@ -77,6 +83,7 @@ Future<void> insertLifts(
             format: lift.format,
             isTempo: Value(lift.isTempo),
             equipmentOverride: Value(lift.equipment),
+            equipment: Value(lift.copiedEquipment),
             plannedWeightKg: Value(lift.plannedKg),
           ),
         );

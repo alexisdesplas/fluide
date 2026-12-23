@@ -206,6 +206,23 @@ void main() {
       },
     );
 
+    test('E06-REQ-21.2 the row at the same load, 8 then 11 reps: up in the review, as in Progress', () async {
+      await seedReviewProgram(db);
+      await startBlock(db, reviewStart);
+      await chooseFocus(db, row, 1);
+      await insertLifts(db, DateTime(2026, 10, 12, 18), const [
+        DoneLift(row, [(60, 8)]),
+      ]);
+      await insertLifts(db, DateTime(2026, 11, 2, 18), const [
+        DoneLift(row, [(60, 11)]),
+      ]);
+      final review = await load();
+      final lift = review.focusLifts.single;
+      expect((lift.progress!.trend, lift.hasProgressed), (LiftTrend.up, true));
+      expect((review.canCompareLifts, review.focusLiftsUp), (true, 1));
+      expect(okValue(await progress.load()).focusLiftsGoingUp, 1);
+    });
+
     test('E06-REQ-21.1 a deload brought forward midweek: the same lifts are up here and in Progress', () async {
       await seedReviewProgram(db);
       await startBlock(db, reviewStart);

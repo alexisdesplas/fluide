@@ -707,13 +707,15 @@ void main() {
 
     await tap(tester, key('got-it'));
     expect(key('week-notice'), findsNothing);
-    expect(display(En.aimingFor(72)), findsOneWidget);
-    expect(find.text(En.percentDone(20)), findsOneWidget);
+    // E06-REQ-39.4 : le visé et le fait, dits autrement ; le fait est celui de Progress (E06-REQ-39.3).
+    expect(display('Fluide aims for 72% this week'), findsOneWidget);
+    expect(find.text('12 of 58 sets done'), findsOneWidget);
     expect(gaugeShares(tester), [1, 0.72, 0.2]);
-    expect(tester.getSize(key('week-gauge')).height, 60);
+    // Le fait passe sous le visé : chacun tient sur sa ligne.
+    expect(tester.getSize(key('week-gauge')).height, 80);
     expect(
       tester.getSemantics(key('week-gauge')),
-      matchesSemantics(label: 'Aiming for 72% of your sets this week, 20% done.'),
+      matchesSemantics(label: 'Fluide aims for 72% of your sets this week, 12 of 58 sets done.'),
     );
   });
 
@@ -727,8 +729,8 @@ void main() {
     await tester.pumpWidget(FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now));
     await tester.pumpAndSettle();
     expect(key('week-notice'), findsNothing);
-    expect(display(En.aimingFor(58)), findsOneWidget);
-    expect(find.text(En.percentDone(20)), findsOneWidget);
+    expect(display(En.aimsFor(58)), findsOneWidget);
+    expect(find.text(En.setsDone(12, 58)), findsOneWidget);
   });
 
   todayTest('E04-REQ-17.3 a notice that appears under the Settings tab is marked as seen only once shown', (
@@ -796,11 +798,11 @@ void main() {
     await tap(tester, key('got-it'));
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(key('week-gauge'), -100, scrollable: list);
-    expect(display(En.aimingFor(72)), findsOneWidget);
+    expect(display(En.aimsFor(72)), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text(En.percentDone(20))).dy,
-      greaterThan(tester.getTopLeft(display(En.aimingFor(72))).dy),
-      reason: 'texte agrandi : le fait passe dessous',
+      tester.getTopLeft(find.text(En.setsDone(12, 58))).dy,
+      greaterThan(tester.getTopLeft(display(En.aimsFor(72))).dy),
+      reason: 'le fait passe dessous',
     );
     expect(tester.takeException(), isNull);
   });

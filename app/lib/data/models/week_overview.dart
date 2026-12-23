@@ -6,6 +6,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 class WeekOverview {
   const WeekOverview({
     required this.gaps,
+    this.goal,
     required this.plannedSessions,
     required this.doneSessions,
     required this.remainingSessions,
@@ -20,6 +21,10 @@ class WeekOverview {
 
   /// Chaque muscle qui a une cible, le plus en retard d'abord ; pendant un deload, la moitié de sa cible.
   final List<MuscleGap> gaps;
+
+  /// L'objectif atteint de la semaine (AD-16, E06-REQ-39.3) : séries faites, chaque muscle plafonné à sa cible, et
+  /// séries cibles. Today et Progress affichent ce seul champ, en pour cent par `goalPercentOf`. null sans cible.
+  final ({int done, int target})? goal;
 
   /// Séances prévues de la semaine ; null sans Ta semaine.
   final int? plannedSessions;

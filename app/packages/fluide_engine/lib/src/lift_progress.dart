@@ -1,12 +1,16 @@
-// Progression d'un exercice (E06, story 2) : sa meilleure série de chaque semaine, ce qui a monté depuis la semaine 1 du
-// bloc, et sa courbe sur 6 semaines. La date et le bloc sont reçus (AD-3, AD-5).
+// Progression d'un exercice (E06, stories 2 et 4) : sa meilleure série de chaque semaine, sa tendance depuis la
+// semaine 1 du bloc, et sa courbe sur 6 semaines. La date et le bloc sont reçus (AD-3, AD-5).
 //
+// - Une seule mesure (AD-14) : la meilleure série et la tendance se jugent par `compareLiftSets` et `liftTrend`.
+// - À clé égale (AD-17) : la clé retenue est celle de la dernière série qui compte, le matériel d'aujourd'hui pour qui
+//   s'entraîne encore ; les séries à une autre clé sont écartées, et comptées.
 // - Seules les séries classiques comptent : ni tempo lent, ni EMOM, Tabata ou AMRAP (E06-REQ-17).
 // - Un deload ne fait rien progresser (E06-REQ-05) : ses séries restent sur la courbe, mais ne disent jamais que
 //   l'exercice a monté ni baissé.
 
 import 'block.dart';
 import 'enums.dart';
+import 'lift_score.dart';
 import 'load_measures.dart';
 import 'progression.dart';
 import 'week.dart';
@@ -19,10 +23,18 @@ class LiftSet extends DatedSet {
   const LiftSet({
     required super.performedAt,
     required super.set,
+    required this.exerciseId,
+    required this.equipment,
     this.format = ExerciseFormat.series,
     this.isTempo = false,
     this.isDeload = false,
   });
+
+  final String exerciseId;
+
+  /// Le matériel copié dans la séance à son lancement (E06-REQ-51.2) : changer celui de l'exercice ensuite ne
+  /// réinterprète pas le passé.
+  final Equipment equipment;
 
   final ExerciseFormat format;
 
@@ -34,10 +46,13 @@ class LiftSet extends DatedSet {
 
   /// Entre dans la progression (E06-REQ-17).
   bool get isCounted => format == ExerciseFormat.series && !isTempo;
+
+  /// Sa clé de comparaison (AD-17).
+  LiftKey get key => liftKey(exerciseId, equipment, set.pulleyRatio);
 }
 
-/// La meilleure série d'une semaine : la charge réelle la plus lourde, puis le plus de reps. Dans une semaine commencée
-/// normalement puis passée en deload, seules les séries d'avant le deload disent la meilleure.
+/// La meilleure série d'une semaine selon `compareLiftSets` (E06-REQ-44.4). Dans une semaine commencée normalement puis
+/// passée en deload, seules les séries d'avant le deload disent la meilleure (E06-REQ-44.5).
 class LiftWeek {
   const LiftWeek({required this.monday, required this.best, this.isDeload = false});
 
@@ -51,11 +66,20 @@ class LiftWeek {
   String toString() => 'LiftWeek($monday, ${best.weightKg} × ${best.reps}${isDeload ? ', deload' : ''})';
 }
 
-/// La progression d'un exercice, semaine après semaine.
+/// La progression d'un exercice, semaine après semaine, à sa clé retenue.
 class LiftProgress {
-  const LiftProgress({required this.weeks, this.blockFirst, this.blockLatest});
+  const LiftProgress({
+    required this.key,
+    required this.weeks,
+    this.blockFirst,
+    this.blockLatest,
+    this.excludedSets = 0,
+  });
 
-  /// Les semaines où il a été fait, de la plus ancienne à la plus récente ; au moins une.
+  /// La clé retenue : celle de la dernière série qui compte (AD-17).
+  final LiftKey key;
+
+  /// Les semaines où il a été fait à cette clé, de la plus ancienne à la plus récente ; au moins une.
   final List<LiftWeek> weeks;
 
   /// Sa semaine 1 du bloc en cours ; null s'il n'y a pas été fait, ou avant tout bloc.
@@ -64,18 +88,31 @@ class LiftProgress {
   /// Sa dernière semaine d'entraînement du bloc en cours, deload exclu ; peut être la semaine 1.
   final LiftWeek? blockLatest;
 
+  /// Séries qui comptent, notées à une autre clé que [key] : hors tendance et hors courbe (E06-REQ-51.4).
+  final int excludedSets;
+
   LiftWeek get latest => weeks.last;
 
-  /// La charge ou les reps ont monté depuis la semaine 1 du bloc (E06-REQ-16) : une charge réelle plus lourde, ou la
-  /// même et plus de reps. Sans semaine 1, rien à comparer : faux.
-  bool get hasProgressed => switch ((blockFirst, blockLatest)) {
-    (final first?, final latest?) => isBetterSet(latest.best, first.best),
-    _ => false,
+  bool get isBodyweight => key.equipment == Equipment.bodyweight;
+
+  /// De la semaine 1 du bloc à sa dernière semaine d'entraînement (E06-REQ-45.1, 21.2) ; null sans deux semaines hors
+  /// deload à comparer (E06-REQ-45.6).
+  LiftTrend? get trend => switch ((blockFirst, blockLatest)) {
+    (final first?, final latest?) when first.monday != latest.monday => liftTrend(
+      first.best,
+      latest.best,
+      isBodyweight: isBodyweight,
+    ),
+    _ => null,
   };
+
+  /// A monté depuis la semaine 1 du bloc : le tag « Up » et le bilan de bloc lisent la même tendance (E06-REQ-21.2).
+  bool get hasProgressed => trend == LiftTrend.up;
 }
 
 /// La progression d'un exercice d'après ses séries [sets], à la date [day], dans le bloc [block] de cette date.
-/// null si aucune série ne compte.
+/// [sets] : dans l'ordre où elles ont été faites, tous programmes et reprise PWA compris (E06-REQ-57.2). null si aucune
+/// série ne compte.
 LiftProgress? liftProgress(Iterable<LiftSet> sets, {required DateTime day, BlockPosition? block}) {
   final current = weekStart(day);
   final counted = [
@@ -83,10 +120,21 @@ LiftProgress? liftProgress(Iterable<LiftSet> sets, {required DateTime day, Block
       if (s.isCounted && !weekStart(s.performedAt).isAfter(current)) s,
   ];
   if (counted.isEmpty) return null;
-  final training = bestSetByWeek(counted.where((s) => !s.isDeload));
+  // La dernière série qui compte : la plus récente, et à même heure la dernière notée.
+  var last = counted.first;
+  for (final s in counted) {
+    if (!s.performedAt.isBefore(last.performedAt)) last = s;
+  }
+  final key = last.key;
+  final kept = [
+    for (final s in counted)
+      if (s.key == key) s,
+  ];
+  final isBodyweight = key.equipment == Equipment.bodyweight;
+  final training = _bestByWeek(kept.where((s) => !s.isDeload), isBodyweight: isBodyweight);
   final weeks = [
-    for (final MapEntry(key: monday, value: best) in bestSetByWeek(counted).entries)
-      LiftWeek(monday: monday, best: (training[monday] ?? best).set, isDeload: !training.containsKey(monday)),
+    for (final MapEntry(key: monday, value: best) in _bestByWeek(kept, isBodyweight: isBodyweight).entries)
+      LiftWeek(monday: monday, best: training[monday] ?? best, isDeload: !training.containsKey(monday)),
   ]..sort((a, b) => a.monday.compareTo(b.monday));
   final inBlock = [
     if (block != null)
@@ -94,10 +142,23 @@ LiftProgress? liftProgress(Iterable<LiftSet> sets, {required DateTime day, Block
         if (!w.isDeload && !w.monday.isBefore(block.start)) w,
   ];
   return LiftProgress(
+    key: key,
     weeks: weeks,
     blockFirst: inBlock.isNotEmpty && inBlock.first.monday == block!.start ? inBlock.first : null,
     blockLatest: inBlock.lastOrNull,
+    excludedSets: counted.length - kept.length,
   );
+}
+
+/// Meilleure série de chaque semaine (lundi 00:00 local) selon `compareLiftSets` ; à égalité, la première notée.
+Map<DateTime, DoneSet> _bestByWeek(Iterable<LiftSet> sets, {required bool isBodyweight}) {
+  final best = <DateTime, DoneSet>{};
+  for (final s in sets) {
+    final week = weekStart(s.performedAt);
+    final known = best[week];
+    if (known == null || compareLiftSets(s.set, known, isBodyweight: isBodyweight) > 0) best[week] = s.set;
+  }
+  return best;
 }
 
 /// La courbe d'un exercice sur les [liftCurveWeeks] dernières semaines (E06-REQ-31).
@@ -117,8 +178,8 @@ class LiftCurve {
   final int? blockStart;
 }
 
-/// La courbe de [progress] à la date [day]. Une semaine sans l'exercice n'a pas de point. Les charges réelles sont
-/// ramenées au rapport de poulie de la dernière semaine : la courbe se lit comme la charge affichée aujourd'hui.
+/// La courbe de [progress] à la date [day] : la charge de la meilleure série de chaque semaine, à la clé retenue. Une
+/// semaine sans l'exercice n'a pas de point. Les charges sont celles affichées, au rapport de poulie de la clé.
 LiftCurve liftCurve(LiftProgress progress, {required DateTime day, BlockPosition? block}) {
   final current = weekStart(day);
   final mondays = [

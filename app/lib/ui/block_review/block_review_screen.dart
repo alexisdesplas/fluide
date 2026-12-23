@@ -1,6 +1,8 @@
 // Le bilan de bloc (E06, story 3, maquettes 14.1, 14.4, 14.5) : ce que les semaines finies du bloc ont donné, en
 // chiffres, sans jugement ; puis les ajustements proposés, ou pourquoi il n'y en a pas.
 
+import 'dart:math' as math;
+
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -162,7 +164,7 @@ class BlockReviewScreen extends StatelessWidget {
         ),
         _Measure(
           key: const ValueKey('review-weights'),
-          value: acceptance == null ? En.noMeasure : En.percent(goalPercent(acceptance)),
+          value: acceptance == null ? En.noMeasure : En.percent(_acceptancePercent(acceptance)),
           label: En.suggestedWeightsAsIs,
         ),
       ]),
@@ -365,3 +367,7 @@ class _Note extends StatelessWidget {
     ),
   );
 }
+
+/// Le taux de charges gardées (OKR-5) en pour cent, arrondi au plus proche : ce n'est pas l'objectif de la semaine
+/// (AD-16), qui s'arrondit vers le bas. 100 seulement si toutes sont gardées.
+int _acceptancePercent(double rate) => rate >= 1 ? 100 : math.min(99, (rate * 100).round());

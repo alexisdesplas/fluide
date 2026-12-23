@@ -1,0 +1,3 @@
+# Bancs de mesure (O6) : lancés avec les autres tests ; `dart test -x perf` les écarte.
+tags:
+  perf:
