@@ -553,9 +553,13 @@ void main() {
 
   todayTest('E02-REQ-53.1 the full home shows nothing the app can\'t do yet', (tester) async {
     await pumpHome(tester, seed: legsLate);
+    // L'écran seul : la barre d'onglets nomme Progress, qui existe (E06-REQ-75.1).
     for (final word in ['progress', 'rope', 'warm-up', 'ago']) {
       expect(
-        find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase().contains(word)),
+        find.descendant(
+          of: find.byType(HomeScreen),
+          matching: find.byWidgetPredicate((w) => w is Text && (w.data ?? '').toLowerCase().contains(word)),
+        ),
         findsNothing,
         reason: word,
       );

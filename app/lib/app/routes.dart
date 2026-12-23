@@ -9,6 +9,9 @@ abstract final class Routes {
   static const progressLifts = '/progress/lifts';
   static String progressLift(String exerciseId) => '$progressLifts/${Uri.encodeComponent(exerciseId)}';
 
+  /// Le calendrier complet, par mois (E06-REQ-32.4).
+  static const progressCalendar = '/progress/calendar';
+
   /// Les autres séances types, en plein écran (E02-REQ-51).
   static const change = '/change';
 

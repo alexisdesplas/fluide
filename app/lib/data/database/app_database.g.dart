@@ -8036,6 +8036,20 @@ class $PlannedWeeksTable extends PlannedWeeks
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isPerfectMeta = const VerificationMeta(
+    'isPerfect',
+  );
+  @override
+  late final GeneratedColumn<bool> isPerfect = GeneratedColumn<bool>(
+    'is_perfect',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_perfect" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     weekStart,
@@ -8045,6 +8059,7 @@ class $PlannedWeeksTable extends PlannedWeeks
     isAssumed,
     goalDoneSets,
     goalTargetSets,
+    isPerfect,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -8113,6 +8128,12 @@ class $PlannedWeeksTable extends PlannedWeeks
         ),
       );
     }
+    if (data.containsKey('is_perfect')) {
+      context.handle(
+        _isPerfectMeta,
+        isPerfect.isAcceptableOrUnknown(data['is_perfect']!, _isPerfectMeta),
+      );
+    }
     return context;
   }
 
@@ -8150,6 +8171,10 @@ class $PlannedWeeksTable extends PlannedWeeks
         DriftSqlType.int,
         data['${effectivePrefix}goal_target_sets'],
       ),
+      isPerfect: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_perfect'],
+      ),
     );
   }
 
@@ -8178,6 +8203,12 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
   /// [fluideGoal].
   final int? goalDoneSets;
   final int? goalTargetSets;
+
+  /// Semaine parfaite (E06-REQ-34, W6) : le volume gardé, chaque muscle arrêté à 10 séries par séance puis à sa cible,
+  /// atteint 90 % des cibles. Écrite avec la mesure, dans la transaction de fin de séance (E06-REQ-34.4). `null` : pas
+  /// encore mesurée ; mesurée avant le schéma 14, elle vaut `fluide_goal ≥ 0,9` (le volume gardé d'alors n'est pas
+  /// connu).
+  final bool? isPerfect;
   const PlannedWeek({
     required this.weekStart,
     required this.plannedSessions,
@@ -8186,6 +8217,7 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     required this.isAssumed,
     this.goalDoneSets,
     this.goalTargetSets,
+    this.isPerfect,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8204,6 +8236,9 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     }
     if (!nullToAbsent || goalTargetSets != null) {
       map['goal_target_sets'] = Variable<int>(goalTargetSets);
+    }
+    if (!nullToAbsent || isPerfect != null) {
+      map['is_perfect'] = Variable<bool>(isPerfect);
     }
     return map;
   }
@@ -8225,6 +8260,9 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       goalTargetSets: goalTargetSets == null && nullToAbsent
           ? const Value.absent()
           : Value(goalTargetSets),
+      isPerfect: isPerfect == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isPerfect),
     );
   }
 
@@ -8241,6 +8279,7 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       isAssumed: serializer.fromJson<bool>(json['isAssumed']),
       goalDoneSets: serializer.fromJson<int?>(json['goalDoneSets']),
       goalTargetSets: serializer.fromJson<int?>(json['goalTargetSets']),
+      isPerfect: serializer.fromJson<bool?>(json['isPerfect']),
     );
   }
   @override
@@ -8254,6 +8293,7 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       'isAssumed': serializer.toJson<bool>(isAssumed),
       'goalDoneSets': serializer.toJson<int?>(goalDoneSets),
       'goalTargetSets': serializer.toJson<int?>(goalTargetSets),
+      'isPerfect': serializer.toJson<bool?>(isPerfect),
     };
   }
 
@@ -8265,6 +8305,7 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     bool? isAssumed,
     Value<int?> goalDoneSets = const Value.absent(),
     Value<int?> goalTargetSets = const Value.absent(),
+    Value<bool?> isPerfect = const Value.absent(),
   }) => PlannedWeek(
     weekStart: weekStart ?? this.weekStart,
     plannedSessions: plannedSessions ?? this.plannedSessions,
@@ -8275,6 +8316,7 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     goalTargetSets: goalTargetSets.present
         ? goalTargetSets.value
         : this.goalTargetSets,
+    isPerfect: isPerfect.present ? isPerfect.value : this.isPerfect,
   );
   PlannedWeek copyWithCompanion(PlannedWeeksCompanion data) {
     return PlannedWeek(
@@ -8295,6 +8337,7 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       goalTargetSets: data.goalTargetSets.present
           ? data.goalTargetSets.value
           : this.goalTargetSets,
+      isPerfect: data.isPerfect.present ? data.isPerfect.value : this.isPerfect,
     );
   }
 
@@ -8307,7 +8350,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           ..write('isComplete: $isComplete, ')
           ..write('isAssumed: $isAssumed, ')
           ..write('goalDoneSets: $goalDoneSets, ')
-          ..write('goalTargetSets: $goalTargetSets')
+          ..write('goalTargetSets: $goalTargetSets, ')
+          ..write('isPerfect: $isPerfect')
           ..write(')'))
         .toString();
   }
@@ -8321,6 +8365,7 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     isAssumed,
     goalDoneSets,
     goalTargetSets,
+    isPerfect,
   );
   @override
   bool operator ==(Object other) =>
@@ -8332,7 +8377,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           other.isComplete == this.isComplete &&
           other.isAssumed == this.isAssumed &&
           other.goalDoneSets == this.goalDoneSets &&
-          other.goalTargetSets == this.goalTargetSets);
+          other.goalTargetSets == this.goalTargetSets &&
+          other.isPerfect == this.isPerfect);
 }
 
 class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
@@ -8343,6 +8389,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
   final Value<bool> isAssumed;
   final Value<int?> goalDoneSets;
   final Value<int?> goalTargetSets;
+  final Value<bool?> isPerfect;
   final Value<int> rowid;
   const PlannedWeeksCompanion({
     this.weekStart = const Value.absent(),
@@ -8352,6 +8399,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     this.isAssumed = const Value.absent(),
     this.goalDoneSets = const Value.absent(),
     this.goalTargetSets = const Value.absent(),
+    this.isPerfect = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PlannedWeeksCompanion.insert({
@@ -8362,6 +8410,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     this.isAssumed = const Value.absent(),
     this.goalDoneSets = const Value.absent(),
     this.goalTargetSets = const Value.absent(),
+    this.isPerfect = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : weekStart = Value(weekStart),
        plannedSessions = Value(plannedSessions);
@@ -8373,6 +8422,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     Expression<bool>? isAssumed,
     Expression<int>? goalDoneSets,
     Expression<int>? goalTargetSets,
+    Expression<bool>? isPerfect,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -8383,6 +8433,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
       if (isAssumed != null) 'is_assumed': isAssumed,
       if (goalDoneSets != null) 'goal_done_sets': goalDoneSets,
       if (goalTargetSets != null) 'goal_target_sets': goalTargetSets,
+      if (isPerfect != null) 'is_perfect': isPerfect,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -8395,6 +8446,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     Value<bool>? isAssumed,
     Value<int?>? goalDoneSets,
     Value<int?>? goalTargetSets,
+    Value<bool?>? isPerfect,
     Value<int>? rowid,
   }) {
     return PlannedWeeksCompanion(
@@ -8405,6 +8457,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
       isAssumed: isAssumed ?? this.isAssumed,
       goalDoneSets: goalDoneSets ?? this.goalDoneSets,
       goalTargetSets: goalTargetSets ?? this.goalTargetSets,
+      isPerfect: isPerfect ?? this.isPerfect,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -8433,6 +8486,9 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     if (goalTargetSets.present) {
       map['goal_target_sets'] = Variable<int>(goalTargetSets.value);
     }
+    if (isPerfect.present) {
+      map['is_perfect'] = Variable<bool>(isPerfect.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -8449,6 +8505,7 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
           ..write('isAssumed: $isAssumed, ')
           ..write('goalDoneSets: $goalDoneSets, ')
           ..write('goalTargetSets: $goalTargetSets, ')
+          ..write('isPerfect: $isPerfect, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17166,6 +17223,7 @@ typedef $$PlannedWeeksTableCreateCompanionBuilder =
       Value<bool> isAssumed,
       Value<int?> goalDoneSets,
       Value<int?> goalTargetSets,
+      Value<bool?> isPerfect,
       Value<int> rowid,
     });
 typedef $$PlannedWeeksTableUpdateCompanionBuilder =
@@ -17177,6 +17235,7 @@ typedef $$PlannedWeeksTableUpdateCompanionBuilder =
       Value<bool> isAssumed,
       Value<int?> goalDoneSets,
       Value<int?> goalTargetSets,
+      Value<bool?> isPerfect,
       Value<int> rowid,
     });
 
@@ -17221,6 +17280,11 @@ class $$PlannedWeeksTableFilterComposer
 
   ColumnFilters<int> get goalTargetSets => $composableBuilder(
     column: $table.goalTargetSets,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPerfect => $composableBuilder(
+    column: $table.isPerfect,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17268,6 +17332,11 @@ class $$PlannedWeeksTableOrderingComposer
     column: $table.goalTargetSets,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isPerfect => $composableBuilder(
+    column: $table.isPerfect,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlannedWeeksTableAnnotationComposer
@@ -17309,6 +17378,9 @@ class $$PlannedWeeksTableAnnotationComposer
     column: $table.goalTargetSets,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get isPerfect =>
+      $composableBuilder(column: $table.isPerfect, builder: (column) => column);
 }
 
 class $$PlannedWeeksTableTableManager
@@ -17349,6 +17421,7 @@ class $$PlannedWeeksTableTableManager
                 Value<bool> isAssumed = const Value.absent(),
                 Value<int?> goalDoneSets = const Value.absent(),
                 Value<int?> goalTargetSets = const Value.absent(),
+                Value<bool?> isPerfect = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion(
                 weekStart: weekStart,
@@ -17358,6 +17431,7 @@ class $$PlannedWeeksTableTableManager
                 isAssumed: isAssumed,
                 goalDoneSets: goalDoneSets,
                 goalTargetSets: goalTargetSets,
+                isPerfect: isPerfect,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17369,6 +17443,7 @@ class $$PlannedWeeksTableTableManager
                 Value<bool> isAssumed = const Value.absent(),
                 Value<int?> goalDoneSets = const Value.absent(),
                 Value<int?> goalTargetSets = const Value.absent(),
+                Value<bool?> isPerfect = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion.insert(
                 weekStart: weekStart,
@@ -17378,6 +17453,7 @@ class $$PlannedWeeksTableTableManager
                 isAssumed: isAssumed,
                 goalDoneSets: goalDoneSets,
                 goalTargetSets: goalTargetSets,
+                isPerfect: isPerfect,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

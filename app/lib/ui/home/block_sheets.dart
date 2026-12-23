@@ -12,11 +12,15 @@ import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import 'block_controller.dart';
 
-/// « Week 3 / 4 » ou « Deload », en violet : 44 de haut, 48 au toucher.
+/// « Week 3 / 4 » ou « Deload », en violet : 44 de haut, 48 au toucher. Avec [number], sur Progress : « Block 2 · Week
+/// 1/4 » ou « Block 2 · Deload » (E06-REQ-32.5), les semaines du bloc comptées de son départ à son deload.
 class BlockBadge extends StatelessWidget {
-  const BlockBadge({super.key, required this.controller, required this.block});
+  const BlockBadge({super.key, required this.controller, required this.block, this.number});
   final BlockController controller;
   final BlockPosition block;
+
+  /// Le numéro du bloc ; null : Aujourd'hui, la semaine seule.
+  final int? number;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +46,13 @@ class BlockBadge extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: DisplayText(
-                  block.isDeload ? En.deload : En.blockWeek(block.week, blockTrainingWeeks),
+                  switch (number) {
+                    null => block.isDeload ? En.deload : En.blockWeek(block.week, blockTrainingWeeks),
+                    final n =>
+                      block.isDeload
+                          ? En.numberedBlockDeload(n)
+                          : En.numberedBlockWeek(n, block.week, block.trainingWeeks),
+                  },
                   size: 20,
                   color: accents.block,
                   maxLines: 1,

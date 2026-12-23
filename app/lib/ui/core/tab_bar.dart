@@ -1,9 +1,10 @@
-// Barre d'onglets (E02-REQ-52.1) : Progress à gauche (E06, story 2), Aujourd'hui au centre dans un rond blanc, Réglages à
-// droite. L'icône de l'onglet ouvert est blanche, avec un point dessous ; les autres sont grises. 48 de haut, posée sur la barre d'accueil de
-// l'iPhone (8 au moins sous elle). Absente pendant la Séance : l'écran de séance est hors des onglets.
+// Barre d'onglets (E02-REQ-52.1, maquette 441:8708) : Progress à gauche (E06, story 2), Aujourd'hui au centre dans un
+// rond blanc, Réglages à droite. Chaque icône a sa place de 32 de haut et son libellé dessous, alignés d'un onglet à
+// l'autre ; l'onglet ouvert a un fond derrière son icône et un libellé blanc en gras, les autres sont gris (E06-REQ-75.1,
+// 75.3). Pour le lecteur d'écran, chaque onglet est un bouton nommé, l'ouvert sélectionné (E06-REQ-75.2). Posée sur la
+// barre d'accueil de l'iPhone (8 au moins sous elle). Absente pendant la Séance : l'écran de séance est hors des onglets.
 
 import 'dart:math';
-import 'dart:ui' show SemanticsRole;
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,8 +13,12 @@ import '../../l10n/en.dart';
 import 'fluide_icon.dart';
 import 'fluide_theme.dart';
 
-/// Hauteur de la barre, sans la marge du bas.
-const tabBarHeight = 48.0;
+/// Hauteur de la barre, sans la marge du bas : la place des icônes (32), 4, le libellé (16). Pas plus : « Start » reste
+/// sous 85 % de la hauteur de l'écran, au pouce, même sur un écran de 667 (E02-REQ-50.1).
+const tabBarHeight = 52.0;
+
+/// Hauteur du libellé d'un onglet : il rétrécit plutôt que de grandir avec le texte du téléphone, ou de se couper.
+const _labelHeight = 16.0;
 
 /// Le cadre des onglets : l'onglet ouvert au-dessus, la barre en dessous.
 class TabShell extends StatelessWidget {
@@ -49,8 +54,8 @@ class FluideTabBar extends StatelessWidget {
         child: SizedBox(
           height: tabBarHeight,
           child: Semantics(
-            role: SemanticsRole.tabBar,
             container: true,
+            explicitChildNodes: true,
             child: Row(
               children: [
                 Expanded(
@@ -69,11 +74,11 @@ class FluideTabBar extends StatelessWidget {
                     isActive: index == 1,
                     onTap: () => onSelect(1),
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      width: 32,
+                      height: 32,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: scheme.onSurface, shape: BoxShape.circle),
-                      child: FluideIcon(FluideIcons.dumbbell, size: 24, color: scheme.surface),
+                      child: FluideIcon(FluideIcons.dumbbell, size: 20, color: scheme.surface),
                     ),
                   ),
                 ),
@@ -95,26 +100,30 @@ class FluideTabBar extends StatelessWidget {
   }
 }
 
-/// L'icône d'un onglet de côté, dans sa place de 40.
+/// L'icône d'un onglet de côté, dans sa place de 40 × 32 ; ouvert, la place a un fond arrondi.
 class _SideIcon extends StatelessWidget {
   const _SideIcon(this.icon, {required this.isActive});
   final FluideIcons icon;
   final bool isActive;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 40,
-    child: Center(
-      child: FluideIcon(
-        icon,
-        size: 24,
-        color: isActive ? Theme.of(context).colorScheme.onSurface : FluideAccents.of(context).textMuted,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: isActive ? const ValueKey('tab-active-background') : null,
+      width: 40,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: isActive ? scheme.surfaceContainerHighest : Colors.transparent,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
       ),
-    ),
-  );
+      child: FluideIcon(icon, size: 24, color: isActive ? scheme.onSurface : FluideAccents.of(context).textMuted),
+    );
+  }
 }
 
-/// Un onglet : son icône de 40, puis un point de 4 s'il est ouvert. Toute la case se touche.
+/// Un onglet : son icône, puis son libellé de 12, en gras et blanc s'il est ouvert. Toute la case se touche.
 class _Tab extends StatelessWidget {
   const _Tab({super.key, required this.label, required this.isActive, required this.onTap, required this.child});
   final String label;
@@ -123,30 +132,41 @@ class _Tab extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    role: SemanticsRole.tab,
-    selected: isActive,
-    label: label,
-    onTap: onTap,
-    excludeSemantics: true,
-    child: InkResponse(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: label,
       onTap: onTap,
-      radius: 32,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          child,
-          const SizedBox(height: 4),
-          Container(
-            width: 4,
-            height: 4,
-            decoration: BoxDecoration(
-              color: isActive ? Theme.of(context).colorScheme.onSurface : Colors.transparent,
-              shape: BoxShape.circle,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 32,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            child,
+            const SizedBox(height: 4),
+            SizedBox(
+              height: _labelHeight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 12,
+                    height: 16 / 12,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                    color: isActive ? theme.colorScheme.onSurface : FluideAccents.of(context).textMuted,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

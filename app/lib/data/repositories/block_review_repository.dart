@@ -220,7 +220,7 @@ class BlockReviewRepository {
 
     final targets = {for (final t in await _db.select(_db.originalMuscleTargets).get()) t.muscle: t.targetSets};
     final progresses = targets.isEmpty
-        ? const <DateTime, ({List<MuscleGap> gaps, List<DateTime> sessions})>{}
+        ? const <DateTime, WeekProgress>{}
         : await readWeeksProgress(_db, _catalogue, [
             for (final w in weeks) DateTime.parse(w.weekStart),
           ], targets: targets);

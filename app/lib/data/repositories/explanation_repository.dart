@@ -20,7 +20,11 @@ enum Explanation {
   weekIncomplete('week_incomplete'),
 
   /// À quoi sert le bilan de bloc (E06-REQ-29).
-  blockReview('block_review');
+  blockReview('block_review'),
+
+  /// Le bandeau « Your history is in » de Progress, après un import de la PWA (E06-REQ-32.7, 32.11). Chaque import,
+  /// neuf ou complété, l'efface : le bandeau revient.
+  historyIn('history_in');
 
   const Explanation(this.key);
   final String key;

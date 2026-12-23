@@ -340,6 +340,30 @@ void main() {
       expect(goalPercentOf(w.goal!.done, w.goal!.target), 33);
     });
 
+    test('E06-REQ-34.4 the end of a session writes whether the week is perfect, on the guarded volume', () async {
+      okValue(await settings.recordPlannedWeeks(december(21)));
+      // Haut, 6 séries par exercice : Pecs et Dos à 6 sur 6, la moitié des 24 séries visées.
+      await train(weekUpperId, december(21));
+      expect((await stored('2026-12-21')).isPerfect, isFalse);
+      expect((await week()).isPerfect, isFalse);
+      // Jambes, 5 séries : 22 sur 24, 91 %.
+      await train(weekLegsId, december(22), sets: 5);
+      expect((await stored('2026-12-21')).isPerfect, isTrue);
+      expect((await week()).isPerfect, isTrue);
+    });
+
+    test('E06-REQ-34.2 12 sets of a muscle in one session count 10: the week is not perfect', () async {
+      okValue(await settings.recordPlannedWeeks(december(21)));
+      await (db.update(db.muscleSettings)..where((m) => m.muscle.isIn([Muscle.chest.key, Muscle.back.key]))).write(
+        const MuscleSettingsCompanion(targetSets: Value(12)),
+      );
+      await (db.delete(db.muscleSettings)..where((m) => m.muscle.isIn([Muscle.quads.key, Muscle.hamstrings.key]))).go();
+      // Développé 12 séries, tractions 12, en une séance : 24 sur 24 au compteur, 10 + 10 gardées, 83 %.
+      await train(weekUpperId, december(21), sets: 12);
+      final w = await stored('2026-12-21');
+      expect((w.goalDoneSets, w.goalTargetSets, w.isPerfect), (24, 24, false));
+    });
+
     test('without any target, the week has no goal', () async {
       await db.update(db.muscleSettings).write(const MuscleSettingsCompanion(targetSets: Value(0)));
       expect((await week()).goal, isNull);

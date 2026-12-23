@@ -613,7 +613,7 @@ void main() {
     test('E06-REQ-51.2, 57.1 the program and the equipment of each session are copied, the measures kept', () async {
       final db = AppDatabase(NativeDatabase.memory(setup: seedV12WithEquipment));
       addTearDown(db.close);
-      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 13);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
       await expectFilled(db);
     });
 
@@ -658,6 +658,72 @@ void main() {
     expect((session.programId, entry.equipment), ('prog', Equipment.machine));
     final week = await (db.select(db.plannedWeeks)..where((w) => w.weekStart.equals('2026-12-21'))).getSingle();
     expect((week.goalDoneSets, week.goalTargetSets), (47, 84));
+  });
+
+  group('v13 → v14 (E06, story 6)', () {
+    /// La v13, avec une semaine à 90 % pile, une à 89 %, et une jamais mesurée ; celles de la v13 sont à 75 % et 56 %.
+    void seedV13WithWeeks(dynamic raw) {
+      seedV13(raw);
+      raw.execute(
+        "INSERT INTO planned_weeks (week_start, planned_sessions, fluide_goal, is_complete) "
+        "VALUES ('2026-12-07', 3, ${9 / 10}, 1), ('2026-11-30', 3, ${73 / 82}, 1), ('2026-12-28', 3, NULL, NULL)",
+      );
+    }
+
+    Future<void> expectPerfect(AppDatabase db) async {
+      expect(
+        {for (final w in await db.select(db.plannedWeeks).get()) w.weekStart: w.isPerfect},
+        {'2026-11-30': false, '2026-12-07': true, '2026-12-14': false, '2026-12-21': false, '2026-12-28': null},
+        reason: 'parfaite dès 90 % de sa part ; pas mesurée, rien',
+      );
+    }
+
+    test('E06-REQ-34 each measured week is perfect from 90 % of its share; the others stay empty', () async {
+      final db = AppDatabase(NativeDatabase.memory(setup: seedV13WithWeeks));
+      addTearDown(db.close);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 14);
+      await expectPerfect(db);
+      final week = await (db.select(db.plannedWeeks)..where((w) => w.weekStart.equals('2026-12-21'))).getSingle();
+      expect((week.goalDoneSets, week.goalTargetSets), (47, 84), reason: 'la mesure écrite ne change pas');
+    });
+
+    test('cut right after the column was added: the next opening runs the step again and fills it', () async {
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            seedV13WithWeeks(raw);
+            raw.execute('ALTER TABLE planned_weeks ADD COLUMN is_perfect INTEGER NULL CHECK ("is_perfect" IN (0, 1))');
+          },
+        ),
+      );
+      addTearDown(db.close);
+      await expectPerfect(db);
+    });
+
+    test('a v13 backup restored gets the same perfect weeks as the migrated base (AD-12)', () async {
+      final raw = _RawSeed(seedV13WithWeeks);
+      final migrated = AppDatabase(NativeDatabase.memory(setup: raw.call));
+      addTearDown(migrated.close);
+      final now = DateTime(2026, 12, 23, 18);
+      await ensureBlockStarted(migrated, now);
+      final restored = AppDatabase(NativeDatabase.memory());
+      addTearDown(restored.close);
+      final repository = ImportRepository(restored, loadTestCatalogue(), now: () => now);
+      final file = repository.readFile(encodeBackup(schema: 13, exportedAt: DateTime.utc(2026), tables: raw.tables));
+      expect(await repository.replaceWith((file as Ok<ImportFile>).value), isA<Ok<void>>());
+      expect(await _dump(restored), await _dump(migrated));
+      await expectPerfect(restored);
+    });
+  });
+
+  test('v14 keeps its perfect week, its week not measured yet and the banner already read', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV14));
+    addTearDown(db.close);
+    expect(
+      {for (final w in await db.select(db.plannedWeeks).get()) w.weekStart: w.isPerfect},
+      {'2026-12-14': false, '2026-12-21': true, '2026-12-28': null},
+    );
+    expect([for (final e in await db.select(db.seenExplanations).get()) e.key], contains('history_in'));
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

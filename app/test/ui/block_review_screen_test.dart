@@ -443,6 +443,7 @@ void main() {
       await pumpApp(tester);
       await tap(tester, key('close-review'));
       await tap(tester, key('tab-progress'));
+      await tester.scrollUntilVisible(key('your-lifts'), 300, scrollable: find.byType(Scrollable).last);
       expect(find.text('1 focus lift going up'), findsOneWidget);
     });
 

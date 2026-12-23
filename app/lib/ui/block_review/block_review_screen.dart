@@ -89,7 +89,7 @@ class BlockReviewScreen extends StatelessWidget {
                       icon: FluideIcons.close,
                       tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                       onPressed: () => closeBlockReview(context),
-                      size: roundButtonSmall,
+                      size: roundButtonMedium,
                     ),
                   ],
                 ),

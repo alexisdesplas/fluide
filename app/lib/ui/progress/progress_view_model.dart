@@ -1,5 +1,6 @@
-// Progress et ses écrans d'exercice (E06, story 2) : la même lecture, relue à chaque changement de la base
-// tant que l'écran se voit. Caché, il ne lit rien : pendant une séance, chaque série notée relirait tout l'historique.
+// Progress, son calendrier et ses écrans d'exercice (E06, stories 2 et 6) : la même lecture, relue à chaque changement
+// de la base tant que l'écran se voit. Caché, il ne lit rien : pendant une séance, chaque série notée relirait tout
+// l'historique.
 
 import 'dart:async';
 
@@ -8,17 +9,24 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/models/progress_overview.dart';
 import '../../data/repositories/block_repository.dart';
+import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/progress_repository.dart';
 import '../../utils/command.dart';
 import '../../utils/result.dart';
 import '../home/block_controller.dart';
 
 class ProgressViewModel extends ChangeNotifier implements BlockController {
-  ProgressViewModel({required this._progressRepository, required BlockRepository blockRepository}) {
+  ProgressViewModel({
+    required this._progressRepository,
+    required BlockRepository blockRepository,
+    required this._explanationRepository,
+  }) {
     advanceDeload = Command0(blockRepository.advanceDeload);
   }
 
   final ProgressRepository _progressRepository;
+  final ExplanationRepository _explanationRepository;
+  bool _isHistoryInRead = false;
   StreamSubscription<Result<ProgressOverview>>? _subscription;
   bool _disposed = false;
   Result<ProgressOverview>? _result;
@@ -26,6 +34,8 @@ class ProgressViewModel extends ChangeNotifier implements BlockController {
   void _show(Result<ProgressOverview> result) {
     if (_disposed) return;
     _result = result;
+    // Le bandeau lu est relu sans historique à montrer : un nouvel import pourra le remettre.
+    if (result case Ok(value: ProgressOverview(importedHistory: null))) _isHistoryInRead = false;
     notifyListeners();
   }
 
@@ -48,6 +58,17 @@ class ProgressViewModel extends ChangeNotifier implements BlockController {
     Ok(:final value) => value,
     _ => null,
   };
+
+  /// L'historique repris de la PWA, tant que « Your history is in » n'est pas lu (E06-REQ-32.7).
+  ImportedHistory? get importedHistory => _isHistoryInRead ? null : overview?.importedHistory;
+
+  /// « Got it » : le bandeau disparaît aussitôt, puis pour de bon (E06-REQ-32.11). L'écriture ratée, il reviendra à la
+  /// prochaine ouverture.
+  Future<void> dismissHistoryIn() async {
+    _isHistoryInRead = true;
+    notifyListeners();
+    await _explanationRepository.markSeen(Explanation.historyIn);
+  }
 
   /// Relit tout à la date du moment : « Try again », ou l'app qui revient au premier plan un autre jour.
   /// Caché, rien n'est lu : il le sera en se montrant.

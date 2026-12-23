@@ -5,7 +5,6 @@
 import 'package:fluide_engine/fluide_engine.dart';
 
 import '../data/models/program_overview.dart';
-import '../data/models/progress_overview.dart' show BlockWeekStage;
 import '../pwa_import/import_issue.dart';
 
 abstract final class En {
@@ -88,30 +87,100 @@ abstract final class En {
   // ——— Progress (E06, story 2)
   static const progressTitle = 'Progress';
   static String percent(int value) => '$value%';
-  static const ofYourWeek = 'of your week';
   static String setsOfTarget(int done, int target) => '$done of $target sets';
   static const yourLifts = 'Your lifts';
   static String focusLiftsGoingUp(int n) => n == 1 ? '1 focus lift going up' : '$n focus lifts going up';
   static const liftsWeekByWeek = 'Every exercise, week by week';
   static const liftsNotYet = 'They show up after your first workout.';
   static const byMuscle = 'By muscle';
-  static const thisBlock = 'This block';
   static String shortWeek(int week) => 'W$week';
-
-  /// Une semaine du bloc pour le lecteur d'écran : « Week 2, 91%, done ».
-  static String blockWeekStatus(String week, int? percent, BlockWeekStage stage) => [
-    week,
-    if (percent != null) En.percent(percent),
-    switch (stage) {
-      BlockWeekStage.done => 'done',
-      BlockWeekStage.current => thisWeek,
-      BlockWeekStage.upcoming => 'to come',
-      BlockWeekStage.skipped => 'skipped',
-    },
-  ].join(', ');
   static String weekNumber(int week) => 'Week $week';
   static const cappedByMuscle = 'A muscle counts up to its target: extra sets don\'t raise the total.';
   static const progressReadError = 'Your progress couldn\'t be read. Your workouts are still on this phone.';
+
+  // La régularité (E06, story 6) : la pastille numérotée, la série, le calendrier, le bandeau de l'import, l'état vide
+  static String numberedBlockWeek(int block, int week, int weeks) => 'Block $block · Week $week/$weeks';
+  static String numberedBlockDeload(int block) => 'Block $block · Deload';
+
+  /// La série : « 2 » puis « weeks in a row ». Jamais de reproche quand elle repart de zéro (E06-REQ-38.2).
+  static String weeksInARow(int n) => n == 1 ? 'week in a row' : 'weeks in a row';
+  static String bestStreak(int weeks) => 'Best: ${_count(weeks, 'week', 'weeks')}';
+  static const firstWeekDone = 'Your first week is done';
+  static const startStreak = 'Do this week\'s workouts to start one';
+  static String streakLabel(int streak, String detail) => '$streak ${weeksInARow(streak)}. $detail.';
+
+  /// « 1 of 3 workouts » ; sans séances prévues, « 1 workout ».
+  static String workoutsOf(int done, int? planned) => planned == null
+      ? _count(done, 'workout', 'workouts')
+      : '$done of $planned ${planned == 1 ? 'workout' : 'workouts'}';
+  static String thisWeekWorkouts(int done, int? planned, {required bool isDeload}) =>
+      'This week: ${workoutsOf(done, planned)}${isDeload ? ' · deload' : ''}';
+  static const deloadKeepsStreak = 'Lighter sets this week. It keeps your streak going.';
+
+  // Le calendrier
+  static const weekdayInitials = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  static const now = 'Now';
+  static const noBlock = 'No block';
+  static const legendDone = 'Done';
+  static const legendPerfect = 'Perfect · 90%+';
+  static const legendThisWeek = 'This week';
+
+  /// « 1/3 » dans la marque d'une semaine ; sans séances prévues, « 1 ».
+  static String weekCount(int done, int? planned) => planned == null ? '$done' : '$done/$planned';
+  static String fullCalendarSince(DateTime monday) => 'Full calendar · since ${shortDate(monday)}';
+  static const calendarTitle = 'Calendar';
+  static String calendarSince(DateTime monday, int workouts) =>
+      'Since ${shortDate(monday)} · ${_count(workouts, 'workout', 'workouts')}';
+
+  /// « December 2026 », en tête d'un mois du calendrier complet.
+  static String monthYear(DateTime d) => '${months[d.month - 1]} ${d.year}';
+
+  /// Une semaine pour le lecteur d'écran : « Week of Dec 7, deload, done, 3 of 3 workouts ».
+  static String calendarWeekLabel({
+    required DateTime monday,
+    required int done,
+    required int? planned,
+    required bool isCurrent,
+    required bool isDone,
+    required bool isPerfect,
+    required bool isDeload,
+    required bool hasBlock,
+  }) => [
+    'Week of ${shortDate(monday)}',
+    if (isDeload) 'deload' else if (!hasBlock) 'no block',
+    if (isCurrent) thisWeek else if (isDone && isPerfect) 'perfect' else if (isDone) 'done' else 'not done',
+    workoutsOf(done, planned),
+  ].join(', ');
+
+  /// Le détail d'une semaine dans la liste du texte agrandi : « Now · 1 of 3 workouts », « Done · no block ».
+  static String calendarWeekDetail({
+    required int done,
+    required int? planned,
+    required bool isCurrent,
+    required bool isDone,
+    required bool isPerfect,
+    required bool isDeload,
+    required bool hasBlock,
+  }) {
+    final workouts = workoutsOf(done, planned);
+    if (isCurrent) return isDeload ? '$now · deload · $workouts' : '$now · $workouts';
+    if (isDone) {
+      final status = isPerfect ? 'Perfect week' : 'Done';
+      return isDeload ? (isPerfect ? '$status · deload' : 'Deload · done') : (hasBlock ? status : '$status · no block');
+    }
+    return isDeload ? 'Deload · $workouts' : (hasBlock ? workouts : '$workouts · no block');
+  }
+
+  /// Le bandeau après l'import de la PWA (E06-REQ-32.7).
+  static const historyInTitle = 'Your history is in';
+  static String historyInBody(int workouts, DateTime first, DateTime last) =>
+      '${_count(workouts, 'workout', 'workouts')}, ${shortDate(first)} to ${shortDate(last)}. '
+      'Your calendar and streak count them.';
+
+  /// Aucune séance notée (E06-REQ-32.8).
+  static const nothingYetTitle = 'Nothing here yet';
+  static const nothingYetBody = 'Log your first workout and Progress fills in: your weeks and your streak.';
+  static const goToToday = 'Go to Today';
 
   // « Your lifts » et l'écran d'un exercice
   static const otherExercises = 'Other exercises';
@@ -707,7 +776,7 @@ abstract final class En {
   static String pastBlockAdded(DateTime start, DateTime end) => 'Past block · ${shortDate(start)} – ${shortDate(end)}';
   static String pastBlockAddedBody(int weeks) => '${_count(weeks, 'training week', 'training weeks')}, then the deload';
   static String weekOutsideBlock(DateTime monday) => 'Week of ${shortDate(monday)} · no block';
-  static const weekOutsideBlockBody = 'Between two blocks.';
+  static const weekOutsideBlockBody = 'Between two blocks. It still counts in your streak.';
   static String weeksRemeasured(int n) => '${_count(n, 'past week', 'past weeks')} re-measured';
   static const weeksRemeasuredBody = 'With the targets of that time, halved in deload';
   static const focusNoneInFile = 'Focus lifts · none in the file';

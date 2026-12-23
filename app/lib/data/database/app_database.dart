@@ -7,6 +7,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 // La table s'appelle comme la règle du moteur.
 import 'package:fluide_engine/fluide_engine.dart' hide blockAdjustments;
 
+import '../backup/backup_format.dart' show perfectWeekShare;
 import 'converters.dart';
 import 'tables.dart';
 
@@ -42,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +162,16 @@ class AppDatabase extends _$AppDatabase {
         for (final index in [setsEntryId, sessionEntriesSessionId, sessionEntriesExerciseId, sessionsStartedAt]) {
           await m.createIndex(index);
         }
+      }
+      if (from < 14) {
+        // v14 (E06, story 6) : la semaine parfaite. Les semaines déjà mesurées la tirent de leur part : leur volume gardé
+        // n'est pas connu. Même règle pour une sauvegarde : `_markPerfectWeeks`. Rejouée après une coupure, l'étape ne
+        // remplit que ce qui est vide.
+        await addOnce(plannedWeeks, plannedWeeks.isPerfect);
+        await customStatement('''
+          UPDATE planned_weeks SET is_perfect = CASE WHEN fluide_goal >= $perfectWeekShare THEN 1 ELSE 0 END
+          WHERE is_perfect IS NULL AND fluide_goal IS NOT NULL
+        ''');
       }
     },
     beforeOpen: (details) async {

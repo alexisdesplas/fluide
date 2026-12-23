@@ -17,6 +17,7 @@ import '../models/import_summary.dart';
 import '../models/imported_data.dart';
 import 'block_repository.dart';
 import 'block_review_repository.dart';
+import 'explanation_repository.dart' show Explanation;
 import 'week_repository.dart';
 
 /// Fichier lu en entier et validé, prêt à remplacer les données de l'app.
@@ -232,8 +233,13 @@ class ImportRepository {
       await ensureImportedBlockStarted(_db, _now());
       await _db.copySessionSnapshots();
       await recordDueMeasures(_db, _catalogue, _now());
+      await _showHistoryIn();
     },
   );
+
+  /// Progress montre de nouveau « Your history is in » (E06-REQ-32.7) : un import neuf ou complété l'a changé.
+  Future<void> _showHistoryIn() =>
+      (_db.delete(_db.seenExplanations)..where((e) => e.key.equals(Explanation.historyIn.key))).go();
 
   // ——— Compléter une base déjà importée (AD-20, E06-REQ-73)
 
@@ -336,6 +342,9 @@ class ImportRepository {
         remeasured++;
       }
     }
+
+    // L'aperçu annule la transaction : seul le mode « compléter » remet le bandeau de Progress.
+    await _showHistoryIn();
 
     final addedBlocks = [
       for (final b in added)

@@ -1,11 +1,12 @@
-// Progress lu dans la base (E06, story 2) : l'objectif de chaque semaine du bloc, les exercices, leur ordre et ce qui
-// n'y entre pas. Bloc commencé le lundi 7 décembre 2026 : le mercredi 23 est en semaine 3.
+// Progress lu dans la base (E06, stories 2 et 6) : l'objectif de chaque semaine du bloc, les exercices, leur ordre et ce
+// qui n'y entre pas ; la série, le calendrier, le numéro du bloc et l'historique repris. Bloc commencé le lundi 7 décembre 2026 : le mercredi 23 est en semaine 3.
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/progress_overview.dart';
+import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/utils/result.dart';
@@ -252,6 +253,132 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 450));
       expect((repository.readCount, results.length), (2, 2), reason: 'une relecture, 300 ms après la dernière (O6.3)');
       expect(okValue(results.last).liftOf(bench), isNotNull);
+    });
+  });
+
+  group('E06, story 6 regularity', () {
+    Future<void> plan(String monday, int sessions, {bool? isPerfect, bool isAssumed = false}) => db
+        .into(db.plannedWeeks)
+        .insert(
+          PlannedWeeksCompanion.insert(
+            weekStart: monday,
+            plannedSessions: sessions,
+            isPerfect: Value(isPerfect),
+            isAssumed: Value(isAssumed),
+          ),
+        );
+    Future<void> trainedAt(DateTime at) => insertLifts(db, at, [
+      DoneLift(bench, [(40, 8)]),
+    ]);
+
+    test('E06-REQ-35, AD-19 three weeks done in a row, one missed before: streak 3, best 3, the marks', () async {
+      await startBlock(db, '2026-11-09', deload: '2026-11-30');
+      await startBlock(db, '2026-12-07');
+      await plan('2026-11-23', 2);
+      await plan('2026-11-30', 2);
+      await plan('2026-12-07', 2, isPerfect: true);
+      await plan('2026-12-14', 2, isPerfect: false);
+      for (final at in [
+        DateTime(2026, 11, 24, 18),
+        DateTime(2026, 12, 1, 18),
+        DateTime(2026, 12, 3, 18),
+        december(8),
+        december(9),
+        december(15),
+        december(16),
+      ]) {
+        await trainedAt(at);
+      }
+      final overview = await load();
+      final regularity = overview.regularity;
+      expect((regularity.streak, regularity.best, regularity.workouts), (3, 3, 7));
+      expect(regularity.since, DateTime(2026, 11, 23));
+      expect(
+        [for (final w in regularity.weeks) (w.monday.day, w.mark)],
+        [
+          (23, CalendarMark.notDone),
+          (30, CalendarMark.deloadDone),
+          (7, CalendarMark.perfect),
+          (14, CalendarMark.done),
+          (21, CalendarMark.current),
+        ],
+      );
+      expect(regularity.current!.plannedSessions, 4, reason: 'la semaine en cours : celle de Today');
+      expect(overview.blockNumber, 2);
+      expect(overview.importedHistory, isNull, reason: 'rien de repris de la PWA');
+    });
+
+    test('AD-19 a past week without planned sessions is not done; the calendar shows the settings\' count', () async {
+      await startBlock(db, '2026-12-07');
+      for (final day in [8, 9, 10, 11]) {
+        await trainedAt(december(day));
+      }
+      final week = (await load()).regularity.weeks.first;
+      expect(
+        (week.monday, week.isDone, week.plannedSessions, week.mark),
+        (DateTime(2026, 12, 7), false, 4, CalendarMark.notDone),
+      );
+    });
+
+    test('E06-REQ-35.2 the current week done without its planned_weeks row still adds to the streak', () async {
+      await startBlock(db, '2026-12-07');
+      await plan('2026-12-14', 2);
+      await trainedAt(december(15));
+      await trainedAt(december(16));
+      for (final at in [
+        DateTime(2026, 12, 21, 8),
+        DateTime(2026, 12, 21, 18),
+        december(22),
+        DateTime(2026, 12, 23, 7),
+      ]) {
+        await trainedAt(at);
+      }
+      final regularity = (await load()).regularity;
+      expect(regularity.current!.isDone, isTrue, reason: '4 de 4 séances, les séances prévues de Today');
+      expect((regularity.streak, regularity.best), (2, 2));
+    });
+
+    test('E06-REQ-36.2 a skipped deload, without row nor workout, is still labelled Deload', () async {
+      await startBlock(db, '2026-11-09', deload: '2026-11-30');
+      await startBlock(db, '2026-12-07');
+      await trainedAt(DateTime(2026, 11, 24, 18));
+      await trainedAt(december(8));
+      final weeks = (await load()).regularity.weeks;
+      expect(
+        [for (final w in weeks) (w.monday.day, w.isDeload, w.sessions.length)],
+        [(23, false, 1), (30, true, 0), (7, false, 1), (14, false, 0), (21, false, 0)],
+      );
+    });
+
+    test('E06-REQ-32.5 the current week between two blocks: no block number, No block on the week', () async {
+      // Le bloc repris de la PWA finit au deload du 7 décembre ; le suivant, enregistré, commence le 28 : entre les deux,
+      // aucun bloc (E06-REQ-71).
+      await startBlock(db, '2026-11-09', deload: '2026-12-07');
+      await startBlock(db, '2026-12-28');
+      await trainedAt(december(22));
+      final overview = await load();
+      expect(overview.blockNumber, isNull);
+      expect(overview.regularity.current!.hasBlock, isFalse);
+    });
+
+    test('nothing logged: no workouts, the current week alone', () async {
+      final overview = await load();
+      expect(overview.hasWorkouts, isFalse);
+      expect([for (final w in overview.regularity.weeks) w.monday], [DateTime(2026, 12, 21)]);
+      expect((overview.regularity.streak, overview.regularity.best), (0, 0));
+    });
+
+    test('E06-REQ-32.7, 32.11 the sessions of the PWA weeks, until the banner is read', () async {
+      await plan('2026-11-30', 4, isAssumed: true);
+      await plan('2026-12-07', 4, isAssumed: true);
+      for (final at in [DateTime(2026, 12, 1, 18), december(8), december(10)]) {
+        await trainedAt(at);
+      }
+      await trainedAt(december(22));
+      final history = (await load()).importedHistory!;
+      expect((history.workouts, history.first, history.last), (3, DateTime(2026, 12, 1, 18), december(10)));
+      okValue(await ExplanationRepository(db).markSeen(Explanation.historyIn));
+      expect((await load()).importedHistory, isNull);
     });
   });
 

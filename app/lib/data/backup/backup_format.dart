@@ -28,7 +28,12 @@ const Map<int, BackupMigration> backupMigrations = {
   8: _addOriginalTargets,
   10: _markReplacedByHand,
   12: _copySessionSnapshots,
+  13: _markPerfectWeeks,
 };
+
+/// Part de l'objectif à partir de laquelle une semaine mesurée avant le schéma 14 est parfaite (W6, E06-REQ-34) :
+/// 90 %, à l'arrondi près (9 séries sur 10 se gardent en 0,8999…). La même pour la base et pour une sauvegarde.
+const perfectWeekShare = 0.9 - 1e-9;
 
 /// 8 → 9 : les cibles d'origine de la PWA (E01-REQ-26.3), selon la règle de la migration v9 d'`app_database.dart`. Un
 /// programme actif jamais regénéré : les cibles en usage sont celles d'origine. Une regénération écrit le même instant
@@ -91,6 +96,20 @@ BackupTables _copySessionSnapshots(BackupTables tables) {
       ],
   };
 }
+
+/// 13 → 14 : la semaine parfaite (E06-REQ-34), selon la règle de la migration v14 d'`app_database.dart` : une semaine
+/// déjà mesurée l'est si sa part atteint [perfectWeekShare] ; pas mesurée, elle reste vide.
+BackupTables _markPerfectWeeks(BackupTables tables) => {
+  ...tables,
+  if (tables['planned_weeks'] case final weeks?)
+    'planned_weeks': [
+      for (final week in weeks)
+        switch ((week['is_perfect'], week['fluide_goal'])) {
+          (null, final num goal) => {...week, 'is_perfect': goal >= perfectWeekShare ? 1 : 0},
+          _ => week,
+        },
+    ],
+};
 
 /// Pourquoi un fichier n'est pas importé.
 enum BackupFailure {
