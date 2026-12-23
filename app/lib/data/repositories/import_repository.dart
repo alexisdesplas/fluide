@@ -3,6 +3,7 @@
 // Aucun appel réseau : le fichier exporté ne quitte le téléphone que par la feuille de partage.
 
 import 'package:drift/drift.dart';
+import 'package:fluide_engine/fluide_engine.dart';
 
 import '../../pwa_import/import_issue.dart';
 import '../../pwa_import/pwa_translator.dart';
@@ -11,6 +12,7 @@ import '../backup/backup_format.dart';
 import '../backup/backup_format.dart' as format show backupMigrations;
 import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
+import '../models/import_completion.dart';
 import '../models/import_summary.dart';
 import '../models/imported_data.dart';
 import 'block_repository.dart';
@@ -98,7 +100,7 @@ class ImportRepository {
       final root = decodeImportJson(content);
       if (isBackup(root)) return Result.ok(_readBackup(root));
       try {
-        return Result.ok(PwaImportFile(translatePwaRoot(root, _catalogue)));
+        return Result.ok(PwaImportFile(translatePwaRoot(root, _catalogue, now: _now)));
       } on PwaImportException catch (e) {
         throw BackupException(switch (e.failure) {
           PwaImportFailure.notPwaExport => BackupFailure.notFluideFile,
@@ -204,7 +206,8 @@ class ImportRepository {
   /// si une écriture échoue, la base reste celle d'avant. Les semaines passées de la PWA sont mesurées aussitôt, avec Ta
   /// semaine et les cibles du fichier (E04-REQ-19.2). Ces cibles sont aussi gardées comme cibles d'origine
   /// (E01-REQ-26.1). Chaque séance reprise reçoit son programme et le matériel de ses exercices, comme au lancement
-  /// (E06-REQ-51.2, 57.1).
+  /// (E06-REQ-51.2, 57.1). Les deloads, les blocs passés et les mouvements choisis de la PWA sont écrits aussi
+  /// (E06-REQ-70 à 72).
   Future<Result<void>> replaceAll(ImportedData data) => _replaceInTransaction(
     (b) {
       if (data.weekSetting case final week?) b.insert(_db.weekSettings, week);
@@ -222,12 +225,158 @@ class ImportRepository {
       b.insertAll(_db.sessions, data.sessions);
       b.insertAll(_db.sessionEntries, data.sessionEntries);
       b.insertAll(_db.workoutSets, data.sets);
+      b.insertAll(_db.blocks, data.blocks);
     },
     then: () async {
+      // Les blocs repris de la PWA s'arrêtent à leur deload : un bloc commence cette semaine si aucun ne la couvre.
+      await ensureImportedBlockStarted(_db, _now());
       await _db.copySessionSnapshots();
       await recordDueMeasures(_db, _catalogue, _now());
     },
   );
+
+  // ——— Compléter une base déjà importée (AD-20, E06-REQ-73)
+
+  /// Ce que le mode « compléter » ajouterait, sans rien écrire : le même calcul que [complete], annulé.
+  Future<Result<ImportCompletion>> previewCompletion(PwaImportFile file) => _complete(file.pwa, dryRun: true);
+
+  /// Complète la base avec ce que l'export apporte de plus, dans une seule transaction : deloads, blocs passés,
+  /// mouvements choisis, puis la remesure des semaines supposées. Aucune séance ni série n'est créée, effacée ou
+  /// modifiée, hormis `is_deload` qui passe de faux à vrai ; rejoué, il laisse la base dans le même état.
+  Future<Result<ImportCompletion>> complete(PwaImportFile file) => _complete(file.pwa, dryRun: false);
+
+  Future<Result<ImportCompletion>> _complete(PwaImport pwa, {required bool dryRun}) async {
+    try {
+      final completion = await _db.transaction(() async {
+        final completion = await _writeCompletion(pwa, _now());
+        // L'aperçu annule la transaction : l'exception la fait revenir en arrière et porte le bilan.
+        if (dryRun) throw _DryRun(completion);
+        return completion;
+      });
+      return Result.ok(completion);
+    } on _DryRun catch (dry) {
+      return Result.ok(dry.completion);
+    } on Object catch (e) {
+      return Result.error(e);
+    }
+  }
+
+  Future<ImportCompletion> _writeCompletion(PwaImport pwa, DateTime now) async {
+    final completion = pwa.completion;
+
+    // Séances retrouvées par leur instant de début exact (E06-REQ-73.1) ; les autres sont laissées de côté (73.3).
+    final fileStarts = {for (final s in pwa.data.sessions) s.startedAt};
+    final appSessions = await (_db.select(_db.sessions)..where((s) => s.startedAt.isIn(fileStarts))).get();
+    final foundStarts = {for (final s in appSessions) s.startedAt};
+    final missing = [
+      for (final at in fileStarts)
+        if (!foundStarts.contains(at)) DateTime.fromMillisecondsSinceEpoch(at),
+    ]..sort();
+
+    // Deloads : seulement de faux à vrai (E06-REQ-70.1).
+    final newDeloads = [
+      for (final s in appSessions)
+        if (!s.isDeload && completion.deloadStartedAts.contains(s.startedAt)) s,
+    ];
+    if (newDeloads.isNotEmpty) {
+      await (_db.update(_db.sessions)..where((s) => s.id.isIn([for (final s in newDeloads) s.id]))).write(
+        const SessionsCompanion(isDeload: Value(true)),
+      );
+    }
+
+    // Blocs passés : ceux qui finissent avant le bloc en cours, qui ne change pas (E06-REQ-71.5, W4).
+    final before = await readTrainingBlocks(_db);
+    final current = blockAt(before, now);
+    final known = {for (final b in await _db.select(_db.blocks).get()) b.startWeek};
+    final added = [
+      for (final b in completion.blocks)
+        if (!known.contains(b.startWeek) &&
+            b.deloadWeek != null &&
+            (current == null || DateTime.parse(b.deloadWeek!).isBefore(current.start)))
+          b,
+    ];
+    for (final b in added) {
+      await _db.into(_db.blocks).insert(b, mode: InsertMode.insertOrIgnore);
+    }
+    final after = await readTrainingBlocks(_db);
+
+    // Mouvements choisis : seulement si l'app n'en a aucun (E06-REQ-72.2).
+    final appFocus = await (_db.select(_db.exerciseSettings)..where((s) => s.focusedAt.isNotNull())).get();
+    var addedFocus = 0;
+    if (appFocus.isEmpty) {
+      for (final (rank, id) in completion.focus.indexed) {
+        final focusedAt = Value<int?>(now.millisecondsSinceEpoch + rank);
+        final updated = await (_db.update(
+          _db.exerciseSettings,
+        )..where((s) => s.exerciseId.equals(id))).write(ExerciseSettingsCompanion(focusedAt: focusedAt));
+        if (updated == 0) {
+          await _db
+              .into(_db.exerciseSettings)
+              .insert(ExerciseSettingsCompanion.insert(exerciseId: id, focusedAt: focusedAt));
+        }
+        addedFocus++;
+      }
+    }
+
+    // Semaines supposées remesurées aux cibles d'origine, divisées en deload (E06-REQ-73.4).
+    final original = {for (final t in await _db.select(_db.originalMuscleTargets).get()) t.muscle: t.targetSets};
+    var remeasured = 0;
+    for (final week in await (_db.select(_db.plannedWeeks)..where((w) => w.isAssumed.equals(true))).get()) {
+      await recordWeekMeasure(
+        _db,
+        _catalogue,
+        DateTime.parse(week.weekStart),
+        targets: original.isEmpty ? null : original,
+      );
+      final measured = await (_db.select(
+        _db.plannedWeeks,
+      )..where((w) => w.weekStart.equals(week.weekStart))).getSingle();
+      if ((measured.fluideGoal, measured.goalDoneSets, measured.goalTargetSets, measured.isComplete) !=
+          (week.fluideGoal, week.goalDoneSets, week.goalTargetSets, week.isComplete)) {
+        remeasured++;
+      }
+    }
+
+    final addedBlocks = [
+      for (final b in added)
+        CompletedBlock(
+          start: DateTime.parse(b.startWeek),
+          deloadWeek: DateTime.parse(b.deloadWeek!),
+          trainingWeeks: blockAt(after, DateTime.parse(b.deloadWeek!))!.trainingWeeks,
+        ),
+    ];
+    final deloadWeeks = {
+      for (final s in newDeloads) weekStart(DateTime.fromMillisecondsSinceEpoch(s.startedAt)),
+      for (final b in addedBlocks) b.deloadWeek,
+    }.toList()..sort();
+
+    // Semaines avec une séance que les blocs ajoutés laissent hors bloc (W4) : entre deux blocs.
+    final outside = <DateTime>[];
+    if (addedBlocks.isNotEmpty) {
+      final from = addedBlocks.first.start.millisecondsSinceEpoch;
+      final trained = {
+        for (final s in await (_db.select(_db.sessions)..where((s) => s.startedAt.isBiggerOrEqualValue(from))).get())
+          weekStart(DateTime.fromMillisecondsSinceEpoch(s.startedAt)),
+      };
+      outside.addAll(trained.where((monday) => monday.isBefore(weekStart(now)) && blockAt(after, monday) == null));
+      outside.sort();
+    }
+
+    return ImportCompletion(
+      fileSessions: fileStarts.length,
+      foundSessions: foundStarts.length,
+      missingSessions: missing,
+      deloadWeeks: deloadWeeks,
+      addedBlocks: addedBlocks,
+      weeksOutsideBlock: outside,
+      remeasuredWeeks: remeasured,
+      fileFocus: completion.focus.length,
+      addedFocus: addedFocus,
+      keptFocus: completion.focus.isEmpty ? 0 : appFocus.length,
+      currentBlockStart: blockAt(after, now)?.start,
+      appHasSessions: foundStarts.isNotEmpty || (await (_db.select(_db.sessions)..limit(1)).get()).isNotEmpty,
+    );
+  }
 
   /// [insert] écrit les données, [then] les mesure. Un programme repris sans bloc en commence un entre les deux
   /// (E06-REQ-02) : la PWA, une sauvegarde d'avant le schéma 10. Une sauvegarde faite entre un bilan et le lundi suivant
@@ -250,4 +399,10 @@ class ImportRepository {
       return Result.error(e);
     }
   }
+}
+
+/// Fin d'un aperçu du mode « compléter » : annule sa transaction en portant le bilan.
+class _DryRun implements Exception {
+  const _DryRun(this.completion);
+  final ImportCompletion completion;
 }

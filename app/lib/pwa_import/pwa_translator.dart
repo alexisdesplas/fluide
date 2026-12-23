@@ -5,7 +5,9 @@
 // - exercices reliés par l'id de l'export → nom (anciens noms compris) → fiche du catalogue ;
 // - programme en cours : séances types dans `templates` ; autres programmes : `programs[].templates` ;
 // - défauts implicites : objectif hypertrophie, format séries, lieu salle, lieux de `defaultPlaces()` ;
-// - une série garde sa charge affichée et son rapport de poulie (`ratio`) ; sa date est celle de sa séance.
+// - une série garde sa charge affichée et son rapport de poulie (`ratio`) ; sa date est celle de sa séance ;
+// - blocs (E06-REQ-70 à 72) : `cycle` et `cycles[]` (départ `start + shift`, deload la semaine `weeks + 1`, s'il est
+//   atteint), `sessions[].deload` hors `reprise`, `profile.focus` (mouvements choisis, du plus ancien au plus récent).
 
 import 'dart:convert';
 
@@ -16,15 +18,42 @@ import 'package:uuid/uuid.dart';
 import '../data/catalogue/catalogue.dart';
 import '../data/database/app_database.dart';
 import '../data/models/imported_data.dart';
+import '../data/repositories/settings_repository.dart' show plannedWeekKey;
 import 'import_issue.dart';
 import 'legacy_names.dart';
 import 'pwa_vocabulary.dart';
 
 /// Résultat de la lecture complète d'un export : les données v1 et ce qui n'est pas repris.
 class PwaImport {
-  const PwaImport({required this.data, required this.issues});
+  const PwaImport({required this.data, required this.issues, this.completion = const PwaCompletion()});
   final ImportedData data;
   final List<ImportIssue> issues;
+
+  /// Ce que le mode « compléter » écrit sur une base déjà importée (AD-20).
+  final PwaCompletion completion;
+}
+
+/// Ce que la première version de l'import laissait de côté : deloads, blocs passés, mouvements choisis (AD-20).
+/// Les mêmes valeurs sont dans [PwaImport.data] pour un import neuf.
+class PwaCompletion {
+  const PwaCompletion({
+    this.deloadStartedAts = const {},
+    this.blocks = const [],
+    this.stoppedBlocks = const [],
+    this.focus = const [],
+  });
+
+  /// Début (ms) de chaque séance de deload, hors reprise après une pause (E06-REQ-70.1).
+  final Set<int> deloadStartedAts;
+
+  /// Blocs dont la semaine de deload a été atteinte (E06-REQ-71.1), du plus ancien au plus récent.
+  final List<Block> blocks;
+
+  /// Lundi de départ des blocs arrêtés avant leur deload, non écrits (E06-REQ-71.2).
+  final List<DateTime> stoppedBlocks;
+
+  /// Exercices du catalogue choisis comme mouvements à faire progresser, du plus ancien au plus récent (E06-REQ-72.1).
+  final List<String> focus;
 }
 
 enum PwaImportFailure {
@@ -46,22 +75,23 @@ class PwaImportException implements Exception {
 }
 
 /// Lit tout l'export avant de rendre quoi que ce soit. Lève [PwaImportException] si le fichier est illisible.
-PwaImport translatePwaExport(String json, Catalogue catalogue, {String Function()? newId}) {
+/// [now] : l'instant de l'import ; il dit si le deload du bloc en cours est atteint et date les mouvements choisis.
+PwaImport translatePwaExport(String json, Catalogue catalogue, {String Function()? newId, DateTime Function()? now}) {
   final Object? root;
   try {
     root = jsonDecode(json);
   } on FormatException catch (e) {
     throw PwaImportException(PwaImportFailure.unreadableFile, e.message);
   }
-  return translatePwaRoot(root, catalogue, newId: newId);
+  return translatePwaRoot(root, catalogue, newId: newId, now: now);
 }
 
 /// Traduit un export déjà décodé. Lève [PwaImportException] si ce n'est pas un export de la PWA.
-PwaImport translatePwaRoot(Object? root, Catalogue catalogue, {String Function()? newId}) {
+PwaImport translatePwaRoot(Object? root, Catalogue catalogue, {String Function()? newId, DateTime Function()? now}) {
   if (root is! Map<String, Object?> || root['exercises'] is! List) {
     throw const PwaImportException(PwaImportFailure.notPwaExport);
   }
-  return _Translator(root, catalogue, newId ?? const Uuid().v4).run();
+  return _Translator(root, catalogue, newId ?? const Uuid().v4, (now ?? DateTime.now)()).run();
 }
 
 // ——— Lecture tolérante des valeurs JSON
@@ -96,11 +126,12 @@ class _UnknownTarget extends _ExerciseTarget {
 }
 
 class _Translator {
-  _Translator(this.root, this.catalogue, this.newId);
+  _Translator(this.root, this.catalogue, this.newId, this.now);
 
   final Map<String, Object?> root;
   final Catalogue catalogue;
   final String Function() newId;
+  final DateTime now;
 
   Map<String, Object?> get profile => _map(root['profile']) ?? const {};
 
@@ -143,6 +174,8 @@ class _Translator {
     final entries = <SessionEntry>[];
     final sets = <WorkoutSet>[];
     _readSessions(sessions, entries, sets);
+    final (blocks, stopped) = _readBlocks();
+    final focus = _readFocus();
     _readOutOfScope();
 
     return PwaImport(
@@ -150,7 +183,7 @@ class _Translator {
         muscleSettings: muscles,
         weekSetting: week,
         places: places,
-        exerciseSettings: _settings.values.toList(),
+        exerciseSettings: _withFocus(focus),
         circuits: _circuits,
         programs: programs,
         programWeekDays: weekDays,
@@ -159,6 +192,16 @@ class _Translator {
         sessions: sessions,
         sessionEntries: entries,
         sets: sets,
+        blocks: blocks,
+      ),
+      completion: PwaCompletion(
+        deloadStartedAts: {
+          for (final s in sessions)
+            if (s.isDeload) s.startedAt,
+        },
+        blocks: blocks,
+        stoppedBlocks: stopped,
+        focus: focus,
       ),
       issues: [
         for (final u in _unknown)
@@ -171,6 +214,7 @@ class _Translator {
           ImportIssue.unreadable(field: field, subject: subject, count: count),
         for (final category in NotImportedCategory.values)
           if (_notImported[category] case final count?) ImportIssue.notImported(category: category, count: count),
+        for (final start in stopped) ImportIssue.stoppedBlock(start: start),
       ],
     );
   }
@@ -549,7 +593,8 @@ class _Translator {
         endedAt: _int(s['endedAt']),
         feeling: feeling,
         note: _string(s['note'])?.trim() ?? '',
-        isDeload: false,
+        // Une séance de reprise après une pause est allégée sans être un deload (E06-REQ-70.1).
+        isDeload: _true(s['deload']) && !_true(s['reprise']),
       );
       sessions.add(session);
       var position = 0;
@@ -626,6 +671,79 @@ class _Translator {
     }
   }
 
+  // ——— Blocs et mouvements choisis (E06-REQ-71, 72)
+
+  /// Les blocs atteints, et le départ de ceux arrêtés avant leur deload. Le bloc en cours (`cycle`) est atteint si sa
+  /// semaine de deload a commencé à [now], comme `cyclePosition` ; un bloc passé (`cycles[]`), si `reached > weeks`.
+  /// Un bloc arrêté avant son deload n'en a pas. « Deload now » de la PWA (`deloadNow`, js/store.js) recule `start`
+  /// pour que le deload tombe cette semaine : le deload lu est juste, le début est celui que la PWA a gardé.
+  (List<Block>, List<DateTime>) _readBlocks() {
+    final reached = <Block>[];
+    final stopped = <DateTime>[];
+    void read(Map<String, Object?> cycle, {required bool isCurrent}) {
+      final start = _int(cycle['start']);
+      final weeks = _int(cycle['weeks']);
+      if (start == null || weeks == null || weeks < 1) {
+        _reject(UnreadableField.block, '');
+        return;
+      }
+      final startDay = DateTime.fromMillisecondsSinceEpoch(start);
+      final shifted = DateTime(startDay.year, startDay.month, startDay.day + 7 * (_int(cycle['shift']) ?? 0));
+      final deload = DateTime(shifted.year, shifted.month, shifted.day + 7 * weeks);
+      final isReached = isCurrent ? !weekStart(now).isBefore(weekStart(deload)) : (_int(cycle['reached']) ?? 0) > weeks;
+      if (isReached) {
+        reached.add(Block(startWeek: plannedWeekKey(shifted), deloadWeek: plannedWeekKey(deload)));
+      } else if (!isCurrent) {
+        stopped.add(weekStart(shifted));
+      }
+    }
+
+    for (final raw in _list(root['cycles'])) {
+      final cycle = _map(raw);
+      if (cycle == null) {
+        _reject(UnreadableField.block, '');
+      } else {
+        read(cycle, isCurrent: false);
+      }
+    }
+    if (_map(root['cycle']) case final cycle?) read(cycle, isCurrent: true);
+    // Deux blocs au même départ : le premier lu reste, comme l'écriture `INSERT OR IGNORE` du mode compléter.
+    final byStart = <String, Block>{};
+    for (final b in reached) {
+      byStart.putIfAbsent(b.startWeek, () => b);
+    }
+    return (byStart.values.toList()..sort((a, b) => a.startWeek.compareTo(b.startWeek)), stopped..sort());
+  }
+
+  /// Les mouvements choisis de la PWA, du plus ancien au plus récent, reliés au catalogue ; trois au plus. Un mouvement
+  /// sans fiche est déjà listé comme exercice inconnu.
+  List<String> _readFocus() {
+    final ids = <String>[];
+    for (final raw in _list(profile['focus'])) {
+      final target = _targets[_string(raw)];
+      if (target is _CatalogueTarget && !ids.contains(target.exercise.id)) ids.add(target.exercise.id);
+    }
+    return ids.length > focusMax ? ids.sublist(ids.length - focusMax) : ids;
+  }
+
+  /// Les réglages d'exercices, avec l'instant du choix des mouvements choisis : celui de l'import, plus leur rang en ms,
+  /// pour garder leur ordre (E06-REQ-72.1).
+  List<ExerciseSetting> _withFocus(List<String> focus) {
+    final settings = Map.of(_settings);
+    for (final (rank, id) in focus.indexed) {
+      final focusedAt = Value<int?>(now.millisecondsSinceEpoch + rank);
+      settings[id] =
+          settings[id]?.copyWith(focusedAt: focusedAt) ??
+          ExerciseSetting(
+            exerciseId: id,
+            preference: Preference.neutral,
+            isAbsentAtGym: false,
+            focusedAt: focusedAt.value,
+          );
+    }
+    return settings.values.toList();
+  }
+
   // ——— Données hors v1 : une ligne par catégorie, avec le nombre d'éléments laissés de côté
 
   void _readOutOfScope() {
@@ -636,11 +754,8 @@ class _Translator {
     final ropeDays = _map(rope?['done'])?.length ?? 0;
     _skip(NotImportedCategory.ropePlan, ropeDays + (profile['endurance'] != null ? 1 : 0));
 
+    // Les blocs, les deloads et les mouvements choisis sont repris (E06-REQ-73.7) : ils ne sont plus comptés ici.
     final sessions = [for (final s in _list(root['sessions'])) ?_map(s)];
-    final pastBlocks = _list(root['cycles']).length;
-    final blockSessions = sessions.where((s) => s['cycle'] != null || s['week'] != null || s['deload'] != null).length;
-    _skip(NotImportedCategory.blocks, (root['cycle'] != null ? 1 : 0) + pastBlocks + blockSessions);
-
     final returnSessions = sessions.where((s) => _true(s['reprise'])).length;
     _skip(NotImportedCategory.returnAfterBreak, (root['reprise'] != null ? 1 : 0) + returnSessions);
 
@@ -650,7 +765,6 @@ class _Translator {
     const profileFields = ['firstName', 'age', 'height', 'bodyWeight', 'goal', 'level', 'warmup'];
     _skip(NotImportedCategory.profile, profileFields.where((k) => profile[k] != null).length);
 
-    _skip(NotImportedCategory.focusExercises, _list(profile['focus']).length);
     _skip(NotImportedCategory.lastPlace, profile['place'] != null ? 1 : 0);
 
     final notes = _list(root['exercises']).where((e) => (_string(_map(e)?['note']) ?? '').trim().isNotEmpty);

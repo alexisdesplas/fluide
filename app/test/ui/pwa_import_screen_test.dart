@@ -2,6 +2,7 @@
 // résultat, fichiers refusés avec leur raison.
 
 import 'dart:convert';
+import 'dart:ui' show CheckedState;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -13,6 +14,7 @@ import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/services/json_file_picker.dart';
 import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/data_import/import_completion_views.dart';
 import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -223,7 +225,13 @@ void main() {
     await expectProgram(tester, 'Avant');
 
     await openImportFromDataScreen(tester);
-    await tester.tap(find.widgetWithText(FilledButton, En.importButton));
+    // Le même fichier, déjà importé : rien à compléter, le remplacement reste possible (maquette 23.5, E06-REQ-73.9).
+    expect(find.text(En.alreadyCompleteTitle), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, En.replaceInsteadButton));
+    await tester.pumpAndSettle();
+    // Le remplacement montre d'abord ce qu'il ne reprendra pas, puis son bouton (INV-4, E01-REQ-17.4).
+    expect(find.text(En.issuesTitle), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, En.replaceEverythingButton));
     await tester.pumpAndSettle();
     expect(find.text(En.replaceTitle), findsOneWidget);
 
@@ -233,7 +241,7 @@ void main() {
     expect(find.text(En.resultTitle), findsNothing);
     expect(await templateNames(tester), ['Avant']);
 
-    await tester.tap(find.widgetWithText(FilledButton, En.importButton));
+    await tester.tap(find.widgetWithText(FilledButton, En.replaceEverythingButton));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, En.replace));
     await tester.pumpAndSettle();
@@ -354,4 +362,91 @@ void main() {
       expect(await templateNames(tester), ['Avant']);
     });
   }
+
+  group('E06-REQ-73 complete an app that already has the PWA workouts (maquettes 23.1 to 23.5)', () {
+    // L'app telle que l'a laissée l'import d'avant la story 6.5 : ni deload, ni bloc de la PWA.
+    Future<void> seedBefore65(WidgetTester tester) => tester.runAsync(() async {
+      await ImportRepository(
+        db,
+        catalogue,
+      ).replaceAll(asImportedBefore65(translatePwaExport(alexisLikeExport(), catalogue).data));
+      await SettingsRepository(db)
+          .saveProfile(goal: GlobalGoal.muscleGain, physique: PhysiqueTarget.swimmer, now: DateTime(2026, 12, 21));
+    });
+
+    bool isChecked(WidgetTester tester, String option) =>
+        tester
+            .getSemantics(find.ancestor(of: find.text(option), matching: find.byType(ChoiceCard)))
+            .flagsCollection
+            .isChecked ==
+        CheckedState.isTrue;
+
+    appTest('E06-REQ-73.8, 73.6, 73.7 « Complete what\'s missing » chosen by default, then the summary', (
+      tester,
+    ) async {
+      await seedBefore65(tester);
+      picker
+        ..content = alexisLikeExport()
+        ..name = 'fluide-2026-12-21.json';
+      await pumpApp(tester);
+      final sessions = await tester.runAsync(() => db.select(db.sessions).get());
+      await openImportFromDataScreen(tester);
+
+      expect(find.text('fluide-2026-12-21.json'), findsOneWidget);
+      expect(find.text(En.alreadyHasWorkouts(6, 6)), findsOneWidget);
+      expect(isChecked(tester, En.completeOption), isTrue);
+      expect(isChecked(tester, En.replaceOption), isFalse);
+      expect(find.text(En.deloadWeekAdded(DateTime(2026, 12, 7))), findsOneWidget);
+      expect(find.text(En.pastBlockAdded(DateTime(2026, 10, 26), DateTime(2026, 12, 13))), findsOneWidget);
+      expect(find.text(En.pastBlockAddedBody(6)), findsOneWidget);
+      expect(find.text(En.weekOutsideBlock(DateTime(2026, 12, 14))), findsOneWidget);
+      expect(find.textContaining('Blocks ('), findsNothing, reason: 'E06-REQ-73.7');
+      expect(find.textContaining('Focus lifts ('), findsNothing, reason: 'E06-REQ-73.7');
+
+      await tester.tap(find.widgetWithText(FilledButton, En.completeButton));
+      await tester.pumpAndSettle();
+      expect(find.text(En.dataCompletedTitle), findsOneWidget);
+      expect(find.text(En.completedFrom('fluide-2026-12-21.json')), findsOneWidget);
+      expect(find.text(En.foundOf(6)), findsOneWidget);
+      expect(find.text(En.notFound(const [])), findsOneWidget);
+      expect(find.text(En.whatWasAdded), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, En.seeProgress), findsOneWidget);
+      expect(await tester.runAsync(() => db.select(db.sessions).get()), hasLength(sessions!.length));
+
+      // E06-REQ-73.10 : le même fichier, rejoué, n'a plus rien à ajouter (maquette 23.5).
+      await tester.tap(find.widgetWithText(OutlinedButton, En.done));
+      await tester.pumpAndSettle();
+      await openImportFromDataScreen(tester);
+      expect(find.text(En.alreadyCompleteTitle), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, En.completeButton), findsNothing);
+    });
+
+    appTest('E06-REQ-73.9 « Replace everything » leads to the existing confirmation', (tester) async {
+      await seedBefore65(tester);
+      picker.content = alexisLikeExport();
+      await pumpApp(tester);
+      await openImportFromDataScreen(tester);
+      await tester.tap(find.text(En.replaceOption));
+      await tester.pumpAndSettle();
+      expect(isChecked(tester, En.replaceOption), isTrue);
+      expect(find.text(En.replaceConfirmNote), findsOneWidget);
+      expect(find.text(En.whatWillBeAdded), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, En.replaceEverythingButton));
+      await tester.pumpAndSettle();
+      expect(find.text(En.replaceTitle), findsOneWidget);
+    });
+
+    appTest('23.6 a file none of whose workouts are in Fluide: « Complete » unavailable', (tester) async {
+      await seed(tester, 'Avant');
+      picker.content = alexisLikeExport();
+      await pumpApp(tester);
+      await openImportFromDataScreen(tester);
+      expect(find.text(En.noneInFluideTitle), findsOneWidget);
+      expect(find.text(En.unavailable), findsOneWidget);
+      expect(isChecked(tester, En.replaceOption), isTrue);
+      await tester.tap(find.text(En.completeOption));
+      await tester.pumpAndSettle();
+      expect(isChecked(tester, En.completeOption), isFalse);
+    });
+  });
 }

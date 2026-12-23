@@ -976,4 +976,130 @@ void main() {
       }
     });
   });
+
+  group('E06-REQ-70 to 72 deloads, blocks and focus lifts', () {
+    // Lundi 26 octobre 2026, 00:00 : le départ du bloc PWA d'Alexis.
+    final oct26 = DateTime(2026, 10, 26).millisecondsSinceEpoch;
+    final dec23 = DateTime(2026, 12, 23, 9);
+    PwaImport at(DateTime now, String json) => translatePwaExport(json, catalogue, now: () => now);
+    final exercises = [pwaExercise('b', bench), pwaExercise('r', row, muscle: 'Dos', equip: 'poulie')];
+    Map<String, Object?> session(String id, DateTime day, Map<String, Object?> extra) =>
+        pwaSession(id, day.millisecondsSinceEpoch, [
+          pwaEntry('b', [
+            {'weight': 60, 'reps': 8},
+          ]),
+        ], extra: extra);
+
+    test('E06-REQ-70.1 a deload session is a deload; a return after a break, also light, is not', () {
+      final result = at(
+        dec23,
+        pwaExport(
+          exercises: exercises,
+          sessions: [
+            session('d', DateTime(2026, 12, 8, 8), {'cycle': 'volume', 'week': 7, 'deload': true}),
+            session('r', DateTime(2026, 12, 10, 8), {'deload': true, 'reprise': true}),
+            session('n', DateTime(2026, 12, 15, 8), {'week': 8, 'deload': false}),
+          ],
+        ),
+      );
+      final byName = {for (final s in result.data.sessions) s.name: s};
+      expect(
+        [byName['Séance d']!.isDeload, byName['Séance r']!.isDeload, byName['Séance n']!.isDeload],
+        [true, false, false],
+      );
+      expect(result.completion.deloadStartedAts, {DateTime(2026, 12, 8, 8).millisecondsSinceEpoch});
+    });
+
+    test('E06-REQ-71.1, 71.3 the current block whose deload week has begun: from Oct 26 to its deload on Dec 7', () {
+      final json = pwaExport(
+        exercises: exercises,
+        extra: {
+          'cycle': {'type': 'volume', 'start': oct26, 'weeks': 6},
+          'cycles': [],
+        },
+      );
+      for (final now in [DateTime(2026, 12, 7), dec23]) {
+        final result = at(now, json);
+        expect([for (final b in result.data.blocks) (b.startWeek, b.deloadWeek)], [('2026-10-26', '2026-12-07')]);
+        expect(result.completion.blocks, result.data.blocks);
+      }
+      // La semaine d'avant le deload : le bloc n'est pas fini, il n'est pas écrit et pas listé (il est en cours).
+      final running = at(DateTime(2026, 12, 6, 23), json);
+      expect(running.data.blocks, isEmpty);
+      expect(running.completion.stoppedBlocks, isEmpty);
+    });
+
+    test('E06-REQ-71.1 a pause shifts the block: its start and its deload move with `shift`', () {
+      final result = at(
+        dec23,
+        pwaExport(
+          exercises: exercises,
+          extra: {
+            'cycle': {'type': 'volume', 'start': oct26, 'weeks': 4, 'shift': 2},
+          },
+        ),
+      );
+      expect([for (final b in result.data.blocks) (b.startWeek, b.deloadWeek)], [('2026-11-09', '2026-12-07')]);
+    });
+
+    test('E06-REQ-71.2 a past block stopped before its deload is not written, and is listed', () {
+      final result = at(
+        dec23,
+        pwaExport(
+          exercises: exercises,
+          extra: {
+            'cycles': [
+              {'type': 'volume', 'start': DateTime(2026, 8, 3).millisecondsSinceEpoch, 'weeks': 4, 'reached': 5},
+              {'type': 'force', 'start': DateTime(2026, 9, 7).millisecondsSinceEpoch, 'weeks': 6, 'reached': 6},
+            ],
+          },
+        ),
+      );
+      expect([for (final b in result.data.blocks) (b.startWeek, b.deloadWeek)], [('2026-08-03', '2026-08-31')]);
+      expect(result.completion.stoppedBlocks, [DateTime(2026, 9, 7)]);
+      final stopped = result.issues.singleWhere((i) => i.kind == ImportIssueKind.stoppedBlock);
+      expect(En.issue(stopped), 'Block of Sep 7: it was stopped before its deload, so it isn\'t a past block.');
+    });
+
+    test(
+      'E06-REQ-72.1 focus lifts in the PWA order, oldest first; an exercise without a catalogue entry is left out',
+      () {
+        final result = at(
+          dec23,
+          pwaExport(
+            exercises: [...exercises, pwaExercise('x', 'Mouvement inventé')],
+            profile: {
+              'focus': ['r', 'x', 'b'],
+            },
+          ),
+        );
+        expect(result.completion.focus, [idOf(row), idOf(bench)]);
+        final focused = {
+          for (final s in result.data.exerciseSettings)
+            if (s.focusedAt != null) s.exerciseId: s.focusedAt!,
+        };
+        expect(focused, {idOf(row): dec23.millisecondsSinceEpoch, idOf(bench): dec23.millisecondsSinceEpoch + 1});
+      },
+    );
+
+    test('E06-REQ-73.7 blocks and focus lifts are no longer listed as not imported', () {
+      final result = at(
+        dec23,
+        pwaExport(
+          exercises: exercises,
+          profile: {
+            'focus': ['b'],
+          },
+          sessions: [
+            session('d', DateTime(2026, 12, 8, 8), {'cycle': 'volume', 'week': 7, 'deload': true}),
+          ],
+          extra: {
+            'cycle': {'type': 'volume', 'start': oct26, 'weeks': 6},
+            'cycles': [],
+          },
+        ),
+      );
+      expect(result.issues, isEmpty);
+    });
+  });
 }

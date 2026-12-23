@@ -9,6 +9,9 @@ enum ImportIssueKind {
 
   /// Donnée de la PWA qui n'a pas encore de place dans la v1.
   notImported,
+
+  /// Bloc de la PWA arrêté avant sa semaine de deload : il n'est pas un bloc passé (E06-REQ-71.2).
+  stoppedBlock,
 }
 
 /// Ce qui est illisible.
@@ -69,18 +72,19 @@ enum UnreadableField {
 
   /// Série qui n'est pas un objet lisible : rejetée.
   workoutSet,
+
+  /// Bloc (`cycle`, `cycles[]`) sans départ ou sans durée lisible : il n'est pas repris.
+  block,
 }
 
 /// Données de la PWA hors v1 pour l'instant (décision d'Alexis, 2026-12-21), une ligne par catégorie.
 enum NotImportedCategory {
   dailyHabits,
   ropePlan,
-  blocks,
   returnAfterBreak,
   activeWorkout,
   recentExercises,
   profile,
-  focusExercises,
   lastPlace,
   exerciseNotes,
   programOrigin,
@@ -95,20 +99,33 @@ class ImportIssue {
   }) : kind = ImportIssueKind.unknownExercise,
        count = templateItemCount + sessionCount,
        field = null,
-       category = null;
+       category = null,
+       date = null;
 
   const ImportIssue.unreadable({required UnreadableField this.field, required this.subject, required this.count})
     : kind = ImportIssueKind.unreadable,
       templateItemCount = 0,
       sessionCount = 0,
-      category = null;
+      category = null,
+      date = null;
 
   const ImportIssue.notImported({required NotImportedCategory this.category, required this.count})
     : kind = ImportIssueKind.notImported,
       subject = '',
       templateItemCount = 0,
       sessionCount = 0,
-      field = null;
+      field = null,
+      date = null;
+
+  const ImportIssue.stoppedBlock({required DateTime start})
+    : kind = ImportIssueKind.stoppedBlock,
+      date = start,
+      subject = '',
+      count = 1,
+      templateItemCount = 0,
+      sessionCount = 0,
+      field = null,
+      category = null;
 
   final ImportIssueKind kind;
 
@@ -124,6 +141,9 @@ class ImportIssue {
 
   final UnreadableField? field;
   final NotImportedCategory? category;
+
+  /// Bloc arrêté : le lundi de son départ.
+  final DateTime? date;
 
   @override
   String toString() => 'ImportIssue(${kind.name}, ${field?.name ?? category?.name ?? ''} "$subject" × $count)';

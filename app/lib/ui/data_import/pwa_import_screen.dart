@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/en.dart';
 import '../../pwa_import/import_issue.dart';
 import '../core/template_list.dart';
+import 'import_completion_views.dart';
 import 'pwa_import_view_model.dart';
 
 class PwaImportScreen extends StatefulWidget {
@@ -48,22 +49,41 @@ class _PwaImportScreenState extends State<PwaImportScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([vm, vm.pickFile, vm.confirmImport]),
+      listenable: Listenable.merge([vm, vm.pickFile, vm.confirmImport, vm.completeImport]),
       builder: (context, _) {
         final Widget body;
         if (vm.imported) {
           body = ImportResultView(viewModel: vm);
+        } else if (vm.completed != null) {
+          body = CompletionResultView(viewModel: vm);
         } else if (vm.pickFile.running) {
           body = const _Busy(label: En.reading);
         } else if (vm.confirmImport.running) {
           body = const _Busy(label: En.importing);
+        } else if (vm.completeImport.running) {
+          body = const _Busy(label: En.completing);
+        } else if (vm.preview != null && vm.completion != null) {
+          // Un export de la PWA que l'app a déjà : compléter ou remplacer (E06-REQ-73.8).
+          body = CompletionPreviewView(
+            viewModel: vm,
+            onReplace: _onImport,
+            error: switch (vm.error) {
+              final error? => _ErrorMessage(error: error),
+              null => null,
+            },
+          );
         } else if (vm.preview != null) {
           body = _PreviewView(viewModel: vm, onImport: _onImport);
         } else {
           body = _IntroView(viewModel: vm);
         }
+        final title = vm.imported
+            ? En.resultTitle
+            : vm.completed != null
+            ? En.dataCompletedTitle
+            : En.importTitle;
         return Scaffold(
-          appBar: AppBar(title: Text(vm.imported ? En.resultTitle : En.importTitle)),
+          appBar: AppBar(title: Text(title)),
           body: SafeArea(child: body),
         );
       },

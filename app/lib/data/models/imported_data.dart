@@ -17,6 +17,7 @@ class ImportedData {
     this.sessions = const [],
     this.sessionEntries = const [],
     this.sets = const [],
+    this.blocks = const [],
   });
 
   final List<MuscleSetting> muscleSettings;
@@ -31,4 +32,7 @@ class ImportedData {
   final List<Session> sessions;
   final List<SessionEntry> sessionEntries;
   final List<WorkoutSet> sets;
+
+  /// Blocs passés repris de la PWA, avec leur semaine de deload (E06-REQ-71.1).
+  final List<Block> blocks;
 }

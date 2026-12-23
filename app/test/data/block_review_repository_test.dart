@@ -150,6 +150,17 @@ void main() {
       expect(review.startingLiftsUp, 1, reason: 'le développé est monté, le rowing n\'y est pas');
     });
 
+    test('E06-REQ-24.1, story 6.5 a past block taken over from the PWA keeps the start on the PWA weeks', () async {
+      await seedReviewProgram(db);
+      await seedPwaHistory(db);
+      await seedReviewedBlock(db);
+      // Le bloc de la PWA du 10/08, deload le 7/09, devient le premier bloc de la base : il ne déplace pas le départ.
+      await db
+          .into(db.blocks)
+          .insert(BlocksCompanion.insert(startWeek: '2026-08-10', deloadWeek: const Value('2026-09-07')));
+      expect((await load()).startingGoal, closeTo(0.78, 1e-9));
+    });
+
     test('E06-REQ-24.1 the targets in use can change: the start stays on the original ones', () async {
       await seedReviewProgram(db);
       await seedPwaHistory(db);

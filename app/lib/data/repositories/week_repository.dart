@@ -199,10 +199,11 @@ Future<void> _assumePlannedWeeks(AppDatabase db, DateTime now) async {
 /// Écrit la mesure de la semaine de [day] (E04-REQ-19, OKR-2) : objectif Fluide aux cibles en place, ses séries
 /// (E06-REQ-39.5, AD-16), et si toutes ses séances prévues sont faites. Une semaine sans séances prévues enregistrées
 /// n'est pas mesurée. À appeler dans la transaction qui change la semaine : fin de séance, nouveau programme.
-Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day) async {
+/// [targets] : d'autres cibles que celles en place, divisées de même en deload (E06-REQ-73.4).
+Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day, {Map<Muscle, int>? targets}) async {
   final planned = await _plannedSessions(db, day);
   if (planned == null) return;
-  final progress = await readWeekProgress(db, catalogue, day);
+  final progress = await readWeekProgress(db, catalogue, day, targets: targets);
   final sets = fluideGoalSets(progress.gaps);
   final hasTarget = sets.target > 0;
   await (db.update(db.plannedWeeks)..where((w) => w.weekStart.equals(plannedWeekKey(day)))).write(

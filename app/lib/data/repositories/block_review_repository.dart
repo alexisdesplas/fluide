@@ -196,19 +196,26 @@ class BlockReviewRepository {
     return weeks;
   }
 
-  /// D'où l'utilisateur part (E06-REQ-24) : les semaines reprises de la PWA, d'avant le premier bloc. L'objectif est
-  /// refait aux cibles d'origine (E01-REQ-26) : `planned_weeks.fluide_goal` l'a mesuré à celles du moment.
+  /// D'où l'utilisateur part (E06-REQ-24) : les semaines reprises de la PWA, d'avant le premier bloc ouvert dans l'app.
+  /// Les blocs repris de la PWA (story 6.5) couvrent ces semaines : le premier bloc retenu est le premier qui commence
+  /// après la dernière d'entre elles. L'objectif est refait aux cibles d'origine (E01-REQ-26) :
+  /// `planned_weeks.fluide_goal` l'a mesuré à celles du moment.
   Future<({double? goal, int? liftsUp})> _startingPoint() async {
-    final first =
-        await (_db.select(_db.blocks)
-              ..orderBy([(b) => OrderingTerm(expression: b.startWeek)])
-              ..limit(1))
-            .getSingle();
-    final weeks =
+    final blocks = await (_db.select(_db.blocks)..orderBy([(b) => OrderingTerm(expression: b.startWeek)])).get();
+    final assumed =
         await (_db.select(_db.plannedWeeks)
-              ..where((w) => w.isAssumed & w.weekStart.isSmallerThanValue(first.startWeek))
+              ..where((w) => w.isAssumed)
               ..orderBy([(w) => OrderingTerm(expression: w.weekStart)]))
             .get();
+    if (blocks.isEmpty || assumed.isEmpty) return (goal: null, liftsUp: null);
+    final first = blocks.firstWhere(
+      (b) => b.startWeek.compareTo(assumed.last.weekStart) > 0,
+      orElse: () => blocks.first,
+    );
+    final weeks = [
+      for (final w in assumed)
+        if (w.weekStart.compareTo(first.startWeek) < 0) w,
+    ];
     if (weeks.isEmpty) return (goal: null, liftsUp: null);
 
     final targets = {for (final t in await _db.select(_db.originalMuscleTargets).get()) t.muscle: t.targetSets};

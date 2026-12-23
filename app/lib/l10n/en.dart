@@ -677,6 +677,79 @@ abstract final class En {
   static String week(int sessions, int minutes) =>
       'Your week: ${_count(sessions, 'workout', 'workouts')} of $minutes min';
 
+  // ——— Import : compléter une base déjà importée (E06-REQ-73, parcours 23)
+  static String pwaFileSummary(int sessions, DateTime? first, DateTime? last) =>
+      'PWA export · ${_count(sessions, 'workout', 'workouts')}'
+      '${first == null || last == null ? '' : ', ${shortDate(first)} – ${shortDate(last)}'}';
+  static String alreadyHasWorkouts(int found, int total) => found == total
+      ? 'Fluide already has ${total == 1 ? 'this workout' : 'these $total workouts'}. '
+            'It can add what the first import left out.'
+      : 'Fluide already has $found of these $total workouts. It can add what the first import left out.';
+  static const noneInFluideTitle = 'None of these workouts are in Fluide';
+  static const noneInFluideBody =
+      'This file may come from another phone or another person. There is nothing to complete.';
+  static const whatShouldFluideDo = 'What should Fluide do?';
+  static const completeOption = 'Complete what\'s missing';
+  static const completeOptionBody = 'Adds what the first import left out. No workout is added or removed.';
+  static const recommended = 'Recommended';
+  static const unavailable = 'Unavailable';
+  static const completeUnavailableBody = 'Not possible: Fluide only completes workouts it already has.';
+  static const replaceOption = 'Replace everything';
+  static const replaceOptionBody =
+      'Erases Fluide\'s data and imports the file again. Workouts logged since then are lost.';
+  static const replaceOptionBodyOther =
+      'Erases Fluide\'s data and imports this file instead. Your workouts logged in Fluide are lost.';
+  static const replaceConfirmNote = 'Fluide will ask you to confirm before erasing anything.';
+  static const whatWillBeAdded = 'What will be added';
+  static const whatWasAdded = 'What was added';
+  static String deloadWeekAdded(DateTime monday) => 'Deload · week of ${shortDate(monday)}';
+  static const deloadWeekAddedBody = 'Marked as a deload week, lighter on purpose';
+  static String pastBlockAdded(DateTime start, DateTime end) => 'Past block · ${shortDate(start)} – ${shortDate(end)}';
+  static String pastBlockAddedBody(int weeks) => '${_count(weeks, 'training week', 'training weeks')}, then the deload';
+  static String weekOutsideBlock(DateTime monday) => 'Week of ${shortDate(monday)} · no block';
+  static const weekOutsideBlockBody = 'Between two blocks.';
+  static String weeksRemeasured(int n) => '${_count(n, 'past week', 'past weeks')} re-measured';
+  static const weeksRemeasuredBody = 'With the targets of that time, halved in deload';
+  static const focusNoneInFile = 'Focus lifts · none in the file';
+  static const focusNoneInFileBody = 'The PWA had none chosen. Yours in Fluide stay as they are.';
+  static String focusInFile(int n) => 'Focus lifts · $n in the file';
+  static String focusKeptBody(int kept) => 'You had already chosen $kept in Fluide: yours are kept.';
+  static const focusAddedBody = 'Chosen in the same order as in the PWA.';
+  static const whatStays = 'What stays as it is';
+  static String staysWorkouts(int n) => n == 1 ? 'Your workout and its sets' : 'Your $n workouts and their sets';
+  static const staysLoggedSince = 'Workouts logged in Fluide since then';
+  static String staysCurrentBlock(DateTime start) => 'Your current block, from ${shortDate(start)}';
+  static const staysProgram = 'Your program and workout templates';
+  static const cantBeAdded = 'What can\'t be added';
+  static const cantBeAddedNote = 'Fluide shows these before you confirm. Nothing else changes.';
+  static String workoutNotInFluide(DateTime at) =>
+      '${shortDate(at)}: this workout is no longer in Fluide, so it stays out.';
+  static const completeButton = 'Complete my data';
+  static const replaceEverythingButton = 'Replace everything…';
+  static const replaceInsteadButton = 'Replace everything instead…';
+  static const completing = 'Completing…';
+  static const alreadyCompleteTitle = 'Already complete';
+  static String alreadyCompleteBody(int sessions, List<DateTime> deloads, List<DateTime> blocks) {
+    final parts = [
+      'the ${_count(sessions, 'workout', 'workouts')}',
+      for (final d in deloads) 'the deload of ${shortDate(d)}',
+      for (final b in blocks) 'the block of ${shortDate(b)}',
+    ];
+    return 'Fluide already has everything this file can add: ${_join(parts)}. Importing it again changes nothing.';
+  }
+
+  // ——— Import : bilan du mode compléter
+  static const dataCompletedTitle = 'Data completed';
+  static String completedFrom(String? file) =>
+      '${file == null ? 'From the file' : 'From $file'}. No workout was added or removed.';
+  static const workoutsInFile = 'Workouts in the file';
+  static String foundOf(int total) => 'of $total found';
+  static String notFound(List<DateTime> missing) => missing.isEmpty
+      ? '0 not found'
+      : '${missing.length} not found · ${_join([for (final at in missing) shortDate(at)])}. '
+            '${missing.length == 1 ? 'It is no longer in Fluide, so it stays out.' : 'They are no longer in Fluide, so they stay out.'}';
+  static const seeProgress = 'See Progress';
+
   // ——— Import : erreurs
   static const unreadableFileTitle = 'Unreadable file';
   static const unreadableFileBody =
@@ -1325,6 +1398,8 @@ abstract final class En {
     ImportIssueKind.unknownExercise => _unknownExercise(i),
     ImportIssueKind.unreadable => _unreadable(i),
     ImportIssueKind.notImported => _notImported(i),
+    ImportIssueKind.stoppedBlock =>
+      'Block of ${shortDate(i.date!)}: it was stopped before its deload, so it isn\'t a past block.',
   };
 
   static String _unknownExercise(ImportIssue i) {
@@ -1369,6 +1444,7 @@ abstract final class En {
       UnreadableField.sessionEntry =>
         '${s.isEmpty ? 'Workout' : '“$s”'}: unreadable exercise, ${_count(i.count, 'exercise', 'exercises')} rejected.',
       UnreadableField.workoutSet => '“$s”: unreadable set, ${_count(i.count, 'set', 'sets')} rejected.',
+      UnreadableField.block => 'Unreadable block: ${_count(i.count, 'block', 'blocks')} not imported.',
     };
   }
 
@@ -1380,15 +1456,12 @@ abstract final class En {
   static String _notImported(ImportIssue i) => switch (i.category!) {
     NotImportedCategory.dailyHabits => 'Daily steps and habits: not in v1 yet.',
     NotImportedCategory.ropePlan => 'Jump rope plan: not in v1 yet.',
-    NotImportedCategory.blocks =>
-      'Blocks (past, current, block week and deload of each workout): Fluide starts a new block this week.',
     NotImportedCategory.returnAfterBreak => 'Return after a break: it comes back with the adaptive week.',
     NotImportedCategory.activeWorkout => 'Unfinished workout in progress: only finished workouts are imported.',
     NotImportedCategory.recentExercises => 'Recent exercises: the list rebuilds as you train.',
     NotImportedCategory.profile =>
       'Profile (first name, age, height, weight, goal, level, warm-up): it comes back with onboarding.',
     NotImportedCategory.lastPlace => 'Last place chosen: it comes back with places and equipment.',
-    NotImportedCategory.focusExercises => 'Focus lifts (${i.count}): they come back with weight progression.',
     NotImportedCategory.exerciseNotes => 'Exercise notes (${i.count}): no place for them in v1 yet.',
     NotImportedCategory.programOrigin =>
       'Generated program type and origin of shared programs: generation comes back with onboarding.',

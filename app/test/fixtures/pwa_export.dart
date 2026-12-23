@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fluide/data/catalogue/catalogue.dart';
+import 'package:fluide/data/models/imported_data.dart';
 
 /// Le catalogue livré, lu depuis le fichier de l'app (les tests tournent depuis app/).
 Catalogue loadTestCatalogue() => Catalogue.fromJson(File('assets/catalogue/exercises.json').readAsStringSync());
@@ -222,4 +223,82 @@ String fullExport() => pwaExport(
       extra: {'place': 'home', 'feeling': null},
     ),
   ],
+);
+
+/// Exercices de [alexisLikeExport], par leur nom dans la PWA.
+const alexisBench = 'Développé couché avec barre',
+    alexisRow = 'Rowing assis à la poulie',
+    alexisCurl = 'Curl à la barre';
+
+/// Un export sur le modèle de celui d'Alexis (story 6.5) : un bloc de 6 semaines à partir du 26 octobre 2026, son deload
+/// la semaine du 7 décembre (2 séances), puis une semaine « over » le 14 décembre ; 6 séances en tout.
+String alexisLikeExport({List<String> focus = const []}) {
+  Map<String, Object?> session(String id, DateTime at, Map<String, Object?> block) => pwaSession(
+    id,
+    at.millisecondsSinceEpoch,
+    [
+      pwaEntry('b', [
+        for (var i = 0; i < 4; i++) {'weight': 60, 'reps': 8},
+      ]),
+    ],
+    extra: {'templateId': 'ta', 'cycle': 'volume', ...block},
+  );
+  return pwaExport(
+    matrix: {
+      'Pecs': {'status': 'focus', 'target': 12},
+    },
+    profile: {'days': 3, 'minutes': 60, 'focus': focus},
+    exercises: [
+      pwaExercise('b', alexisBench),
+      pwaExercise('r', alexisRow, muscle: 'Dos', equip: 'poulie'),
+      pwaExercise('c', alexisCurl, muscle: 'Biceps', equip: 'barre'),
+    ],
+    templates: [
+      {
+        'id': 'ta',
+        'name': 'Haut',
+        'items': [pwaItem('b'), pwaItem('r'), pwaItem('c')],
+      },
+    ],
+    programs: [
+      {
+        'id': 'p',
+        'name': 'Haut',
+        'templates': [],
+        'week': ['ta', null, null, null, null, null, null],
+      },
+    ],
+    programId: 'p',
+    sessions: [
+      session('w4', DateTime(2026, 11, 17, 8), {'week': 4, 'deload': false}),
+      session('w6', DateTime(2026, 12, 5, 15), {'week': 6, 'deload': false}),
+      session('d1', DateTime(2026, 12, 8, 8), {'week': 7, 'deload': true}),
+      session('d2', DateTime(2026, 12, 10, 8), {'week': 7, 'deload': true}),
+      session('o1', DateTime(2026, 12, 15, 8), {'week': 8, 'deload': false}),
+      session('o2', DateTime(2026, 12, 17, 9), {'week': 8, 'deload': false}),
+    ],
+    extra: {
+      'cycle': {'type': 'volume', 'start': DateTime(2026, 10, 26).millisecondsSinceEpoch, 'weeks': 6},
+      'cycles': [],
+    },
+  );
+}
+
+/// [data] tel que l'écrivait l'import d'avant la story 6.5 : ni deload, ni bloc de la PWA, ni mouvement choisi.
+ImportedData asImportedBefore65(ImportedData data) => ImportedData(
+  muscleSettings: data.muscleSettings,
+  weekSetting: data.weekSetting,
+  places: data.places,
+  exerciseSettings: [
+    for (final s in data.exerciseSettings)
+      if (s.focusedAt == null) s,
+  ],
+  circuits: data.circuits,
+  programs: data.programs,
+  programWeekDays: data.programWeekDays,
+  sessionTemplates: data.sessionTemplates,
+  templateItems: data.templateItems,
+  sessions: [for (final s in data.sessions) s.copyWith(isDeload: false)],
+  sessionEntries: data.sessionEntries,
+  sets: data.sets,
 );
