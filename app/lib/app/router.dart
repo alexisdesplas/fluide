@@ -149,7 +149,8 @@ GoRouter createRouter({
                   GoRoute(
                     path: 'lifts',
                     parentNavigatorKey: root,
-                    builder: (context, state) => _progress((vm) => LiftsScreen(viewModel: vm)),
+                    builder: (context, state) =>
+                        _progress((vm) => LiftsScreen(viewModel: vm, autofocus: state.extra == true)),
                     routes: [
                       GoRoute(
                         path: ':exerciseId',

@@ -227,7 +227,8 @@ void main() {
       ],
     );
     expect([for (final l in overview.focusLifts) l.progress?.trend], everyElement(isNotNull));
-    expect(overview.otherLifts.length, greaterThan(20));
+    expect([for (final l in overview.focusLifts) l.bars.length], everyElement(greaterThan(100)));
+    expect(overview.lifts.length, greaterThan(20));
     final runs = <Duration>[];
     for (var i = 0; i < 5; i++) {
       final watch = Stopwatch()..start();

@@ -9,6 +9,7 @@ import 'dart:math' as math;
 
 import 'enums.dart';
 import 'progression.dart';
+import 'units.dart';
 
 /// Reps au-delà desquelles Epley dérive : plus haut, seules les reps départagent, à charge égale.
 const liftScoreRepsCap = 12;
@@ -40,24 +41,48 @@ int compareLiftSets(DoneSet a, DoneSet b, {required bool isBodyweight}) {
   return _sameWeight(a, b) ? a.reps.compareTo(b.reps) : 0;
 }
 
-/// Ce qu'a fait un exercice entre deux semaines (E06-REQ-45).
-enum LiftTrend { up, flat, down }
+/// Ce qu'a fait un exercice entre deux semaines (E06-REQ-45, 46).
+enum LiftTrend {
+  up,
+  flat,
+
+  /// Stable, sur un muscle à maintenir : c'est ce qui est demandé (E06-REQ-46.1).
+  holding,
+  down,
+}
 
 /// La tendance de [first] à [last], les meilleures séries de la première et de la dernière semaine hors deload
 /// (E06-REQ-45.2 à 45.4). Up : score à +3 % ou plus, ou dans ±3 % avec une charge réelle plus lourde, ou la même charge
 /// et plus de reps. Down : score à −3 % ou moins, sans charge plus lourde. Flat sinon : une charge qui monte n'est
-/// jamais une baisse, le pas de la double progression (100 × 12 puis 102,5 × 8) se lit Flat.
-LiftTrend liftTrend(DoneSet first, DoneSet last, {required bool isBodyweight}) {
+/// jamais une baisse, le pas de la double progression (100 × 12 puis 102,5 × 8) se lit Flat. Sur un muscle à maintenir
+/// ([isMaintain], son statut d'aujourd'hui), Flat se dit Holding (E06-REQ-46.1) ; Down reste Down (E06-REQ-46.2).
+LiftTrend liftTrend(DoneSet first, DoneSet last, {required bool isBodyweight, bool isMaintain = false}) {
   final from = liftScore(first, isBodyweight: isBodyweight), to = liftScore(last, isBodyweight: isBodyweight);
+  final flat = isMaintain ? LiftTrend.holding : LiftTrend.flat;
   // Une série à 0 kg hors poids du corps a un score nul : seule une charge, ou des reps à charge égale, la dépassent.
   final ratio = from <= 0 ? (to > 0 ? double.infinity : 0.0) : to / from - 1;
   final isHeavier = !_sameWeight(first, last) && last.realWeightKg > first.realWeightKg;
   if (ratio >= liftTrendTolerance - 1e-9) return LiftTrend.up;
   if (ratio.abs() < liftTrendTolerance - 1e-9) {
     if (isHeavier || (_sameWeight(first, last) && last.reps > first.reps)) return LiftTrend.up;
-    return LiftTrend.flat;
+    return flat;
   }
-  return isHeavier ? LiftTrend.flat : LiftTrend.down;
+  return isHeavier ? flat : LiftTrend.down;
+}
+
+/// L'écart concret de [first] à [last] (E06-REQ-47.2) : la charge si elle a changé dans le sens de [trend], en unités
+/// d'affichage (lbs pour les machines et les poulies, en différence de `kgToLbs` ; kg sinon, le lest au poids du corps) ;
+/// sinon les reps. Une charge plus légère sous Up (60 × 6 → 55 × 12) se lit donc « +6 reps », jamais « Up −5 kg ». Une
+/// charge réelle changée qui s'affiche pareil en lbs se lit aux reps. Jamais de score ni de 1RM (E06-REQ-44.7).
+({double? weight, int? reps}) liftDelta(DoneSet first, DoneSet last, {required Equipment equipment, LiftTrend? trend}) {
+  if (!_sameWeight(first, last)) {
+    final weight = equipment.readsInLbs
+        ? (kgToLbs(last.weightKg) - kgToLbs(first.weightKg)).toDouble()
+        : ((last.weightKg - first.weightKg) * 100).round() / 100;
+    final isAgainstTrend = (trend == LiftTrend.up && weight < 0) || (trend == LiftTrend.down && weight > 0);
+    if (weight != 0 && !isAgainstTrend) return (weight: weight, reps: null);
+  }
+  return (weight: null, reps: last.reps - first.reps);
 }
 
 /// Clé d'une tendance et d'un record (AD-17) : l'exercice, le matériel copié dans la séance, et le rapport de poulie de

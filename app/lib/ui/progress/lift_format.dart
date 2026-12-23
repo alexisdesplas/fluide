@@ -1,4 +1,5 @@
-// Mise en forme de la progression d'un exercice : ses séries, ses semaines, sa ligne dans « Your lifts ».
+// Mise en forme de la progression d'un exercice : ses séries, son écart, sa ligne dans les listes, ses barres. Jamais de
+// score ni de 1RM estimé (E06-REQ-44.7) : seulement des charges et des reps.
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -10,7 +11,54 @@ import '../core/formatters.dart';
 String formatLiftSet(LiftWeek week, Equipment equipment) =>
     formatSet(week.best.weightKg, week.best.reps, equipment, week.best.pulleyRatio);
 
-/// La ligne sous le nom d'un exercice : sa dernière série face à celle de la semaine 1 du bloc (E06-REQ-16).
+/// « Dec 15 », avec l'année si ce n'est pas celle de [day] : « Dec 15, 2025 ».
+String formatLiftDate(DateTime at, {required DateTime day}) =>
+    at.year == day.toLocal().year ? En.shortDate(at) : '${En.shortDate(at)}, ${at.year}';
+
+/// La ligne sous le nom d'un exercice (E06-REQ-47.5) : sa dernière meilleure série et le jour de sa séance, « 80 kg ×
+/// 10 · Dec 15 ». Un mouvement choisi jamais fait : « Not logged yet ».
+String formatLiftLine(LiftOverview lift, {required DateTime day}) {
+  final progress = lift.progress;
+  if (progress == null) return En.liftNotLogged;
+  final latest = progress.latest;
+  return En.liftLine(formatLiftSet(latest, lift.equipment), formatLiftDate(latest.bestAt, day: day));
+}
+
+/// L'écart d'une tendance (E06-REQ-47) : « +15 kg », « −10 kg », « +5 lbs », « +1 rep », « −2 reps ». Le moins est
+/// typographique.
+String formatLiftDelta(({double? weight, int? reps}) delta, Equipment equipment) {
+  String signed(num n) => n < 0 ? '−${formatNumber(-n)}' : '+${formatNumber(n)}';
+  if (delta.weight case final weight?) return '${signed(weight)} ${equipment.readsInLbs ? En.lbs : En.kg}';
+  final reps = delta.reps ?? 0;
+  return '${signed(reps)} ${En.repsUnit(reps.abs())}';
+}
+
+/// Le texte de la tendance d'un exercice (15.1, 18.1) : « Up +15 kg », « Down −10 kg », « Holding », « Flat ». L'écart
+/// n'accompagne que Up et Down. null sans tendance.
+String? formatTrendTag(LiftOverview lift) {
+  final trend = lift.trend, delta = lift.progress?.delta;
+  if (trend == null) return null;
+  final hasDelta = delta != null && (trend == LiftTrend.up || trend == LiftTrend.down);
+  return En.trendTag(trend, hasDelta ? formatLiftDelta(delta, lift.equipment) : null);
+}
+
+/// L'état d'un exercice sans tendance, à droite de sa ligne : « One week », « Deload only », « Not in 6 weeks ». null
+/// avec une tendance, ou jamais fait.
+String? formatPeriodState(LiftOverview lift) => switch (lift.progress?.periodState) {
+  LiftPeriodState.oneWeek => En.liftOneWeek,
+  LiftPeriodState.deloadOnly => En.liftDeloadOnly,
+  LiftPeriodState.outside => En.liftNotInPeriod,
+  LiftPeriodState.trend || null => null,
+};
+
+/// La valeur au-dessus d'une barre (18.3) : « 80×10 », « 125×8 » en lbs, « 15 » au poids du corps, « +5×8 » lesté.
+String formatBarValue(DoneSet set, Equipment equipment) {
+  if (equipment.isBodyweight) return set.weightKg == 0 ? '${set.reps}' : '+${formatNumber(set.weightKg)}×${set.reps}';
+  return '${formatLoadValue(set.weightKg, equipment)}×${set.reps}';
+}
+
+/// Le bilan de bloc (E06-REQ-21.2) : la dernière série face à celle de la semaine 1 du bloc. La règle du bilan ne change
+/// pas : Progress juge, lui, les 6 dernières semaines.
 String formatLiftSummary(LiftOverview lift, {required bool hasBlock}) {
   final progress = lift.progress;
   if (progress == null) return En.liftNotLogged;
@@ -28,27 +76,6 @@ String formatLiftSummary(LiftOverview lift, {required bool hasBlock}) {
   return week1 == set ? En.sameAsWeek1(set) : En.sinceWeek1(set, week1);
 }
 
-/// Quand la dernière série a été faite, et comment : « this week », « week of October 5, bodyweight ».
-String formatLiftWhen(LiftWeek week, {required DateTime day, required Equipment equipment}) {
-  final current = weekStart(day), previous = DateTime(current.year, current.month, current.day - 7);
-  return [
-    if (week.monday == current)
-      En.thisWeek
-    else if (week.monday == previous)
-      En.lastWeek
-    else
-      En.weekOf(_dated(week.monday, day)),
-    if (equipment.isBodyweight && week.best.weightKg == 0) En.bodyweight,
-    if (week.isDeload) En.deload.toLowerCase(),
-  ].join(', ');
-}
-
-/// Le lundi d'une semaine, avec l'année si ce n'est pas celle de [day].
-String _dated(DateTime monday, DateTime day) =>
-    monday.year == day.toLocal().year ? En.dayOfMonth(monday) : '${En.dayOfMonth(monday)}, ${monday.year}';
-
-/// « October 5 », avec l'année si ce n'est pas celle de [day], et « deload » s'il y a lieu.
-String formatLiftWeek(LiftWeek week, {required DateTime day}) {
-  final dated = _dated(week.monday, day);
-  return week.isDeload ? En.withDeload(dated) : dated;
-}
+/// « 2026-12-14 » : la semaine dans les clés des barres et des semaines d'un exercice.
+String mondayKey(DateTime monday) =>
+    '${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';

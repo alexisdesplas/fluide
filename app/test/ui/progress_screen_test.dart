@@ -1,6 +1,6 @@
-// Progress et ses écrans d'exercice (E06, stories 2 et 6), avec les vraies polices : l'onglet, la série, le calendrier,
-// le bandeau de l'import, l'état vide, les muscles, le bloc, « Your lifts », la courbe, les cas limites et le texte
-// agrandi. Bloc commencé le lundi 7 décembre 2026 : le mercredi 23
+// Progress et ses écrans d'exercice (E06, stories 2, 6 et 8), avec les vraies polices : l'onglet, la série, le
+// calendrier, le bandeau de l'import, l'état vide, les muscles, le bloc, les exercices et leur recherche, les barres, les
+// cas limites et le texte agrandi. Bloc commencé le lundi 7 décembre 2026 : le mercredi 23
 // est en semaine 3.
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -21,7 +21,7 @@ import 'package:fluide/ui/core/tab_bar.dart';
 import 'package:fluide/ui/past_workout/past_workout_screen.dart';
 import 'package:fluide/ui/progress/calendar_screen.dart';
 import 'package:fluide/ui/progress/calendar_widgets.dart';
-import 'package:fluide/ui/progress/lift_chart.dart';
+import 'package:fluide/ui/progress/lift_bars.dart';
 import 'package:fluide/ui/progress/lift_screen.dart';
 import 'package:fluide/ui/progress/lifts_screen.dart';
 import 'package:fluide/ui/progress/progress_screen.dart';
@@ -128,14 +128,22 @@ void main() {
     await tap(tester, key('tab-progress'));
   }
 
-  /// « Your lifts », en bas de Progress, après les muscles.
+  /// La liste de l'écran en cours : ni le champ de recherche, ni les barres d'un exercice, qui défilent aussi.
+  Finder list() => find.descendant(of: key('progress-list'), matching: find.byType(Scrollable)).first;
+
+  /// « Lifts », en bas de Progress, après les muscles.
   Future<void> scrollToLifts(WidgetTester tester) =>
-      tester.scrollUntilVisible(key('your-lifts'), 300, scrollable: find.byType(Scrollable).last);
+      tester.scrollUntilVisible(key('all-lifts'), 300, scrollable: list());
+
+  /// La liste des exercices, ouverte par « All N ».
+  Future<void> openLifts(WidgetTester tester) async {
+    await scrollToLifts(tester);
+    await tap(tester, key('all-lifts'));
+  }
 
   Future<void> openLift(WidgetTester tester, String id) async {
-    await scrollToLifts(tester);
-    await tap(tester, key('your-lifts'));
-    await tester.scrollUntilVisible(key('lift-$id'), 200, scrollable: find.byType(Scrollable).last);
+    await openLifts(tester);
+    await tester.scrollUntilVisible(key('lift-$id'), 200, scrollable: list());
     await tap(tester, key('lift-$id'));
   }
 
@@ -371,7 +379,7 @@ void main() {
       expect(inside('progress-empty', display(En.nothingYetTitle)), findsOneWidget);
       expect(find.text(En.nothingYetBody), findsOneWidget);
       expect(find.byKey(const ValueKey('calendar-week-2026-12-21')), findsOneWidget);
-      for (final absent in ['streak', 'your-lifts', 'full-calendar', 'calendar-legend']) {
+      for (final absent in ['streak', 'lifts-section', 'full-calendar', 'calendar-legend']) {
         expect(key(absent), findsNothing, reason: absent);
       }
       expect(find.text(En.byMuscle.toUpperCase()), findsNothing);
@@ -383,7 +391,7 @@ void main() {
     progressTest('E06-REQ-32.9 text × 2: the calendar becomes a list of weeks, the most recent first', (tester) async {
       await pumpProgress(tester, text: 2, seed: () => seedRegularity(db));
       expect(find.byType(CalendarWeekRow), findsNothing);
-      await tester.scrollUntilVisible(key('calendar-week-2026-11-23'), 300, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(key('calendar-week-2026-11-23'), 300, scrollable: list());
       Finder detail(String monday, String text) =>
           find.descendant(of: key('calendar-week-$monday'), matching: find.text(text));
       expect(detail('2026-11-23', '1 of 3 workouts'), findsOneWidget);
@@ -396,7 +404,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       await tap(tester, key('full-calendar'));
-      await tester.fling(find.byType(Scrollable).last, const Offset(0, -4000), 4000);
+      await tester.fling(list(), const Offset(0, -4000), 4000);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(CalendarWeekItem), findsWidgets);
@@ -493,24 +501,44 @@ void main() {
     });
   });
 
-  group('Your lifts', () {
-    progressTest('E06-REQ-14.1, 15.1 the two focus lifts first, ten lifts in all, each opens its screen', (
+  group('E06 story 8 lifts', () {
+    progressTest('15.1 the Lifts section: the trends, the weeks alone, the first lifts with a trend, All 10', (
       tester,
     ) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       await scrollToLifts(tester);
-      expect(find.text(En.focusLiftsGoingUp(2)), findsOneWidget);
-      await tap(tester, key('your-lifts'));
+      expect(inside('lifts-section', find.text(En.liftsPeriod)), findsOneWidget);
+      expect(inside('lifts-section', find.text(En.allLifts(10))), findsOneWidget);
+      expect(inside('trend-count-up', display(En.trendCount(LiftTrend.up, 2))), findsOneWidget);
+      expect(key('trend-count-down'), findsNothing, reason: 'une tendance sans exercice n\'est pas montrée');
+      expect(inside('lifts-section', find.text('8 lifts have only one week so far.')), findsOneWidget);
+      // Les deux seuls exercices avec une tendance, dans l'ordre de la liste.
+      expect(inside('lifts-section', key('lift-$bench')), findsOneWidget);
+      expect(inside('lifts-section', key('lift-$pullUp')), findsOneWidget);
+      expect(inside('lifts-section', key('lift-$squat')), findsNothing);
+      expect(inside('lift-$bench', display('Up +5 kg')), findsOneWidget);
+      expect(inside('lift-$bench', find.text('40 kg × 8 · Dec 22')), findsOneWidget);
+      expect(inside('lift-$pullUp', display('Up +3 reps')), findsOneWidget);
+      await tap(tester, key('lift-$bench'));
+      expect(find.byType(LiftScreen), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-55.1, 15.2, 18.1 grouped by muscle, each focus lift first in its muscle; each one opens', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedSixWeeks(db));
+      await openLifts(tester);
       expect(find.byType(FluideTabBar), findsNothing);
-      double top(String id) => tester.getTopLeft(key('lift-$id')).dy;
-      expect(top(bench), lessThan(top(pullUp)));
-      expect(top(pullUp), lessThan(top(otherLifts.first)));
-      expect(inside('lift-$bench', find.text('40 kg × 8 · week 1: 37.5 kg × 8')), findsOneWidget);
-      expect(inside('lift-$bench', display(En.liftUp)), findsOneWidget);
-      expect(inside('lift-$pullUp', find.text('8 reps · week 1: 6 reps')), findsOneWidget);
-      expect(inside('lift-${otherLifts.first}', display(En.liftUp)), findsNothing);
+      expect(find.text(En.liftsSubtitle(10)), findsOneWidget);
+      double top(String k) => tester.getTopLeft(key(k)).dy;
+      expect(top('lift-group-chest'), lessThan(top('lift-group-back')));
+      expect(top('lift-$pullUp'), lessThan(top('lift-$row')), reason: 'le mouvement choisi en tête de son muscle');
+      expect(inside('lift-group-back', find.text(En.liftCount(2))), findsOneWidget);
+      expect(inside('lift-group-back', find.text(En.statusName(MuscleStatus.progress))), findsOneWidget);
+      expect(inside('lift-$row', find.text(En.liftOneWeek)), findsOneWidget);
+      expect(inside('lift-$row', find.text('44 lbs × 10 · Dec 14')), findsOneWidget);
       for (final id in [bench, pullUp, ...otherLifts]) {
-        await tester.scrollUntilVisible(key('lift-$id'), 100, scrollable: find.byType(Scrollable).last);
+        await tester.scrollUntilVisible(key('lift-$id'), 100, scrollable: list());
         await tap(tester, key('lift-$id'));
         expect(display(catalogue.byId(id)!.name), findsOneWidget);
         expect(key('lift-card'), findsOneWidget);
@@ -519,7 +547,34 @@ void main() {
       }
     });
 
-    progressTest('a focus lift never logged says so and does not open', (tester) async {
+    progressTest('E06-REQ-56.1, 56.2 the search from Progress: the field active; « row », then « zzz »', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedSixWeeks(db));
+      await scrollToLifts(tester);
+      await tap(tester, key('lift-search-entry'));
+      expect(find.byType(LiftsScreen), findsOneWidget);
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: key('lift-search'), matching: find.byType(EditableText)),
+      );
+      expect(editable.focusNode.hasFocus, isTrue, reason: 'le champ prend la main');
+      await tester.enterText(key('lift-search'), 'row');
+      await tester.pumpAndSettle();
+      expect(find.text(En.liftsFound(1, [Muscle.back])), findsOneWidget);
+      expect(key('lift-$row'), findsOneWidget);
+      expect(key('lift-$bench'), findsNothing);
+      expect(key('trend-counts'), findsNothing);
+      await tester.enterText(key('lift-search'), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text(En.noLiftCalled('zzz')), findsOneWidget);
+      expect(find.text(En.noLiftBody), findsOneWidget);
+      await tap(tester, key('lift-search-clear'));
+      expect(key('lift-$bench'), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-15.2 a focus lift never logged: on top of its muscle, Not logged yet, nothing to open', (
+      tester,
+    ) async {
       await pumpProgress(
         tester,
         seed: () async {
@@ -527,9 +582,13 @@ void main() {
           await chooseFocus(db, 'souleve-de-terre-roumain', 3);
         },
       );
-      await scrollToLifts(tester);
-      await tap(tester, key('your-lifts'));
+      await openLifts(tester);
+      await tester.scrollUntilVisible(key('lift-souleve-de-terre-roumain'), 200, scrollable: list());
       expect(inside('lift-souleve-de-terre-roumain', find.text(En.liftNotLogged)), findsOneWidget);
+      expect(
+        tester.getTopLeft(key('lift-souleve-de-terre-roumain')).dy,
+        lessThan(tester.getTopLeft(key('lift-$legCurl')).dy),
+      );
       await tap(tester, key('lift-souleve-de-terre-roumain'));
       expect(find.byType(LiftsScreen), findsOneWidget);
       expect(find.byType(LiftScreen), findsNothing);
@@ -537,85 +596,172 @@ void main() {
   });
 
   group('a lift', () {
-    LiftCurve curveOf(WidgetTester tester) => tester.widget<LiftChart>(find.byType(LiftChart)).curve;
+    progressTest(
+      '18.3 bench press: Up +5 kg, from where, the bars, every week opens its workout; no tempo nor Tabata',
+      (tester) async {
+        await pumpProgress(tester, seed: () => seedSixWeeks(db));
+        await openLift(tester, bench);
+        expect(find.text(En.liftSubtitle(Muscle.chest, MuscleStatus.progress, Equipment.barbell)), findsOneWidget);
+        expect(inside('lift-card', display('Up +5 kg')), findsOneWidget);
+        expect(inside('lift-card', find.text('40 kg × 8 on Dec 22')), findsOneWidget);
+        expect(inside('lift-card', find.text('From 35 kg × 8 on Nov 17')), findsOneWidget);
+        expect(find.descendant(of: find.byType(LiftBars), matching: find.text('40×8')), findsWidgets);
+        final handle = tester.ensureSemantics();
+        await tester.pump();
+        expect(tester.getSemantics(key('lift-bar-2026-12-21')).label, 'This week: 40 kg × 8');
+        // 40 kg × 8 dès la semaine du 14 : la première à égalité est la meilleure.
+        expect(tester.getSemantics(key('lift-bar-2026-12-14')).label, 'Week of Dec 14: 40 kg × 8, best');
+        expect(tester.getSemantics(key('lift-bar-2026-11-16')).label, 'Week of Nov 16: 35 kg × 8');
+        handle.dispose();
+        expect(find.textContaining('80 kg'), findsNothing);
+        expect(find.textContaining('90 kg'), findsNothing);
+        await tester.scrollUntilVisible(key('lift-week-2026-11-16'), 200, scrollable: list());
+        expect(inside('lift-week-2026-11-16', find.text(En.setsCount(3))), findsOneWidget);
+        await tap(tester, key('lift-week-2026-11-16'));
+        expect(find.byType(PastWorkoutScreen), findsOneWidget);
+        expect(find.textContaining('Tue, Nov 17'), findsOneWidget);
+        expect(tester.widget<PastWorkoutScreen>(find.byType(PastWorkoutScreen)).backLabel, catalogue.byId(bench)!.name);
+      },
+    );
 
-    progressTest('E06-REQ-31.1, 17.1 six weeks of bench press, the block start marked, no tempo nor Tabata', (
-      tester,
-    ) async {
-      await pumpProgress(tester, seed: () => seedSixWeeks(db));
-      await openLift(tester, bench);
-      expect(display('40 kg × 8'), findsOneWidget);
-      expect(find.text(En.thisWeek), findsOneWidget);
-      expect(display(En.liftGoingUp), findsOneWidget);
-      final curve = curveOf(tester);
-      expect([for (final p in curve.points) p.value], [35, 35, 37.5, 37.5, 40, 40]);
-      expect(curve.mondays[curve.blockStart!], december(7, 0));
-      final handle = tester.ensureSemantics();
-      await tester.pump();
-      expect(
-        tester.getSemantics(key('lift-chart')).label,
-        'Weight from November 16 to December 21, block started December 7',
-      );
-      handle.dispose();
-      final date = find.text('November 16'), value = find.text('35 kg × 8').last;
-      expect(date, findsOneWidget);
-      expect(tester.getRect(date).left, 20);
-      expect(tester.getRect(value).right, 370, reason: 'la valeur est à droite');
-      expect(find.textContaining('80 kg'), findsNothing);
-      expect(find.textContaining('90 kg'), findsNothing);
-    });
-
-    progressTest('E06-REQ-31.2 pull-ups without added load: the curve is in reps', (tester) async {
+    progressTest('E06-REQ-47.4 pull-ups without added load: in reps, Up +3 reps', (tester) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       await openLift(tester, pullUp);
-      expect(display('8 reps'), findsOneWidget);
-      expect(find.text('${En.thisWeek}, ${En.bodyweight}'), findsOneWidget);
-      final curve = curveOf(tester);
-      expect(curve.isInReps, isTrue);
-      expect([for (final p in curve.points) p.value], [5, 5, 6, 6, 7, 8]);
+      expect(inside('lift-card', display('Up +3 reps')), findsOneWidget);
+      expect(inside('lift-card', find.text('8 reps on Dec 22')), findsOneWidget);
+      expect(find.descendant(of: find.byType(LiftBars), matching: find.text('8')), findsOneWidget);
     });
 
-    progressTest('13.6 only one week logged: its value, and no curve yet', (tester) async {
+    progressTest('18.6 pull-ups stable without added load: the same, and bodyweight lifts follow reps', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          for (final day in [8, 15]) {
+            await insertLifts(db, december(day), [
+              DoneLift(pullUp, [(0, 15)]),
+            ]);
+          }
+        },
+      );
+      await openLift(tester, pullUp);
+      expect(inside('lift-card', display(En.trendName(LiftTrend.flat))), findsOneWidget);
+      expect(inside('lift-card', find.text('Same as on Dec 8. Bodyweight lifts follow reps.')), findsOneWidget);
+    });
+
+    progressTest('18.1 a Tabata done: its own line in its muscle, counts as sets, no trend; the search finds it', (
+      tester,
+    ) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await seedSixWeeks(db);
+          await insertLifts(db, december(16), [
+            const DoneLift(squat, [(20, 10)], format: ExerciseFormat.tabata),
+          ]);
+        },
+      );
+      await openLifts(tester);
+      final muscle = catalogue.byId(squat)!.muscle;
+      final row = 'lift-format-${muscle.key}-${ExerciseFormat.tabata.key}';
+      await tester.scrollUntilVisible(key(row), 100, scrollable: list());
+      expect(inside('lift-group-${muscle.key}', key(row)), findsOneWidget);
+      expect(inside(row, find.text(En.formatRowName(muscle, ExerciseFormat.tabata))), findsOneWidget);
+      expect(inside(row, find.text(En.formatRowNote)), findsOneWidget);
+      expect(find.descendant(of: key(row), matching: find.byType(TrendTag)), findsNothing);
+      expect(tester.getTopLeft(key('lift-$squat')).dy, lessThan(tester.getTopLeft(key(row)).dy));
+      await tester.scrollUntilVisible(key('lift-search'), -300, scrollable: list());
+      await tester.enterText(key('lift-search'), 'tabata');
+      await tester.pumpAndSettle();
+      expect(key(row), findsOneWidget);
+      expect(key('lift-$squat'), findsNothing);
+    });
+
+    progressTest('18.5 only one week logged: One week so far, and what to do', (tester) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       await openLift(tester, squat);
-      expect(display('20 kg × 10'), findsOneWidget);
-      expect(find.text(En.lastWeek), findsOneWidget);
-      expect(find.text(En.curveStartsLater), findsOneWidget);
-      expect(find.byType(LiftChart), findsNothing);
+      expect(inside('lift-card', display(En.oneWeekSoFar)), findsOneWidget);
+      expect(inside('lift-card', find.text('20 kg × 10 on Dec 16')), findsOneWidget);
+      expect(inside('lift-card', find.text(En.doItAgain)), findsOneWidget);
+      expect(find.byType(LiftBars), findsOneWidget);
     });
 
-    progressTest('not done for six weeks: its last weeks, without a curve', (tester) async {
+    progressTest('not done for six weeks: Not in 6 weeks, its last week with the year', (tester) async {
       clock.current = DateTime(2027, 3, 10, 18);
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       await openLift(tester, bench);
-      expect(find.text(En.notDoneInSixWeeks), findsOneWidget);
-      expect(find.text('week of December 21, 2026'), findsOneWidget);
-      expect(find.text('December 21, 2026'), findsOneWidget);
+      expect(inside('lift-card', display(En.liftNotInPeriod)), findsOneWidget);
+      expect(inside('lift-card', find.text('40 kg × 8 on Dec 22, 2026')), findsOneWidget);
+      expect(inside('lift-card', find.text(En.notInPeriodBody)), findsOneWidget);
     });
 
-    progressTest('a deload week is named in the list', (tester) async {
+    progressTest('E06-REQ-49.1 done only in a deload: Deload only, the week named Deload', (tester) async {
       await pumpProgress(
         tester,
         seed: () async {
           await seedSixWeeks(db);
           await insertLifts(db, december(23, 7), const [
-            DoneLift(squat, [(12.5, 10)]),
+            DoneLift('souleve-de-terre-roumain', [(40, 10)]),
           ], isDeload: true);
         },
       );
-      await openLift(tester, squat);
-      expect(find.text('December 21 · deload'), findsOneWidget);
-      expect(find.text('${En.thisWeek}, deload'), findsOneWidget);
+      await openLifts(tester);
+      await tester.scrollUntilVisible(key('lift-souleve-de-terre-roumain'), 200, scrollable: list());
+      expect(inside('lift-souleve-de-terre-roumain', find.text(En.liftDeloadOnly)), findsOneWidget);
+      await tap(tester, key('lift-souleve-de-terre-roumain'));
+      expect(inside('lift-card', display(En.liftDeloadOnly)), findsOneWidget);
+      expect(inside('lift-week-2026-12-21', find.text(En.deload)), findsOneWidget);
     });
-  });
 
-  test('the marks of the chart: a round step around the values, never below zero', () {
-    expect(chartScale(35, 40, minStep: 5), (bottom: 30, middle: 35, top: 40));
-    expect(chartScale(5, 8, minStep: 1), (bottom: 4, middle: 6, top: 8));
-    expect(chartScale(0, 2.5, minStep: 5), (bottom: 0, middle: 5, top: 10));
-    expect(chartScale(1, 1, minStep: 1), (bottom: 0, middle: 1, top: 2));
-    expect(chartScale(60, 142.5, minStep: 5), (bottom: 50, middle: 100, top: 150));
-    expect(chartScale(80, 80.0001, minStep: 5), (bottom: 70, middle: 75, top: 80));
+    progressTest('18.4, E06-REQ-46.2 down on a muscle to maintain: Down −10 kg, and a neutral note', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await seedSixWeeks(db);
+          await (db.update(db.muscleSettings)..where((m) => m.muscle.equals(Muscle.hamstrings.key))).write(
+            const MuscleSettingsCompanion(status: Value(MuscleStatus.maintain)),
+          );
+          for (final (day, kg, reps) in [(DateTime(2026, 11, 17, 9), 60.0, 10), (december(15, 9), 50.0, 16)]) {
+            await insertLifts(db, day, [
+              DoneLift('souleve-de-terre-roumain', [(kg, reps)]),
+            ]);
+          }
+        },
+      );
+      await openLift(tester, 'souleve-de-terre-roumain');
+      expect(inside('lift-card', display('Down −10 kg')), findsOneWidget);
+      await tester.scrollUntilVisible(key('lift-maintain-note'), 200, scrollable: list());
+      expect(inside('lift-maintain-note', find.text('Lighter, with more reps')), findsOneWidget);
+      expect(inside('lift-maintain-note', find.text(En.downOnMaintainBody(Muscle.hamstrings))), findsOneWidget);
+    });
+
+    progressTest('E06-REQ-51.5, 48.4 sets left out for other equipment; a deleted program is the previous one', (
+      tester,
+    ) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await insertLifts(db, DateTime(2026, 11, 30, 18), const [
+            DoneLift(row, [(25, 10)], pulleyRatio: 1),
+          ], programId: 'week');
+          await insertLifts(db, december(7), const [
+            DoneLift(row, [(40, 10), (40, 10), (40, 10)], pulleyRatio: 0.5),
+          ], programId: 'week');
+          await insertLifts(db, december(14), const [
+            DoneLift(row, [(30, 10)], pulleyRatio: 1),
+          ], programId: 'gone');
+          await insertLifts(db, december(21), const [
+            DoneLift(row, [(35, 10)], pulleyRatio: 1),
+          ], programId: 'gone');
+        },
+      );
+      await openLift(tester, row);
+      expect(find.text(En.setsLeftOut(3)), findsOneWidget);
+      expect(find.descendant(of: find.byType(LiftBars), matching: find.text(En.previousProgram)), findsOneWidget);
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      expect(tester.getSemantics(key('lift-bar-2026-12-14')).label, contains('new program: ${En.previousProgram}'));
+      handle.dispose();
+    });
   });
 
   for (final (size, text) in [(const Size(320, 568), 1.0), (const Size(320, 568), 1.6), (const Size(390, 844), 2.0)]) {
@@ -637,23 +783,34 @@ void main() {
         },
       );
       Future<void> scrollToEnd() async {
-        await tester.fling(find.byType(Scrollable).last, const Offset(0, -4000), 4000);
+        await tester.fling(list(), const Offset(0, -4000), 4000);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
 
       await scrollToEnd();
+      expect(key('lifts-section'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text(En.cappedByMuscle), -300, scrollable: list());
       expect(find.text(En.cappedByMuscle), findsOneWidget);
-      await tester.scrollUntilVisible(key('full-calendar'), -300, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(key('full-calendar'), -300, scrollable: list());
       await tap(tester, key('full-calendar'));
       await scrollToEnd();
       expect(find.byType(CalendarScreen), findsOneWidget);
       await tap(tester, find.byType(IconButton).first);
-      await tester.fling(find.byType(Scrollable).last, const Offset(0, 4000), 4000);
+      await tester.fling(list(), const Offset(0, 4000), 4000);
       await tester.pumpAndSettle();
-      await openLift(tester, longest);
+      await openLifts(tester);
+      await tester.enterText(key('lift-search'), 'zzz');
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byType(LiftChart), findsOneWidget);
+      await tester.enterText(key('lift-search'), '');
+      await tester.pumpAndSettle();
+      await scrollToEnd();
+      await tester.scrollUntilVisible(key('lift-$longest'), -200, scrollable: list());
+      await tap(tester, key('lift-$longest'));
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(find.byType(LiftBars), 200, scrollable: list());
+      expect(tester.takeException(), isNull);
       await scrollToEnd();
       expect(find.text(En.bestSetNote), findsOneWidget);
     });

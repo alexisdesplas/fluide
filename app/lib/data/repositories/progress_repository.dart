@@ -1,6 +1,7 @@
-// Progress (E06, stories 2, 4 et 6) : la régularité, la semaine, le bloc et la progression des exercices, lus d'un seul
-// tenant dans la base du téléphone, sans réseau (INV-5, INV-6). Rien n'est écrit. Les règles de calcul sont dans le
-// moteur (`weekRecords`, `currentStreak`, `liftProgress`, `liftCurve`, `muscleGaps`, `goalPercentOf`).
+// Progress (E06, stories 2, 4, 6 et 8) : la régularité, la semaine, le bloc et la progression des exercices, lus d'un
+// seul tenant dans la base du téléphone, sans réseau (INV-5, INV-6). Rien n'est écrit. Les règles de calcul sont dans le
+// moteur (`weekRecords`, `currentStreak`, `liftProgress`, `liftBars`, `programBoundaries`, `muscleGaps`,
+// `goalPercentOf`).
 //
 // Une lecture (O6.1, AD-15) : une transaction, une requête par table, aucune par semaine. L'historique d'un exercice
 // couvre toutes les séances faites, tous programmes et reprise PWA compris (E06-REQ-57.2), chaque série jugée avec le
@@ -81,8 +82,9 @@ class ProgressRepository {
   }
 
   /// Les mouvements à faire progresser, vus à la fin de [block] : le point de départ d'OKR-4 (E06-REQ-24), avec les mêmes
-  /// règles que le bloc en cours. À lire dans une transaction.
-  Future<List<LiftOverview>> focusLiftsIn(BlockPosition block) async => (await _lifts(block.monday, block)).focus;
+  /// règles que le bloc en cours (`blockTrend`, E06-REQ-21.2). À lire dans une transaction.
+  Future<List<LiftOverview>> focusLiftsIn(BlockPosition block) async =>
+      (await _lifts(block.monday, block, withBars: false)).focus;
 
   /// Progress à la date [day], à lire dans une transaction. Le bilan de bloc y prend l'objectif de ses semaines et ses
   /// mouvements : les deux écrans disent la même chose (E06-REQ-21).
@@ -96,7 +98,7 @@ class ProgressRepository {
       week: week,
       blockWeeks: await _blockWeeks(week.block, week.goal),
       focusLifts: lifts.focus,
-      otherLifts: lifts.others,
+      liftGroups: lifts.groups,
       regularity: regularity.regularity,
       blockNumber: regularity.blockNumber,
       importedHistory: regularity.importedHistory,
@@ -240,12 +242,19 @@ class ProgressRepository {
     ];
   }
 
-  /// Chaque exercice du catalogue déjà fait, et les mouvements à faire progresser, faits ou non. Une séance en cours
-  /// n'est pas encore faite. Le matériel d'une série est celui copié dans sa séance (E06-REQ-51.2), sinon celui de la
-  /// PWA, sinon celui du catalogue : jamais le réglage d'aujourd'hui, qui réinterpréterait le passé. Une série faite à
-  /// une autre clé que la dernière n'est pas comparée (AD-17) : le moteur la compte à part.
-  Future<({List<LiftOverview> focus, List<LiftOverview> others})> _lifts(DateTime day, BlockPosition? block) async {
+  /// Chaque exercice du catalogue déjà fait et chaque mouvement à faire progresser, groupés par muscle (E06-REQ-55), et
+  /// les mouvements à faire progresser à part, faits ou non. Une séance en cours n'est pas encore faite. Le matériel
+  /// d'une série est celui copié dans sa séance (E06-REQ-51.2), sinon celui de la PWA, sinon celui du catalogue : jamais
+  /// le réglage d'aujourd'hui, qui réinterpréterait le passé. Une série faite à une autre clé que la dernière n'est pas
+  /// comparée (AD-17) : le moteur la compte à part. Holding se décide au statut du muscle d'aujourd'hui (E06-REQ-46).
+  /// [withBars] : les barres de chaque exercice (E06-REQ-14.2), inutiles au bilan de bloc.
+  Future<({List<LiftOverview> focus, List<LiftGroup> groups})> _lifts(
+    DateTime day,
+    BlockPosition? block, {
+    bool withBars = true,
+  }) async {
     final settings = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s};
+    final statuses = {for (final m in await _db.select(_db.muscleSettings).get()) m.muscle: m.status};
     final running = _db.selectOnly(_db.activeWorkouts)..addColumns([_db.activeWorkouts.sessionId]);
     final rows =
         await (_db.select(_db.workoutSets).join([
@@ -261,10 +270,13 @@ class ProgressRepository {
             .get();
 
     final sets = <String, List<LiftSet>>{};
+    // Les formats faits, par muscle : une ligne chacun dans la liste, sans tendance (18.1, E06-REQ-44).
+    final formats = <Muscle, Set<ExerciseFormat>>{};
     for (final row in rows) {
       final entry = row.readTable(_db.sessionEntries), session = row.readTable(_db.sessions);
       final exercise = _catalogue.byId(entry.exerciseId!);
       if (exercise == null) continue;
+      if (entry.format != ExerciseFormat.series) formats.putIfAbsent(exercise.muscle, () => {}).add(entry.format);
       final set = row.readTable(_db.workoutSets);
       sets
           .putIfAbsent(exercise.id, () => [])
@@ -277,20 +289,31 @@ class ProgressRepository {
               format: entry.format,
               isTempo: entry.isTempo,
               isDeload: session.isDeload,
+              sessionId: session.id,
             ),
           );
     }
 
-    LiftOverview overview(CatalogueExercise e) {
-      final progress = liftProgress(sets[e.id] ?? const [], day: day, block: block);
-      return LiftOverview(
-        exerciseId: e.id,
-        name: e.name,
-        muscle: e.muscle,
-        equipment: progress?.key.equipment ?? settings[e.id]?.equipment ?? e.equipment,
-        progress: progress,
-        curve: progress == null ? null : liftCurve(progress, day: day, block: block),
+    // Les repères des barres (E06-REQ-48) : les blocs, et les programmes de toutes les séances faites, dans l'ordre.
+    final blocks = withBars ? await readTrainingBlocks(_db) : const <TrainingBlock>[];
+    final programStarts = <DateTime, String>{};
+    final programNames = <String, String>{};
+    if (withBars) {
+      final sessions =
+          await (_db.selectOnly(_db.sessions)
+                ..addColumns([_db.sessions.startedAt, _db.sessions.programId])
+                ..where(_db.sessions.id.isNotInQuery(running)))
+              .get();
+      programStarts.addAll(
+        programBoundaries([
+          for (final s in sessions)
+            (
+              startedAt: DateTime.fromMillisecondsSinceEpoch(s.read(_db.sessions.startedAt)!),
+              programId: s.read(_db.sessions.programId),
+            ),
+        ]),
       );
+      programNames.addAll({for (final p in await _db.select(_db.programs).get()) p.id: p.name});
     }
 
     final chosen = settings.values.where((s) => s.focusedAt != null).toList()
@@ -298,25 +321,61 @@ class ProgressRepository {
         final byChoice = a.focusedAt!.compareTo(b.focusedAt!);
         return byChoice != 0 ? byChoice : a.exerciseId.compareTo(b.exerciseId);
       });
-    final focusIds = {for (final s in chosen) s.exerciseId};
-    DateTime lastDone(String id) => sets[id]!.where((s) => s.isCounted).last.performedAt;
-    final others = [
+    final focusOrder = {for (final (i, s) in chosen.indexed) s.exerciseId: i};
+
+    LiftOverview overview(CatalogueExercise e) {
+      final status = statuses[e.muscle];
+      final progress = liftProgress(
+        sets[e.id] ?? const [],
+        day: day,
+        block: block,
+        isMaintain: status == MuscleStatus.maintain,
+      );
+      return LiftOverview(
+        exerciseId: e.id,
+        name: e.name,
+        muscle: e.muscle,
+        equipment: progress?.key.equipment ?? settings[e.id]?.equipment ?? e.equipment,
+        status: status,
+        focusOrder: focusOrder[e.id],
+        progress: progress,
+        bars: progress == null || !withBars
+            ? const []
+            : liftBars(progress, day: day, blocks: blocks, programStarts: programStarts),
+        programNames: programNames,
+      );
+    }
+
+    final done = [
       for (final id in sets.keys)
-        if (!focusIds.contains(id))
-          if (overview(_catalogue.byId(id)!) case final lift when lift.progress != null) lift,
+        if (overview(_catalogue.byId(id)!) case final lift when lift.progress != null) lift,
     ];
-    // Même jour : l'ordre de la séance, que le tri garde par le rang.
-    final rank = {for (final (i, l) in others.indexed) l.exerciseId: i};
-    others.sort((a, b) {
-      final byDate = lastDone(b.exerciseId).compareTo(lastDone(a.exerciseId));
+    // Le dernier fait d'abord ; même jour : l'ordre de la séance, que le tri garde par le rang.
+    DateTime lastDone(LiftOverview l) => sets[l.exerciseId]!.where((s) => s.isCounted).last.performedAt;
+    final rank = {for (final (i, l) in done.indexed) l.exerciseId: i};
+    done.sort((a, b) {
+      final byDate = lastDone(b).compareTo(lastDone(a));
       return byDate != 0 ? byDate : rank[a.exerciseId]!.compareTo(rank[b.exerciseId]!);
     });
+    final byId = {for (final l in done) l.exerciseId: l};
+    final focus = [
+      for (final s in chosen)
+        if (byId[s.exerciseId] case final lift?)
+          lift
+        else if (_catalogue.byId(s.exerciseId) case final exercise?)
+          overview(exercise),
+    ];
     return (
-      focus: [
-        for (final id in focusIds)
-          if (_catalogue.byId(id) case final exercise?) overview(exercise),
-      ],
-      others: others,
+      focus: focus,
+      groups: liftGroups(
+        [
+          ...done,
+          for (final l in focus)
+            if (l.progress == null) l,
+        ],
+        formats: formats,
+        statuses: statuses,
+      ),
     );
   }
 }

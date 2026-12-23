@@ -1,8 +1,8 @@
-// Progress (E06, stories 2 et 6, maquettes 15.1 à 15.3 et 22.1 à 22.4) : de haut en bas, le titre et la pastille du
+// Progress (E06, stories 2, 6 et 8, maquettes 15.1 à 15.3 et 22.1 à 22.4) : de haut en bas, le titre et la pastille du
 // bloc, le bandeau de l'historique repris, la série de semaines faites et la semaine en cours, le calendrier des 7
-// dernières semaines et son lien vers le calendrier complet, chaque muscle sur sa cible, puis l'entrée vers les
-// exercices. Sans séance, un état vide et la semaine en cours seule. Onglet de gauche ; la pastille du bloc ouvre la
-// même feuille que sur Aujourd'hui.
+// dernières semaines et son lien vers le calendrier complet, chaque muscle sur sa cible, puis les exercices : leurs
+// tendances sur 6 semaines, la recherche et les trois premiers. Sans séance, un état vide et la semaine en cours seule.
+// Onglet de gauche ; la pastille du bloc ouvre la même feuille que sur Aujourd'hui.
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
@@ -63,7 +63,7 @@ class ProgressScreen extends StatelessWidget {
               Text(En.cappedByMuscle, style: Theme.of(context).textTheme.bodySmall),
             ],
             const SizedBox(height: 24),
-            _LiftsTile(overview: overview),
+            _LiftsSection(overview: overview),
           ];
         },
       ),
@@ -342,44 +342,96 @@ class _EmptyCard extends StatelessWidget {
   }
 }
 
-/// L'entrée vers « Your lifts » ; inerte tant qu'aucun exercice n'a de progression (13.7).
-class _LiftsTile extends StatelessWidget {
-  const _LiftsTile({required this.overview});
+/// Lifts (15.1) : le titre et « All 36 », la période, le champ de recherche qui ouvre la liste, les exercices par
+/// tendance, ceux qui n'ont qu'une semaine, puis les trois premiers exercices avec une tendance, dans l'ordre de la
+/// liste. Avant tout exercice, une phrase (13.7).
+class _LiftsSection extends StatelessWidget {
+  const _LiftsSection({required this.overview});
   final ProgressOverview overview;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context), accents = FluideAccents.of(context);
-    final isOpen = overview.hasLifts, up = overview.focusLiftsGoingUp;
-    return Semantics(
-      button: isOpen,
-      child: FluideTile(
-        key: const ValueKey('your-lifts'),
-        onTap: isOpen ? () => context.push(Routes.progressLifts) : null,
-        child: Row(
+    final theme = Theme.of(context);
+    final isOpen = overview.hasLifts;
+    final note = En.oneWeekLifts(overview.oneWeekLifts, overview.deloadOnlyLifts);
+    final first = overview.lifts.where((l) => l.trend != null).take(3).toList();
+    return Column(
+      key: const ValueKey('lifts-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            FluideIcon(FluideIcons.trend, size: 24, color: isOpen ? accents.done : accents.textMuted),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const Expanded(child: _SectionTitle(En.liftsTitle)),
+            if (isOpen)
+              TextButton(
+                key: const ValueKey('all-lifts'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => context.push(Routes.progressLifts),
+                child: Text(En.allLifts(overview.lifts.length)),
+              ),
+          ],
+        ),
+        NoteText(isOpen ? En.liftsPeriod : En.liftsNotYet),
+        if (isOpen) ...[
+          const SizedBox(height: 12),
+          const _SearchEntry(),
+          if (overview.trendCounts.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            TrendCounts(counts: overview.trendCounts),
+          ],
+          if (note != null) ...[const SizedBox(height: 12), Text(note, style: theme.textTheme.bodySmall)],
+          for (final lift in first) ...[
+            const SizedBox(height: 8),
+            FluideTile(
+              padding: EdgeInsets.zero,
+              child: LiftRow(
+                lift: lift,
+                day: overview.day,
+                hasChevron: true,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+/// « Search a lift » : a l'air d'un champ, ouvre la liste, son champ actif (15.1).
+class _SearchEntry extends StatelessWidget {
+  const _SearchEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: En.searchLift,
+      excludeSemantics: true,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          side: BorderSide(color: theme.colorScheme.outline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('lift-search-entry'),
+          onTap: () => context.push(Routes.progressLifts, extra: true),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
                 children: [
-                  Text(En.yourLifts, style: theme.textTheme.titleMedium),
-                  NoteText(
-                    !isOpen
-                        ? En.liftsNotYet
-                        : up > 0
-                        ? En.focusLiftsGoingUp(up)
-                        : En.liftsWeekByWeek,
-                  ),
+                  Icon(Icons.search, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(En.searchLift, style: theme.textTheme.bodyLarge)),
                 ],
               ),
             ),
-            if (isOpen) ...[
-              const SizedBox(width: 12),
-              FluideIcon(FluideIcons.caretRight, color: theme.colorScheme.onSurfaceVariant),
-            ],
-          ],
+          ),
         ),
       ),
     );

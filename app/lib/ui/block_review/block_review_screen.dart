@@ -298,7 +298,7 @@ class _FocusLifts extends StatelessWidget {
                       NoteText(formatLiftSummary(lift, hasBlock: true)),
                     ],
                   ),
-                  if (lift.hasProgressed) const LiftUpTag(En.liftUp),
+                  if (lift.wentUpInBlock) const LiftUpTag(En.liftUp),
                 ],
               ),
             ),

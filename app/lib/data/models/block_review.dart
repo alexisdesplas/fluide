@@ -55,11 +55,11 @@ class BlockReview {
   int get completeWeeks => weeks.where((w) => w.isComplete).length;
 
   /// Un mouvement au moins a deux semaines à comparer dans le bloc : il a une tendance (E06-REQ-45.6).
-  bool get canCompareLifts => focusLifts.any((l) => l.progress?.trend != null);
+  bool get canCompareLifts => focusLifts.any((l) => l.progress?.blockTrend != null);
 
-  /// Mouvements montés : leur tendance de la semaine 1 à la dernière semaine d'entraînement est Up (E06-REQ-21.2), la
-  /// même que le tag « Up » de Progress.
-  int get focusLiftsUp => focusLifts.where((l) => l.hasProgressed).length;
+  /// Mouvements montés : leur tendance de la semaine 1 à la dernière semaine d'entraînement est Up (E06-REQ-21.2,
+  /// `blockTrend`). Progress juge, lui, les 6 dernières semaines.
+  int get focusLiftsUp => focusLifts.where((l) => l.wentUpInBlock).length;
 }
 
 /// Une semaine finie du bloc.
