@@ -82,14 +82,38 @@ void main() {
     });
   });
 
-  test('a load says nothing of a bodyweight, kettlebell or band exercise, nor does the one of a band', () {
-    const never = {Equipment.bodyweight, Equipment.kettlebell, Equipment.band};
-    for (final from in Equipment.values) {
-      for (final to in Equipment.values) {
-        final isConverted = from != Equipment.band && !never.contains(to);
-        expect(isLoadConvertedTo(to, from: from), isConverted, reason: '${from.name} → ${to.name}');
+  test('a load says nothing of a bodyweight, kettlebell or band exercise', () {
+    expect([
+      for (final e in Equipment.values)
+        if (!isLoadConvertedTo(e)) e,
+    ], unorderedEquals([Equipment.bodyweight, Equipment.kettlebell, Equipment.band]));
+  });
+
+  group('freshLoad', () {
+    double fresh(Equipment to, {required Equipment from, double? kg}) =>
+        freshLoad(to, Muscle.hamstrings, 'Soulevé de terre roumain', from: from, fromKg: kg);
+
+    test('the converted load, even above the usual one', () {
+      expect(fresh(Equipment.barbell, from: Equipment.dumbbell, kg: 40), 80);
+      expect(fresh(Equipment.dumbbell, from: Equipment.barbell, kg: 80), 40);
+    });
+
+    test('in place of a band, the lighter of the converted load and the usual one', () {
+      expect(fresh(Equipment.barbell, from: Equipment.band, kg: 60), 40);
+      expect(fresh(Equipment.barbell, from: Equipment.band, kg: 10), 10);
+      expect(fresh(Equipment.dumbbell, from: Equipment.band, kg: 60), 20);
+      expect(fresh(Equipment.dumbbell, from: Equipment.band, kg: 10), 5);
+    });
+
+    test('the usual load without a load to convert, or when it says nothing', () {
+      for (final from in Equipment.values) {
+        expect(fresh(Equipment.barbell, from: from), 40);
+        expect(fresh(Equipment.barbell, from: from, kg: 0), 40);
+        expect(fresh(Equipment.band, from: from, kg: 80), 20);
+        expect(fresh(Equipment.kettlebell, from: from, kg: 80), 16);
+        expect(fresh(Equipment.bodyweight, from: from, kg: 80), 0);
       }
-    }
+    });
   });
 
   group('typicalLoad (PWA typicalLoad)', () {

@@ -1,6 +1,8 @@
 // Pas de charge selon le matériel (E02-REQ-04), portés de la PWA (`js/store.js`, `weightScale`).
 // Les charges sont stockées en kg ; machines et poulies avancent par pas de leur pile en lbs.
 
+import 'dart:math';
+
 import 'enums.dart';
 import 'units.dart';
 
@@ -79,13 +81,31 @@ double convertWeight(Equipment from, Equipment to, double kg, {StackSetting? sta
   return nearestWeight(to, converted, stack: stack);
 }
 
-/// La charge prise avec [from] dit-elle quelque chose de celle à prendre avec [equipment] ? Non vers le poids du corps
-/// et la kettlebell, ni vers ou depuis un élastique, dont la tension ne se compare pas à un poids : un exercice jamais
-/// fait y part de sa charge courante ([typicalLoad]). Pour l'élastique, la PWA convertit la charge (`convertWeight`).
-bool isLoadConvertedTo(Equipment equipment, {required Equipment from}) => switch ((from, equipment)) {
-  (Equipment.band, _) || (_, Equipment.band || Equipment.bodyweight || Equipment.kettlebell) => false,
+/// La charge d'un autre matériel dit-elle quelque chose de celle à prendre avec [equipment] ? Non au poids du corps, en
+/// kettlebell et à l'élastique, dont la tension ne se compare pas à un poids : un exercice jamais fait y part de sa
+/// charge courante ([typicalLoad]). Pour l'élastique, la PWA convertit la charge (`convertWeight`).
+bool isLoadConvertedTo(Equipment equipment) => switch (equipment) {
+  Equipment.bodyweight || Equipment.kettlebell || Equipment.band => false,
   _ => true,
 };
+
+/// Charge d'un exercice jamais fait, [pwaName], qui prend la place du même mouvement fait avec [from] à [fromKg] : cette
+/// charge convertie quand elle dit quelque chose ([isLoadConvertedTo]), sinon sa charge courante ([typicalLoad]). À la
+/// place d'un élastique, dont la tension ne se compare pas à un poids, la plus légère des deux.
+double freshLoad(
+  Equipment equipment,
+  Muscle muscle,
+  String pwaName, {
+  required Equipment from,
+  required double? fromKg,
+  StackSetting? stack,
+}) {
+  final usual = typicalLoad(equipment, muscle, pwaName, stack: stack);
+  if (fromKg == null || fromKg <= 0 || !isLoadConvertedTo(equipment)) return usual;
+  final converted = convertWeight(from, equipment, fromKg, stack: stack);
+  if (converted <= 0) return usual;
+  return from == Equipment.band ? min(converted, usual) : converted;
+}
 
 /// Isolation : un petit mouvement, qui part d'une charge plus légère (`ISOLATION`, js/store.js).
 final _isolation = RegExp(

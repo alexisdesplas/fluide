@@ -181,15 +181,18 @@ void main() {
       });
     }
 
-    for (final (label, id, family, last, kg) in [
-      ('a barbell never done', 'souleve-de-terre-roumain', EquipmentFamily.barbell, null, 40.0),
-      ('dumbbells never done', 'souleve-de-terre-roumain-avec-halteres', EquipmentFamily.dumbbell, null, 20.0),
-      ('a barbell done at 50 kg', 'souleve-de-terre-roumain', EquipmentFamily.barbell, 50.0, 50.0),
+    for (final (bandKg, label, id, family, last, kg) in [
+      (80.0, 'a barbell never done', 'souleve-de-terre-roumain', EquipmentFamily.barbell, null, 40.0),
+      (80.0, 'dumbbells never done', 'souleve-de-terre-roumain-avec-halteres', EquipmentFamily.dumbbell, null, 20.0),
+      (80.0, 'a barbell done at 50 kg', 'souleve-de-terre-roumain', EquipmentFamily.barbell, 50.0, 50.0),
+      (10.0, 'a barbell never done', 'souleve-de-terre-roumain', EquipmentFamily.barbell, null, 10.0),
+      (10.0, 'dumbbells never done', 'souleve-de-terre-roumain-avec-halteres', EquipmentFamily.dumbbell, null, 5.0),
+      (10.0, 'a barbell done at 50 kg', 'souleve-de-terre-roumain', EquipmentFamily.barbell, 50.0, 50.0),
     ]) {
-      test('E05-REQ-14.1 $label: never the 80 kg of the band it replaces', () {
+      test('E05-REQ-14.1 a band at $bandKg kg replaced by $label: $kg kg', () {
         final d = adapt(
           home(families: [family], dumbbells: null),
-          [line('souleve-de-terre-roumain-avec-elastique', kg: 80)],
+          [line('souleve-de-terre-roumain-avec-elastique', kg: bandKg)],
           among: [ex(id, last: last)],
         ).single;
         expect((d.outcome, d.weightKg), (PlaceOutcome.sameMovement, kg));
