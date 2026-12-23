@@ -15,6 +15,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fixtures/block_review_fixtures.dart';
 import '../fixtures/fakes.dart';
 import '../fixtures/fonts.dart';
 import '../fixtures/week_fixtures.dart';
@@ -51,6 +52,7 @@ void main() {
     WidgetTester tester, {
     String? start = '2026-12-07',
     String? deload,
+    bool isReviewOpened = true,
     Future<void> Function()? seed,
     Size size = const Size(390, 844),
     double text = 1,
@@ -67,6 +69,7 @@ void main() {
       await seedWeek(db);
       if (start != null) {
         await db.into(db.blocks).insert(BlocksCompanion.insert(startWeek: start, deloadWeek: Value(deload)));
+        if (isReviewOpened) await markReviewOpened(db, start);
       }
       await db
           .into(db.profiles)
@@ -107,6 +110,13 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
+  }
+
+  /// Un deload avancé ouvre aussitôt le bilan (E06-REQ-18) : le fermer ramène à l'écran d'où il est parti.
+  Future<void> closeReview(WidgetTester tester) async {
+    expect(display(En.blockReview), findsOneWidget);
+    await tap(tester, key('close-review'));
+    expect(display(En.blockReview), findsNothing);
   }
 
   Future<List<(String, String?)>> stored(WidgetTester tester) async => [
@@ -178,6 +188,7 @@ void main() {
     );
     await tap(tester, key('start-deload'));
     expect(find.byType(FluideSheet), findsNothing);
+    await closeReview(tester);
     expect(await stored(tester), [('2026-12-07', '2026-12-21')]);
     expect(badge('Deload'), findsOneWidget);
     expect(find.text(En.deloadNote), findsOneWidget);
@@ -250,6 +261,7 @@ void main() {
     await tester.runAsync(() => db.customStatement('DROP TRIGGER cut'));
     await tap(tester, key('start-deload'));
     expect(find.byType(FluideSheet), findsNothing);
+    await closeReview(tester);
     expect(badge('Deload'), findsOneWidget);
   });
 

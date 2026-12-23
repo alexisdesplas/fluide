@@ -12,12 +12,14 @@ import 'dart:async';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../data/models/block_review.dart' show DroppedAdjustments;
 import '../../data/models/place_adaptation.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/models/week_aim.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
 import '../../data/repositories/block_repository.dart';
+import '../../data/repositories/block_review_repository.dart';
 import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/place_adaptation_repository.dart';
 import '../../data/repositories/places_repository.dart';
@@ -41,6 +43,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     required WorkoutRepository workoutRepository,
     required this._weekRepository,
     required this._blockRepository,
+    required this._blockReviewRepository,
     required this._explanationRepository,
     required this._placesRepository,
     required this._adaptationRepository,
@@ -56,6 +59,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     _starter.addListener(notifyListeners);
     advanceDeload = Command0(_blockRepository.advanceDeload);
     _recorded = _recordWeeks();
+    _recorded.then(_checkReview);
     _subscription = programRepository.watchActiveProgram().listen((result) {
       _loading = false;
       switch (result) {
@@ -80,7 +84,17 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
       if (result case Ok(:final value)) _activeWorkout = value;
       notifyListeners();
     });
-    _weekSubscription = _weekRepository.watch().listen(_showWeek);
+    _weekSubscription = _weekRepository.watch().listen((result) {
+      _showWeek(result);
+      if (_weeksAreRecorded) _readReviewDue();
+    });
+    _droppedSubscription = _blockReviewRepository.watchDropped().listen((result) {
+      _pendingDropped = result is Ok<DroppedAdjustments?> ? result.value : null;
+      // Déjà montré : effacé de la base, il reste à l'écran jusqu'à ce qu'on le quitte.
+      if (_droppedShownAt != null) return;
+      _dropped = _pendingDropped;
+      notifyListeners();
+    });
     _readExplanation();
     _readWeekNotice();
   }
@@ -88,6 +102,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   final SettingsRepository _settingsRepository;
   final WeekRepository _weekRepository;
   final BlockRepository _blockRepository;
+  final BlockReviewRepository _blockReviewRepository;
   final ExplanationRepository _explanationRepository;
   final PlacesRepository _placesRepository;
   final PlaceAdaptationRepository _adaptationRepository;
@@ -97,6 +112,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   late final StreamSubscription<Result<CurrentWorkout?>> _workoutSubscription;
   late final StreamSubscription<Result<WeekOverview>> _weekSubscription;
   late final StreamSubscription<Result<PlaceKind>> _placeSubscription;
+  late final StreamSubscription<Result<DroppedAdjustments?>> _droppedSubscription;
   late final Future<Result<void>> _recorded;
   bool _disposed = false;
 
@@ -116,10 +132,15 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   /// L'app revient au premier plan, peut-être un autre jour : la semaine et la séance proposée sont relues à la date
   /// du moment, sans attendre un changement de la base.
   Future<void> refresh() async {
-    await _recordWeeks();
+    _weeksAreRecorded = false;
+    final recorded = await _recordWeeks();
     final week = await _weekRepository.load();
     if (_disposed) return;
     if (_explainedAt case final at? when !isSameDay(at, _now())) _explanationSeen = true;
+    if (_droppedShownAt case final at? when !isSameDay(at, _now())) {
+      _droppedShownAt = null;
+      _dropped = _pendingDropped;
+    }
     // Un autre jour, peut-être une autre semaine : le message montré hier ne reste pas, et ce qui a été vu est relu.
     if (_weekNoticeReadAt case final at? when !isSameDay(at, _now())) {
       _weekNoticeShownAt = null;
@@ -127,7 +148,49 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
       if (_disposed) return;
     }
     _showWeek(week);
+    _checkReview(recorded);
   }
+
+  /// Le bilan attend la mesure des semaines passées : sans elle, son objectif serait faux.
+  void _checkReview(Result<void> recorded) {
+    if (_disposed || recorded is! Ok<void>) return;
+    _weeksAreRecorded = true;
+    _readReviewDue();
+  }
+
+  Future<void> _readReviewDue() async {
+    final due = await _blockReviewRepository.isDue();
+    if (_disposed) return;
+    _reviewDue = due is Ok<bool> && due.value;
+    notifyListeners();
+  }
+
+  /// Le bilan de bloc doit s'ouvrir dès qu'Aujourd'hui se voit (E06-REQ-18.1). Une séance en cours, ou qui se lance,
+  /// passe devant. Une seule fois par jour : un bilan illisible ne se rouvre pas en boucle.
+  bool get isReviewDue {
+    final openedAt = _reviewOpenedAt;
+    return _reviewDue &&
+        _weeksAreRecorded &&
+        !loading &&
+        !starting &&
+        _activeWorkout == null &&
+        (openedAt == null || !isSameDay(openedAt, _now()));
+  }
+
+  /// Juste avant de l'ouvrir : le bilan est-il toujours à ouvrir ? Il a pu l'être depuis Progress. [isVisible] :
+  /// Aujourd'hui se voit encore. true une seule fois, à qui l'ouvre.
+  Future<bool> takeReview(bool Function() isVisible) async {
+    if (_takingReview) return false;
+    _takingReview = true;
+    await _readReviewDue();
+    _takingReview = false;
+    if (_disposed || !isReviewDue || !isVisible()) return false;
+    reviewOpened();
+    return true;
+  }
+
+  @override
+  void reviewOpened() => _reviewOpenedAt = _now();
 
   /// Semaine illisible : l'accueil garde ses séances types, sans proposition.
   void _showWeek(Result<WeekOverview> result) {
@@ -200,6 +263,23 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     await weekNoticeShown();
   }
 
+  /// Des séries acceptées au bilan n'ont pas pu entrer dans les séances types ; null : rien à dire.
+  DroppedAdjustments? get dropped => _dropped;
+
+  /// Le message vient de se voir : il ne reviendra plus, et reste jusqu'à ce qu'Aujourd'hui ne se voie plus
+  /// ([droppedLeft]) ou que le jour change. Pas noté comme vu, il revient à la prochaine ouverture.
+  Future<void> droppedShown() async {
+    if (_droppedShownAt != null) return;
+    _droppedShownAt = _now();
+    await _blockReviewRepository.markDroppedSeen();
+  }
+
+  void droppedLeft() {
+    if (_droppedShownAt == null || _dropped == null || _disposed) return;
+    _dropped = null;
+    notifyListeners();
+  }
+
   /// Illisible : la phrase d'explication n'est pas montrée.
   Future<void> _readExplanation() async {
     final seen = await _explanationRepository.isSeen(Explanation.sessionProposal);
@@ -228,10 +308,17 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   PlaceAdaptation? _adaptation;
   String? _message;
   bool? _explanationSeen;
+  bool _weeksAreRecorded = false;
+  bool _reviewDue = false;
+  bool _takingReview = false;
+  DateTime? _reviewOpenedAt;
   DateTime? _explainedAt;
   bool? _weekNoticeSeen;
   DateTime? _weekNoticeReadAt;
   DateTime? _weekNoticeShownAt;
+  DroppedAdjustments? _dropped;
+  DroppedAdjustments? _pendingDropped;
+  DateTime? _droppedShownAt;
   WeekAim? _aim;
   ProgramOverview? _program;
   CurrentWorkout? _activeWorkout;
@@ -385,6 +472,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     _workoutSubscription.cancel();
     _weekSubscription.cancel();
     _placeSubscription.cancel();
+    _droppedSubscription.cancel();
     _starter
       ..removeListener(notifyListeners)
       ..dispose();

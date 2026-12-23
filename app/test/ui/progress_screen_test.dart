@@ -171,6 +171,8 @@ void main() {
       await tap(tester, badge);
       await tap(tester, key('deload-now'));
       await tap(tester, key('start-deload'));
+      // Le bilan des semaines finies s'ouvre par-dessus (E06-REQ-18) ; fermé, Progress est derrière.
+      await tap(tester, key('close-review'));
       await tester.ensureVisible(key('this-block'));
       await tester.pumpAndSettle();
       final handle = tester.ensureSemantics();

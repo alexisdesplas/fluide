@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../fixtures/pwa_export.dart';
 import '../fixtures/schema_seeds.dart';
 import '../fixtures/schema_v10.dart';
+import '../fixtures/schema_v12.dart';
 import '../fixtures/schema_v9.dart';
 
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
@@ -500,6 +501,65 @@ void main() {
     expect([block.startWeek, block.deloadWeek], ['2026-12-07', '2026-12-21']);
     expect({for (final s in await db.select(db.sessions).get()) s.id: s.isDeload}, {'s1': false, 's2': true});
     expect((await readBlock(db, DateTime(2026, 12, 23)))!.isDeload, isTrue);
+  });
+
+  test('v11 → v12 (E06, story 3): no review opened, nothing decided; both can be written, the rest is kept', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV11));
+    addTearDown(db.close);
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
+    expect(await db.select(db.blockReviews).get(), isEmpty);
+    expect(await db.select(db.blockAdjustments).get(), isEmpty);
+    expect((await db.select(db.blocks).getSingle()).deloadWeek, '2026-12-21');
+    expect(
+      {for (final p in await db.select(db.places).get()) p.id: p.lastChosenAt},
+      {'p1': null, 'p2': 6000},
+      reason: 'ce que la v11 a ajouté reste',
+    );
+    expect({
+      for (final e in await db.select(db.sessionEntries).get()) e.id: e.isReplacedByHand,
+    }, containsPair('e3', true));
+
+    await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-12-07', openedAt: 1));
+    await db
+        .into(db.blockAdjustments)
+        .insert(
+          BlockAdjustmentsCompanion.insert(
+            startWeek: '2026-12-07',
+            templateItemId: 'i1',
+            exerciseId: 'traction',
+            muscle: Muscle.back,
+            setsFrom: 3,
+            setsTo: 5,
+            isAccepted: true,
+            appliesOn: '2026-12-28',
+          ),
+        );
+    // Le programme supprimé emporte ses ajustements.
+    await db.delete(db.templateItems).go();
+    expect(await db.select(db.blockAdjustments).get(), isEmpty);
+  });
+
+  test('v11 cut in the middle of the step to v12: the next opening runs it again and opens', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          seedV11(raw);
+          raw.execute(schemaV12.singleWhere((sql) => sql.startsWith('CREATE TABLE "block_reviews"')));
+        },
+      ),
+    );
+    addTearDown(db.close);
+    expect(await db.select(db.blockReviews).get(), isEmpty);
+    expect(await db.select(db.blockAdjustments).get(), isEmpty);
+  });
+
+  test('v12 keeps its opened review and the adjustment waiting for Monday', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV12));
+    addTearDown(db.close);
+    expect((await db.select(db.blockReviews).getSingle()).startWeek, '2026-12-07');
+    final waiting = await db.select(db.blockAdjustments).getSingle();
+    expect([waiting.templateItemId, waiting.setsTo, waiting.isAccepted, waiting.appliedAt], ['i1', 5, true, null]);
+    expect(waiting.droppedAt, isNull);
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

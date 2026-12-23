@@ -17,4 +17,7 @@ abstract interface class BlockController implements Listenable {
 
   /// Fait de cette semaine le deload du bloc.
   Command0<void> get advanceDeload;
+
+  /// Le bilan de bloc s'ouvre depuis cette feuille : Aujourd'hui ne l'ouvre pas une seconde fois.
+  void reviewOpened();
 }

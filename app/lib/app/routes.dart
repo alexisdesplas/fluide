@@ -15,6 +15,10 @@ abstract final class Routes {
   /// « Ce qui change » dans une séance type avant de la lancer (E04-REQ-13).
   static const sessionChangesPattern = '/templates/:templateId/changes';
   static String sessionChanges(String templateId) => '/templates/${Uri.encodeComponent(templateId)}/changes';
+
+  /// Le bilan de bloc, puis les ajustements qu'il propose, en plein écran (E06, story 3).
+  static const blockReview = '/block-review';
+  static const blockReviewAdjustments = '/block-review/adjustments';
   static const pwaImport = '/import';
 
   /// Mes données : exporter, importer un fichier.

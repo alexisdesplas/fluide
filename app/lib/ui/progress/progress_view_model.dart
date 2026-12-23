@@ -67,6 +67,10 @@ class ProgressViewModel extends ChangeNotifier implements BlockController {
   @override
   late final Command0<void> advanceDeload;
 
+  /// Seul Aujourd'hui ouvre le bilan de lui-même, et il relit la base avant.
+  @override
+  void reviewOpened() {}
+
   @override
   void dispose() {
     _disposed = true;

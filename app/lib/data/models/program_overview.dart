@@ -50,6 +50,17 @@ class TemplateOverview {
       SupersetSlot(groupKey: i.groupKey, isTimed: i.isCircuit || i.format != ExerciseFormat.series),
   ], index);
 
+  /// La même séance avec d'autres séries pour les lignes de [setsById] (E06-REQ-25).
+  TemplateOverview withSets(Map<String, int> setsById) => TemplateOverview(
+    id: id,
+    name: name,
+    weekdays: weekdays,
+    items: [
+      for (final i in items)
+        if (setsById[i.id] case final sets?) i.withSets(sets) else i,
+    ],
+  );
+
   /// La séance telle que son lancement la copierait pendant un deload (E06-REQ-04, 05).
   TemplateOverview inDeload() {
     final deload = deloadExercises([

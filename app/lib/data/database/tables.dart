@@ -92,6 +92,43 @@ class Blocks extends Table {
   Set<Column> get primaryKey => {startWeek};
 }
 
+/// Bilan d'un bloc déjà ouvert (E06-REQ-18) : il ne s'ouvre seul qu'une fois. Le bloc est désigné par son lundi, comme
+/// dans [Blocks], même s'il n'y est pas enregistré.
+@DataClassName('BlockReviewRow')
+class BlockReviews extends Table {
+  TextColumn get startWeek => text()();
+  IntColumn get openedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {startWeek};
+}
+
+/// Ce que l'utilisateur a décidé au bilan d'un bloc, exercice par exercice (E06-REQ-27). La séance type ne change que le
+/// lundi [appliesOn] (E06-REQ-28), si elle est restée la même : l'exercice et les séries d'alors sont gardés ici.
+@DataClassName('BlockAdjustmentRow')
+class BlockAdjustments extends Table {
+  TextColumn get startWeek => text()();
+  TextColumn get templateItemId => text().references(TemplateItems, #id, onDelete: KeyAction.cascade)();
+  TextColumn get exerciseId => text()();
+  TextColumn get muscle => text().map(const EnumKeyConverter(Muscle.values))();
+  IntColumn get setsFrom => integer()();
+  IntColumn get setsTo => integer()();
+  BoolColumn get isAccepted => boolean()();
+
+  /// Le lundi du bloc suivant.
+  TextColumn get appliesOn => text()();
+
+  /// Instant où [setsTo] est entré dans la séance type ; `null` : pas encore, ou refusé.
+  IntColumn get appliedAt => integer().nullable()();
+
+  /// Instant où, le lundi venu, l'accord ne valait plus : [setsTo] n'entre pas dans la séance type. La ligne s'efface une
+  /// fois l'utilisateur prévenu.
+  IntColumn get droppedAt => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {startWeek, templateItemId};
+}
+
 /// Lieu d'entraînement : matériel par famille et charges disponibles (`null` : sans limite).
 class Places extends Table {
   TextColumn get id => text()();
