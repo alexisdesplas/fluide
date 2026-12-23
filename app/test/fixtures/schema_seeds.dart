@@ -8,6 +8,7 @@ import 'schema_v11.dart';
 import 'schema_v12.dart';
 import 'schema_v13.dart';
 import 'schema_v14.dart';
+import 'schema_v15.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
 import 'schema_v4.dart';
@@ -36,6 +37,7 @@ const schemaSeeds = <int, SchemaSeed>{
   12: seedV12,
   13: seedV13,
   14: seedV14,
+  15: seedV15,
 };
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
@@ -434,4 +436,36 @@ void seedV14(dynamic raw) {
   raw.execute("UPDATE planned_weeks SET is_perfect = 0 WHERE week_start = '2026-12-14'");
   raw.execute("INSERT INTO seen_explanations VALUES ('history_in', 9000)");
   raw.execute('PRAGMA user_version = 14');
+}
+
+/// Une base v15 : les données de la v14, et l'élément de séance type dont la charge de référence a été écrite par la fin
+/// de la séance s3.
+void seedV15(dynamic raw) {
+  for (final statement in schemaV15) {
+    raw.execute(statement);
+  }
+  _fillV11(raw);
+  raw.execute("INSERT INTO block_reviews VALUES ('2026-12-07', 6000)");
+  raw.execute(
+    "INSERT INTO block_adjustments VALUES ('2026-12-07', 'i1', 'traction', 'back', 3, 5, 1, '2026-12-28', NULL, NULL)",
+  );
+  raw.execute(
+    "INSERT INTO sessions (id, template_id, name, place_id, started_at, ended_at, program_id) "
+    "VALUES ('s3', 't1', 'Haut A', 'p1', 8000, 9000, 'prog')",
+  );
+  raw.execute(
+    "INSERT INTO session_entries (id, session_id, position, exercise_id, format, template_item_id, equipment) "
+    "VALUES ('e4', 's3', 0, 'traction', 'series', 'i1', 'machine')",
+  );
+  raw.execute("INSERT INTO sets VALUES ('x4', 'e4', 0, 20, NULL, 10, NULL)");
+  raw.execute(
+    "UPDATE template_items SET reference_weight_kg = 22.5, reference_session_id = 's3', "
+    "previous_reference_weight_kg = 20, previous_reference_reps = 10, previous_reference_rpe = 8 WHERE id = 'i1'",
+  );
+  raw.execute(
+    "INSERT INTO planned_weeks (week_start, planned_sessions, fluide_goal, is_complete, goal_done_sets, "
+    "goal_target_sets, is_perfect) VALUES ('2026-12-21', 3, 0.9024390243902439, 1, 74, 82, 1)",
+  );
+  raw.execute("INSERT INTO seen_explanations VALUES ('history_in', 9000)");
+  raw.execute('PRAGMA user_version = 15');
 }

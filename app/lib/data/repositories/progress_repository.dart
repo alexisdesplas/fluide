@@ -104,13 +104,31 @@ class ProgressRepository {
   }
 
   /// La série et le calendrier sur tout l'historique (E06-REQ-32 à 38), le numéro du bloc (E06-REQ-32.5) et le bandeau
-  /// de l'historique repris (E06-REQ-32.7) : quatre requêtes, aucune par semaine (O6). Une semaine passée lit sa mesure
+  /// de l'historique repris (E06-REQ-32.7) : cinq requêtes, aucune par semaine (O6). Chaque semaine porte ses séances,
+  /// à rouvrir depuis le calendrier (E06-REQ-40.1). Une semaine passée lit sa mesure
   /// (`planned_weeks`) ; la semaine en cours, celle de [week].
   Future<({Regularity regularity, int? blockNumber, ImportedHistory? importedHistory})> _regularity(
     DateTime day,
     WeekOverview week,
   ) async {
-    final sessions = await readDoneSessionStarts(_db);
+    final done = await readDoneSessions(_db);
+    final sessions = [for (final s in done) s.startedAt];
+    final workoutsByWeek = <DateTime, List<CalendarWorkout>>{};
+    for (final s in done) {
+      workoutsByWeek
+          .putIfAbsent(weekStart(s.startedAt), () => [])
+          .add(
+            CalendarWorkout(
+              id: s.id,
+              name: s.name,
+              startedAt: s.startedAt,
+              place: s.place,
+              sets: s.sets,
+              rounds: s.rounds,
+              formats: s.formats,
+            ),
+          );
+    }
     final rows = {for (final w in await _db.select(_db.plannedWeeks).get()) DateTime.parse(w.weekStart): w};
     final blocks = await readTrainingBlocks(_db);
     final current = weekStart(day);
@@ -156,6 +174,7 @@ class ProgressRepository {
             isDeload: r.isDeload,
             isCurrent: r.isCurrent,
             hasBlock: blockAt(blocks, r.monday) != null,
+            workouts: workoutsByWeek[r.monday] ?? const [],
           ),
       ],
     );

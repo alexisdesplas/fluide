@@ -3471,6 +3471,49 @@ class $TemplateItemsTable extends TemplateItems
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _referenceSessionIdMeta =
+      const VerificationMeta('referenceSessionId');
+  @override
+  late final GeneratedColumn<String> referenceSessionId =
+      GeneratedColumn<String>(
+        'reference_session_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _previousReferenceWeightKgMeta =
+      const VerificationMeta('previousReferenceWeightKg');
+  @override
+  late final GeneratedColumn<double> previousReferenceWeightKg =
+      GeneratedColumn<double>(
+        'previous_reference_weight_kg',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _previousReferenceRepsMeta =
+      const VerificationMeta('previousReferenceReps');
+  @override
+  late final GeneratedColumn<int> previousReferenceReps = GeneratedColumn<int>(
+    'previous_reference_reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _previousReferenceRpeMeta =
+      const VerificationMeta('previousReferenceRpe');
+  @override
+  late final GeneratedColumn<double> previousReferenceRpe =
+      GeneratedColumn<double>(
+        'previous_reference_rpe',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3492,6 +3535,10 @@ class $TemplateItemsTable extends TemplateItems
     offSeconds,
     timeSeconds,
     referenceReps,
+    referenceSessionId,
+    previousReferenceWeightKg,
+    previousReferenceReps,
+    previousReferenceRpe,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3637,6 +3684,42 @@ class $TemplateItemsTable extends TemplateItems
         ),
       );
     }
+    if (data.containsKey('reference_session_id')) {
+      context.handle(
+        _referenceSessionIdMeta,
+        referenceSessionId.isAcceptableOrUnknown(
+          data['reference_session_id']!,
+          _referenceSessionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_reference_weight_kg')) {
+      context.handle(
+        _previousReferenceWeightKgMeta,
+        previousReferenceWeightKg.isAcceptableOrUnknown(
+          data['previous_reference_weight_kg']!,
+          _previousReferenceWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_reference_reps')) {
+      context.handle(
+        _previousReferenceRepsMeta,
+        previousReferenceReps.isAcceptableOrUnknown(
+          data['previous_reference_reps']!,
+          _previousReferenceRepsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('previous_reference_rpe')) {
+      context.handle(
+        _previousReferenceRpeMeta,
+        previousReferenceRpe.isAcceptableOrUnknown(
+          data['previous_reference_rpe']!,
+          _previousReferenceRpeMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3724,6 +3807,22 @@ class $TemplateItemsTable extends TemplateItems
         DriftSqlType.int,
         data['${effectivePrefix}reference_reps'],
       ),
+      referenceSessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reference_session_id'],
+      ),
+      previousReferenceWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}previous_reference_weight_kg'],
+      ),
+      previousReferenceReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}previous_reference_reps'],
+      ),
+      previousReferenceRpe: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}previous_reference_rpe'],
+      ),
     );
   }
 
@@ -3765,6 +3864,18 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
   /// Reps à viser la prochaine fois, écrites avec la charge de référence en fin de séance (E03). `null` : pas encore
   /// calculées ; la séance propose alors le haut de la fourchette.
   final int? referenceReps;
+
+  /// La séance dont la fin a écrit la charge de référence (AD-8, W7, E06-REQ-43.3) : corrigée ou supprimée, elle répare
+  /// cette charge. Sans clé étrangère, comme `sessions.program_id` : la suppression d'une séance passée répare d'abord,
+  /// puis efface. `null` : la charge vient d'ailleurs (départ, choix à la main, deload, séance d'avant le schéma 15).
+  final String? referenceSessionId;
+
+  /// La charge, les reps et le RPE de référence de l'élément avant que la séance de [referenceSessionId] les écrive (W7,
+  /// E06-REQ-43.5) : cette séance supprimée, ils reviennent ; corrigée, la charge recalculée part d'eux. `null` avec
+  /// [referenceSessionId].
+  final double? previousReferenceWeightKg;
+  final int? previousReferenceReps;
+  final double? previousReferenceRpe;
   const TemplateItem({
     required this.id,
     required this.templateId,
@@ -3785,6 +3896,10 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     this.offSeconds,
     this.timeSeconds,
     this.referenceReps,
+    this.referenceSessionId,
+    this.previousReferenceWeightKg,
+    this.previousReferenceReps,
+    this.previousReferenceRpe,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3842,6 +3957,20 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     if (!nullToAbsent || referenceReps != null) {
       map['reference_reps'] = Variable<int>(referenceReps);
     }
+    if (!nullToAbsent || referenceSessionId != null) {
+      map['reference_session_id'] = Variable<String>(referenceSessionId);
+    }
+    if (!nullToAbsent || previousReferenceWeightKg != null) {
+      map['previous_reference_weight_kg'] = Variable<double>(
+        previousReferenceWeightKg,
+      );
+    }
+    if (!nullToAbsent || previousReferenceReps != null) {
+      map['previous_reference_reps'] = Variable<int>(previousReferenceReps);
+    }
+    if (!nullToAbsent || previousReferenceRpe != null) {
+      map['previous_reference_rpe'] = Variable<double>(previousReferenceRpe);
+    }
     return map;
   }
 
@@ -3894,6 +4023,19 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       referenceReps: referenceReps == null && nullToAbsent
           ? const Value.absent()
           : Value(referenceReps),
+      referenceSessionId: referenceSessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(referenceSessionId),
+      previousReferenceWeightKg:
+          previousReferenceWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousReferenceWeightKg),
+      previousReferenceReps: previousReferenceReps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousReferenceReps),
+      previousReferenceRpe: previousReferenceRpe == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousReferenceRpe),
     );
   }
 
@@ -3924,6 +4066,18 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       offSeconds: serializer.fromJson<int?>(json['offSeconds']),
       timeSeconds: serializer.fromJson<int?>(json['timeSeconds']),
       referenceReps: serializer.fromJson<int?>(json['referenceReps']),
+      referenceSessionId: serializer.fromJson<String?>(
+        json['referenceSessionId'],
+      ),
+      previousReferenceWeightKg: serializer.fromJson<double?>(
+        json['previousReferenceWeightKg'],
+      ),
+      previousReferenceReps: serializer.fromJson<int?>(
+        json['previousReferenceReps'],
+      ),
+      previousReferenceRpe: serializer.fromJson<double?>(
+        json['previousReferenceRpe'],
+      ),
     );
   }
   @override
@@ -3949,6 +4103,12 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       'offSeconds': serializer.toJson<int?>(offSeconds),
       'timeSeconds': serializer.toJson<int?>(timeSeconds),
       'referenceReps': serializer.toJson<int?>(referenceReps),
+      'referenceSessionId': serializer.toJson<String?>(referenceSessionId),
+      'previousReferenceWeightKg': serializer.toJson<double?>(
+        previousReferenceWeightKg,
+      ),
+      'previousReferenceReps': serializer.toJson<int?>(previousReferenceReps),
+      'previousReferenceRpe': serializer.toJson<double?>(previousReferenceRpe),
     };
   }
 
@@ -3972,6 +4132,10 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     Value<int?> offSeconds = const Value.absent(),
     Value<int?> timeSeconds = const Value.absent(),
     Value<int?> referenceReps = const Value.absent(),
+    Value<String?> referenceSessionId = const Value.absent(),
+    Value<double?> previousReferenceWeightKg = const Value.absent(),
+    Value<int?> previousReferenceReps = const Value.absent(),
+    Value<double?> previousReferenceRpe = const Value.absent(),
   }) => TemplateItem(
     id: id ?? this.id,
     templateId: templateId ?? this.templateId,
@@ -3996,6 +4160,18 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     referenceReps: referenceReps.present
         ? referenceReps.value
         : this.referenceReps,
+    referenceSessionId: referenceSessionId.present
+        ? referenceSessionId.value
+        : this.referenceSessionId,
+    previousReferenceWeightKg: previousReferenceWeightKg.present
+        ? previousReferenceWeightKg.value
+        : this.previousReferenceWeightKg,
+    previousReferenceReps: previousReferenceReps.present
+        ? previousReferenceReps.value
+        : this.previousReferenceReps,
+    previousReferenceRpe: previousReferenceRpe.present
+        ? previousReferenceRpe.value
+        : this.previousReferenceRpe,
   );
   TemplateItem copyWithCompanion(TemplateItemsCompanion data) {
     return TemplateItem(
@@ -4038,6 +4214,18 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
       referenceReps: data.referenceReps.present
           ? data.referenceReps.value
           : this.referenceReps,
+      referenceSessionId: data.referenceSessionId.present
+          ? data.referenceSessionId.value
+          : this.referenceSessionId,
+      previousReferenceWeightKg: data.previousReferenceWeightKg.present
+          ? data.previousReferenceWeightKg.value
+          : this.previousReferenceWeightKg,
+      previousReferenceReps: data.previousReferenceReps.present
+          ? data.previousReferenceReps.value
+          : this.previousReferenceReps,
+      previousReferenceRpe: data.previousReferenceRpe.present
+          ? data.previousReferenceRpe.value
+          : this.previousReferenceRpe,
     );
   }
 
@@ -4062,13 +4250,17 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
           ..write('workSeconds: $workSeconds, ')
           ..write('offSeconds: $offSeconds, ')
           ..write('timeSeconds: $timeSeconds, ')
-          ..write('referenceReps: $referenceReps')
+          ..write('referenceReps: $referenceReps, ')
+          ..write('referenceSessionId: $referenceSessionId, ')
+          ..write('previousReferenceWeightKg: $previousReferenceWeightKg, ')
+          ..write('previousReferenceReps: $previousReferenceReps, ')
+          ..write('previousReferenceRpe: $previousReferenceRpe')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     templateId,
     position,
@@ -4088,7 +4280,11 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
     offSeconds,
     timeSeconds,
     referenceReps,
-  );
+    referenceSessionId,
+    previousReferenceWeightKg,
+    previousReferenceReps,
+    previousReferenceRpe,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4111,7 +4307,11 @@ class TemplateItem extends DataClass implements Insertable<TemplateItem> {
           other.workSeconds == this.workSeconds &&
           other.offSeconds == this.offSeconds &&
           other.timeSeconds == this.timeSeconds &&
-          other.referenceReps == this.referenceReps);
+          other.referenceReps == this.referenceReps &&
+          other.referenceSessionId == this.referenceSessionId &&
+          other.previousReferenceWeightKg == this.previousReferenceWeightKg &&
+          other.previousReferenceReps == this.previousReferenceReps &&
+          other.previousReferenceRpe == this.previousReferenceRpe);
 }
 
 class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
@@ -4134,6 +4334,10 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
   final Value<int?> offSeconds;
   final Value<int?> timeSeconds;
   final Value<int?> referenceReps;
+  final Value<String?> referenceSessionId;
+  final Value<double?> previousReferenceWeightKg;
+  final Value<int?> previousReferenceReps;
+  final Value<double?> previousReferenceRpe;
   final Value<int> rowid;
   const TemplateItemsCompanion({
     this.id = const Value.absent(),
@@ -4155,6 +4359,10 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     this.offSeconds = const Value.absent(),
     this.timeSeconds = const Value.absent(),
     this.referenceReps = const Value.absent(),
+    this.referenceSessionId = const Value.absent(),
+    this.previousReferenceWeightKg = const Value.absent(),
+    this.previousReferenceReps = const Value.absent(),
+    this.previousReferenceRpe = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TemplateItemsCompanion.insert({
@@ -4177,6 +4385,10 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     this.offSeconds = const Value.absent(),
     this.timeSeconds = const Value.absent(),
     this.referenceReps = const Value.absent(),
+    this.referenceSessionId = const Value.absent(),
+    this.previousReferenceWeightKg = const Value.absent(),
+    this.previousReferenceReps = const Value.absent(),
+    this.previousReferenceRpe = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        templateId = Value(templateId),
@@ -4202,6 +4414,10 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     Expression<int>? offSeconds,
     Expression<int>? timeSeconds,
     Expression<int>? referenceReps,
+    Expression<String>? referenceSessionId,
+    Expression<double>? previousReferenceWeightKg,
+    Expression<int>? previousReferenceReps,
+    Expression<double>? previousReferenceRpe,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4224,6 +4440,14 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
       if (offSeconds != null) 'off_seconds': offSeconds,
       if (timeSeconds != null) 'time_seconds': timeSeconds,
       if (referenceReps != null) 'reference_reps': referenceReps,
+      if (referenceSessionId != null)
+        'reference_session_id': referenceSessionId,
+      if (previousReferenceWeightKg != null)
+        'previous_reference_weight_kg': previousReferenceWeightKg,
+      if (previousReferenceReps != null)
+        'previous_reference_reps': previousReferenceReps,
+      if (previousReferenceRpe != null)
+        'previous_reference_rpe': previousReferenceRpe,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4248,6 +4472,10 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     Value<int?>? offSeconds,
     Value<int?>? timeSeconds,
     Value<int?>? referenceReps,
+    Value<String?>? referenceSessionId,
+    Value<double?>? previousReferenceWeightKg,
+    Value<int?>? previousReferenceReps,
+    Value<double?>? previousReferenceRpe,
     Value<int>? rowid,
   }) {
     return TemplateItemsCompanion(
@@ -4270,6 +4498,12 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
       offSeconds: offSeconds ?? this.offSeconds,
       timeSeconds: timeSeconds ?? this.timeSeconds,
       referenceReps: referenceReps ?? this.referenceReps,
+      referenceSessionId: referenceSessionId ?? this.referenceSessionId,
+      previousReferenceWeightKg:
+          previousReferenceWeightKg ?? this.previousReferenceWeightKg,
+      previousReferenceReps:
+          previousReferenceReps ?? this.previousReferenceReps,
+      previousReferenceRpe: previousReferenceRpe ?? this.previousReferenceRpe,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4336,6 +4570,24 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
     if (referenceReps.present) {
       map['reference_reps'] = Variable<int>(referenceReps.value);
     }
+    if (referenceSessionId.present) {
+      map['reference_session_id'] = Variable<String>(referenceSessionId.value);
+    }
+    if (previousReferenceWeightKg.present) {
+      map['previous_reference_weight_kg'] = Variable<double>(
+        previousReferenceWeightKg.value,
+      );
+    }
+    if (previousReferenceReps.present) {
+      map['previous_reference_reps'] = Variable<int>(
+        previousReferenceReps.value,
+      );
+    }
+    if (previousReferenceRpe.present) {
+      map['previous_reference_rpe'] = Variable<double>(
+        previousReferenceRpe.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4364,6 +4616,10 @@ class TemplateItemsCompanion extends UpdateCompanion<TemplateItem> {
           ..write('offSeconds: $offSeconds, ')
           ..write('timeSeconds: $timeSeconds, ')
           ..write('referenceReps: $referenceReps, ')
+          ..write('referenceSessionId: $referenceSessionId, ')
+          ..write('previousReferenceWeightKg: $previousReferenceWeightKg, ')
+          ..write('previousReferenceReps: $previousReferenceReps, ')
+          ..write('previousReferenceRpe: $previousReferenceRpe, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13303,6 +13559,10 @@ typedef $$TemplateItemsTableCreateCompanionBuilder =
       Value<int?> offSeconds,
       Value<int?> timeSeconds,
       Value<int?> referenceReps,
+      Value<String?> referenceSessionId,
+      Value<double?> previousReferenceWeightKg,
+      Value<int?> previousReferenceReps,
+      Value<double?> previousReferenceRpe,
       Value<int> rowid,
     });
 typedef $$TemplateItemsTableUpdateCompanionBuilder =
@@ -13326,6 +13586,10 @@ typedef $$TemplateItemsTableUpdateCompanionBuilder =
       Value<int?> offSeconds,
       Value<int?> timeSeconds,
       Value<int?> referenceReps,
+      Value<String?> referenceSessionId,
+      Value<double?> previousReferenceWeightKg,
+      Value<int?> previousReferenceReps,
+      Value<double?> previousReferenceRpe,
       Value<int> rowid,
     });
 
@@ -13503,6 +13767,26 @@ class $$TemplateItemsTableFilterComposer
 
   ColumnFilters<int> get referenceReps => $composableBuilder(
     column: $table.referenceReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get referenceSessionId => $composableBuilder(
+    column: $table.referenceSessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get previousReferenceWeightKg => $composableBuilder(
+    column: $table.previousReferenceWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get previousReferenceReps => $composableBuilder(
+    column: $table.previousReferenceReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get previousReferenceRpe => $composableBuilder(
+    column: $table.previousReferenceRpe,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13697,6 +13981,26 @@ class $$TemplateItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get referenceSessionId => $composableBuilder(
+    column: $table.referenceSessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get previousReferenceWeightKg => $composableBuilder(
+    column: $table.previousReferenceWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get previousReferenceReps => $composableBuilder(
+    column: $table.previousReferenceReps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get previousReferenceRpe => $composableBuilder(
+    column: $table.previousReferenceRpe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SessionTemplatesTableOrderingComposer get templateId {
     final $$SessionTemplatesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -13819,6 +14123,26 @@ class $$TemplateItemsTableAnnotationComposer
 
   GeneratedColumn<int> get referenceReps => $composableBuilder(
     column: $table.referenceReps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get referenceSessionId => $composableBuilder(
+    column: $table.referenceSessionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get previousReferenceWeightKg => $composableBuilder(
+    column: $table.previousReferenceWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get previousReferenceReps => $composableBuilder(
+    column: $table.previousReferenceReps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get previousReferenceRpe => $composableBuilder(
+    column: $table.previousReferenceRpe,
     builder: (column) => column,
   );
 
@@ -13971,6 +14295,10 @@ class $$TemplateItemsTableTableManager
                 Value<int?> offSeconds = const Value.absent(),
                 Value<int?> timeSeconds = const Value.absent(),
                 Value<int?> referenceReps = const Value.absent(),
+                Value<String?> referenceSessionId = const Value.absent(),
+                Value<double?> previousReferenceWeightKg = const Value.absent(),
+                Value<int?> previousReferenceReps = const Value.absent(),
+                Value<double?> previousReferenceRpe = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateItemsCompanion(
                 id: id,
@@ -13992,6 +14320,10 @@ class $$TemplateItemsTableTableManager
                 offSeconds: offSeconds,
                 timeSeconds: timeSeconds,
                 referenceReps: referenceReps,
+                referenceSessionId: referenceSessionId,
+                previousReferenceWeightKg: previousReferenceWeightKg,
+                previousReferenceReps: previousReferenceReps,
+                previousReferenceRpe: previousReferenceRpe,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14015,6 +14347,10 @@ class $$TemplateItemsTableTableManager
                 Value<int?> offSeconds = const Value.absent(),
                 Value<int?> timeSeconds = const Value.absent(),
                 Value<int?> referenceReps = const Value.absent(),
+                Value<String?> referenceSessionId = const Value.absent(),
+                Value<double?> previousReferenceWeightKg = const Value.absent(),
+                Value<int?> previousReferenceReps = const Value.absent(),
+                Value<double?> previousReferenceRpe = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TemplateItemsCompanion.insert(
                 id: id,
@@ -14036,6 +14372,10 @@ class $$TemplateItemsTableTableManager
                 offSeconds: offSeconds,
                 timeSeconds: timeSeconds,
                 referenceReps: referenceReps,
+                referenceSessionId: referenceSessionId,
+                previousReferenceWeightKg: previousReferenceWeightKg,
+                previousReferenceReps: previousReferenceReps,
+                previousReferenceRpe: previousReferenceRpe,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

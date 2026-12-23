@@ -334,7 +334,7 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 14);
+    expect(db.schemaVersion, 15);
     await importPwa(fullExport());
     await launchWorkout();
     // Au schéma 5, l'import ne mesurait pas encore les semaines de la PWA.
@@ -375,7 +375,7 @@ void main() {
   });
 
   test('a schema 6 backup (story 3.3, before E07) restores its running Séance, without a clock', () async {
-    expect(db.schemaVersion, 14);
+    expect(db.schemaVersion, 15);
     await importPwa(fullExport());
     await launchWorkout();
     final workouts = WorkoutRepository(db, catalogue);

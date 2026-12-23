@@ -188,6 +188,11 @@ class ProgramRepository {
             referenceWeightKg: Value(await startingWeight(_db, exercise)),
             referenceReps: const Value(null),
             referenceRpe: const Value(null),
+            // Charge choisie à la main : corriger ou supprimer une séance passée ne la touche plus (E06-REQ-43.14).
+            referenceSessionId: const Value(null),
+            previousReferenceWeightKg: const Value(null),
+            previousReferenceReps: const Value(null),
+            previousReferenceRpe: const Value(null),
           ),
         );
         await moveFocus(_db, from: item.exerciseId!, to: exerciseId);

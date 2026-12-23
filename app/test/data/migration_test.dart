@@ -17,6 +17,7 @@ import '../fixtures/schema_seeds.dart';
 import '../fixtures/schema_v10.dart';
 import '../fixtures/schema_v12.dart';
 import '../fixtures/schema_v13.dart';
+import '../fixtures/schema_v14.dart';
 import '../fixtures/schema_v9.dart';
 
 Future<Map<String, List<String>>> _columns(AppDatabase db) async {
@@ -681,7 +682,7 @@ void main() {
     test('E06-REQ-34 each measured week is perfect from 90 % of its share; the others stay empty', () async {
       final db = AppDatabase(NativeDatabase.memory(setup: seedV13WithWeeks));
       addTearDown(db.close);
-      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 14);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
       await expectPerfect(db);
       final week = await (db.select(db.plannedWeeks)..where((w) => w.weekStart.equals('2026-12-21'))).getSingle();
       expect((week.goalDoneSets, week.goalTargetSets), (47, 84), reason: 'la mesure écrite ne change pas');
@@ -724,6 +725,79 @@ void main() {
       {'2026-12-14': false, '2026-12-21': true, '2026-12-28': null},
     );
     expect([for (final e in await db.select(db.seenExplanations).get()) e.key], contains('history_in'));
+  });
+
+  group('v14 → v15 (E06, story 7)', () {
+    Future<void> expectNoReference(AppDatabase db) async {
+      final items = await db.select(db.templateItems).get();
+      expect(items, isNotEmpty);
+      expect(
+        [
+          for (final i in items)
+            (i.referenceSessionId, i.previousReferenceWeightKg, i.previousReferenceReps, i.previousReferenceRpe),
+        ],
+        everyElement((null, null, null, null)),
+        reason: 'aucune réparation possible pour une charge écrite avant le schéma 15 (W7, E06-REQ-43.5)',
+      );
+      expect(
+        (await (db.select(db.templateItems)..where((i) => i.id.equals('i1'))).getSingle()).referenceWeightKg,
+        10,
+        reason: 'la charge de référence ne change pas',
+      );
+    }
+
+    test('E06-REQ-43.3 a v14 base gets the reference session column, empty', () async {
+      final db = AppDatabase(NativeDatabase.memory(setup: seedV14));
+      addTearDown(db.close);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 15);
+      await expectNoReference(db);
+    });
+
+    test('cut right after the column was added: the next opening runs the step again without failing', () async {
+      final db = AppDatabase(
+        NativeDatabase.memory(
+          setup: (raw) {
+            seedV14(raw);
+            raw.execute('ALTER TABLE template_items ADD COLUMN reference_session_id TEXT NULL');
+            raw.execute('ALTER TABLE template_items ADD COLUMN previous_reference_weight_kg REAL NULL');
+          },
+        ),
+      );
+      addTearDown(db.close);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 15);
+      await expectNoReference(db);
+    });
+
+    test('AD-12 a v14 backup restored has the column, empty, like the migrated base', () async {
+      final raw = _RawSeed(seedV14);
+      final migrated = AppDatabase(NativeDatabase.memory(setup: raw.call));
+      addTearDown(migrated.close);
+      final now = DateTime(2026, 12, 23, 18);
+      await ensureBlockStarted(migrated, now);
+      final restored = AppDatabase(NativeDatabase.memory());
+      addTearDown(restored.close);
+      final repository = ImportRepository(restored, loadTestCatalogue(), now: () => now);
+      final file = repository.readFile(encodeBackup(schema: 14, exportedAt: DateTime.utc(2026), tables: raw.tables));
+      expect(await repository.replaceWith((file as Ok<ImportFile>).value), isA<Ok<void>>());
+      expect(await _dump(restored), await _dump(migrated));
+      await expectNoReference(restored);
+      for (final column in [
+        'reference_session_id',
+        'previous_reference_weight_kg',
+        'previous_reference_reps',
+        'previous_reference_rpe',
+      ]) {
+        expect(schemaV14.join().contains(column), isFalse, reason: 'la sauvegarde 14 n\'a pas $column');
+      }
+    });
+  });
+
+  test('v15 keeps the session that wrote the reference load, and the reference before it', () async {
+    final db = AppDatabase(NativeDatabase.memory(setup: seedV15));
+    addTearDown(db.close);
+    final item = await (db.select(db.templateItems)..where((i) => i.id.equals('i1'))).getSingle();
+    expect((item.referenceWeightKg, item.referenceSessionId), (22.5, 's3'));
+    expect((item.previousReferenceWeightKg, item.previousReferenceReps, item.previousReferenceRpe), (20, 10, 8));
   });
 
   test('foreign keys still hold after the migration: deleting a session drops its active row', () async {

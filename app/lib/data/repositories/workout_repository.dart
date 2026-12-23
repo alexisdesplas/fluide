@@ -14,6 +14,7 @@ import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
 import '../catalogue/replacements.dart';
 import '../database/app_database.dart';
+import '../models/past_workout.dart';
 import '../models/program_overview.dart';
 import '../models/workout.dart';
 import 'block_repository.dart';
@@ -47,6 +48,12 @@ enum WorkoutFailure {
 
   /// Le chrono d'un autre exercice tourne encore (E07).
   clockRunning,
+
+  /// Séance passée introuvable : supprimée entre-temps (E06-REQ-40).
+  workoutNotFound,
+
+  /// La séance est encore en cours : elle ne se corrige ni ne se supprime depuis le calendrier (E06-REQ-41.4).
+  stillRunning,
 }
 
 class WorkoutException implements Exception {
@@ -291,6 +298,11 @@ class WorkoutRepository {
           everySeconds: timed ? Value(change.everySeconds) : const Value.absent(),
           workSeconds: timed ? Value(change.workSeconds) : const Value.absent(),
           offSeconds: timed ? Value(change.offSeconds) : const Value.absent(),
+          // Un autre format : la charge écrite par une séance passée en séries ne se répare plus (W7).
+          referenceSessionId: const Value(null),
+          previousReferenceWeightKg: const Value(null),
+          previousReferenceReps: const Value(null),
+          previousReferenceRpe: const Value(null),
         ),
       );
     }
@@ -412,7 +424,9 @@ class WorkoutRepository {
     return {for (final row in rows) ?row.read(exerciseId)};
   }
 
-  Future<List<WorkoutEntry>> _readEntries(String sessionId) async {
+  /// [isPast] : le matériel est celui copié dans la séance (E06-REQ-51.2), pour relire une séance passée telle qu'elle a
+  /// été faite ; sinon celui réglé aujourd'hui, qui fixe les pas de la séance en cours.
+  Future<List<WorkoutEntry>> _readEntries(String sessionId, {bool isPast = false}) async {
     final entries =
         await (_db.select(_db.sessionEntries)
               ..where((e) => e.sessionId.equals(sessionId))
@@ -453,7 +467,10 @@ class WorkoutRepository {
         // Un id absent du catalogue s'affiche tel quel, sans planter.
         name: exercise?.name ?? circuit?.name ?? e.exerciseId ?? '',
         equipment:
-            e.equipmentOverride ?? setting?.equipment ?? exercise?.equipment ?? circuit?.equipment ?? Equipment.barbell,
+            (isPast ? e.equipment ?? e.equipmentOverride : e.equipmentOverride ?? setting?.equipment) ??
+            exercise?.equipment ??
+            circuit?.equipment ??
+            Equipment.barbell,
         format: e.format,
         isCircuit: e.circuitId != null,
         plannedSets: e.plannedSets,
@@ -1323,79 +1340,45 @@ class WorkoutRepository {
             referenceReps: Value(source?.plannedReps),
             // Le RPE d'un deload ne dit rien de la charge.
             referenceRpe: Value(session.isDeload ? null : last?.rpe),
+            // La progression qui suit la note de nouveau, si elle écrit ; sinon rien à réparer (W7).
+            referenceSessionId: const Value(null),
+            previousReferenceWeightKg: const Value(null),
+            previousReferenceReps: const Value(null),
+            previousReferenceRpe: const Value(null),
           ),
         );
         if (origin != null && activeItems.contains(itemId)) await moveFocus(_db, from: origin, to: exerciseId);
       }
       if (session.isDeload) return _finishDeload(session, entries, activeItems, endedAt);
 
-      // Séries de la séance par exercice : entrées en séries, hors tempo ; ni circuit ni format chronométré (E07).
-      final done = <String, List<NotedSet>>{};
-      final lastEntry = <String, WorkoutEntry>{};
-      final entriesOf = <String, List<WorkoutEntry>>{};
       // Ce qui est écrit dans le programme en cours : par élément de séance type, et le premier élément écrit de chaque
       // exercice. Un ancien programme est écrit aussi, mais le bilan n'annonce jamais sa charge (E08-REQ-04.1).
       final written = <String, NextLoad>{};
       final firstWritten = <String, NextLoad>{};
       final itemExercise = <String, String>{};
       final focus = await _focusIds();
-      final templateSets = {
-        for (final i in await (_db.select(_db.templateItems)..where((i) => i.id.isIn(elements.keys))).get())
-          i.id: i.sets ?? defaultPlannedSets,
-      };
-      for (final e in entries) {
-        final exerciseId = e.exerciseId;
-        if (exerciseId == null || e.sets.isEmpty || !progresses(e)) continue;
-        final template = templateSets[e.templateItemId];
-        // Seule l'adaptation prévoit plus de séries que la séance type : celles de rattrapage ne jugent pas la charge.
-        // Les séries que l'utilisateur ajoute de lui-même, elles, comptent toutes.
-        final isExtended = template != null && e.targetSets > template;
-        done.putIfAbsent(exerciseId, () => []).addAll(isExtended ? e.sets.take(template) : e.sets);
-        lastEntry[exerciseId] = e;
-        entriesOf.putIfAbsent(exerciseId, () => []).add(e);
-      }
+      final judged = await _judgedSets(entries);
       // Rapports du physique visé (E03-REQ-10, 11, INV-8) : charges des groupes avant toute écriture, séance comprise ;
       // chaque montée est jugée contre elles, sans enchaînement entre les montées de la séance.
-      final physique = (await _db.select(_db.profiles).getSingleOrNull())?.physiqueTarget;
-      final referenceSets = physique == null ? const <ReferenceSet>[] : await _referenceSets(endedAt);
-      final loads = groupLoads(referenceSets, at: endedAt);
-      for (final MapEntry(key: exerciseId, value: sets) in done.entries) {
-        final entry = lastEntry[exerciseId]!;
-        // Squat d'abord : la presse et le hack squat ne sont pas contrôlés quand un squat compte (E03-REQ-10.4).
-        final reference = countedReference(
-          referenceMovement(exerciseId, entry.muscle, entry.equipment),
-          referenceSets,
-          at: endedAt,
-        );
+      final physique = await _physiqueAt(endedAt);
+      for (final MapEntry(key: exerciseId, value: sets) in judged.done.entries) {
+        final entry = judged.lastEntry[exerciseId]!;
         final items = await (_db.select(
           _db.templateItems,
         )..where((i) => i.exerciseId.equals(exerciseId) & i.format.equalsValue(ExerciseFormat.series))).get();
         for (final item in items) {
-          final next = balancedNextLoad(
-            nextLoadFor(
-              sets,
-              plannedSets: item.sets,
-              repsMin: item.repsMin,
-              repsMax: item.repsMax,
-              equipment: entry.equipment,
-              stack: entry.stack,
-              pulleyRatio: entry.pulleyRatio,
-              focus: focus.contains(exerciseId),
-            ),
-            physique: physique,
-            groupLoads: loads,
-            reference: reference,
-            previousWeightKg: item.referenceWeightKg,
-            repsMin: item.repsMin ?? item.repsMax ?? defaultReps,
-            repsMax: item.repsMax ?? item.repsMin ?? defaultReps,
-            equipment: entry.equipment,
-            stack: entry.stack,
-            pulleyRatio: entry.pulleyRatio ?? 1,
-          );
           final before = item.referenceWeightKg;
+          final next = _nextLoadOf(
+            item,
+            sets,
+            entry,
+            physique,
+            isFocus: focus.contains(exerciseId),
+            previousWeightKg: before,
+          );
           if (before != null &&
               next.weightKg < before &&
-              entriesOf[exerciseId]!.any((e) => _isHeldByPlace(place, e, before))) {
+              judged.entriesOf[exerciseId]!.any((e) => _isHeldByPlace(place, e, before))) {
             continue;
           }
           if (activeItems.contains(item.id)) {
@@ -1408,6 +1391,12 @@ class WorkoutRepository {
               referenceWeightKg: Value(next.weightKg),
               referenceReps: Value(next.reps),
               referenceRpe: Value(sets.last.rpe),
+              // La séance qui a écrit cette charge, et la référence d'avant elle : la corriger ou la supprimer la répare
+              // (W7, E06-REQ-43.3, 43.5).
+              referenceSessionId: Value(session.id),
+              previousReferenceWeightKg: Value(item.referenceWeightKg),
+              previousReferenceReps: Value(item.referenceReps),
+              previousReferenceRpe: Value(item.referenceRpe),
             ),
           );
         }
@@ -1476,6 +1465,75 @@ class WorkoutRepository {
         nextAmraps: amrapTargets,
       );
     }),
+  );
+
+  /// Les séries qui jugent la charge de chaque exercice de [entries] (E03-REQ-01, E07) : celles des entrées en séries,
+  /// hors tempo, ni circuit ni format chronométré. Seule l'adaptation prévoit plus de séries que la séance type : celles
+  /// de rattrapage ne jugent pas la charge ; les séries que l'utilisateur ajoute de lui-même, elles, comptent toutes.
+  /// Avec, par exercice, sa dernière entrée et toutes ses entrées. Partagé par la fin de séance et la réparation (W7).
+  Future<_JudgedSets> _judgedSets(List<WorkoutEntry> entries) async {
+    final done = <String, List<NotedSet>>{};
+    final lastEntry = <String, WorkoutEntry>{};
+    final entriesOf = <String, List<WorkoutEntry>>{};
+    final itemIds = {for (final e in entries) ?e.templateItemId};
+    final templateSets = {
+      for (final i in await (_db.select(_db.templateItems)..where((i) => i.id.isIn(itemIds))).get())
+        i.id: i.sets ?? defaultPlannedSets,
+    };
+    for (final e in entries) {
+      final exerciseId = e.exerciseId;
+      if (exerciseId == null || e.sets.isEmpty || !progresses(e)) continue;
+      final template = templateSets[e.templateItemId];
+      final isExtended = template != null && e.targetSets > template;
+      done.putIfAbsent(exerciseId, () => []).addAll(isExtended ? e.sets.take(template) : e.sets);
+      lastEntry[exerciseId] = e;
+      entriesOf.putIfAbsent(exerciseId, () => []).add(e);
+    }
+    return (done: done, lastEntry: lastEntry, entriesOf: entriesOf);
+  }
+
+  /// Le physique visé et les charges de ses groupes à [at] (E03-REQ-10, INV-8), séance de [at] comprise.
+  Future<_PhysiqueAt> _physiqueAt(DateTime at) async {
+    final target = (await _db.select(_db.profiles).getSingleOrNull())?.physiqueTarget;
+    final sets = target == null ? const <ReferenceSet>[] : await _referenceSets(at);
+    return (target: target, sets: sets, loads: groupLoads(sets, at: at), at: at);
+  }
+
+  /// Charge et reps de la prochaine fois de l'élément [item] d'après les séries [sets] de son exercice, faites sur
+  /// [entry] (E03-REQ-01 à 11, 18) : la double progression, puis le physique visé, qui laisse [previousWeightKg] à une
+  /// charge qui casserait un rapport (INV-8).
+  NextLoad _nextLoadOf(
+    TemplateItem item,
+    List<NotedSet> sets,
+    WorkoutEntry entry,
+    _PhysiqueAt physique, {
+    required bool isFocus,
+    required double? previousWeightKg,
+  }) => balancedNextLoad(
+    nextLoadFor(
+      sets,
+      plannedSets: item.sets,
+      repsMin: item.repsMin,
+      repsMax: item.repsMax,
+      equipment: entry.equipment,
+      stack: entry.stack,
+      pulleyRatio: entry.pulleyRatio,
+      focus: isFocus,
+    ),
+    physique: physique.target,
+    groupLoads: physique.loads,
+    // Squat d'abord : la presse et le hack squat ne sont pas contrôlés quand un squat compte (E03-REQ-10.4).
+    reference: countedReference(
+      referenceMovement(entry.exerciseId!, entry.muscle, entry.equipment),
+      physique.sets,
+      at: physique.at,
+    ),
+    previousWeightKg: previousWeightKg,
+    repsMin: item.repsMin ?? item.repsMax ?? defaultReps,
+    repsMax: item.repsMax ?? item.repsMin ?? defaultReps,
+    equipment: entry.equipment,
+    stack: entry.stack,
+    pulleyRatio: entry.pulleyRatio ?? 1,
   );
 
   Future<double?> _referenceOf(String? itemId) async => itemId == null
@@ -1620,6 +1678,150 @@ class WorkoutRepository {
     return sets;
   }
 
+  // ——— Séance passée (E06, story 7 : E06-REQ-40 à 43, W1, W7)
+
+  /// La séance passée [sessionId], telle qu'elle a été faite ; null si elle n'existe plus, ou si elle est en cours : une
+  /// séance en cours ne s'ouvre pas depuis le calendrier (E06-REQ-41.4).
+  Future<Result<PastWorkout?>> readPastWorkout(String sessionId) => _guard(() => _readPast(sessionId));
+
+  /// La séance passée [sessionId], relue à chaque changement des tables qui la composent (AD-1).
+  Stream<Result<PastWorkout?>> watchPastWorkout(String sessionId) async* {
+    yield await readPastWorkout(sessionId);
+    final updates = _db.tableUpdates(
+      TableUpdateQuery.onAllTables([_db.sessions, _db.sessionEntries, _db.workoutSets, _db.activeWorkouts]),
+    );
+    await for (final _ in updates) {
+      yield await readPastWorkout(sessionId);
+    }
+  }
+
+  Future<PastWorkout?> _readPast(String sessionId) async {
+    final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(sessionId))).getSingleOrNull();
+    if (session == null || await _isRunning(sessionId)) return null;
+    return PastWorkout(
+      id: session.id,
+      name: session.name,
+      startedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
+      place: await _placeKindOf(session.id),
+      isDeload: session.isDeload,
+      entries: await _readEntries(session.id, isPast: true),
+    );
+  }
+
+  Future<bool> _isRunning(String sessionId) async => (await _activeRow())?.sessionId == sessionId;
+
+  /// La séance passée [sessionId] ; lève [WorkoutFailure.workoutNotFound] si elle n'existe plus,
+  /// [WorkoutFailure.stillRunning] si elle est en cours.
+  Future<Session> _requirePast(String sessionId) async {
+    final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(sessionId))).getSingleOrNull();
+    if (session == null) throw const WorkoutException(WorkoutFailure.workoutNotFound);
+    if (await _isRunning(sessionId)) throw const WorkoutException(WorkoutFailure.stillRunning);
+    return session;
+  }
+
+  /// Corrige la série [setId] d'une séance passée (E06-REQ-41.2) : charge en kg affichés, reps et effort. Dans la même
+  /// transaction (AD-8), sa semaine est remesurée aux cibles d'aujourd'hui (W1, E06-REQ-43.1), et la charge de référence
+  /// que cette séance avait écrite est recalculée par la règle de fin de séance (W7, E06-REQ-43.4). Série introuvable ou
+  /// séance en cours : une erreur, et rien ne change.
+  Future<Result<void>> correctPastSet(String setId, {required double weightKg, required int reps, double? rpe}) =>
+      _guard(
+        () => _db.transaction(() async {
+          final row = await (_db.select(_db.workoutSets).join([
+            innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
+          ])..where(_db.workoutSets.id.equals(setId))).getSingleOrNull();
+          if (row == null) throw const WorkoutException(WorkoutFailure.setNotFound);
+          final session = await _requirePast(row.readTable(_db.sessionEntries).sessionId);
+          await (_db.update(_db.workoutSets)..where((s) => s.id.equals(setId))).write(
+            WorkoutSetsCompanion(weightKg: Value(weightKg), reps: Value(reps), rpe: Value(rpe)),
+          );
+          await recordWeekMeasure(_db, _catalogue, DateTime.fromMillisecondsSinceEpoch(session.startedAt));
+          await _repairAfterCorrection(session);
+          await _commitPoint('correctPastSet');
+        }),
+      );
+
+  /// Supprime la séance passée [sessionId], ses entrées et ses séries (E06-REQ-42.2), en une transaction (AD-8) : les
+  /// charges de référence qu'elle avait écrites reprennent celles d'avant elle (W7, E06-REQ-43.5), puis sa semaine est
+  /// remesurée aux cibles d'aujourd'hui (W1, E06-REQ-43.1). Introuvable ou en cours : une erreur, et rien ne change.
+  Future<Result<void>> deletePastWorkout(String sessionId) => _guard(
+    () => _db.transaction(() async {
+      final session = await _requirePast(sessionId);
+      for (final item in await _itemsWrittenBy(session.id)) {
+        await _restoreBefore(item);
+      }
+      await (_db.delete(_db.sessions)..where((s) => s.id.equals(sessionId))).go();
+      await recordWeekMeasure(_db, _catalogue, DateTime.fromMillisecondsSinceEpoch(session.startedAt));
+      await _commitPoint('deletePastWorkout');
+    }),
+  );
+
+  /// Les éléments de séance type en séries dont la charge de référence a été écrite par la séance [sessionId] (W7) ;
+  /// un élément passé depuis en Tabata ou en EMOM garde ses reps par round.
+  Future<List<TemplateItem>> _itemsWrittenBy(String sessionId) => (_db.select(
+    _db.templateItems,
+  )..where((i) => i.referenceSessionId.equals(sessionId) & i.format.equalsValue(ExerciseFormat.series))).get();
+
+  /// Remet à [item] la référence qu'il avait avant la séance qui l'a écrite, comme si elle n'avait rien écrit
+  /// (E06-REQ-43.5) ; la séance et la référence d'avant s'effacent.
+  Future<void> _restoreBefore(TemplateItem item) =>
+      (_db.update(_db.templateItems)..where((i) => i.id.equals(item.id))).write(
+        TemplateItemsCompanion(
+          referenceWeightKg: Value(item.previousReferenceWeightKg),
+          referenceReps: Value(item.previousReferenceReps),
+          referenceRpe: Value(item.previousReferenceRpe),
+          referenceSessionId: const Value(null),
+          previousReferenceWeightKg: const Value(null),
+          previousReferenceReps: const Value(null),
+          previousReferenceRpe: const Value(null),
+        ),
+      );
+
+  /// Après la correction d'une série de [session] : chaque charge de référence qu'elle avait écrite est recalculée comme
+  /// à sa fin (W7, E06-REQ-43.4), d'après ses séries corrigées, la référence d'avant elle et les rapports du physique
+  /// visé à sa fin. Si le lieu tenait la charge et qu'elle baisse, la fin n'aurait rien écrit : la référence d'avant
+  /// revient (E05-REQ-17.1). Une séance qui n'a rien écrit (deload, PWA) : rien ne
+  /// change (E06-REQ-43.6).
+  Future<void> _repairAfterCorrection(Session session) async {
+    final items = await _itemsWrittenBy(session.id);
+    if (items.isEmpty) return;
+    final entries = await _readEntries(session.id, isPast: true);
+    final judged = await _judgedSets(entries);
+    final physique = await _physiqueAt(DateTime.fromMillisecondsSinceEpoch(session.endedAt ?? session.startedAt));
+    final focus = await _focusIds();
+    final place = await _placeOf(session.id);
+    for (final item in items) {
+      final exerciseId = item.exerciseId;
+      final sets = exerciseId == null ? null : judged.done[exerciseId];
+      if (exerciseId == null || sets == null) {
+        await _restoreBefore(item);
+        continue;
+      }
+      final previous = item.previousReferenceWeightKg;
+      final next = _nextLoadOf(
+        item,
+        sets,
+        judged.lastEntry[exerciseId]!,
+        physique,
+        isFocus: focus.contains(exerciseId),
+        previousWeightKg: previous,
+      );
+      if (previous != null &&
+          next.weightKg < previous &&
+          judged.entriesOf[exerciseId]!.any((e) => _isHeldByPlace(place, e, previous))) {
+        await _restoreBefore(item);
+        continue;
+      }
+      // La séance et la référence d'avant restent : une autre correction repart d'elles.
+      await (_db.update(_db.templateItems)..where((i) => i.id.equals(item.id))).write(
+        TemplateItemsCompanion(
+          referenceWeightKg: Value(next.weightKg),
+          referenceReps: Value(next.reps),
+          referenceRpe: Value(sets.last.rpe),
+        ),
+      );
+    }
+  }
+
   /// Supprime la séance en cours et ses séries ; séances types et charges ne bougent pas (E02-REQ-24).
   Future<Result<void>> abandon() => _guard(
     () => _db.transaction(() async {
@@ -1656,3 +1858,13 @@ NextLoad nextLoadFor(
   pulleyRatio: pulleyRatio ?? 1,
   focus: focus,
 );
+
+/// Les séries qui jugent la charge, par exercice, avec la dernière entrée de chacun et toutes ses entrées.
+typedef _JudgedSets = ({
+  Map<String, List<NotedSet>> done,
+  Map<String, WorkoutEntry> lastEntry,
+  Map<String, List<WorkoutEntry>> entriesOf,
+});
+
+/// Le physique visé, ses séries de référence et les charges de ses groupes à [at].
+typedef _PhysiqueAt = ({PhysiqueTarget? target, List<ReferenceSet> sets, Map<MuscleGroup, double> loads, DateTime at});

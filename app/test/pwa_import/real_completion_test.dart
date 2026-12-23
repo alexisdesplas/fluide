@@ -1,6 +1,7 @@
 // Story 6.5 sur l'export PWA réel d'Alexis (risque élevé) : deload du 7/12, bloc du 26/10 (6 semaines), semaine du
-// 14/12 hors bloc, bloc du 21/12 intact, en import neuf et en mode « compléter » rejoué deux fois. Le fichier n'est
-// jamais dans le dépôt : il est lu par la variable FLUIDE_PWA_EXPORT. Sans elle, le test est ignoré.
+// 14/12 hors bloc, bloc du 21/12 intact, en import neuf et en mode « compléter » rejoué deux fois ; story 6.7 : une
+// séance rouverte, corrigée, supprimée. Le fichier n'est jamais dans le dépôt : il est lu par la variable
+// FLUIDE_PWA_EXPORT. Sans elle, le test est ignoré.
 //
 //   FLUIDE_PWA_EXPORT=/chemin/vers/fluide-export.json flutter test test/pwa_import/real_completion_test.dart
 
@@ -12,16 +13,20 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/import_completion.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
+import 'package:fluide/data/models/past_workout.dart';
 import 'package:fluide/data/models/progress_overview.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart' show plannedWeekKey;
 import 'package:fluide/data/repositories/week_repository.dart';
+import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fixtures/pwa_export.dart';
+import '../fixtures/workout_fixtures.dart' show okValue;
 
 void main() {
   final path = Platform.environment['FLUIDE_PWA_EXPORT'];
@@ -136,5 +141,78 @@ void main() {
     expect(weekOf(DateTime(2026, 12, 21)).mark, CalendarMark.current);
     expect(overview.blockNumber, 2);
     expect(overview.importedHistory, isNotNull, reason: 'le bandeau de l\'historique repris');
+  }, skip: skip);
+
+  test('E06, story 7 the real export: 15/12 opens Full body A; a set corrected, a workout deleted', () async {
+    expect(await at(dec23).replaceWith(fileAt(dec23)), isA<Ok<void>>());
+    final repository = WorkoutRepository(db, catalogue, now: () => dec23);
+    Future<ProgressOverview> overview() async =>
+        (await ProgressRepository(
+                  db,
+                  catalogue,
+                  WeekRepository(db, catalogue, now: () => dec23),
+                  now: () => dec23,
+                ).load()
+                as Ok<ProgressOverview>)
+            .value;
+    CalendarWeek weekOf(ProgressOverview o, DateTime monday) =>
+        o.regularity.weeks.firstWhere((w) => w.monday == monday);
+    Future<Map<String, (double?, int?, double?, String?)>> references() async => {
+      for (final i in await db.select(db.templateItems).get())
+        i.id: (i.referenceWeightKg, i.referenceReps, i.referenceRpe, i.referenceSessionId),
+    };
+
+    // E06-REQ-40.1, 40.2 : le 15/12, Full body A, à la salle, ses exercices et son Tabata.
+    final dec14 = weekOf(await overview(), DateTime(2026, 12, 14));
+    expect(dec14.workouts.length, greaterThanOrEqualTo(2), reason: 'la semaine ouvre la feuille (E06-REQ-40.3)');
+    final fullBodyA = dec14.workoutsOn(DateTime(2026, 12, 15)).single;
+    expect((fullBodyA.name, fullBodyA.place), ('Full body A', PlaceKind.gym));
+    expect(fullBodyA.formats, {ExerciseFormat.tabata});
+    final PastWorkout? a = okValue(await repository.readPastWorkout(fullBodyA.id));
+    expect(a!.seriesSets, fullBodyA.sets);
+    expect(a.formatEntries, isNotEmpty);
+    // E06-REQ-40.4 : rien de prévu sur les exercices d'une séance importée, donc aucune ligne « Planned » (le Tabata
+    // lit les reps et la charge de son circuit, mais sa carte n'a pas cette ligne).
+    for (final e in a.seriesEntries) {
+      expect((e.plannedWeightKg, e.plannedSets, e.repsMin, e.repsMax), (null, null, null, null), reason: e.name);
+    }
+
+    // E06-REQ-41.2, 43.6 : la Smith machine notée à 60 kg au lieu de 28, corrigée ; les charges proposées ne bougent
+    // pas, la séance importée n'en a écrit aucune.
+    final before = await references();
+    expect([for (final r in before.values) r.$4], everyElement(isNull));
+    final smith = await (db.select(
+      db.sessionEntries,
+    )..where((e) => e.exerciseId.equals('developpe-incline-a-la-machine-smith'))).get();
+    expect(smith, isNotEmpty, reason: 'Smith machine incline press in the export');
+    final at60 = await (db.select(
+      db.workoutSets,
+    )..where((s) => s.entryId.isIn([for (final e in smith) e.id]) & s.weightKg.equals(60))).get();
+    expect(at60, isNotEmpty, reason: 'a Smith machine set noted at 60 kg');
+    final smithSet = at60.first;
+    final smithSession = await (db.select(
+      db.sessions,
+    )..where((s) => s.id.equals(smith.firstWhere((e) => e.id == smithSet.entryId).sessionId))).getSingle();
+    final smithDay = DateTime.fromMillisecondsSinceEpoch(smithSession.startedAt);
+    // E06-REQ-43.1 : la semaine de la séance est remesurée aux cibles d'aujourd'hui ; une mesure factice avant la
+    // correction le prouve.
+    final weekKey = plannedWeekKey(smithDay);
+    PlannedWeeksCompanion sentinel() => const PlannedWeeksCompanion(goalDoneSets: Value(-1), goalTargetSets: Value(-1));
+    final measured = await (db.update(db.plannedWeeks)..where((w) => w.weekStart.equals(weekKey))).write(sentinel());
+    expect(measured, 1, reason: 'the week of the Smith machine workout has its planned_weeks row');
+    okValue(await repository.correctPastSet(smithSet.id, weightKg: 28, reps: smithSet.reps, rpe: smithSet.rpe));
+    expect((await (db.select(db.workoutSets)..where((s) => s.id.equals(smithSet.id))).getSingle()).weightKg, 28);
+    expect(await references(), before);
+    final today = fluideGoalSets((await readWeekProgress(db, catalogue, smithDay)).gaps);
+    final week = await (db.select(db.plannedWeeks)..where((w) => w.weekStart.equals(weekKey))).getSingle();
+    expect((week.goalDoneSets, week.goalTargetSets), today.target > 0 ? (today.done, today.target) : (null, null));
+
+    // E06-REQ-42.2 : Full body A supprimée ; la semaine du 14/12 a une séance de moins, les charges ne bougent pas.
+    okValue(await repository.deletePastWorkout(fullBodyA.id));
+    expect(okValue(await repository.readPastWorkout(fullBodyA.id)), isNull);
+    final after = weekOf(await overview(), DateTime(2026, 12, 14));
+    expect(after.workouts.length, dec14.workouts.length - 1);
+    expect(after.workoutsOn(DateTime(2026, 12, 15)), isEmpty);
+    expect(await references(), before);
   }, skip: skip);
 }
