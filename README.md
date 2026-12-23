@@ -1,53 +1,54 @@
 # Fluide
 
-Carnet de musculation installable sur iPhone (PWA), piloté par le **Système Fluide** : programme, séances en salle, objectif de séries de la semaine, surcharge progressive et réglages par muscle.
+Workout logbook driven by the **Fluide System**: a program built around your week, sessions that adapt to where you train and how much time you have, automatic progressive overload and a weekly set target per muscle.
 
-Version en ligne : https://alexis-fluide.vercel.app/ · notes de version : [releases](https://github.com/alexisdesplas/fluide/releases).
+Flutter app for iOS and Android, in `app/`. Everything works offline and the data stays on the phone.
 
-## Trois onglets
+Release notes: [releases](https://github.com/alexisdesplas/fluide/releases) (`app-v1.x` tags, pre-releases for now).
 
-- **Aujourd'hui** : la séance du jour (ou une autre, « Changer »), le lieu (salle, chez moi, street : la séance s'adapte au matériel), l'objectif Fluide de la semaine et le bloc en cours.
-- **Progrès** : la semaine (un point par série, par muscle), les exercices (1RM estimé, courbes, repères athlétiques et déséquilibres), l'historique des séances.
-- **Réglages** : ta semaine et le programme recommandé, les séances types, points forts et faibles, objectif par muscle (volume, force / hypertrophie / endurance, séance Tabata du muscle), mouvements à faire progresser, exercices favoris, équipement des lieux, bloc et deload, reprise après une pause, compte et sauvegarde.
+## Getting started
 
-## En séance
+- **Onboarding**: overall goal, target physique, your week (days and time per session), strong and weak points, goal per muscle. Fluide then proposes a program (Full body, Upper / Legs, Push / Pull / Legs…) with its recommendation preselected.
+- **Import**: data from the previous version of Fluide (templates, loads, history, muscle settings) can be imported on first launch.
 
-- Séries à remplir (charge, reps, RPE), repos chronométré avec bip, supersets et trisets, EMOM, Tabata et AMRAP au chrono.
-- **Surcharge progressive** : la charge de la prochaine fois est enregistrée dans tes séances types après chaque séance. Elle monte dès qu'une série dépasse la fourchette, recalée d'après ce que tu as fait, et redescend si c'est trop lourd ; au repère athlétique (poids, taille, âge), elle ne monte plus.
-- **Tabata d'exercices variés** : collé depuis le coach, un mouvement par round affiché en grand, rounds notés tout seuls au chrono.
-- « Remplacer » si la machine est prise, séries corrigeables, fin de séance avec ressenti et journal, bilan avec records et charges de la prochaine fois.
+## Today
 
-## Coller du coach
+- **Today's session**: the one that catches up on the most missing sets of the week, with the reason why. "Change" opens the other templates.
+- **Today's place** (Gym, Home, Street): any exercise the place can't support is swapped for the same movement with other equipment, or another exercise for the same muscle. When the load is too light, it switches to a **slow tempo** instead. The "What changes" screen shows everything before you start.
+- **An adaptive week**: when sets are missing, Fluide offers to add some to the session, and says when the week can no longer be completed.
+- **Formats at start**: supersets when the session runs long, EMOM, Tabata or AMRAP for variety. At home, Tabata for endurance muscles and AMRAP for the others.
+- **Blocks**: 4 weeks, then a deload. The block review measures progress and proposes extra sets for the next block, applied only if you accept them.
 
-Réglages › Programme › **Coller du coach** : un texte JSON préparé par le coach (`"type": "fluide-templates"`) ajoute des séances, complète tes séances types, règle un muscle, met des exercices en favori ou pose un Tabata comme séance d'un muscle. Aperçu avant « Appliquer ». Le format est décrit en tête de `parseTemplates` dans `js/store.js`.
+## During a session
 
-## Installer sur iPhone
+- One-handed set screen: load and reps under the thumb, effort, nearby loads sheet, "Replace" when the machine is taken.
+- Rest, EMOM, Tabata and AMRAP timers anchored to their end time: five clicks then a sound, even with the screen locked or the app closed.
+- Start and end photos for each movement, available offline.
+- Session summary: duration, sets, volume and the loads going up.
 
-1. Ouvrir https://alexis-fluide.vercel.app/ dans **Safari**.
-2. Bouton Partager → **Sur l'écran d'accueil**.
-3. Lancer l'appli depuis l'icône : plein écran, fonctionne hors connexion.
+## Progress and Settings
 
-Les données vivent sur l'iPhone (localStorage, clé `fluid-v1`). Compte optionnel (Supabase, `js/compte.js`, mise en place dans `supabase/README.md`) pour les retrouver sur un autre appareil. Sauvegarde par fichier : Réglages › Compte et données › Exporter / Importer.
+- **Progress**: the week's target, each muscle against its target, each week of the block and the progress of every exercise.
+- **Settings**: movements to progress, places and their equipment, program regeneration, data backup and restore.
 
-## Fichiers
+## Development
 
-- `index.html` : point d'entrée
-- `js/app.js` : routeur et onglets ; `js/store.js` : données et règles Fluide ; `js/athletic.js` : repères athlétiques ; `js/exercices.js` : base de 1040 exercices ; `js/ui.js` : composants ; `js/views/` : un fichier par écran
-- `js/version.js` : numéro affiché en bas des Réglages (release GitHub du même numéro)
-- `css/app.css` : styles (DA pop, Barlow et Barlow Condensed)
-- `sw.js` : cache hors connexion (changer `CACHE` et lister tout nouveau fichier à chaque mise à jour)
-- `manifest.webmanifest`, `icons/` : installation
-- `docs/` : guides (Raccourci iOS « Pas du jour »)
-- `test/` : tests, lancés par Node (non déployés)
-- `supabase/` : schéma et mise en place du compte
+Flutter, MVVM following the official Flutter architecture guide.
 
-## Développer
+- `app/lib/ui/`: screens and ViewModels
+- `app/lib/data/`: repositories, drift (SQLite) database, services
+- `app/packages/fluide_engine/`: the Fluide System engine, pure Dart
+- `app/lib/pwa_import/`: import from the previous version
+- `app/assets/`: exercise catalogue, photos, sounds, font
 
-Aucune dépendance, aucun build. Pour tester en local : `python3 -m http.server 8765` puis ouvrir http://localhost:8765 (largeur 390).
+Run, generate and test: see [`app/README.md`](app/README.md).
 
-Tests des règles Fluide (surcharge progressive, charges, objectif de la semaine, Coller du coach) et du cache hors connexion, avec Node 22 ou plus, sans rien installer :
-
+```sh
+cd app
+flutter pub get
+flutter run
 ```
-node --test test/*.test.js
-```
-Hébergé sur Vercel (projet `fluide`, relié au dépôt GitHub) : chaque push sur `main` déploie en production.
+
+## Previous version
+
+The repository root still holds the first version of Fluide, a French-language PWA for iPhone (HTML, CSS and JavaScript, no build), online at https://alexis-fluide.vercel.app/ (`v0.x` tags). It is the functional reference for the app and its exercise base (`js/exercices.js`) feeds the app's catalogue. Local test: `python3 -m http.server 8765`; tests: `node --test test/*.test.js`.
