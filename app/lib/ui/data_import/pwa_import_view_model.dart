@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/backup/backup_format.dart';
+import '../../data/models/import_completion.dart';
 import '../../data/models/import_summary.dart';
 import '../../data/models/program_overview.dart';
 import '../../data/repositories/import_repository.dart';
@@ -28,10 +29,14 @@ enum PwaImportError {
   writeFailed,
 }
 
+/// Ce que fait l'import quand l'app a déjà les séances du fichier (E06-REQ-73.8).
+enum ImportChoice { complete, replace }
+
 class PwaImportViewModel extends ChangeNotifier {
   PwaImportViewModel({required this._importRepository, required this._programRepository, required this._filePicker}) {
     pickFile = Command0(_pickFile);
     confirmImport = Command0(_confirmImport);
+    completeImport = Command0(_completeImport);
   }
 
   final ImportRepository _importRepository;
@@ -45,7 +50,14 @@ class PwaImportViewModel extends ChangeNotifier {
   /// Remplace les données de l'app par celles de l'aperçu, d'un bloc.
   late final Command0<void> confirmImport;
 
+  /// Complète la base avec ce que l'export de la PWA apporte de plus, sans créer de séance (AD-20).
+  late final Command0<void> completeImport;
+
   ImportFile? _preview;
+  String? _fileName;
+  ImportCompletion? _completion;
+  ImportChoice _choice = ImportChoice.complete;
+  ImportCompletion? _completed;
   bool _hasExistingData = false;
   PwaImportError? _error;
   ProgramOverview? _result;
@@ -57,6 +69,37 @@ class PwaImportViewModel extends ChangeNotifier {
   /// Ce qui sera écrit, compté.
   ImportSummary? get summary => _preview?.summary;
   List<ImportIssue> get issues => _preview?.issues ?? const [];
+
+  /// Nom du fichier choisi, s'il est connu.
+  String? get fileName => _fileName;
+
+  /// Séances de l'export de la PWA : leur nombre, la première et la dernière (maquette 23.1) ; null pour une sauvegarde.
+  ({int count, DateTime? first, DateTime? last})? get pwaSessions {
+    if (_preview case PwaImportFile(:final pwa)) {
+      final starts = [for (final s in pwa.data.sessions) s.startedAt]..sort();
+      DateTime? at(int? ms) => ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+      return (count: starts.length, first: at(starts.firstOrNull), last: at(starts.lastOrNull));
+    }
+    return null;
+  }
+
+  /// Ce que le mode « compléter » ajouterait : seulement pour un export de la PWA quand l'app a déjà des données
+  /// (E06-REQ-73.8). null : l'import remplace, comme avant.
+  ImportCompletion? get completion => _completion;
+
+  /// Choix entre compléter et remplacer ; « compléter » par défaut, sauf s'il est indisponible (maquette 23.6).
+  ImportChoice get choice => _choice;
+  void choose(ImportChoice choice) {
+    if (choice == ImportChoice.complete && (_completion?.isUnavailable ?? true)) return;
+    _choice = choice;
+    notifyListeners();
+  }
+
+  /// La PWA de l'aperçu : blocs et deloads du fichier, pour dire ce que l'app a déjà (maquette 23.5).
+  PwaImportFile? get pwaFile => _preview is PwaImportFile ? _preview as PwaImportFile : null;
+
+  /// Bilan du mode « compléter », une fois écrit (E06-REQ-73.6).
+  ImportCompletion? get completed => _completed;
 
   /// L'app a déjà des données : « Importer » demande confirmation (INV-1).
   bool get hasExistingData => _hasExistingData;
@@ -75,12 +118,15 @@ class PwaImportViewModel extends ChangeNotifier {
         return _fail(PwaImportError.pickerFailed, error);
       case Ok(value: null):
         return const Result.ok(null);
-      case Ok(value: final String json):
+      case Ok(value: final picked?):
         _preview = null;
+        _completion = null;
+        _completed = null;
         _error = null;
         _imported = false;
         _result = null;
-        switch (_importRepository.readFile(json)) {
+        _fileName = picked.name;
+        switch (_importRepository.readFile(picked.content)) {
           case Error(error: BackupException(failure: BackupFailure.notFluideFile) && final error):
             return _fail(PwaImportError.notFluideFile, error);
           case Error(error: BackupException(failure: BackupFailure.newerSchema) && final error):
@@ -96,6 +142,15 @@ class PwaImportViewModel extends ChangeNotifier {
           // Dans le doute, on demande confirmation.
           Error() => true,
         };
+        // Un export de la PWA sur une app qui a déjà des données : l'aperçu propose de compléter (E06-REQ-73.8). Un
+        // aperçu impossible à calculer laisse le remplacement seul, comme avant.
+        if (_preview case final PwaImportFile file when _hasExistingData) {
+          // Une app sans séance (un programme seul) garde l'aperçu d'un import neuf.
+          if (await _importRepository.previewCompletion(file) case Ok(:final value) when value.appHasSessions) {
+            _completion = value;
+          }
+        }
+        _choice = _completion == null || _completion!.isUnavailable ? ImportChoice.replace : ImportChoice.complete;
         notifyListeners();
         return const Result.ok(null);
     }
@@ -124,11 +179,25 @@ class PwaImportViewModel extends ChangeNotifier {
     return const Result.ok(null);
   }
 
+  Future<Result<void>> _completeImport() async {
+    final file = pwaFile;
+    if (file == null) return const Result.ok(null);
+    switch (await _importRepository.complete(file)) {
+      case Error(:final error):
+        return _fail(PwaImportError.writeFailed, error);
+      case Ok(:final value):
+        _completed = value;
+        notifyListeners();
+        return const Result.ok(null);
+    }
+  }
+
   Result<void> _fail(PwaImportError error, Object cause) {
     _error = error;
     // Seul un fichier refusé efface l'aperçu ; un sélecteur ou une écriture en échec garde l'aperçu valide.
     if (error case PwaImportError.unreadableFile || PwaImportError.notFluideFile || PwaImportError.newerBackup) {
       _preview = null;
+      _completion = null;
     }
     notifyListeners();
     return Result.error(cause);

@@ -49,8 +49,52 @@ void main() {
       TrainingBlock(startWeek: monday(0)),
     ];
     expect(blockAt(blocks, monday(4))!.isDeload, isTrue);
-    expect((blockAt(blocks, monday(6))!.isDeload, blockAt(blocks, monday(7))!.week), (true, 1));
+    expect(blockAt(blocks, monday(6))!.isDeload, isTrue);
+    // Le bloc calculé du lundi 7 serait coupé par celui du lundi 9 avant son deload : ses semaines sont hors bloc (W4).
+    expect((blockAt(blocks, monday(7)), blockAt(blocks, monday(8))), (null, null));
     expect(blockAt(blocks, monday(9))!.start, monday(9));
+  });
+
+  group('E06-REQ-71 blocks taken over from the PWA', () {
+    final pwa = TrainingBlock(startWeek: DateTime(2026, 10, 26), deloadWeek: DateTime(2026, 12, 7));
+    final current = TrainingBlock(startWeek: DateTime(2026, 12, 21));
+
+    test('E06-REQ-71.1, 71.3 the block of Oct 26 has 6 training weeks, then its deload on Dec 7', () {
+      final deload = blockAt([pwa, current], DateTime(2026, 12, 9))!;
+      expect((deload.isDeload, deload.start, deload.week, deload.weeksDone), (true, DateTime(2026, 10, 26), 7, 6));
+      expect((deload.trainingWeeks, deload.isDeloadAdvanced), (6, false));
+      expect(blockAt([pwa, current], DateTime(2026, 12, 5))!.week, 6);
+    });
+
+    test('E06-REQ-71.4, 71.5 the week of Dec 14 is outside any block; the block of Dec 21 is untouched', () {
+      expect(blockAt([pwa, current], DateTime(2026, 12, 16)), isNull);
+      final now = blockAt([pwa, current], DateTime(2026, 12, 23))!;
+      expect(
+        (now.start, now.week, now.trainingWeeks, now.deloadStart),
+        (DateTime(2026, 12, 21), 1, 4, DateTime(2027, 1, 18)),
+      );
+    });
+
+    test('alone, the PWA block is followed by computed blocks of 4 weeks', () {
+      final next = blockAt([pwa], DateTime(2026, 12, 16))!;
+      expect((next.start, next.week, next.trainingWeeks), (DateTime(2026, 12, 14), 1, 4));
+    });
+
+    test('a recorded block covers its own weeks, from its start to its deload, not the computed ones', () {
+      expect(
+        [
+          for (final d in [25, 26]) pwa.covers(DateTime(2026, 10, d)),
+        ],
+        [false, true],
+      );
+      expect(
+        [
+          for (final d in [13, 14]) pwa.covers(DateTime(2026, 12, d)),
+        ],
+        [true, false],
+      );
+      expect([current.covers(DateTime(2027, 1, 24)), current.covers(DateTime(2027, 1, 25))], [true, false]);
+    });
   });
 
   test('before any block: none', () {

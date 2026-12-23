@@ -82,6 +82,17 @@ Future<void> ensureBlockStarted(AppDatabase db, DateTime now) async {
   await db.into(db.blocks).insert(BlocksCompanion.insert(startWeek: plannedWeekKey(now)));
 }
 
+/// Un import de la PWA qui reprend ses blocs (E06-REQ-71) : un bloc commence la semaine de [now] si aucun bloc
+/// enregistré ne la couvre. La PWA n'enchaînait pas ses blocs (semaines « over ») : les blocs que `blockAt` calcule après
+/// un bloc repris ne comptent pas ici, et celui qui commence les coupe (W4). Sans programme actif, rien n'est écrit.
+Future<void> ensureImportedBlockStarted(AppDatabase db, DateTime now) async {
+  final active = await (db.select(db.programs)..where((p) => p.isActive.equals(true))).get();
+  if (active.isEmpty || (await readTrainingBlocks(db)).any((b) => b.covers(now))) return;
+  await db
+      .into(db.blocks)
+      .insert(BlocksCompanion.insert(startWeek: plannedWeekKey(now)), mode: InsertMode.insertOrIgnore);
+}
+
 /// Les éléments d'une séance type, dans l'ordre de la séance, avec leurs séries, leurs rounds et leur durée de deload
 /// (E06-REQ-05, 06). Une copie : la séance type en base ne change pas. Un réglage absent est d'abord résolu comme la
 /// séance le ferait : celui du circuit, puis le défaut du format.

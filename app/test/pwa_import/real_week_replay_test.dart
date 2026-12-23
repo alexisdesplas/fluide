@@ -27,8 +27,14 @@ import '../fixtures/pwa_export.dart';
 import '../fixtures/workout_fixtures.dart' show okValue;
 
 const _muscles = {
-  'Pecs': Muscle.chest, 'Dos': Muscle.back, 'Épaules': Muscle.shoulders, 'Biceps': Muscle.biceps, //
-  'Triceps': Muscle.triceps, 'Quadris': Muscle.quads, 'Ischios': Muscle.hamstrings, 'Fessiers': Muscle.glutes,
+  'Pecs': Muscle.chest,
+  'Dos': Muscle.back,
+  'Épaules': Muscle.shoulders,
+  'Biceps': Muscle.biceps, //
+  'Triceps': Muscle.triceps,
+  'Quadris': Muscle.quads,
+  'Ischios': Muscle.hamstrings,
+  'Fessiers': Muscle.glutes,
   'Mollets': Muscle.calves, 'Abdos': Muscle.abs,
 };
 
@@ -116,9 +122,15 @@ void main() {
         final muscle = _muscles[exercises[e['exerciseId']]!['muscle']];
         if (muscle != null) sets[muscle] = (sets[muscle] ?? 0) + _pwaSets(e);
       }
+      // Semaine de deload (story 6.5) : cibles divisées par deux (E06-REQ-73.4).
+      final deload = sessions.any((s) => s['deload'] == true && s['reprise'] != true);
       final aimed = [
         for (final m in Muscle.tracked)
-          if ((targets[m] ?? 0) > 0) (math.min(sets[m] ?? 0, targets[m]!), targets[m]!),
+          if ((targets[m] ?? 0) > 0)
+            (
+              math.min(sets[m] ?? 0, deload ? deloadTarget(targets[m]!) : targets[m]!),
+              deload ? deloadTarget(targets[m]!) : targets[m]!,
+            ),
       ];
       final goal = aimed.fold(0, (sum, a) => sum + a.$1) / aimed.fold(0, (sum, a) => sum + a.$2);
       expect(measured[i].fluideGoal, closeTo(goal, 1e-9));
@@ -148,7 +160,9 @@ void main() {
     }
     // Affiché ici seulement : ces chiffres ne quittent pas l'ordinateur.
     // ignore: avoid_print
-    print('Séances rejouées : ${sessions.length} ; propositions qui rattrapent un retard : $covering ; '
-        'même séance type que celle faite : $same sur $compared');
+    print(
+      'Séances rejouées : ${sessions.length} ; propositions qui rattrapent un retard : $covering ; '
+      'même séance type que celle faite : $same sur $compared',
+    );
   }, skip: skip);
 }
