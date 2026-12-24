@@ -78,59 +78,10 @@ class WeekGauge extends StatelessWidget {
             title,
             done,
             const SizedBox(height: 8),
-            SizedBox(
-              height: _trackHeight,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  // Centré sur le visé, gardé dans la barre à 0 % et à 100 %.
-                  final left = (width * aim.aimPercent / 100 - _aimMarkWidth / 2).clamp(0.0, width - _aimMarkWidth);
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    fit: StackFit.expand,
-                    children: [
-                      _Segment(1, theme.colorScheme.outline),
-                      _Segment(donePercent / 100, accents.done),
-                      Positioned(
-                        key: const ValueKey('week-gauge-aim'),
-                        left: left,
-                        top: (_trackHeight - _aimMarkHeight) / 2,
-                        width: _aimMarkWidth,
-                        height: _aimMarkHeight,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.onSurface,
-                            borderRadius: const BorderRadius.all(Radius.circular(4)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
+            AimBar(done: donePercent / 100, aim: aim.aimPercent / 100, aimKey: const ValueKey('week-gauge-aim')),
           ],
         ),
       ),
     );
   }
-}
-
-/// La piste de la jauge, et le repère du visé : 4 × 16, rayon 4 (grille 4/8), il dépasse de 4 en haut et en bas.
-const _trackHeight = 8.0, _aimMarkWidth = 4.0, _aimMarkHeight = 16.0;
-
-/// Une part de la piste, depuis la gauche.
-class _Segment extends StatelessWidget {
-  const _Segment(this.share, this.color);
-  final double share;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => FractionallySizedBox(
-    alignment: Alignment.centerLeft,
-    widthFactor: share.clamp(0, 1),
-    child: DecoratedBox(
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-    ),
-  );
 }

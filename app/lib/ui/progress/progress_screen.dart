@@ -1,9 +1,11 @@
-// Progress (E06, stories 2, 6, 8 et 9, maquettes 15.1 à 15.3 et 22.1 à 22.4) : de haut en bas, le titre et la pastille
-// du bloc, le bandeau de l'historique repris, la série de semaines faites et la semaine en cours, le calendrier des 7
-// dernières semaines et son lien vers le calendrier complet, chaque muscle sur sa cible, points faibles en tête, qui
-// s'ouvre sur ses semaines, puis les exercices : leurs tendances sur 6 semaines, la recherche et les trois premiers.
-// Sans séance, un état vide et la semaine en cours seule. Onglet de gauche ; la pastille du bloc ouvre la même feuille
-// que sur Aujourd'hui.
+// Progress (E06, stories 2, 6, 8, 9 et 10, maquettes 15.1 à 15.3 et 22.1 à 22.4) : de haut en bas, le titre et la
+// pastille du bloc, le bandeau de l'historique repris, la série de semaines faites et la semaine en cours, le calendrier
+// des 7 dernières semaines et son lien vers le calendrier complet, chaque muscle sur sa cible, points faibles en tête,
+// qui s'ouvre sur ses semaines, puis les exercices : leurs tendances sur 6 semaines, la recherche et les trois premiers,
+// puis le physique visé : dos, bras et jambes face aux pecs. Sans séance, un état vide et la semaine en cours seule.
+// Onglet de gauche ; la pastille du bloc ouvre la même feuille que sur Aujourd'hui.
+
+import 'dart:math' show max;
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
@@ -68,6 +70,10 @@ class ProgressScreen extends StatelessWidget {
             ],
             const SizedBox(height: 24),
             _LiftsSection(overview: overview),
+            if (overview.physiqueRatios.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              _PhysiqueSection(overview: overview),
+            ],
           ];
         },
       ),
@@ -526,6 +532,126 @@ class _MuscleRow extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Target physique (15.1, E06-REQ-67) : le physique visé, puis dos, bras et jambes face aux pecs, chacun avec sa jauge,
+/// le repère de sa cible et sa bande dite en mots (E06-REQ-74). Sans physique visé, ou sans développé couché dans les 8
+/// semaines, une seule phrase ; un groupe sans mouvement de référence dit lequel faire.
+class _PhysiqueSection extends StatelessWidget {
+  const _PhysiqueSection({required this.overview});
+  final ProgressOverview overview;
+
+  /// La pleine largeur des jauges (maquette 15.1 : la cible 1,0 à 198 px sur 318) ; plus large pour garder chaque cible
+  /// et chaque rapport dans la barre.
+  static const _minScale = 1.6;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratios = overview.physiqueRatios, physique = overview.physique;
+    final hasPhysique = physique != null && ratios.any((r) => r.state != PhysiqueState.noPhysique);
+    final hasChest = ratios.any((r) => r.state != PhysiqueState.noChest);
+    // Une seule échelle pour la section : les rangées se comparent.
+    var scale = _minScale;
+    for (final r in ratios) {
+      if (r.target case final target?) scale = max(scale, target * 1.25);
+      if (r.ratio case final ratio?) scale = max(scale, ratio);
+    }
+    return Column(
+      key: const ValueKey('physique-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionTitle(En.physiqueSectionTitle),
+        if (hasPhysique) NoteText(En.physiqueSubtitle(physique)),
+        const SizedBox(height: 8),
+        FluideTile(
+          padding: const EdgeInsets.all(16),
+          child: !hasPhysique
+              ? const NoteText(En.physiqueNoPhysique, key: ValueKey('physique-none'))
+              : !hasChest
+              ? const NoteText(En.physiqueNoChest, key: ValueKey('physique-no-chest'))
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, ratio) in ratios.indexed) ...[
+                      if (i > 0) const SizedBox(height: 16),
+                      _PhysiqueRow(ratio: ratio, scale: scale),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Un groupe face aux pecs (15.1) : son nom et « 85% of chest · target 85% », la jauge et le repère de la cible, puis
+/// la bande, du moteur, jamais du pourcentage arrondi. Sans mouvement du groupe : « target 85% » et ce qu'il faut faire.
+/// Texte agrandi : la première ligne passe à la ligne.
+class _PhysiqueRow extends StatelessWidget {
+  const _PhysiqueRow({required this.ratio, required this.scale});
+  final GroupRatio ratio;
+
+  /// La pleine largeur de la jauge, en rapport aux pecs.
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    final group = ratio.group, target = ratio.target!, value = ratio.ratio, band = ratio.band;
+    final targetPercent = (target * 100).round();
+    final ratioPercent = value == null ? null : (value * 100).round();
+    final isLarge = usesLargeText(context);
+    final name = Text(En.physiqueGroupTitle(group), style: theme.textTheme.titleMedium);
+    final detail = Text(
+      ratioPercent == null ? En.physiqueTarget(targetPercent) : En.physiqueValue(ratioPercent, targetPercent),
+      textAlign: isLarge ? TextAlign.start : TextAlign.end,
+      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface),
+    );
+    final line = isLarge
+        ? Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [name, detail],
+          )
+        : Row(
+            children: [
+              name,
+              const SizedBox(width: 8),
+              Expanded(child: detail),
+            ],
+          );
+    final hasRatio = value != null && band != null && ratioPercent != null;
+    return Semantics(
+      key: ValueKey('physique-${group.name}'),
+      container: true,
+      excludeSemantics: true,
+      label: hasRatio
+          ? En.physiqueRowLabel(group, ratioPercent, targetPercent, band)
+          : En.physiqueNoGroupLabel(group, targetPercent),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          line,
+          if (hasRatio) ...[
+            const SizedBox(height: 8),
+            AimBar(done: value / scale, aim: target / scale, aimKey: ValueKey('physique-${group.name}-aim')),
+            const SizedBox(height: 4),
+            Text(
+              En.ratioBandName(band),
+              key: ValueKey('physique-${group.name}-band'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: band == RatioBand.within ? accents.done : accents.textMuted,
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 4),
+            NoteText(En.physiqueNoGroup(group), key: ValueKey('physique-${group.name}-missing')),
+          ],
+        ],
       ),
     );
   }

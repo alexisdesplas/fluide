@@ -15,7 +15,9 @@ import 'package:fluide/data/models/program_overview.dart';
 import 'package:fluide/data/models/workout.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/program_repository.dart';
+import 'package:fluide/data/repositories/progress_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart';
+import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -1291,6 +1293,24 @@ void main() {
       expect((bench.weightKg, bench.hint, bench.ratioGroup), (62.5, ProgressionHint.step, null));
       expect((await templateNext())['u1'], (62.5, 6, null), reason: 'the bench increase leaves every ratio in place');
     });
+
+    test(
+      'E06-REQ-67.3, INV-8 Progress shows the ratio that kept the squat load: legs 0.99 for 0.9, on target',
+      () async {
+        await setPhysique(PhysiqueTarget.gymnast);
+        final finished = await benchAndSquat();
+        final squatEntry = finished.entries.firstWhere((e) => e.exerciseId == squat);
+        expect(finished.nextLoads[squatEntry.id]!.ratioGroup, MuscleGroup.legs);
+        final progress = okValue(
+          await ProgressRepository(db, catalogue, WeekRepository(db, catalogue, now: clock.now), now: clock.now).load(),
+        );
+        // Développé 60 × 10 : pecs 80 ; squat 62,5 × 8 : jambes 79,2, soit 0,99 (Epley, sans plafond, E03).
+        expect(progress.physiqueLoads[MuscleGroup.chest], closeTo(80, 1e-9));
+        final legs = progress.physiqueRatios.firstWhere((r) => r.group == MuscleGroup.legs);
+        expect((legs.state, legs.target, legs.band), (PhysiqueState.ratio, 0.9, RatioBand.within));
+        expect(legs.ratio, closeTo(62.5 * (1 + 8 / 30) / 80, 1e-9));
+      },
+    );
 
     test('E03-REQ-11.2 Sprinter (legs 1.4): the same increase brings legs closer to the target, accepted', () async {
       await setPhysique(PhysiqueTarget.sprinter);

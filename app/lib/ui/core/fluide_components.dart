@@ -413,6 +413,70 @@ class StepperTile extends StatelessWidget {
   }
 }
 
+/// Une jauge à repère (maquettes 10.2, 15.1) : le fait en vert sur la piste en `outline`, et un repère blanc de 4 × 16,
+/// rayon 4, qui dépasse de la piste de 4 en haut et en bas, centré sur le visé et gardé dans la barre. [done] et [aim] :
+/// des parts de la largeur, de 0 à 1. [aimKey] : la clé du repère.
+class AimBar extends StatelessWidget {
+  const AimBar({super.key, required this.done, required this.aim, this.aimKey});
+  final double done;
+  final double aim;
+  final Key? aimKey;
+
+  /// La piste, et le repère du visé (grille 4/8).
+  static const trackHeight = 8.0, aimMarkWidth = 4.0, aimMarkHeight = 16.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), accents = FluideAccents.of(context);
+    return SizedBox(
+      height: trackHeight,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final left = (width * aim - aimMarkWidth / 2).clamp(0.0, width - aimMarkWidth);
+          return Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: [
+              _AimSegment(1, theme.colorScheme.outline),
+              _AimSegment(done, accents.done),
+              Positioned(
+                key: aimKey,
+                left: left,
+                top: (trackHeight - aimMarkHeight) / 2,
+                width: aimMarkWidth,
+                height: aimMarkHeight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface,
+                    borderRadius: const BorderRadius.all(Radius.circular(4)),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Une part de la piste d'[AimBar], depuis la gauche.
+class _AimSegment extends StatelessWidget {
+  const _AimSegment(this.share, this.color);
+  final double share;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => FractionallySizedBox(
+    alignment: Alignment.centerLeft,
+    widthFactor: share.clamp(0, 1),
+    child: DecoratedBox(
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+    ),
+  );
+}
+
 /// État d'une étape : segments d'avancement, pastilles.
 enum StepStage { done, current, upcoming }
 

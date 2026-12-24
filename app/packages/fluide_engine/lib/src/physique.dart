@@ -239,3 +239,87 @@ NextLoad balancedNextLoad(
     ratioGroup: reference.group,
   );
 }
+
+// ——— Le physique visé à l'écran (E06-REQ-67, INV-8) : chaque rapport lu avec les fonctions du refus de charge.
+
+/// Ce qu'un groupe montre face à sa cible (E06-REQ-67).
+enum PhysiqueState {
+  /// Un rapport, sa cible et sa bande.
+  ratio,
+
+  /// Aucun développé couché dans la fenêtre : aucun rapport (E06-REQ-67.4).
+  noChest,
+
+  /// Aucun mouvement de référence du groupe dans la fenêtre (E06-REQ-67.5).
+  noGroup,
+
+  /// Pas de physique visé dans le profil (E06-REQ-67.6).
+  noPhysique,
+}
+
+/// Où tombe un rapport face à sa cible, tolérance comprise (`isWithinTolerance`).
+enum RatioBand { below, within, above }
+
+/// L'ordre des groupes à l'écran (maquette 15.1) : dos, bras, jambes.
+const physiqueGroups = [MuscleGroup.back, MuscleGroup.arms, MuscleGroup.legs];
+
+/// Un groupe comparé aux pecs, tel que Progress le montre.
+class GroupRatio {
+  const GroupRatio({required this.group, required this.state, this.ratio, this.target, this.band});
+
+  final MuscleGroup group;
+  final PhysiqueState state;
+
+  /// Son rapport aux pecs ; seulement en [PhysiqueState.ratio].
+  final double? ratio;
+
+  /// Sa cible (`targetRatio`) ; null sans physique visé.
+  final double? target;
+
+  /// Sa bande ; seulement en [PhysiqueState.ratio].
+  final RatioBand? band;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GroupRatio &&
+      other.group == group &&
+      other.state == state &&
+      other.ratio == ratio &&
+      other.target == target &&
+      other.band == band;
+
+  @override
+  int get hashCode => Object.hash(group, state, ratio, target, band);
+
+  @override
+  String toString() => 'GroupRatio(${group.name}, ${state.name}, $ratio, $target, ${band?.name})';
+}
+
+/// Dos, bras et jambes face aux pecs pour [physique], d'après les charges [loads] (`groupLoads`) : avec `groupRatios`,
+/// `targetRatio` et `isWithinTolerance`, comme le refus de charge (INV-8). Sans physique : [PhysiqueState.noPhysique] ;
+/// sans charge des pecs : [PhysiqueState.noChest] ; sans charge du groupe : [PhysiqueState.noGroup].
+List<GroupRatio> physiqueRatios(PhysiqueTarget? physique, Map<MuscleGroup, double> loads) {
+  final ratios = groupRatios(loads);
+  final hasChest = (loads[MuscleGroup.chest] ?? 0) > 0;
+  return [
+    for (final group in physiqueGroups)
+      if (physique == null)
+        GroupRatio(group: group, state: PhysiqueState.noPhysique)
+      else if (!hasChest)
+        GroupRatio(group: group, state: PhysiqueState.noChest, target: targetRatio(physique, group))
+      else if (ratios[group] case final ratio?)
+        GroupRatio(
+          group: group,
+          state: PhysiqueState.ratio,
+          ratio: ratio,
+          target: targetRatio(physique, group),
+          band: isWithinTolerance(ratio, targetRatio(physique, group))
+              ? RatioBand.within
+              : ratio < targetRatio(physique, group)
+              ? RatioBand.below
+              : RatioBand.above,
+        )
+      else
+        GroupRatio(group: group, state: PhysiqueState.noGroup, target: targetRatio(physique, group)),
+  ];
+}

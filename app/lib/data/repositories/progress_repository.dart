@@ -1,7 +1,7 @@
-// Progress (E06, stories 2, 4, 6, 8 et 9) : la régularité, la semaine, le bloc, les semaines de chaque muscle et la
-// progression des exercices, lus d'un seul tenant dans la base du téléphone, sans réseau (INV-5, INV-6). Rien n'est
-// écrit. Les règles de calcul sont dans le moteur (`weekRecords`, `currentStreak`, `liftProgress`, `liftBars`,
-// `programBoundaries`, `muscleGaps`, `muscleWeeks`, `goalPercentOf`).
+// Progress (E06, stories 2, 4, 6, 8, 9 et 10) : la régularité, la semaine, le bloc, les semaines de chaque muscle, la
+// progression des exercices et le physique visé, lus d'un seul tenant dans la base du téléphone, sans réseau (INV-5,
+// INV-6). Rien n'est écrit. Les règles de calcul sont dans le moteur (`weekRecords`, `currentStreak`, `liftProgress`,
+// `liftBars`, `programBoundaries`, `muscleGaps`, `muscleWeeks`, `goalPercentOf`, `physiqueRatios`).
 //
 // Une lecture (O6.1, AD-15) : une transaction, une requête par table, aucune par semaine. L'historique d'un exercice
 // couvre toutes les séances faites, tous programmes et reprise PWA compris (E06-REQ-57.2), chaque série jugée avec le
@@ -21,6 +21,7 @@ import '../models/progress_overview.dart';
 import '../models/week_overview.dart';
 import 'block_repository.dart';
 import 'explanation_repository.dart' show Explanation;
+import 'physique_reader.dart';
 import 'week_repository.dart';
 
 class ProgressRepository {
@@ -66,7 +67,7 @@ class ProgressRepository {
 
     results = StreamController(
       onListen: () {
-        final tables = [..._weeks.tables, _db.exerciseSettings, _db.seenExplanations];
+        final tables = [..._weeks.tables, _db.exerciseSettings, _db.seenExplanations, _db.profiles];
         updates = _db.tableUpdates(TableUpdateQuery.onAllTables(tables)).listen((_) {
           pending?.cancel();
           pending = Timer(settle, read);
@@ -95,6 +96,9 @@ class ProgressRepository {
     final blocks = await readTrainingBlocks(_db);
     final done = await readDoneSessions(_db);
     final regularity = await _regularity(day, week, blocks, done);
+    // Le physique visé (E06-REQ-67, INV-8) : la lecture du refus de charge, à la même date. Une séance en cours n'est
+    // pas terminée : elle n'y entre pas.
+    final physique = await readPhysiqueAt(_db, _catalogue, day);
     return ProgressOverview(
       day: day,
       week: week,
@@ -105,6 +109,9 @@ class ProgressRepository {
       regularity: regularity.regularity,
       blockNumber: regularity.blockNumber,
       importedHistory: regularity.importedHistory,
+      physique: physique.target,
+      physiqueLoads: physique.loads,
+      physiqueRatios: physiqueRatios(physique.target, physique.loads),
     );
   }
 

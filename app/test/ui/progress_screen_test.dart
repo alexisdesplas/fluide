@@ -13,8 +13,10 @@ import 'package:fluide/data/models/week_overview.dart';
 import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart' show profileRow;
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/l10n/en.dart';
+import 'package:fluide/ui/core/fluide_components.dart';
 import 'package:fluide/ui/core/fluide_icon.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
 import 'package:fluide/utils/result.dart';
@@ -794,6 +796,9 @@ void main() {
       }
 
       await scrollToEnd();
+      // Le physique visé ferme Progress (story 10), Lifts juste au-dessus.
+      expect(key('physique-section'), findsOneWidget);
+      await tester.scrollUntilVisible(key('lifts-section'), -300, scrollable: list());
       expect(key('lifts-section'), findsOneWidget);
       await tester.scrollUntilVisible(find.text(En.musclesNote), -300, scrollable: list());
       expect(find.text(En.musclesNote), findsOneWidget);
@@ -876,6 +881,8 @@ void main() {
       expect(key('muscle-${Muscle.biceps.key}'), findsNothing, reason: 'sans cible, pas dans la liste');
       final handle = tester.ensureSemantics();
       await tester.pump();
+      // Le lecteur d'écran construit le bas de la liste, physique visé compris : la liste se recale, on y revient.
+      await tester.scrollUntilVisible(key('muscle-${Muscle.shoulders.key}'), -200, scrollable: list());
       final data = tester.getSemantics(key('muscle-${Muscle.shoulders.key}')).getSemanticsData();
       expect(data.label, 'Shoulders, weak point, 7 of 18 sets');
       expect(data.flagsCollection.isButton, isTrue);
@@ -1204,6 +1211,173 @@ void main() {
       await tap(tester, open('2026-11-23'));
       expect(find.byType(PastWorkoutScreen), findsOneWidget);
     });
+  });
+
+  group('E06 story 10 the target physique', () {
+    const barbellRow = 'rowing-barre-buste-penche';
+
+    Future<void> setPhysique(PhysiqueTarget? physique) async {
+      await db.delete(db.profiles).go();
+      if (physique != null) {
+        await db.into(db.profiles).insert(profileRow(GlobalGoal.muscleGain, physique, clock.current));
+      }
+    }
+
+    /// Boxeur : développé 60 × 10 (pecs 80), rowing 51 × 10 (dos 0,85), curl 20 × 10 (bras 0,33), squat 75 × 10
+    /// (jambes 1,25), le 22 décembre.
+    Future<void> seedPhysique({PhysiqueTarget? physique = PhysiqueTarget.boxer, bool withBench = true}) async {
+      await setPhysique(physique);
+      await insertLifts(db, december(22), [
+        if (withBench) const DoneLift(bench, [(60, 10)]),
+        const DoneLift(barbellRow, [(51, 10)]),
+        const DoneLift(barbellCurl, [(20, 10)]),
+        const DoneLift(squat, [(75, 10)]),
+      ]);
+    }
+
+    Future<void> scrollToPhysique(WidgetTester tester) async {
+      await tester.scrollUntilVisible(key('physique-section'), 300, scrollable: list());
+      await tester.fling(list(), const Offset(0, -4000), 4000);
+      await tester.pumpAndSettle();
+    }
+
+    progressTest(
+      'E06-REQ-67.1, 67.2, 74 Boxer: each group with its ratio, its target and its band in words, after Lifts',
+      (tester) async {
+        await pumpProgress(tester, seed: seedPhysique);
+        await scrollToPhysique(tester);
+        expect(
+          tester.getTopLeft(key('physique-section')).dy,
+          greaterThan(tester.getBottomLeft(key('lifts-section')).dy),
+        );
+        expect(inside('physique-section', display(En.physiqueSectionTitle)), findsOneWidget);
+        expect(inside('physique-section', find.text('Boxer · each group compared with your chest')), findsOneWidget);
+        for (final (group, name, value, band) in [
+          (MuscleGroup.back, 'Back', '85% of chest · target 85%', 'On target'),
+          (MuscleGroup.arms, 'Arms', '33% of chest · target 45%', 'Below target'),
+          (MuscleGroup.legs, 'Legs', '125% of chest · target 110%', 'Above target'),
+        ]) {
+          final row = 'physique-${group.name}';
+          expect(inside(row, find.text(name)), findsOneWidget, reason: row);
+          expect(inside(row, find.text(value)), findsOneWidget, reason: row);
+          expect(inside(row, find.text(band)), findsOneWidget, reason: row);
+          expect(inside(row, find.byType(AimBar)), findsOneWidget, reason: row);
+        }
+        double top(MuscleGroup g) => tester.getTopLeft(key('physique-${g.name}')).dy;
+        expect(top(MuscleGroup.back), lessThan(top(MuscleGroup.arms)));
+        expect(top(MuscleGroup.arms), lessThan(top(MuscleGroup.legs)));
+        // Une seule échelle, 1,6 de pleine largeur : le repère du dos à 0,85 / 1,6, le fait des jambes à 1,25 / 1,6.
+        final track = tester.getRect(
+          find.descendant(of: key('physique-back'), matching: find.byType(FractionallySizedBox)).first,
+        );
+        expect(
+          tester.getRect(key('physique-back-aim')).center.dx,
+          moreOrLessEquals(track.left + track.width * 0.85 / 1.6),
+        );
+        final legs = tester.widgetList<FractionallySizedBox>(
+          find.descendant(of: key('physique-legs'), matching: find.byType(FractionallySizedBox)),
+        );
+        expect([for (final f in legs) f.widthFactor], [1, moreOrLessEquals(1.25 / 1.6)]);
+        final accents = fluideTheme.extension<FluideAccents>()!;
+        Color? colorOf(String band) => tester.widget<Text>(key(band)).style?.color;
+        expect(
+          (colorOf('physique-back-band'), colorOf('physique-arms-band'), colorOf('physique-legs-band')),
+          (accents.done, accents.textMuted, accents.textMuted),
+        );
+        final handle = tester.ensureSemantics();
+        await tester.pump();
+        expect(
+          tester.getSemantics(key('physique-back')),
+          matchesSemantics(label: 'Back: 85% of chest, target 85%, on target'),
+        );
+        expect(
+          tester.getSemantics(key('physique-legs')),
+          matchesSemantics(label: 'Legs: 125% of chest, target 110%, above target'),
+        );
+        handle.dispose();
+      },
+    );
+
+    progressTest('E06-REQ-67.4 no bench press in the last 8 weeks: one sentence that names the three groups', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedPhysique(withBench: false));
+      await scrollToPhysique(tester);
+      expect(inside('physique-section', find.text(En.physiqueNoChest)), findsOneWidget);
+      expect(inside('physique-section', find.byType(AimBar)), findsNothing);
+      expect(key('physique-back'), findsNothing);
+    });
+
+    progressTest('E06-REQ-67.5 no squat, leg press or hack squat: the legs row names the move, the others keep their '
+        'gauge', (tester) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await setPhysique(PhysiqueTarget.boxer);
+          await insertLifts(db, december(22), const [
+            DoneLift(bench, [(60, 10)]),
+            DoneLift(barbellRow, [(51, 10)]),
+            DoneLift(barbellCurl, [(27, 10)]),
+          ]);
+        },
+      );
+      await scrollToPhysique(tester);
+      expect(inside('physique-legs', find.text('Legs')), findsOneWidget);
+      expect(inside('physique-legs', find.text('target 110%')), findsOneWidget);
+      expect(inside('physique-legs', find.text(En.physiqueNoGroup(MuscleGroup.legs))), findsOneWidget);
+      expect(
+        find.text('No squat in the last 8 weeks. A squat, leg press or hack squat shows this ratio.'),
+        findsOneWidget,
+      );
+      expect(inside('physique-legs', find.byType(AimBar)), findsNothing);
+      expect(inside('physique-back', find.byType(AimBar)), findsOneWidget);
+      expect(inside('physique-arms', find.text('On target')), findsOneWidget);
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      expect(
+        tester.getSemantics(key('physique-legs')),
+        matchesSemantics(
+          label: 'Legs: target 110%. No squat in the last 8 weeks. A squat, leg press or hack squat shows this ratio.',
+        ),
+      );
+      handle.dispose();
+    });
+
+    progressTest('E06-REQ-67.6 no target physique (a program taken from an import): one sentence, no subtitle, no '
+        'gauge', (tester) async {
+      // Sans profil, l'app ouvre la mise en route : Progress est montré seul.
+      await tester.runAsync(() async {
+        await seedWeek(db);
+        await seedPhysique(physique: null);
+      });
+      final viewModel = viewModelOf(_CountingRepository(db, catalogue, clock));
+      addTearDown(viewModel.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: fluideTheme,
+          home: ProgressScreen(viewModel: viewModel),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await scrollToPhysique(tester);
+      expect(inside('physique-section', find.text(En.physiqueNoPhysique)), findsOneWidget);
+      expect(inside('physique-section', find.textContaining('each group compared')), findsNothing);
+      expect(inside('physique-section', find.byType(AimBar)), findsNothing);
+    });
+
+    for (final (size, text) in [
+      (const Size(320, 568), 1.0),
+      (const Size(320, 568), 1.6),
+      (const Size(390, 844), 2.0),
+    ]) {
+      progressTest('text × $text at ${size.width.toInt()} px: the physique rows fit', (tester) async {
+        await pumpProgress(tester, size: size, text: text, seed: seedPhysique);
+        await scrollToPhysique(tester);
+        expect(tester.takeException(), isNull);
+        expect(inside('physique-legs', find.text('125% of chest · target 110%')), findsOneWidget);
+        expect(inside('physique-legs', find.text('Above target')), findsOneWidget);
+      });
+    }
   });
 }
 
