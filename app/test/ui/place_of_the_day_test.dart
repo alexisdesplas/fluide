@@ -8,6 +8,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/core/fluide_components.dart';
+import 'package:fluide/ui/core/template_list.dart';
 import 'package:fluide/ui/home/change_screen.dart';
 import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/ui/home/place_picker.dart';
@@ -174,6 +175,32 @@ void main() {
     await tap(tester, key('start-today'));
     expect(find.byType(WorkoutScreen), findsOneWidget);
     expect(await placeOf(tester, (await running(tester)).single), PlaceKind.street);
+  });
+
+  placeTest('Today shows the workout as Start launches it at the chosen place; Edit shows the template', (
+    tester,
+  ) async {
+    await pumpToday(
+      tester,
+      seed: () async {
+        await atStreet();
+        await forbidReplacements(db, catalogue, Muscle.hamstrings);
+      },
+    );
+    Finder inList(String text) => find.descendant(of: find.byType(ExerciseList), matching: find.text(text));
+    String sets() =>
+        tester.widget<Text>(find.descendant(of: key('fact-sets'), matching: find.byType(Text)).first).data!;
+    expect(selected(tester), PlaceKind.street);
+    expect(sets(), '6', reason: 'les ischios retirés, comme sur « ce qui change »');
+    expect(inList('Barbell squat'), findsNothing);
+
+    await tap(tester, key('edit'));
+    expect(inList('Barbell squat'), findsOneWidget, reason: 'Edit change la séance type');
+    await tap(tester, key('edit'));
+
+    await tap(tester, key('place:gym'));
+    expect(sets(), '12');
+    expect(inList('Barbell squat'), findsOneWidget);
   });
 
   // ——— Ce qui change (E05-REQ-06.2, 15, 17, 18, 24)
