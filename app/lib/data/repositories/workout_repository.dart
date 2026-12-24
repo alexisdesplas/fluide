@@ -19,6 +19,7 @@ import '../models/program_overview.dart';
 import '../models/workout.dart';
 import 'block_repository.dart';
 import 'focus_repository.dart';
+import 'physique_reader.dart';
 import 'places_repository.dart';
 import 'program_repository.dart';
 import 'week_repository.dart';
@@ -1492,12 +1493,9 @@ class WorkoutRepository {
     return (done: done, lastEntry: lastEntry, entriesOf: entriesOf);
   }
 
-  /// Le physique visé et les charges de ses groupes à [at] (E03-REQ-10, INV-8), séance de [at] comprise.
-  Future<_PhysiqueAt> _physiqueAt(DateTime at) async {
-    final target = (await _db.select(_db.profiles).getSingleOrNull())?.physiqueTarget;
-    final sets = target == null ? const <ReferenceSet>[] : await _referenceSets(at);
-    return (target: target, sets: sets, loads: groupLoads(sets, at: at), at: at);
-  }
+  /// Le physique visé et les charges de ses groupes à [at] (E03-REQ-10, INV-8), séance de [at] comprise : la lecture
+  /// que Progress montre (`readPhysiqueAt`).
+  Future<PhysiqueAt> _physiqueAt(DateTime at) => readPhysiqueAt(_db, _catalogue, at);
 
   /// Charge et reps de la prochaine fois de l'élément [item] d'après les séries [sets] de son exercice, faites sur
   /// [entry] (E03-REQ-01 à 11, 18) : la double progression, puis le physique visé, qui laisse [previousWeightKg] à une
@@ -1506,7 +1504,7 @@ class WorkoutRepository {
     TemplateItem item,
     List<NotedSet> sets,
     WorkoutEntry entry,
-    _PhysiqueAt physique, {
+    PhysiqueAt physique, {
     required bool isFocus,
     required double? previousWeightKg,
   }) => balancedNextLoad(
@@ -1635,47 +1633,6 @@ class WorkoutRepository {
       innerJoin(_db.programs, _db.programs.id.equalsExp(_db.sessionTemplates.programId)),
     ])..where(_db.programs.isActive.equals(true));
     return {for (final row in await query.get()) row.readTable(_db.templateItems).id};
-  }
-
-  /// Les séries qui font la charge des groupes à [at] (moteur, E03-REQ-10) : mouvements de référence faits en séries,
-  /// hors tempo lent (E05-REQ-21), dans les séances terminées des [ratioWindow] avant [at], datées par leur séance.
-  /// Matériel : celui choisi sur l'entrée, sinon celui réglé sur l'exercice, sinon celui du catalogue (comme
-  /// `_readEntries`).
-  Future<List<ReferenceSet>> _referenceSets(DateTime at) async {
-    final rows =
-        await (_db.select(_db.workoutSets).join([
-              innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
-              innerJoin(_db.sessions, _db.sessions.id.equalsExp(_db.sessionEntries.sessionId)),
-            ])..where(
-              _db.sessions.endedAt.isNotNull() &
-                  _db.sessions.startedAt.isBiggerOrEqualValue(at.subtract(ratioWindow).millisecondsSinceEpoch) &
-                  _db.sessions.startedAt.isSmallerOrEqualValue(at.millisecondsSinceEpoch) &
-                  _db.sessionEntries.format.equalsValue(ExerciseFormat.series) &
-                  _db.sessionEntries.isTempo.equals(false) &
-                  _db.sessionEntries.circuitId.isNull() &
-                  _db.sessionEntries.exerciseId.isNotNull(),
-            ))
-            .get();
-    final settings = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s};
-    final sets = <ReferenceSet>[];
-    for (final row in rows) {
-      final entry = row.readTable(_db.sessionEntries);
-      final exerciseId = entry.exerciseId!;
-      final exercise = _catalogue.byId(exerciseId);
-      if (exercise == null) continue;
-      final equipment = entry.equipmentOverride ?? settings[exerciseId]?.equipment ?? exercise.equipment;
-      final movement = referenceMovement(exerciseId, exercise.muscle, equipment);
-      if (movement == null) continue;
-      final set = row.readTable(_db.workoutSets);
-      sets.add(
-        ReferenceSet(
-          movement: movement,
-          set: DoneSet(weightKg: set.weightKg, reps: set.reps, pulleyRatio: set.pulleyRatio),
-          doneAt: DateTime.fromMillisecondsSinceEpoch(row.readTable(_db.sessions).startedAt),
-        ),
-      );
-    }
-    return sets;
   }
 
   // ——— Séance passée (E06, story 7 : E06-REQ-40 à 43, W1, W7)
@@ -1865,6 +1822,3 @@ typedef _JudgedSets = ({
   Map<String, WorkoutEntry> lastEntry,
   Map<String, List<WorkoutEntry>> entriesOf,
 });
-
-/// Le physique visé, ses séries de référence et les charges de ses groupes à [at].
-typedef _PhysiqueAt = ({PhysiqueTarget? target, List<ReferenceSet> sets, Map<MuscleGroup, double> loads, DateTime at});

@@ -10,6 +10,7 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/progress_overview.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart' show profileRow;
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -207,6 +208,8 @@ void main() {
     for (final (order, exercise) in ['developpe-couche-avec-barre', 'squat-avec-barre'].indexed) {
       await chooseFocus(db, exercise, order + 1);
     }
+    // Un physique visé : sans lui, ses séries ne sont ni lues ni mesurées (E06, story 10).
+    await db.into(db.profiles).insert(profileRow(GlobalGoal.muscleGain, PhysiqueTarget.boxer, today));
 
     final progress = ProgressRepository(
       db,
@@ -232,6 +235,8 @@ void main() {
     // Les semaines de chaque muscle, sur tout l'historique (E06, story 9).
     expect(overview.muscleOf(Muscle.chest)!.weeks, hasLength(104));
     expect(overview.muscleOf(Muscle.chest)!.pastWeeks.where((w) => w.isDeload), isNotEmpty);
+    // Dos, bras et jambes face aux pecs, sur les 8 dernières semaines (E06, story 10).
+    expect(overview.physiqueRatios.map((r) => r.state), everyElement(PhysiqueState.ratio));
     final runs = <Duration>[];
     for (var i = 0; i < 5; i++) {
       final watch = Stopwatch()..start();

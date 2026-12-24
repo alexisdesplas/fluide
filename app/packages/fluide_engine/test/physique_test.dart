@@ -445,4 +445,110 @@ void main() {
       expect(_summary(judge(PhysiqueTarget.climber)), (70, 8, ProgressionHint.ratio, MuscleGroup.legs));
     });
   });
+
+  group('E06-REQ-67 the target physique on screen: one state per group, the rules of the load refusal', () {
+    const boxer = PhysiqueTarget.boxer;
+    (MuscleGroup, PhysiqueState, double?, double?, RatioBand?) summary(GroupRatio r) =>
+        (r.group, r.state, r.ratio, r.target, r.band);
+
+    test('E06-REQ-67.1, 67.2 bench, row, curl and squat: back, arms, legs in that order, each with its target', () {
+      final ratios = physiqueRatios(boxer, {
+        MuscleGroup.chest: 100,
+        MuscleGroup.back: 85,
+        MuscleGroup.arms: 30,
+        MuscleGroup.legs: 130,
+      });
+      expect(
+        [for (final r in ratios) summary(r)],
+        [
+          (MuscleGroup.back, PhysiqueState.ratio, 0.85, 0.85, RatioBand.within),
+          (MuscleGroup.arms, PhysiqueState.ratio, 0.3, 0.45, RatioBand.below),
+          (MuscleGroup.legs, PhysiqueState.ratio, 1.3, 1.1, RatioBand.above),
+        ],
+      );
+    });
+
+    test('the band follows isWithinTolerance, both edges included', () {
+      RatioBand? band(double back) =>
+          physiqueRatios(boxer, {MuscleGroup.chest: 100, MuscleGroup.back: back}).first.band;
+      // Boxeur, dos 0,85 : de 0,765 à 0,935.
+      expect(
+        [
+          for (final back in [76.4, 76.5, 85.0, 93.5, 93.6]) band(back),
+        ],
+        [RatioBand.below, RatioBand.within, RatioBand.within, RatioBand.within, RatioBand.above],
+      );
+      for (final back in [76.4, 76.5, 93.5, 93.6]) {
+        expect(band(back) == RatioBand.within, isWithinTolerance(back / 100, 0.85), reason: '$back');
+      }
+    });
+
+    test('INV-8 the ratio is the one of groupRatios, the target the one of targetRatio', () {
+      final loads = {MuscleGroup.chest: 112.0, MuscleGroup.back: 95.0, MuscleGroup.arms: 40.0, MuscleGroup.legs: 83.0};
+      for (final physique in PhysiqueTarget.values) {
+        for (final r in physiqueRatios(physique, loads)) {
+          expect((r.ratio, r.target), (groupRatios(loads)[r.group], targetRatio(physique, r.group)));
+        }
+      }
+    });
+
+    test('E06-REQ-67.4 no bench press in the window: every group is noChest, with its target and no ratio', () {
+      final at = DateTime(2026, 12, 23);
+      ReferenceSet done(MuscleGroup group, double kg, int daysAgo) => ReferenceSet(
+        movement: ReferenceMovement(group, 1),
+        set: DoneSet(weightKg: kg, reps: 1),
+        doneAt: at.subtract(Duration(days: daysAgo)),
+      );
+      // Un développé couché il y a 9 semaines : hors fenêtre.
+      final loads = groupLoads([
+        done(MuscleGroup.chest, 100, 63),
+        done(MuscleGroup.back, 85, 2),
+        done(MuscleGroup.legs, 110, 2),
+      ], at: at);
+      expect(
+        [for (final r in physiqueRatios(boxer, loads)) summary(r)],
+        [
+          (MuscleGroup.back, PhysiqueState.noChest, null, 0.85, null),
+          (MuscleGroup.arms, PhysiqueState.noChest, null, 0.45, null),
+          (MuscleGroup.legs, PhysiqueState.noChest, null, 1.1, null),
+        ],
+      );
+      expect(physiqueRatios(boxer, const {}).map((r) => r.state), everyElement(PhysiqueState.noChest));
+      expect(
+        physiqueRatios(boxer, {MuscleGroup.chest: 0, MuscleGroup.back: 85}).map((r) => r.state),
+        everyElement(PhysiqueState.noChest),
+      );
+    });
+
+    test(
+      'E06-REQ-67.5 bench done, no squat, leg press or hack squat: legs noGroup, back and arms keep their ratio',
+      () {
+        final ratios = physiqueRatios(boxer, {MuscleGroup.chest: 100, MuscleGroup.back: 80, MuscleGroup.arms: 45});
+        expect(
+          [for (final r in ratios) summary(r)],
+          [
+            (MuscleGroup.back, PhysiqueState.ratio, 0.8, 0.85, RatioBand.within),
+            (MuscleGroup.arms, PhysiqueState.ratio, 0.45, 0.45, RatioBand.within),
+            (MuscleGroup.legs, PhysiqueState.noGroup, null, 1.1, null),
+          ],
+        );
+      },
+    );
+
+    test('E06-REQ-67.6 no target physique: every group is noPhysique, without target, whatever the loads', () {
+      for (final loads in [
+        const <MuscleGroup, double>{},
+        {MuscleGroup.chest: 100.0, MuscleGroup.back: 85.0, MuscleGroup.arms: 45.0, MuscleGroup.legs: 110.0},
+      ]) {
+        expect(
+          [for (final r in physiqueRatios(null, loads)) summary(r)],
+          [
+            (MuscleGroup.back, PhysiqueState.noPhysique, null, null, null),
+            (MuscleGroup.arms, PhysiqueState.noPhysique, null, null, null),
+            (MuscleGroup.legs, PhysiqueState.noPhysique, null, null, null),
+          ],
+        );
+      }
+    });
+  });
 }

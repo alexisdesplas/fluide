@@ -1,6 +1,7 @@
 // Progress sur l'export PWA réel (E06, story 4) : Today et Progress affichent le même pourcentage chaque semaine, et
 // changer le matériel d'un exercice ne change rien à ses séances passées. Le fichier n'est jamais dans le dépôt : il est
 // lu par la variable FLUIDE_PWA_EXPORT. Sans elle, le test est ignoré. Story 8 : les tendances du jour de l'export.
+// Story 10 : le physique visé, absent de l'export, puis Boxeur.
 //
 //   FLUIDE_PWA_EXPORT=/chemin/vers/fluide-export.json flutter test test/pwa_import/real_progress_test.dart
 
@@ -11,7 +12,9 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
+import 'package:fluide/data/repositories/physique_reader.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart' show profileRow;
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/search.dart';
@@ -190,6 +193,39 @@ void main() {
       ],
     );
     expect({for (final m in overview.muscles.take(2)) m.status}, {MuscleStatus.weakPoint});
+  }, skip: skip);
+
+  test('E06 story 10 the target physique of the real history: none after the import, then Boxer', () async {
+    now = DateTime(mondays.last.year, mondays.last.month, mondays.last.day + 9, 20);
+    // E06-REQ-67.6 : l'export n'a pas de physique visé, le profil est absent après l'import.
+    final imported = okValue(await progressAt().load());
+    expect(imported.physique, isNull);
+    expect(imported.physiqueRatios.map((r) => r.state), everyElement(PhysiqueState.noPhysique));
+
+    await db.into(db.profiles).insert(profileRow(GlobalGoal.muscleGain, PhysiqueTarget.boxer, now));
+    final overview = okValue(await progressAt().load());
+    // E06-REQ-67.3, INV-8 : les charges que lit la fin d'une séance à la même date.
+    final refusal = await readPhysiqueAt(db, catalogue, now);
+    expect(overview.physiqueLoads, refusal.loads);
+    final ratios = {for (final r in overview.physiqueRatios) r.group: r};
+    for (final r in overview.physiqueRatios) {
+      // ignore: avoid_print
+      print(
+        'Physique, Boxeur : ${r.group.name} ${r.state.name} ${r.ratio?.toStringAsFixed(3)} '
+        '(cible ${r.target}, ${r.band?.name})',
+      );
+    }
+    // ignore: avoid_print
+    print('Charges : ${{for (final e in overview.physiqueLoads.entries) e.key.name: e.value.toStringAsFixed(1)}}');
+    // Comme l'a lu Winston (pecs 112) : dos 0,85 dans sa cible, bras 0,36 et jambes 0,74 en dessous.
+    expect(
+      [for (final g in physiqueGroups) (g, ratios[g]!.state, ratios[g]!.band)],
+      [
+        (MuscleGroup.back, PhysiqueState.ratio, RatioBand.within),
+        (MuscleGroup.arms, PhysiqueState.ratio, RatioBand.below),
+        (MuscleGroup.legs, PhysiqueState.ratio, RatioBand.below),
+      ],
+    );
   }, skip: skip);
 
   test('O6.2 Progress on the real history: read and computed in less than 150 ms (median of 5)', () async {

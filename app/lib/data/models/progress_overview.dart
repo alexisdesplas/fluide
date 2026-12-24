@@ -1,6 +1,6 @@
-// Ce que montre Progress (E06, stories 2, 4, 6, 8 et 9) : la série de semaines et le calendrier, la semaine face à ses
-// cibles, l'objectif de chaque semaine du bloc, les semaines de chaque muscle, et la progression de chaque exercice,
-// groupée par muscle. Les calculs viennent du moteur (AD-3).
+// Ce que montre Progress (E06, stories 2, 4, 6, 8, 9 et 10) : la série de semaines et le calendrier, la semaine face à
+// ses cibles, l'objectif de chaque semaine du bloc, les semaines de chaque muscle, la progression de chaque exercice,
+// groupée par muscle, et le physique visé face à sa cible. Les calculs viennent du moteur (AD-3).
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -17,6 +17,9 @@ class ProgressOverview {
     this.regularity = const Regularity(streak: 0, best: 0, weeks: []),
     this.blockNumber,
     this.importedHistory,
+    this.physique,
+    this.physiqueLoads = const {},
+    this.physiqueRatios = const [],
   });
 
   /// La date de la lecture.
@@ -44,6 +47,15 @@ class ProgressOverview {
 
   /// L'historique repris de la PWA, tant que son bandeau n'a pas été lu (E06-REQ-32.7, 32.11) ; null sinon.
   final ImportedHistory? importedHistory;
+
+  /// Le physique visé du profil (E06-REQ-67) ; null sans profil.
+  final PhysiqueTarget? physique;
+
+  /// Les charges des groupes sur les 8 dernières semaines, celles que lit le refus de charge (`readPhysiqueAt`, INV-8).
+  final Map<MuscleGroup, double> physiqueLoads;
+
+  /// Dos, bras et jambes face aux pecs (`physiqueRatios`, E06-REQ-67) ; vide tant qu'ils ne sont pas lus.
+  final List<GroupRatio> physiqueRatios;
 
   /// Une séance au moins est faite : sans elle, Progress montre son état vide (E06-REQ-32.8).
   bool get hasWorkouts => regularity.workouts > 0;

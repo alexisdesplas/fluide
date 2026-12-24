@@ -7,7 +7,9 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/progress_overview.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
+import 'package:fluide/data/repositories/physique_reader.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
+import 'package:fluide/data/repositories/settings_repository.dart' show profileRow;
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
@@ -662,6 +664,126 @@ void main() {
       expect((history.workouts, history.first, history.last), (3, DateTime(2026, 12, 1, 18), december(10)));
       okValue(await ExplanationRepository(db).markSeen(Explanation.historyIn));
       expect((await load()).importedHistory, isNull);
+    });
+  });
+
+  group('E06, story 10 the target physique, read as the load refusal reads it (INV-8)', () {
+    const barbellRow = 'rowing-barre-buste-penche', legPress = 'presse-a-cuisses';
+
+    Future<void> setPhysique(PhysiqueTarget physique) =>
+        db.into(db.profiles).insertOnConflictUpdate(profileRow(GlobalGoal.muscleGain, physique, clock.current));
+
+    /// Développé 60 × 10 (pecs 80), rowing 51 × 10 (dos 68 : 0,85), curl 20 × 10 (bras 26,7 : 0,33), squat 75 × 10
+    /// (jambes 100 : 1,25), le mardi 22 décembre.
+    Future<void> allFour() => insertLifts(db, december(22), const [
+      DoneLift(bench, [(60, 10), (55, 10)]),
+      DoneLift(barbellRow, [(51, 10)]),
+      DoneLift(barbellCurl, [(20, 10)]),
+      DoneLift(squat, [(75, 10)]),
+    ]);
+
+    (MuscleGroup, PhysiqueState, double?, double?, RatioBand?) summary(GroupRatio r) =>
+        (r.group, r.state, r.ratio == null ? null : (r.ratio! * 1000).round() / 1000, r.target, r.band);
+
+    test(
+      'E06-REQ-67.1, 67.2 Boxer, bench, row, curl and squat in the 8 weeks: back on, arms below, legs above',
+      () async {
+        await setPhysique(PhysiqueTarget.boxer);
+        await allFour();
+        final overview = await load();
+        expect(overview.physique, PhysiqueTarget.boxer);
+        expect(
+          [for (final r in overview.physiqueRatios) summary(r)],
+          [
+            (MuscleGroup.back, PhysiqueState.ratio, 0.85, 0.85, RatioBand.within),
+            (MuscleGroup.arms, PhysiqueState.ratio, 0.333, 0.45, RatioBand.below),
+            (MuscleGroup.legs, PhysiqueState.ratio, 1.25, 1.1, RatioBand.above),
+          ],
+        );
+      },
+    );
+
+    test('E06-REQ-67.3 the loads of Progress are those the end of a workout reads at the same date', () async {
+      await setPhysique(PhysiqueTarget.boxer);
+      await allFour();
+      // Une séance encore en cours n'est pas finie : ni Progress ni le refus de charge ne la lisent.
+      await insertLifts(db, december(23, 8), const [
+        DoneLift(bench, [(120, 10)]),
+      ], isRunning: true);
+      final overview = await load();
+      final refusal = await readPhysiqueAt(db, catalogue, clock.current);
+      expect(overview.physiqueLoads, refusal.loads);
+      expect(overview.physiqueRatios, physiqueRatios(refusal.target, refusal.loads));
+      expect(
+        {for (final MapEntry(:key, :value) in overview.physiqueLoads.entries) key: value.toStringAsFixed(2)},
+        {MuscleGroup.chest: '80.00', MuscleGroup.back: '68.00', MuscleGroup.arms: '26.67', MuscleGroup.legs: '100.00'},
+      );
+    });
+
+    test('E06-REQ-67.6 no profile (a program taken from an import): every group noPhysique', () async {
+      await allFour();
+      final overview = await load();
+      expect(overview.physique, isNull);
+      expect(overview.physiqueRatios.map((r) => r.state), everyElement(PhysiqueState.noPhysique));
+      expect(overview.physiqueRatios, hasLength(3));
+    });
+
+    test('E06-REQ-67.4 the only bench press is 9 weeks old: every group noChest', () async {
+      await setPhysique(PhysiqueTarget.boxer);
+      await insertLifts(db, DateTime(2026, 10, 21, 18), const [
+        DoneLift(bench, [(60, 10)]),
+      ]);
+      await insertLifts(db, december(22), const [
+        DoneLift(barbellRow, [(51, 10)]),
+        DoneLift(squat, [(75, 10)]),
+      ]);
+      final ratios = (await load()).physiqueRatios;
+      expect(
+        [for (final r in ratios) (r.group, r.state, r.target)],
+        [
+          (MuscleGroup.back, PhysiqueState.noChest, 0.85),
+          (MuscleGroup.arms, PhysiqueState.noChest, 0.45),
+          (MuscleGroup.legs, PhysiqueState.noChest, 1.1),
+        ],
+      );
+    });
+
+    test('E06-REQ-67.5 bench, row and curl but no squat, leg press or hack squat: legs noGroup, the others keep their '
+        'ratio; a leg press alone gives legs theirs', () async {
+      await setPhysique(PhysiqueTarget.boxer);
+      await insertLifts(db, december(22), const [
+        DoneLift(bench, [(60, 10)]),
+        DoneLift(barbellRow, [(51, 10)]),
+        DoneLift(barbellCurl, [(27, 10)]),
+      ]);
+      expect(
+        [for (final r in (await load()).physiqueRatios) summary(r)],
+        [
+          (MuscleGroup.back, PhysiqueState.ratio, 0.85, 0.85, RatioBand.within),
+          (MuscleGroup.arms, PhysiqueState.ratio, 0.45, 0.45, RatioBand.within),
+          (MuscleGroup.legs, PhysiqueState.noGroup, null, 1.1, null),
+        ],
+      );
+      // Presse 150 × 10 : 200 × 0,6 = 120, soit 1,5.
+      await insertLifts(db, december(23, 8), const [
+        DoneLift(legPress, [(150, 10)]),
+      ]);
+      expect(summary((await load()).physiqueRatios.last), (
+        MuscleGroup.legs,
+        PhysiqueState.ratio,
+        1.5,
+        1.1,
+        RatioBand.above,
+      ));
+    });
+
+    test('a target physique chosen is seen without reopening', () async {
+      await allFour();
+      final seen = progress.watch().map((r) => okValue(r).physique);
+      final expectation = expectLater(seen, emitsThrough(PhysiqueTarget.swimmer));
+      await pumpEventQueue();
+      await setPhysique(PhysiqueTarget.swimmer);
+      await expectation;
     });
   });
 

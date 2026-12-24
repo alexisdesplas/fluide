@@ -386,6 +386,47 @@ abstract final class En {
   static const holdingNote =
       'Your best sets stay where they were, within 3%. That is the goal for a muscle you maintain.';
 
+  // Le physique visé (E06, story 10, maquette 15.1, E06-REQ-67)
+  static const physiqueSectionTitle = 'Target physique';
+
+  /// Sous le titre : « Boxer · each group compared with your chest ».
+  static String physiqueSubtitle(PhysiqueTarget p) => '${physiqueName(p)} · each group compared with your chest';
+  static String physiqueGroupTitle(MuscleGroup group) => switch (group) {
+    MuscleGroup.arms => 'Arms',
+    MuscleGroup.back => 'Back',
+    MuscleGroup.chest => 'Chest',
+    MuscleGroup.legs => 'Legs',
+  };
+
+  /// « 85% of chest · target 85% » ; sans rapport, « target 85% ».
+  static String physiqueValue(int ratioPercent, int targetPercent) =>
+      '$ratioPercent% of chest · ${physiqueTarget(targetPercent)}';
+  static String physiqueTarget(int targetPercent) => 'target $targetPercent%';
+  static String ratioBandName(RatioBand band) => switch (band) {
+    RatioBand.below => 'Below target',
+    RatioBand.within => 'On target',
+    RatioBand.above => 'Above target',
+  };
+
+  /// Une rangée pour le lecteur d'écran : « Back: 85% of chest, target 85%, on target ».
+  static String physiqueRowLabel(MuscleGroup group, int ratioPercent, int targetPercent, RatioBand band) =>
+      '${physiqueGroupTitle(group)}: $ratioPercent% of chest, target $targetPercent%, '
+      '${ratioBandName(band).toLowerCase()}';
+
+  /// Un groupe sans mouvement de référence en 8 semaines : « Legs: target 110%. No squat in the last 8 weeks. … ».
+  static String physiqueNoGroupLabel(MuscleGroup group, int targetPercent) =>
+      '${physiqueGroupTitle(group)}: target $targetPercent%. ${physiqueNoGroup(group)}';
+  static const physiqueNoPhysique =
+      'No target physique yet, so your back, arms and legs are not compared with your chest.';
+  static const physiqueNoChest =
+      'No bench press in the last 8 weeks. Log one to compare your back, arms and legs with your chest.';
+  static String physiqueNoGroup(MuscleGroup group) => switch (group) {
+    MuscleGroup.back => 'No row in the last 8 weeks. Log one to see this ratio.',
+    MuscleGroup.arms => 'No curl in the last 8 weeks. Log one to see this ratio.',
+    MuscleGroup.legs => 'No squat in the last 8 weeks. A squat, leg press or hack squat shows this ratio.',
+    MuscleGroup.chest => 'No bench press in the last 8 weeks.',
+  };
+
   // Le bilan de bloc : un mouvement depuis la semaine 1 du bloc (E06-REQ-21.2)
   static const liftUp = 'Up';
   static String sinceWeek1(String set, String week1) => '$set · week 1: $week1';
