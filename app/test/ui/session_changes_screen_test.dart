@@ -996,4 +996,259 @@ void main() {
       expect(key('start-version').hitTestable(), findsOneWidget);
     });
   });
+
+  group('E07, story 6 the street formats (11.11, 11.13, 11.14)', () {
+    Future<void> goal(Muscle muscle, TrainingGoal goal) => (db.update(
+      db.muscleSettings,
+    )..where((m) => m.muscle.equalsValue(muscle))).write(MuscleSettingsCompanion(goal: Value(goal)));
+
+    /// Upper déjà au poids du corps, que le street laisse tel quel : bar dip, pull-up 3 × 5–8, pike push-up.
+    Future<void> bodyweightUpper({String row = 'traction', int repsMin = 5, int repsMax = 8}) async {
+      for (final (item, exercise, lo, hi) in [
+        (benchItem, 'dips-a-la-barre', 8, 12),
+        (rowItem, row, repsMin, repsMax),
+        (raiseItem, 'pompes-en-position-pike', 8, 12),
+      ]) {
+        await (db.update(db.templateItems)..where((i) => i.id.equals(item))).write(
+          TemplateItemsCompanion(
+            exerciseId: Value(exercise),
+            repsMin: Value(lo),
+            repsMax: Value(hi),
+            referenceWeightKg: const Value(null),
+          ),
+        );
+      }
+      await describePlace(db, streetPark, chosen: true);
+    }
+
+    String textOf(WidgetTester tester, Finder finder) => tester.widget<Text>(finder).data!;
+    Future<void> reveal(WidgetTester tester, String card) async {
+      await tester.dragUntilVisible(key(card), key('changes-list'), const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
+
+    changesTest('11.11 Upper at the street, back in strength: the tile, a superset and an EMOM card, no Keep, the '
+        'template untouched', (tester) async {
+      await pumpApp(
+        tester,
+        backTarget: 6,
+        seed: () async {
+          await goal(Muscle.back, TrainingGoal.strength);
+          await bodyweightUpper();
+        },
+      );
+      final before = await read(tester, () => templateRows(db));
+      await tap(tester, key('start-today'));
+      expect(find.byType(SessionChangesScreen), findsOneWidget);
+      expect(display('Upper at Street'), findsOneWidget);
+      final note = textOf(tester, find.descendant(of: key('format-note'), matching: find.byType(Text)).last);
+      expect(note, 'At the street: a superset of bar dip and pike push-up, an EMOM of pull-up, with the same sets.');
+      final superset = 'change:format:$benchItem';
+      await reveal(tester, superset);
+      expect(within(superset, display('Superset')), findsOneWidget);
+      expect(within('member:$benchItem', find.text('3 × 8–12 · bodyweight')), findsOneWidget);
+      expect(
+        within(superset, find.text('No pull exercise to pair with today: two pushes, one after the other. Same sets.')),
+        findsOneWidget,
+      );
+      final emom = 'change:format:$rowItem';
+      await reveal(tester, emom);
+      expect(within(emom, display('EMOM')), findsOneWidget);
+      expect(within(emom, find.text('9 min · 2 reps a minute')), findsOneWidget);
+      expect(within('member:$rowItem', find.text('Pull-up')), findsOneWidget);
+      expect(within('member:$rowItem', find.text('2 reps a minute · bodyweight')), findsOneWidget);
+      expect(within(emom, find.text('Instead of 3 × 5–8. 9 rounds count as 3 sets for your back.')), findsOneWidget);
+      expect(key('keep-format'), findsNothing, reason: 'E07-REQ-37.6, INV-1');
+      await tap(tester, key('start-version'));
+      expect(find.byType(WorkoutScreen), findsOneWidget);
+      expect(await read(tester, () => templateRows(db)), before, reason: 'INV-2');
+    });
+
+    changesTest('11.11 the Verify case, Full body at the street: an EMOM of pull-ups, a superset of bar dips and pike '
+        'push-ups, an AMRAP of squats and lunges, in that order, no Keep', (tester) async {
+      await pumpApp(
+        tester,
+        backTarget: 6,
+        seed: () async {
+          await goal(Muscle.back, TrainingGoal.strength);
+          await db
+              .into(db.muscleSettings)
+              .insert(
+                MuscleSettingsCompanion.insert(
+                  muscle: Muscle.quads,
+                  status: MuscleStatus.progress,
+                  targetSets: 6,
+                  goal: TrainingGoal.endurance,
+                ),
+              );
+          await bodyweightUpper();
+          // Les tractions d'abord, puis les dips, le pike push-up, les squats et les fentes.
+          await (db.update(
+            db.templateItems,
+          )..where((i) => i.id.equals(rowItem))).write(const TemplateItemsCompanion(position: Value(-1)));
+          for (final (n, (id, exercise)) in const [('a-squat-bw', 'squat'), ('a-lunge', 'fentes')].indexed) {
+            await db
+                .into(db.templateItems)
+                .insert(
+                  TemplateItemsCompanion.insert(
+                    id: id,
+                    templateId: upperTemplate,
+                    position: 3 + n,
+                    exerciseId: Value(exercise),
+                    format: ExerciseFormat.series,
+                    sets: const Value(3),
+                    repsMin: const Value(10),
+                    repsMax: const Value(15),
+                    restSeconds: const Value(90),
+                  ),
+                );
+          }
+        },
+      );
+      await tap(tester, key('start-today'));
+      expect(display('Upper at Street'), findsOneWidget);
+      final note = textOf(tester, find.descendant(of: key('format-note'), matching: find.byType(Text)).last);
+      expect(
+        note,
+        'At the street: an EMOM of pull-up, a superset of bar dip and pike push-up, an AMRAP of bodyweight squat and '
+        'lunge, with the same sets.',
+      );
+      // Les trois cartes, de haut en bas : EMOM, superset, AMRAP.
+      final cards = {
+        'change:format:$rowItem': [
+          'EMOM',
+          '9 min · 2 reps a minute',
+          'Pull-up',
+          '2 reps a minute · bodyweight',
+          'Instead of 3 × 5–8. 9 rounds count as 3 sets for your back.',
+        ],
+        'change:format:$benchItem': [
+          'SUPERSET',
+          '3 rounds · rest 1:30',
+          'Bar dip',
+          '3 × 8–12 · bodyweight',
+          'Pike push-up',
+          '3 × 8–12 · bodyweight',
+          'No pull exercise to pair with today: two pushes, one after the other. Same sets.',
+        ],
+        'change:format:a-squat-bw': [
+          'AMRAP',
+          '8 min · aim for 3 rounds',
+          'Bodyweight squat',
+          '10–15 reps · bodyweight',
+          'Lunge',
+          '10–15 reps · bodyweight',
+          'Instead of 3 × 10–15 reps each. Each round counts as 1 set for each exercise.',
+        ],
+      };
+      String? previous;
+      for (final MapEntry(key: card, value: texts) in cards.entries) {
+        await reveal(tester, card);
+        expect([for (final t in tester.widgetList<Text>(within(card, find.byType(Text)))) t.data], texts);
+        final above = previous == null ? null : find.byKey(ValueKey(previous), skipOffstage: false);
+        if (above != null && above.evaluate().isNotEmpty) {
+          expect(tester.getTopLeft(key(card)).dy, greaterThan(tester.getTopLeft(above).dy), reason: card);
+        }
+        previous = card;
+      }
+      expect(key('keep-format'), findsNothing, reason: 'E07-REQ-37.6');
+    });
+
+    changesTest('11.13 some exercises stay in sets: the priority pull-up, the pike push-up without a partner', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        backTarget: 6,
+        seed: () async {
+          await bodyweightUpper(row: 'rowing-inverse', repsMin: 8, repsMax: 12);
+          await db
+              .into(db.templateItems)
+              .insert(
+                TemplateItemsCompanion.insert(
+                  id: 'a-street-pull-up',
+                  templateId: upperTemplate,
+                  position: 3,
+                  exerciseId: const Value('traction'),
+                  format: ExerciseFormat.series,
+                  sets: const Value(3),
+                  repsMin: const Value(5),
+                  repsMax: const Value(8),
+                  restSeconds: const Value(90),
+                ),
+              );
+          await db
+              .into(db.exerciseSettings)
+              .insert(ExerciseSettingsCompanion.insert(exerciseId: 'traction', focusedAt: const Value(1)));
+        },
+      );
+      await tap(tester, key('start-today'));
+      final note = textOf(tester, find.descendant(of: key('format-note'), matching: find.byType(Text)).last);
+      expect(note, 'At the street: a superset of inverted row and bar dip, with the same sets.');
+      final superset = 'change:format:$rowItem';
+      await reveal(tester, superset);
+      expect(within(superset, find.text('A pull, then a push. Each keeps its 3 sets.')), findsOneWidget);
+      final footer = find.textContaining(
+        'Pull-up is your priority movement. Pike push-up has no exercise left to '
+        'pair with.',
+      );
+      await tester.dragUntilVisible(footer, key('changes-list'), const Offset(0, -200));
+      expect(footer, findsOneWidget);
+      expect(find.textContaining('exercises don\'t change.'), findsOneWidget);
+      expect(key('keep-format'), findsNothing);
+    });
+
+    changesTest('11.14 the week, the place, then the format: the catch-up EMOM, « Done in … below », no tile', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        seed: () async {
+          await goal(Muscle.back, TrainingGoal.strength);
+          await describePlace(db, streetPark, chosen: true);
+        },
+      );
+      await tap(tester, key('start-today'));
+      expect(display('Upper at Street'), findsOneWidget);
+      expect(key('format-note'), findsNothing, reason: 'la semaine et le lieu changent aussi la séance');
+      expect(display(En.catchUpSection), findsOneWidget);
+      await reveal(tester, 'change:$rowItem');
+      expect(within('change:$rowItem', find.text('Done in the EMOM below.')), findsOneWidget);
+      // La ligne du lieu : les pompes à la place du développé couché, menées dans le superset.
+      await reveal(tester, 'change:$benchItem');
+      final placeLine = tester.widgetList<Text>(within('change:$benchItem', find.byType(Text))).last.data;
+      expect(placeLine, 'Done in the superset below.');
+      final section = display('Calisthenics at the street');
+      await tester.dragUntilVisible(section, key('changes-list'), const Offset(0, -200));
+      expect(section, findsOneWidget);
+      final emom = 'change:format:$rowItem';
+      await reveal(tester, emom);
+      expect(
+        within(emom, find.textContaining('catch-up sets included. 15 rounds count as 5 sets for your back.')),
+        findsOneWidget,
+      );
+      expect(within(emom, find.text('15 min · 4 reps a minute')), findsOneWidget);
+      expect(key('keep-format'), findsNothing);
+    });
+
+    changesTest('320 px, text × 1.6: the street formats stay readable, nothing overflows', (tester) async {
+      await pumpApp(
+        tester,
+        size: const Size(320, 568),
+        text: 1.6,
+        seed: () async {
+          await goal(Muscle.back, TrainingGoal.strength);
+          await describePlace(db, streetPark, chosen: true);
+        },
+      );
+      await tap(tester, key('start-today'));
+      expect(tester.takeException(), isNull);
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(key('changes-list'), const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      expect(key('start-version').hitTestable(), findsOneWidget);
+    });
+  });
 }

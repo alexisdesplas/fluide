@@ -1,7 +1,7 @@
 // La séance à lancer face à la semaine (E04, story 2), puis au lieu du jour (E05, story 2) : lit le programme en cours,
 // la semaine et le lieu, et laisse le moteur adapter la séance (AD-3), la semaine d'abord, puis proposer un format
-// (E07, story 4), celui de la maison d'abord (E07, story 5). N'écrit rien : c'est le lancement qui copie la version
-// choisie (INV-1, INV-2, INV-5).
+// (E07, story 4), celui du lieu d'abord : la maison (E07, story 5) ou le street (E07, story 6). N'écrit rien : c'est le
+// lancement qui copie la version choisie (INV-1, INV-2, INV-5).
 //
 // Pendant un deload, les cibles de la semaine sont déjà divisées (E06-REQ-08) : le moteur les compare aux séries que la
 // séance fera vraiment. La séance rendue, elle, reste entière, car le lancement la divise (E06-REQ-09).
@@ -83,8 +83,16 @@ class SessionPlanRepository {
     // Un exercice que le lieu retire ne rattrape rien : la semaine est alors refaite sans lui ajouter de séries, plutôt
     // que d'en retirer à d'autres pour rien (E05-REQ-15.1).
     final impossible = <String?>{};
+    // Le temps se juge avec les supersets du format : des séries ne partent que s'ils ne suffisent pas (E07-REQ-33).
+    // À la maison, pas de supersets : ses formats passent avant (E07-REQ-34.2). Au street de même, si la règle du street
+    // prend la séance prévue au lieu (E07-REQ-37.2) ; sinon, comme à la salle (règles de la story 4).
+    final pairsToFit = switch (place) {
+      PlaceKind.gym => true,
+      PlaceKind.home => false,
+      PlaceKind.street => !_streetApplies(plannedAtPlace, week),
+    };
     while (true) {
-      final adaptation = _adaptToWeek(planned, others, week, impossible, place: place);
+      final adaptation = _adaptToWeek(planned, others, week, impossible, pairsToFit: pairsToFit);
       if (adaptation == null) {
         return SessionPlan(
           plannedAtPlace: plannedAtPlace,
@@ -133,7 +141,7 @@ class SessionPlanRepository {
     List<TemplateOverview> others,
     WeekOverview week,
     Set<String?> impossible, {
-    required PlaceKind place,
+    required bool pairsToFit,
   }) {
     AdaptableItem adaptable(TemplateItemOverview i) => (impossible.contains(i.id) ? i.withoutMoreSets() : i).adaptable;
     return adaptToWeek(
@@ -145,11 +153,24 @@ class SessionPlanRepository {
       gaps: week.gaps,
       remaining: week.remainingSessions,
       minutes: week.minutesPerSession,
-      // Le temps se juge avec les supersets du format : des séries ne partent que s'ils ne suffisent pas (E07-REQ-33).
-      // À la maison, pas de supersets : ses formats passent avant (E07-REQ-34.2).
-      pairsToFit: place != PlaceKind.home,
+      pairsToFit: pairsToFit,
     );
   }
+
+  /// La règle du street propose un format pour la séance prévue, au lieu : un exercice au moins s'y prête.
+  static bool _streetApplies(PlaceAdaptation plannedAtPlace, WeekOverview week) =>
+      proposeFormat(
+        place: PlaceKind.street,
+        session: [
+          for (final i in plannedAtPlace.adapted.items)
+            i.formattable(isChanged: plannedAtPlace.changedIds.contains(i.id)),
+        ],
+        // La règle du lieu ne lit pas la date : sans variété ni temps, seule la règle du street joue.
+        today: DateTime.utc(2000),
+        allowVariety: false,
+        goals: week.goals,
+      ) !=
+      null;
 
   /// [plan] avec le format proposé sur sa version suggérée, telle qu'elle sera faite (E07-REQ-32.1) : la semaine et le
   /// lieu d'abord. Un exercice que la semaine ou le lieu changent garde son format ; un exercice ajouté reste seul. Pas
@@ -157,7 +178,8 @@ class SessionPlanRepository {
   ///
   /// À la maison, le format de la maison passe avant (E07-REQ-34) : il prend aussi les exercices changés ou ajoutés, et
   /// se calcule sur la séance entière, que le lancement divise pendant un deload. Un exercice de quadriceps pris
-  /// devient un burpee du catalogue, au poids du corps (E07-REQ-36.4).
+  /// devient un burpee du catalogue, au poids du corps (E07-REQ-36.4). Au street, le format du street passe avant de
+  /// même (E07-REQ-37) ; sans lui, les règles de la story 4, le temps compris.
   SessionPlan _withFormat(SessionPlan plan, WeekOverview week, FormatHistory history) {
     final base = (plan.adaptedAtPlace ?? plan.plannedAtPlace).adapted;
     final done = _asDone(base, week);
@@ -172,17 +194,17 @@ class SessionPlanRepository {
     List<FormatItem> formattable(TemplateOverview t) => [
       for (final i in t.items) i.formattable(isAdded: added.contains(i.id), isChanged: changed.contains(i.id)),
     ];
-    final home = plan.place == PlaceKind.home
-        ? proposeFormat(
+    final atPlace = plan.place == PlaceKind.gym
+        ? null
+        : proposeFormat(
             session: formattable(base),
             today: history.today,
             allowVariety: false,
-            isHome: true,
+            place: plan.place,
             goals: week.goals,
-          )
-        : null;
+          );
     final proposal =
-        home ??
+        atPlace ??
         proposeFormat(
           session: formattable(done),
           // À la maison, la semaine a déjà jugé le temps sans supersets (E07-REQ-33.1) : pas de supersets.

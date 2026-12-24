@@ -6,6 +6,10 @@
 // À la maison (E07, story 5), une règle passe avant : les exercices qui s'y prêtent vont en Tabata s'ils sont d'un
 // muscle en endurance, en AMRAP sinon, et ceux des quadriceps deviennent des burpees. Rien ne s'y garde dans la séance
 // type : la maison le propose à chaque fois.
+//
+// Au street (E07, story 6), une règle de lieu passe aussi avant : les exercices pris vont selon l'objectif de leur
+// muscle en EMOM (force), en supersets tirer / pousser (hypertrophie) ou en un circuit AMRAP (endurance). Rien ne s'y
+// garde non plus dans la séance type.
 
 import 'dart:math' as math;
 
@@ -30,6 +34,12 @@ enum FormatReason {
 
   /// La séance se fait à la maison : du rythme et peu de repos (E07-REQ-34.1).
   home,
+
+  /// La séance se fait au street : de la calisthénie (E07-REQ-37.1).
+  street;
+
+  /// Un format de lieu, proposé à chaque fois et jamais gardé dans la séance type (INV-1, E07-REQ-37.6).
+  bool get isPlace => this == home || this == street;
 }
 
 /// Un exercice que les supersets du temps court peuvent lier.
@@ -51,9 +61,10 @@ abstract interface class FormatItem implements PairableItem {
   /// Peut passer dans un autre format pour le jour : [canPair], et ses séries ne sont pas changées par la semaine.
   bool get canConvert;
 
-  /// Peut entrer dans un format de la maison (E07-REQ-34.3, 34.4) : en séries, seul, du catalogue, ni mouvement à faire
-  /// progresser, ni écarté, ni en tempo lent ; changé ou ajouté par la semaine ou le lieu, il entre aussi.
-  bool get fitsHomeFormat;
+  /// Peut entrer dans un format de lieu, maison ou street (E07-REQ-34.3, 34.4, 37.3, 37.4) : en séries, seul, du
+  /// catalogue, ni mouvement à faire progresser, ni écarté, ni en tempo lent ; changé ou ajouté par la semaine ou le
+  /// lieu, il entre aussi.
+  bool get fitsPlaceFormat;
 }
 
 /// Une séance avec des supersets en plus : l'ordre des exercices (index dans la séance d'origine) et la clé de groupe de
@@ -195,6 +206,7 @@ class FormatProposal {
     required this.changed,
     required this.minutesBefore,
     required this.minutesAfter,
+    this.unpaired = const [],
   });
 
   final TrainingFormat format;
@@ -210,6 +222,9 @@ class FormatProposal {
   final int minutesBefore;
   final int minutesAfter;
 
+  /// Au street, les exercices d'hypertrophie restés en séries faute de partenaire (E07-REQ-38.6) ; vide ailleurs.
+  final List<String> unpaired;
+
   /// Les supersets, le circuit AMRAP ou le Tabata de la maison formés, chacun avec ses membres dans l'ordre ; vide pour
   /// un EMOM ou un Tabata de la variété.
   List<List<FormattedItem>> get groups => [
@@ -221,10 +236,12 @@ class FormatProposal {
 ///
 /// [session] : la séance telle qu'elle sera faite, déjà adaptée à la semaine et au lieu. [minutes] : temps par séance ;
 /// null sans Ta semaine. [lastDone] : dernier jour où chaque format a été fait ; absent, jamais. [firstSession] : la
-/// première séance finie ; null, aucune. [allowVariety] : faux pendant un deload, semaine de récupération. [isHome] :
-/// la séance se fait à la maison ; [goals] : l'objectif de chaque muscle, absent : hypertrophie.
+/// première séance finie ; null, aucune. [allowVariety] : faux pendant un deload, semaine de récupération. [place] :
+/// où se fait la séance ; null ou la salle, aucune règle de lieu. [goals] : l'objectif de chaque muscle, absent :
+/// hypertrophie.
 ///
-/// À la maison, la règle de la maison passe avant tout, même quand le temps manque (E07-REQ-34.1, 34.2). Puis le temps
+/// À la maison et au street, la règle du lieu passe avant tout, même quand le temps manque (E07-REQ-34.1, 34.2, 37.1,
+/// 37.2). Puis le temps
 /// (E07-REQ-22.2) : si la séance dépasse, des supersets, et rien d'autre. Sinon, le format le plus ancien parmi ceux
 /// pas faits depuis [formatVarietyDays] jours, si l'historique remonte assez loin pour le dire.
 FormatProposal? proposeFormat({
@@ -234,13 +251,16 @@ FormatProposal? proposeFormat({
   DateTime? firstSession,
   required DateTime today,
   bool allowVariety = true,
-  bool isHome = false,
+  PlaceKind? place,
   Map<Muscle, TrainingGoal> goals = const {},
 }) {
   final before = estimateMinutes(session);
-  if (isHome) {
-    if (_home(session, goals, before) case final home?) return home;
-  }
+  final atPlace = switch (place) {
+    PlaceKind.home => _home(session, goals, before),
+    PlaceKind.street => _street(session, goals, before),
+    PlaceKind.gym || null => null,
+  };
+  if (atPlace != null) return atPlace;
   if (minutes != null && before > minutes) {
     final plan = supersetsToFit(session, minutes);
     return plan == null ? null : _paired(session, plan, TrainingFormat.superset, FormatReason.time, before);
@@ -263,29 +283,17 @@ FormatProposal? proposeFormat({
   return null;
 }
 
-/// La règle de la maison (E07-REQ-34, 35.1, 36.4) : les exercices qui s'y prêtent ([FormatItem.fitsHomeFormat], d'un
+/// La règle de la maison (E07-REQ-34, 35.1, 36.4) : les exercices qui s'y prêtent ([FormatItem.fitsPlaceFormat], d'un
 /// muscle suivi) vont en un Tabata s'ils sont d'un muscle en endurance (4 rounds par série, 20 s / 10 s), et en un
 /// circuit AMRAP sinon (tours visés = séries prévues, durée de E07-REQ-14). Pour garder les séries de chaque muscle,
 /// seuls les exercices au nombre de séries le plus fréquent entrent dans l'AMRAP, et il en faut deux ; les autres
 /// restent en séries. Un exercice de quadriceps pris devient un burpee, mêmes séries. Chaque groupe prend la place de
 /// son premier exercice ; le reste ne bouge pas. Null si rien ne s'y prête.
 FormatProposal? _home(List<FormatItem> session, Map<Muscle, TrainingGoal> goals, int before) {
-  final taken = [
-    for (final (i, item) in session.indexed)
-      if (item.fitsHomeFormat && (item.muscle?.isTracked ?? false)) i,
-  ];
+  final taken = _takenAtPlace(session);
   bool isEndurance(int i) => goals[session[i].muscle] == TrainingGoal.endurance;
   final tabata = [...taken.where(isEndurance)];
-  final others = [...taken.where((i) => !isEndurance(i))];
-  // Le nombre de séries le plus fréquent ; à égalité, celui du premier exercice.
-  final counts = <int, int>{};
-  for (final i in others) {
-    counts[session[i].sets] = (counts[session[i].sets] ?? 0) + 1;
-  }
-  final common = [for (final i in others) session[i].sets]
-      .fold<int?>(null, (best, sets) => best == null || counts[sets]! > counts[best]! ? sets : best);
-  var amrap = [...others.where((i) => session[i].sets == common)];
-  if (amrap.length < 2) amrap = [];
+  final amrap = _amrapOf(session, [...taken.where((i) => !isEndurance(i))]);
   if (tabata.isEmpty && amrap.isEmpty) return null;
 
   // Le Tabata de la maison a une clé réservée (voir [isHomeTabataKey]) ; l'AMRAP, une clé « format-n ».
@@ -313,31 +321,167 @@ FormatProposal? _home(List<FormatItem> session, Map<Muscle, TrainingGoal> goals,
         rounds: session[i].sets,
       ),
   };
-  final order = <int>[];
-  final placed = <String>{};
-  for (var i = 0; i < session.length; i++) {
-    final key = byIndex[i]?.groupKey;
-    if (key == null) {
-      order.add(i);
-    } else if (placed.add(key)) {
-      order.addAll([
-        for (var j = i; j < session.length; j++)
-          if (byIndex[j]?.groupKey == key) j,
-      ]);
-    }
-  }
-  return FormatProposal(
-    format: tabata.isEmpty ? TrainingFormat.amrap : TrainingFormat.tabata,
-    reason: FormatReason.home,
-    order: [for (final i in order) session[i].id],
-    changed: [for (final i in order) ?byIndex[i]],
-    minutesBefore: before,
-    minutesAfter: estimateMinutes([
-      for (final i in order)
-        if (byIndex[i] case final change?) _Changed.of(session[i], change) else session[i],
-    ]),
+  final order = _orderWithGroups(session.length, [if (tabata.isNotEmpty) tabata, if (amrap.isNotEmpty) amrap]);
+  return _atPlace(
+    session,
+    order,
+    byIndex,
+    tabata.isEmpty ? TrainingFormat.amrap : TrainingFormat.tabata,
+    FormatReason.home,
+    before,
   );
 }
+
+/// La règle du street (E07-REQ-37, 38, 39) : les exercices qui s'y prêtent ([FormatItem.fitsPlaceFormat], d'un muscle
+/// suivi) vont selon l'objectif de leur muscle, hypertrophie s'il n'en a pas. Force : chacun en EMOM, seul, à sa place
+/// (3 rounds d'une minute par série, reps par round à la moitié du bas de la fourchette). Hypertrophie : deux par deux
+/// en supersets, un tirage avec une poussée d'abord, tirage en premier, puis deux muscles différents ; sans partenaire,
+/// en séries ([FormatProposal.unpaired]). Endurance : un circuit AMRAP comme à la maison, sans burpee. Chaque groupe
+/// prend la place de son premier exercice ; le reste ne bouge pas. Null si rien ne change.
+FormatProposal? _street(List<FormatItem> session, Map<Muscle, TrainingGoal> goals, int before) {
+  final taken = _takenAtPlace(session);
+  TrainingGoal goalOf(int i) => goals[session[i].muscle] ?? TrainingGoal.hypertrophy;
+  final emoms = [...taken.where((i) => goalOf(i) == TrainingGoal.strength)];
+  final hypertrophy = [...taken.where((i) => goalOf(i) == TrainingGoal.hypertrophy)];
+  final amrap = _amrapOf(session, [...taken.where((i) => goalOf(i) == TrainingGoal.endurance)]);
+
+  // Les paires, dans l'ordre de la séance : chaque libre prend le premier libre suivant de l'autre famille, puis,
+  // parmi les restants, le premier libre suivant d'un autre muscle.
+  bool isPull(int i) => SessionKind.pull.muscles.contains(session[i].muscle);
+  bool isPush(int i) => SessionKind.push.muscles.contains(session[i].muscle);
+  final paired = <int>{};
+  final pairs = <List<int>>[];
+  void pairUp(bool Function(int a, int b) fits) {
+    for (final (n, a) in hypertrophy.indexed) {
+      if (paired.contains(a)) continue;
+      for (final b in hypertrophy.skip(n + 1)) {
+        if (paired.contains(b) || !fits(a, b)) continue;
+        paired.addAll([a, b]);
+        // Le tirage d'abord dans une paire tirer / pousser ; sinon l'ordre de la séance.
+        pairs.add(isPush(a) && isPull(b) ? [b, a] : [a, b]);
+        break;
+      }
+    }
+  }
+
+  pairUp((a, b) => (isPull(a) && isPush(b)) || (isPush(a) && isPull(b)));
+  pairUp((a, b) => session[a].muscle != session[b].muscle);
+  if (emoms.isEmpty && pairs.isEmpty && amrap.isEmpty) return null;
+  // Les paires dans l'ordre de leur premier exercice dans la séance, puis leurs clés dans cet ordre, l'AMRAP après
+  // elles : les clés n'ont qu'à être uniques.
+  pairs.sort((x, y) => x.reduce(math.min).compareTo(y.reduce(math.min)));
+
+  final keys = <String>[];
+  String fresh() {
+    final key = _freshKey(session, keys);
+    keys.add(key);
+    return key;
+  }
+
+  final byIndex = <int, FormattedItem>{
+    for (final i in emoms)
+      i: FormattedItem(
+        id: session[i].id,
+        format: ExerciseFormat.emom,
+        rounds: session[i].sets * emomRoundsPerSet,
+        everySeconds: generatedEmomEverySeconds,
+        reps: math.max(1, (session[i].repsMin ?? session[i].repsMax ?? generatedRoundReps) ~/ 2),
+      ),
+  };
+  final groups = <List<int>>[];
+  for (final pair in pairs) {
+    final key = fresh();
+    for (final i in pair) {
+      byIndex[i] = FormattedItem(id: session[i].id, format: ExerciseFormat.series, groupKey: key);
+    }
+  }
+  groups.addAll(pairs);
+  if (amrap.isNotEmpty) {
+    final key = fresh();
+    for (final i in amrap) {
+      byIndex[i] = FormattedItem(
+        id: session[i].id,
+        format: ExerciseFormat.amrap,
+        groupKey: key,
+        rounds: session[i].sets,
+      );
+    }
+    groups.add(amrap);
+  }
+  final order = _orderWithGroups(session.length, groups);
+  final first = byIndex[order.firstWhere(byIndex.containsKey)]!;
+  return _atPlace(
+    session,
+    order,
+    byIndex,
+    switch (first.format) {
+      ExerciseFormat.emom => TrainingFormat.emom,
+      ExerciseFormat.amrap => TrainingFormat.amrap,
+      _ => TrainingFormat.superset,
+    },
+    FormatReason.street,
+    before,
+    unpaired: [
+      for (final i in hypertrophy)
+        if (!paired.contains(i)) session[i].id,
+    ],
+  );
+}
+
+/// Les exercices qu'un format de lieu peut prendre ([FormatItem.fitsPlaceFormat], d'un muscle suivi), par index.
+List<int> _takenAtPlace(List<FormatItem> session) => [
+  for (final (i, item) in session.indexed)
+    if (item.fitsPlaceFormat && (item.muscle?.isTracked ?? false)) i,
+];
+
+/// Le circuit AMRAP d'un lieu parmi [candidates] (E07-REQ-25.1, 38.8) : pour garder les séries de chaque muscle, seuls
+/// ceux au nombre de séries le plus fréquent (à égalité, celui du premier) ; vide s'il en reste moins de deux.
+List<int> _amrapOf(List<FormatItem> session, List<int> candidates) {
+  final counts = <int, int>{};
+  for (final i in candidates) {
+    counts[session[i].sets] = (counts[session[i].sets] ?? 0) + 1;
+  }
+  final common = [for (final i in candidates) session[i].sets]
+      .fold<int?>(null, (best, sets) => best == null || counts[sets]! > counts[best]! ? sets : best);
+  final amrap = [...candidates.where((i) => session[i].sets == common)];
+  return amrap.length < 2 ? const [] : amrap;
+}
+
+/// L'ordre d'une séance de [length] exercices où chaque groupe de [groups] (ses index, dans l'ordre où les faire) prend
+/// la place de son premier exercice dans la séance ; le reste ne bouge pas.
+List<int> _orderWithGroups(int length, List<List<int>> groups) {
+  final groupOf = {
+    for (final g in groups)
+      for (final i in g) i: g,
+  };
+  final placed = <List<int>>{};
+  return [
+    for (var i = 0; i < length; i++)
+      if (groupOf[i] case final g?) ...[if (placed.add(g)) ...g] else i,
+  ];
+}
+
+/// La proposition d'un format de lieu : la séance dans [order], les exercices de [byIndex] transformés.
+FormatProposal _atPlace(
+  List<FormatItem> session,
+  List<int> order,
+  Map<int, FormattedItem> byIndex,
+  TrainingFormat format,
+  FormatReason reason,
+  int before, {
+  List<String> unpaired = const [],
+}) => FormatProposal(
+  format: format,
+  reason: reason,
+  order: [for (final i in order) session[i].id],
+  changed: [for (final i in order) ?byIndex[i]],
+  minutesBefore: before,
+  minutesAfter: estimateMinutes([
+    for (final i in order)
+      if (byIndex[i] case final change?) _Changed.of(session[i], change) else session[i],
+  ]),
+  unpaired: unpaired,
+);
 
 /// L'ordre des rounds d'un Tabata de plusieurs mouvements (E07-REQ-35.2) : pour chaque round, l'index du mouvement
 /// dans [rounds] (les rounds de chacun) et [muscles] (le muscle de chacun ; sans muscle, un mouvement compte comme son

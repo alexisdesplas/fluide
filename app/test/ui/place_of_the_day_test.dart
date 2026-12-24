@@ -258,7 +258,9 @@ void main() {
     await tap(tester, key('change'));
     await tap(tester, key('start:$weekUpperId'));
     expect(display('Haut at Street'), findsOneWidget);
-    expect(find.text(En.unchangedExercises(1)), findsOneWidget, reason: 'la traction se fait au street');
+    // La traction se fait au street, dans un superset avec les pompes (E07, story 6).
+    expect(display(En.streetFormatSection), findsOneWidget);
+    expect(find.text('A pull, then a push. Each keeps its 6 sets.'), findsOneWidget);
     await back(tester);
     expect(find.byType(HomeScreen), findsOneWidget);
     await tap(tester, key('change'));

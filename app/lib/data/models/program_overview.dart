@@ -417,7 +417,7 @@ class _EstimatedTemplateItem implements AdaptableItem {
 
 /// Une ligne de séance type vue par la proposition de format : seule, en séries, ni circuit ni mouvement à faire
 /// progresser, ni écarté, ni en tempo lent (E05-REQ-10.1) ; un exercice ajouté par la semaine reste seul, un exercice
-/// qu'elle a changé garde son format, sauf à la maison.
+/// qu'elle a changé garde son format, sauf dans un format de lieu (maison, street).
 class _FormatTemplateItem extends _EstimatedTemplateItem implements FormatItem {
   _FormatTemplateItem(super._item, {required this.isAdded, required this.isChanged});
   final bool isAdded, isChanged;
@@ -439,9 +439,10 @@ class _FormatTemplateItem extends _EstimatedTemplateItem implements FormatItem {
   @override
   bool get canConvert => canPair && !isChanged;
 
-  /// À la maison, un exercice changé ou ajouté par la semaine ou le lieu entre aussi (E07-REQ-34.3, 34.4).
+  /// À la maison et au street, un exercice changé ou ajouté par la semaine ou le lieu entre aussi (E07-REQ-34.3, 34.4,
+  /// 37.3, 37.4).
   @override
-  bool get fitsHomeFormat =>
+  bool get fitsPlaceFormat =>
       _item.format == ExerciseFormat.series &&
       !_item.isCircuit &&
       _item.exerciseId != null &&

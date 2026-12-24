@@ -2,7 +2,8 @@
 // d'onglets, entre « Start » et la séance. « Suggested », choisi à l'ouverture, montre les exercices changés et
 // pourquoi, la semaine, le lieu, puis le format proposé ; « As planned » montre la séance type, avec ce que le lieu
 // change : le matériel qui manque manque aux deux versions. Une case garde le format dans la séance type, sur
-// « Suggested » seulement, et jamais pour le format de la maison (11.7, 11.10), que la maison propose à chaque fois.
+// « Suggested » seulement, et jamais pour un format de lieu, maison (11.7, 11.10) ou street (11.11, 11.13, 11.14), que
+// le lieu propose à chaque fois.
 // Un seul « Start », fixé en bas, lance la version affichée ; le retour mène à Aujourd'hui, sans séance.
 
 import 'package:fluide_engine/fluide_engine.dart' show ExerciseFormat, FormatReason, Muscle, TrainingFormat;
@@ -140,11 +141,15 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     final isSuggested = viewModel.version == SessionVersion.suggested, isChangedByPlace = viewModel.isChangedByPlace;
     final format = plan.format, minutes = plan.minutesPerSession;
     // Le format seul se dit dans une tuile ; avec la semaine ou le lieu, sa section suffit. Le format de la maison se
-    // dit toujours (maquettes 11.7, 11.10).
+    // dit toujours (maquettes 11.7, 11.10) ; celui du street, seul seulement (11.11, 11.13, pas 11.14).
     final formatNote = switch (format) {
       final format? when isSuggested && format.reason == FormatReason.home => (
         FluideIcons.bolt,
         _homeNote(plan, format),
+      ),
+      final format? when isSuggested && format.reason == FormatReason.street && _isFormatAlone(plan) => (
+        FluideIcons.bolt,
+        _streetNote(plan, format),
       ),
       final format? when isSuggested && _isFormatAlone(plan) => switch (format.reason) {
         _ when viewModel.keep => (
@@ -159,7 +164,7 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
             format.proposal.minutesBefore - viewModel.shown!.estimatedMinutes,
           ),
         ),
-        FormatReason.variety || FormatReason.home => (
+        FormatReason.variety || FormatReason.home || FormatReason.street => (
           FluideIcons.bolt,
           En.formatDue(format.format, [
             ...{for (final id in format.ids) ?format.before[id]?.muscle},
@@ -175,7 +180,7 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     return [
       DisplayTitle(switch (isSuggested) {
         _ when isChangedByPlace => En.templateAt(name, plan.place),
-        true when format?.reason == FormatReason.home => En.templateAt(name, plan.place),
+        true when format?.reason.isPlace ?? false => En.templateAt(name, plan.place),
         false => En.asPlannedTitle(name),
         true when plan.changes.isEmpty && format != null => En.formatTitle(
           name,
@@ -220,8 +225,25 @@ class _SessionChangesScreenState extends State<SessionChangesScreen> {
     final tempo = slowTempoNote(isSuggested ? plan.adaptedAtPlace ?? plan.plannedAtPlace : plan.plannedAtPlace);
     // Le format seul dit le temps dans sa tuile.
     final fits = minutes != null && viewModel.shown!.estimatedMinutes <= minutes;
+    // Au street, ce qui reste en séries et pourquoi (maquette 11.13).
+    final street = isSuggested && plan.format?.reason == FormatReason.street ? plan.format : null;
+    final priority = [
+      if (street != null)
+        for (final i in plan.adapted!.items)
+          if (i.isFocus && i.format == ExerciseFormat.series && !street.ids.contains(i.id)) i.name,
+    ];
+    final unpaired = [
+      if (street != null)
+        for (final i in plan.adapted!.items)
+          if (street.proposal.unpaired.contains(i.id)) i.name,
+    ];
+    List<String> inList(List<String> names) => [
+      for (final (n, name) in names.indexed) n == 0 ? name : inSentence(name),
+    ];
     final footer = [
       if (unchanged > 0) En.unchangedExercises(unchanged),
+      if (priority.isNotEmpty) En.priorityMovements(inList(priority)),
+      if (unpaired.isNotEmpty) En.noPartnerLeft(inList(unpaired)),
       if (isSuggested && fits && !_isFormatAlone(plan) && !plan.hasRemovedSets) En.withinTime(minutes),
     ].join(' ');
     return [
@@ -588,6 +610,33 @@ String _homeNote(SessionPlan plan, SessionFormat format) {
   if (amrap != null) return En.homeAmrap(names(amrap));
   final lead = tabata!.first;
   return En.homeTabata(names(tabata), lead.workSeconds ?? 0, lead.offSeconds ?? 0);
+}
+
+/// La tuile du format du street (11.11, 11.13) : ses parties dans l'ordre des cartes, tous les EMOM en une.
+String _streetNote(SessionPlan plan, SessionFormat format) {
+  final after = {for (final i in plan.adapted!.items) i.id: i};
+  String nameOf(String id) => inSentence(after[id]!.name);
+  final emoms = [
+    for (final c in format.proposal.changed)
+      if (c.format == ExerciseFormat.emom) nameOf(c.id),
+  ];
+  final groups = format.proposal.groups;
+  final parts = <String>[];
+  final shown = <String>{};
+  for (final c in format.proposal.changed) {
+    if (c.groupKey == null) {
+      // Les clés de groupe sont « format-n » : « emom » ne s'y confond pas.
+      if (shown.add('emom')) parts.add(En.streetEmomPart(emoms));
+    } else if (shown.add(c.groupKey!)) {
+      final group = groups.firstWhere((g) => g.first.groupKey == c.groupKey);
+      parts.add(
+        c.format == ExerciseFormat.amrap
+            ? En.streetAmrapPart([for (final m in group) nameOf(m.id)])
+            : En.streetSupersetPart(nameOf(group.first.id), nameOf(group.last.id)),
+      );
+    }
+  }
+  return En.streetNote(parts);
 }
 
 /// Seul le format change la séance : il se dit dans une tuile, pas dans un titre de section.
