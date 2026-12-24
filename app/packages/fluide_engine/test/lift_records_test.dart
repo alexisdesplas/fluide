@@ -218,6 +218,27 @@ void main() {
     expect(sessionRecords([lift(8, 85, 10), twin], sessionId: 'twin'), isEmpty);
   });
 
+  group('unbeaten (partial records)', () {
+    test('80 × 10 then 85 × 5: Heaviest beaten, the best set 80 × 10 still to beat', () {
+      final r = records([lift(1, 80, 10), lift(8, 85, 5)]);
+      expect(r.heaviest?.set.set.weightKg, 85);
+      expect(r.bestSet, isNull);
+      expect(r.toBeatKind, LiftRecordKind.bestSet);
+      expect(setOf(r.unbeaten), '80.0 × 10');
+    });
+    test('none without any record, nor when the best set is a record', () {
+      expect(records([lift(1, 80, 10)]).unbeaten, isNull);
+      expect(records([lift(1, 80, 10), lift(8, 85, 10)]).unbeaten, isNull);
+    });
+    test('pull-ups: weighted records beaten, the most reps without load still to beat', () {
+      final r = records([pullUp(1, 0, 8), pullUp(8, 10, 5), pullUp(15, 15, 5)]);
+      expect(r.heaviest, isNotNull);
+      expect(r.mostReps, isNull);
+      expect(r.toBeatKind, LiftRecordKind.mostReps);
+      expect(setOf(r.unbeaten), '0.0 × 8');
+    });
+  });
+
   group('nextReps', () {
     test('one more than the most reps of an unweighted bodyweight exercise', () {
       expect(records([pullUp(1, 0, 8), pullUp(8, 0, 6)]).nextReps, 9);

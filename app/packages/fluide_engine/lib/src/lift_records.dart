@@ -73,6 +73,19 @@ class LiftRecords {
   /// Les reps qui feraient le premier record d'un exercice au poids du corps sans lest (18.6) : une de plus que
   /// [toBeat] ; null si [toBeat] est lestée ou à la charge.
   int? get nextReps => toBeat.equipment == Equipment.bodyweight && !_isWeighted(toBeat) ? toBeat.set.reps + 1 : null;
+
+  /// Le kind que jugerait [toBeat] : Most reps sans lest au poids du corps, sinon Best set.
+  LiftRecordKind get toBeatKind => toBeat.equipment == Equipment.bodyweight && !_isWeighted(toBeat)
+      ? LiftRecordKind.mostReps
+      : LiftRecordKind.bestSet;
+
+  /// Records partiels (décision d'Alexis du 2026-12-24) : [toBeat] quand d'autres records sont battus mais pas celui de
+  /// son kind, à montrer à côté d'eux comme série à battre ; null sans aucun record ou quand son kind en a un.
+  LiftSet? get unbeaten {
+    if (isEmpty) return null;
+    final record = toBeatKind == LiftRecordKind.mostReps ? mostReps : bestSet;
+    return record == null ? toBeat : null;
+  }
 }
 
 /// Les records actuels des séries [sets], d'une même clé (AD-17) ; seules celles qui comptent sont lues. null sans

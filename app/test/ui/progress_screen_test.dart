@@ -713,6 +713,41 @@ void main() {
       );
     });
 
+    progressTest('E06-REQ-58.1, 58.2 partial records: Heaviest 85 kg, and the best set 80 × 10 still to beat', (
+      tester,
+    ) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await insertLifts(db, december(8), const [
+            DoneLift(bench, [(80, 10)]),
+          ]);
+          await insertLifts(db, december(15), const [
+            DoneLift(bench, [(85, 5)]),
+          ]);
+        },
+      );
+      await openLift(tester, bench);
+      await tester.scrollUntilVisible(key('lift-record-to-beat'), 200, scrollable: list());
+      expect(inside('lift-record-heaviest', find.text('85 kg')), findsOneWidget);
+      expect(key('lift-record-bestSet'), findsNothing);
+      expect(find.text(En.noRecordYet), findsNothing);
+      expect(inside('lift-record-to-beat', find.text('Best set to beat')), findsOneWidget);
+      expect(inside('lift-record-to-beat', find.text('80 kg × 10')), findsOneWidget);
+      expect(inside('lift-record-to-beat', find.text('Dec 8')), findsOneWidget);
+      // La série à battre vient après les records battus, trophée éteint.
+      expect(
+        tester.getTopLeft(key('lift-record-to-beat')).dy,
+        greaterThan(tester.getBottomLeft(key('lift-record-heaviest')).dy),
+      );
+      final trophy = find.descendant(of: key('lift-record-to-beat'), matching: find.byType(FluideIcon));
+      expect(tester.widget<FluideIcon>(trophy).color, FluideAccents.of(tester.element(trophy)).textMuted);
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      expect(tester.getSemantics(key('lift-record-to-beat')).label, 'Best set to beat: 80 kg × 10, Dec 8');
+      handle.dispose();
+    });
+
     progressTest('text × 2: a record row puts its date under its value', (tester) async {
       await pumpProgress(tester, text: 2, seed: () => seedSixWeeks(db));
       await openLift(tester, bench);

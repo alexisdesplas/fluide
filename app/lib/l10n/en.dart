@@ -353,9 +353,8 @@ abstract final class En {
   static const newRecord = 'New record';
   static const noRecordYet = 'No record yet';
 
-  /// Une rangée de record pour le lecteur d'écran : « Best set: 80 kg × 12, Nov 17 ».
-  static String recordRowLabel(LiftRecordKind kind, String value, String date) =>
-      '${recordKindName(kind)}: $value, $date';
+  /// Une rangée de record pour le lecteur d'écran : « Best set: 80 kg × 12, Nov 17 », « Best set to beat: 80 kg × 10, Dec 1 ».
+  static String recordRowLabel(String name, String value, String date) => '$name: $value, $date';
 
   /// Un exercice fait une seule fois (18.5) : la série à battre, et pourquoi ce n'est pas un record.
   static String firstTimeToBeat(String set, String date) =>
@@ -366,6 +365,9 @@ abstract final class En {
   static String bestSoFarToBeat(String set, String date, {required bool isFirstTime, int? nextReps}) =>
       'Best so far: $set on $date${isFirstTime ? ', your first time' : ''}. '
       '${nextReps == null ? 'Beat it to set your first record.' : '${reps('$nextReps')} sets your first record.'}';
+
+  /// Records partiels : le nom de la série jamais battue, montrée à côté des records (« Best set to beat »).
+  static String toBeatName(LiftRecordKind kind) => '${recordKindName(kind)} to beat';
 
   /// Le record battu : « was 70 kg × 11 on Dec 15 ».
   static String recordWas(String value, String date) => 'was $value on $date';

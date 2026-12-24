@@ -200,7 +200,8 @@ class _RecordsSectionState extends State<_RecordsSection> {
 }
 
 /// Les records de l'exercice à sa clé (18.3 à 18.6, E06-REQ-60) : une rangée par record, son nom, sa valeur et le jour de
-/// sa séance. Sans record : « No record yet » et la série à battre (E06-REQ-60.2).
+/// sa séance. Sans record : « No record yet » et la série à battre (E06-REQ-60.2) ; records partiels : la série jamais
+/// battue en dernière rangée, comme série à battre.
 class _Records extends StatelessWidget {
   const _Records({required this.records, required this.day});
   final LiftRecords records;
@@ -246,17 +247,22 @@ class _Records extends StatelessWidget {
         ),
       );
     }
-    final all = records.all;
+    final all = records.all, unbeaten = records.unbeaten;
+    final rows = [
+      for (final r in all) _RecordRow(kind: r.kind, set: r.set, day: day, isLarge: isLarge),
+      if (unbeaten != null)
+        _RecordRow(kind: records.toBeatKind, set: unbeaten, day: day, isLarge: isLarge, isBeaten: false),
+    ];
     return FluideTile(
       key: const ValueKey('lift-records'),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, record) in all.indexed) ...[
+          for (final (i, row) in rows.indexed) ...[
             if (i > 0)
               Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: theme.colorScheme.outlineVariant),
-            _RecordRow(record: record, day: day, isLarge: isLarge),
+            row,
           ],
         ],
       ),
@@ -265,23 +271,31 @@ class _Records extends StatelessWidget {
 }
 
 /// Un record : le trophée, son nom, sa valeur, et le jour à droite ; texte agrandi : le jour passe sous la valeur. Un
-/// seul nœud pour le lecteur d'écran : « Best set: 80 kg × 12, Nov 17 ».
+/// seul nœud pour le lecteur d'écran : « Best set: 80 kg × 12, Nov 17 ». [isBeaten] faux : la série jamais battue des
+/// records partiels, trophée éteint, « Best set to beat ».
 class _RecordRow extends StatelessWidget {
-  const _RecordRow({required this.record, required this.day, required this.isLarge});
-  final LiftRecord record;
+  const _RecordRow({
+    required this.kind,
+    required this.set,
+    required this.day,
+    required this.isLarge,
+    this.isBeaten = true,
+  });
+  final LiftRecordKind kind;
+  final LiftSet set;
   final DateTime day;
-  final bool isLarge;
+  final bool isLarge, isBeaten;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final name = En.recordKindName(record.kind), value = formatRecordValue(record.kind, record.set);
-    final date = formatLiftDate(record.set.performedAt, day: day);
+    final name = isBeaten ? En.recordKindName(kind) : En.toBeatName(kind), value = formatRecordValue(kind, set);
+    final date = formatLiftDate(set.performedAt, day: day);
     final dateText = Text(date, style: theme.textTheme.bodySmall);
     return Semantics(
-      key: ValueKey('lift-record-${record.kind.name}'),
+      key: ValueKey(isBeaten ? 'lift-record-${kind.name}' : 'lift-record-to-beat'),
       container: true,
-      label: En.recordRowLabel(record.kind, value, date),
+      label: En.recordRowLabel(name, value, date),
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -289,7 +303,11 @@ class _RecordRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           child: Row(
             children: [
-              FluideIcon(FluideIcons.trophy, size: 20, color: theme.colorScheme.tertiary),
+              FluideIcon(
+                FluideIcons.trophy,
+                size: 20,
+                color: isBeaten ? theme.colorScheme.tertiary : FluideAccents.of(context).textMuted,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
