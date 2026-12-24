@@ -22,6 +22,7 @@ import 'focus_repository.dart';
 import 'physique_reader.dart';
 import 'places_repository.dart';
 import 'program_repository.dart';
+import 'progress_repository.dart' show readLiftSets;
 import 'week_repository.dart';
 
 /// Ce qui empêche une action de séance, hors panne d'écriture.
@@ -77,6 +78,11 @@ class WorkoutRepository {
   /// pour prouver que rien n'est écrit (« launch », « noteSet », « finish »).
   @visibleForTesting
   Future<void> Function(String operation)? beforeCommit;
+
+  /// Appelé avant de lire les records d'une séance, terminée ou passée : un test y lève une erreur pour prouver que le
+  /// bilan s'affiche sans carte, la séance enregistrée (E06-REQ-59), et que la séance passée s'ouvre sans étiquette.
+  @visibleForTesting
+  Future<void> Function()? beforeRecords;
 
   static const _activeId = 1;
 
@@ -1303,9 +1309,14 @@ class WorkoutRepository {
   /// progresser : seuls ses remplaçants gardés sont écrits (E06-REQ-07). Hors de la salle, un exercice ou
   /// une charge changés par le lieu ne baisse aucune charge de référence et ne fait progresser ni les rounds ni les
   /// tours (E05-REQ-17.1). Une écriture coupée ne change rien : la séance reste en cours (E03-REQ-13.1).
-  Future<Result<FinishedWorkout>> finish() => _guard(
-    () => _db.transaction(() async {
+  ///
+  /// Après l'enregistrement, hors de sa transaction, les records que la séance a battus (E06-REQ-59.1) : leur lecture
+  /// ratée rend un bilan sans carte, et la séance reste enregistrée.
+  Future<Result<FinishedWorkout>> finish() => _guard(() async {
+    late final String sessionId;
+    final finished = await _db.transaction(() async {
       final active = await _requireActive();
+      sessionId = active.sessionId;
       final endedAt = _now();
       await (_db.update(_db.sessions)..where((s) => s.id.equals(active.sessionId))).write(
         SessionsCompanion(endedAt: Value(endedAt.millisecondsSinceEpoch)),
@@ -1465,8 +1476,25 @@ class WorkoutRepository {
         nextRoundReps: roundReps,
         nextAmraps: amrapTargets,
       );
-    }),
-  );
+    });
+    return finished.withRecords(await _recordsOf(sessionId, finished));
+  });
+
+  /// Les records battus par la séance [sessionId], qui vient d'être enregistrée (E06-REQ-59.1) : contre les séances
+  /// commencées avant elle, PWA comprise, à clé égale (AD-17). Un échec de lecture n'en rend aucun.
+  Future<List<LiftRecord>> _recordsOf(String sessionId, FinishedWorkout finished) async {
+    try {
+      await beforeRecords?.call();
+      final ids = {for (final e in finished.entries) ?e.exerciseId};
+      if (ids.isEmpty) return const [];
+      final (:sets, formats: _) = await readLiftSets(_db, _catalogue, exerciseIds: ids);
+      final found = sessionRecords([for (final s in sets.values) ...s], sessionId: sessionId);
+      // Dans l'ordre des exercices de la séance, chacun dans l'ordre des kinds.
+      return [for (final id in ids) ...found.where((r) => r.set.exerciseId == id)];
+    } on Object {
+      return const [];
+    }
+  }
 
   /// Les séries qui jugent la charge de chaque exercice de [entries] (E03-REQ-01, E07) : celles des entrées en séries,
   /// hors tempo, ni circuit ni format chronométré. Seule l'adaptation prévoit plus de séries que la séance type : celles
@@ -1655,14 +1683,38 @@ class WorkoutRepository {
   Future<PastWorkout?> _readPast(String sessionId) async {
     final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(sessionId))).getSingleOrNull();
     if (session == null || await _isRunning(sessionId)) return null;
+    final entries = await _readEntries(session.id, isPast: true);
     return PastWorkout(
       id: session.id,
       name: session.name,
       startedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
       place: await _placeKindOf(session.id),
       isDeload: session.isDeload,
-      entries: await _readEntries(session.id, isPast: true),
+      entries: entries,
+      records: await _pastRecords(session.id, entries),
     );
+  }
+
+  /// Les records que chaque série de la séance passée [sessionId] a battus (E06-REQ-40.6), contre les séances commencées
+  /// avant elle : recalculés à chaque lecture, une séance d'avant corrigée ou supprimée les change (E06-REQ-60.3). Leur
+  /// lecture ratée n'en rend aucun : la séance s'ouvre quand même, ses séries à corriger.
+  Future<Map<String, List<LiftRecordKind>>> _pastRecords(String sessionId, List<WorkoutEntry> entries) async {
+    final ids = {
+      for (final e in entries)
+        if (e.format == ExerciseFormat.series && e.sets.isNotEmpty) ?e.exerciseId,
+    };
+    if (ids.isEmpty) return const {};
+    try {
+      await beforeRecords?.call();
+      final (:sets, formats: _) = await readLiftSets(_db, _catalogue, exerciseIds: ids);
+      final records = <String, List<LiftRecordKind>>{};
+      for (final r in sessionRecords([for (final s in sets.values) ...s], sessionId: sessionId)) {
+        if (r.set.setId case final setId?) records.putIfAbsent(setId, () => []).add(r.kind);
+      }
+      return records;
+    } on Object {
+      return const {};
+    }
   }
 
   Future<bool> _isRunning(String sessionId) async => (await _activeRow())?.sessionId == sessionId;

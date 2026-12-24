@@ -1,7 +1,8 @@
-// Un exercice (E06, story 8, maquettes 18.3 à 18.6) : sa tendance sur les 6 dernières semaines et son écart concret
-// (E06-REQ-45, 47), les séries écartées pour un autre matériel (E06-REQ-51.5), ses barres sur tout son historique
-// (E06-REQ-14.2, 48), puis chaque semaine, qui ouvre la séance de sa meilleure série. Une baisse sur un muscle à
-// maintenir se dit sans reproche (E06-REQ-46.2). Aucun score ni 1RM estimé (E06-REQ-44.7).
+// Un exercice (E06, stories 8 et 11, maquettes 18.3 à 18.6) : sa tendance sur les 6 dernières semaines et son écart
+// concret (E06-REQ-45, 47), les séries écartées pour un autre matériel (E06-REQ-51.5), ses barres sur tout son historique
+// (E06-REQ-14.2, 48), ses records à clé égale (E06-REQ-60), puis chaque semaine, qui ouvre la séance de sa meilleure
+// série. Une baisse sur un muscle à maintenir se dit sans reproche (E06-REQ-46.2). Aucun score ni 1RM estimé
+// (E06-REQ-44.7).
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/routes.dart';
 import '../../data/models/progress_overview.dart';
 import '../../l10n/en.dart';
+import '../../utils/result.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
+import '../core/formatters.dart';
 import 'lift_bars.dart';
 import 'lift_format.dart';
 import 'progress_view_model.dart';
@@ -64,6 +67,7 @@ class LiftScreen extends StatelessWidget {
             ],
           ),
         ),
+        _RecordsSection(viewModel: viewModel, exerciseId: exerciseId, liftKey: progress.key, overview: overview),
         const SizedBox(height: 24),
         Semantics(header: true, child: const DisplayText(En.weeksTitle, size: 24)),
         const SizedBox(height: 4),
@@ -120,6 +124,186 @@ class _TrendCard extends StatelessWidget {
             const SizedBox(height: 4),
             NoteText(note),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// « Records » (18.3 à 18.6, E06-REQ-60), lus à l'ouverture de l'écran puis à chaque nouvelle lecture de Progress : une
+/// séance corrigée ou supprimée les change (E06-REQ-60.3). Progress ne les calcule pas pour chaque exercice (O6.2). Rien
+/// tant qu'ils ne sont pas lus, ni si leur lecture échoue : le reste de l'écran ne dépend pas d'eux.
+class _RecordsSection extends StatefulWidget {
+  const _RecordsSection({
+    required this.viewModel,
+    required this.exerciseId,
+    required this.liftKey,
+    required this.overview,
+  });
+  final ProgressViewModel viewModel;
+  final String exerciseId;
+  final LiftKey liftKey;
+
+  /// La lecture de Progress affichée : une nouvelle relit les records.
+  final ProgressOverview overview;
+
+  @override
+  State<_RecordsSection> createState() => _RecordsSectionState();
+}
+
+class _RecordsSectionState extends State<_RecordsSection> {
+  LiftRecords? _records;
+
+  /// La dernière lecture demandée : une réponse plus ancienne, arrivée après, ne l'écrase pas.
+  int _reading = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(_RecordsSection old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.overview, widget.overview) ||
+        old.exerciseId != widget.exerciseId ||
+        old.liftKey != widget.liftKey) {
+      _read();
+    }
+  }
+
+  Future<void> _read() async {
+    final reading = ++_reading;
+    final result = await widget.viewModel.readRecords(widget.exerciseId, widget.liftKey);
+    if (!mounted || reading != _reading) return;
+    // Une lecture ratée garde ce qui était affiché.
+    if (result case Ok(:final value)) setState(() => _records = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final records = _records;
+    if (records == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        Semantics(header: true, child: const DisplayText(En.recordsTitle, size: 24)),
+        const SizedBox(height: 4),
+        const NoteText(En.sameEquipmentOnly),
+        const SizedBox(height: 12),
+        _Records(records: records, day: widget.overview.day),
+      ],
+    );
+  }
+}
+
+/// Les records de l'exercice à sa clé (18.3 à 18.6, E06-REQ-60) : une rangée par record, son nom, sa valeur et le jour de
+/// sa séance. Sans record : « No record yet » et la série à battre (E06-REQ-60.2).
+class _Records extends StatelessWidget {
+  const _Records({required this.records, required this.day});
+  final LiftRecords records;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), isLarge = usesLargeText(context);
+    if (records.isEmpty) {
+      final toBeat = records.toBeat;
+      final set = formatSet(toBeat.set.weightKg, toBeat.set.reps, toBeat.equipment, toBeat.set.pulleyRatio);
+      final date = formatLiftDate(toBeat.performedAt, day: day);
+      return FluideTile(
+        key: const ValueKey('lift-records'),
+        padding: const EdgeInsets.all(16),
+        child: MergeSemantics(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FluideIcon(FluideIcons.trophy, size: 20, color: FluideAccents.of(context).textMuted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(En.noRecordYet, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    NoteText(
+                      records.sessions == 1
+                          ? En.firstTimeToBeat(set, date)
+                          : En.bestSoFarToBeat(
+                              set,
+                              date,
+                              isFirstTime: records.isFirstSession,
+                              nextReps: records.nextReps,
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final all = records.all;
+    return FluideTile(
+      key: const ValueKey('lift-records'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, record) in all.indexed) ...[
+            if (i > 0)
+              Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: theme.colorScheme.outlineVariant),
+            _RecordRow(record: record, day: day, isLarge: isLarge),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Un record : le trophée, son nom, sa valeur, et le jour à droite ; texte agrandi : le jour passe sous la valeur. Un
+/// seul nœud pour le lecteur d'écran : « Best set: 80 kg × 12, Nov 17 ».
+class _RecordRow extends StatelessWidget {
+  const _RecordRow({required this.record, required this.day, required this.isLarge});
+  final LiftRecord record;
+  final DateTime day;
+  final bool isLarge;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = En.recordKindName(record.kind), value = formatRecordValue(record.kind, record.set);
+    final date = formatLiftDate(record.set.performedAt, day: day);
+    final dateText = Text(date, style: theme.textTheme.bodySmall);
+    return Semantics(
+      key: ValueKey('lift-record-${record.kind.name}'),
+      container: true,
+      label: En.recordRowLabel(record.kind, value, date),
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              FluideIcon(FluideIcons.trophy, size: 20, color: theme.colorScheme.tertiary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: theme.textTheme.bodySmall),
+                    Text(value, style: theme.textTheme.titleMedium),
+                    if (isLarge) dateText,
+                  ],
+                ),
+              ),
+              if (!isLarge) ...[const SizedBox(width: 8), dateText],
+            ],
+          ),
         ),
       ),
     );

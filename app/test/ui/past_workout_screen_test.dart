@@ -22,6 +22,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../fixtures/fakes.dart';
 import '../fixtures/fonts.dart';
+import '../fixtures/progress_fixtures.dart';
+import '../fixtures/week_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
 
 void main() {
@@ -62,7 +64,13 @@ void main() {
   }
 
   /// « Haut » fait, puis l'app ouverte sur la séance ; [format] : « Full body » fait, avec 10 rounds de Tabata.
-  Future<void> pumpPast(WidgetTester tester, {double text = 1, bool format = false}) async {
+  /// [before] : des séances faites avant, à battre.
+  Future<void> pumpPast(
+    WidgetTester tester, {
+    double text = 1,
+    bool format = false,
+    Future<void> Function()? before,
+  }) async {
     tester.view
       ..devicePixelRatio = 3
       ..physicalSize = const Size(390, 844) * 3
@@ -73,6 +81,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.runAsync(() async {
       await seedProgram(db);
+      await before?.call();
       final repository = WorkoutRepository(db, catalogue, now: clock.now);
       sessionId = okValue(await repository.launch(format ? fullBodyId : upperId));
       final w = await active(repository);
@@ -115,7 +124,9 @@ void main() {
   }
 
   Future<List<WorkoutSet>> benchSets() async {
-    final entry = (await db.select(db.sessionEntries).get()).firstWhere((e) => e.exerciseId == bench);
+    final entry = (await db.select(db.sessionEntries).get()).firstWhere(
+      (e) => e.exerciseId == bench && e.sessionId == sessionId,
+    );
     return (db.select(db.workoutSets)..where((s) => s.entryId.equals(entry.id))).get();
   }
 
@@ -272,6 +283,68 @@ void main() {
     GoRouter.of(tester.element(find.byType(CalendarScreen))).push(Routes.pastWorkout('nope'));
     await tester.pumpAndSettle();
     expect(find.text(En.workoutGone), findsOneWidget);
+  });
+
+  /// Le développé couché fait à 57,5 kg × 10 la semaine d'avant : 60 kg × 10 bat la meilleure série et la charge.
+  Future<void> beatenBefore() => insertLifts(db, december(14), const [
+    DoneLift(bench, [(57.5, 10)]),
+  ]);
+
+  pastTest('16.2, E06-REQ-40.6 the record set reopened: its tag names the records, in gold, and VoiceOver says it', (
+    tester,
+  ) async {
+    await pumpPast(tester, before: beatenBefore);
+    final sets = (await tester.runAsync(benchSets))!..sort((a, b) => a.position.compareTo(b.position));
+    // Trois séries à 60 kg × 10 : la première porte le record, une seule étiquette par kind.
+    final tag = key('record-tag-${sets.first.id}');
+    expect(tag, findsOneWidget);
+    expect(key('record-tag-${sets[1].id}'), findsNothing);
+    expect(key('record-tag-${sets[2].id}'), findsNothing);
+    expect(find.descendant(of: tag, matching: display('Best set · Heaviest')), findsOneWidget);
+    final scheme = Theme.of(tester.element(tag)).colorScheme;
+    final box =
+        tester.widget<Container>(find.descendant(of: tag, matching: find.byType(Container)).first).decoration!
+            as BoxDecoration;
+    expect(box.color, scheme.tertiaryContainer);
+    expect(box.borderRadius, BorderRadius.circular(8));
+    expect(tester.getSize(tag).height, 24);
+    final label = tester.widget<Text>(find.descendant(of: tag, matching: find.byType(Text)));
+    expect(label.style?.color, scheme.tertiary);
+    // Entre la série et le RPE, sur la même ligne.
+    final row = key('past-set-${sets.first.id}');
+    final load = find.descendant(of: row, matching: find.text('60 kg × 10'));
+    final rpe = find.descendant(of: row, matching: find.text('RPE 8'));
+    expect(tester.getTopLeft(tag).dx, greaterThan(tester.getTopRight(load).dx));
+    expect(tester.getTopRight(tag).dx, lessThan(tester.getTopLeft(rpe).dx));
+    expect(tester.getCenter(tag).dy, closeTo(tester.getCenter(load).dy, 2));
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    expect(
+      tester.getSemantics(row).getSemanticsData().label,
+      'Set 1: 60 kg × 10 · RPE 8 · Best set and Heaviest records. Edit it',
+    );
+    expect(
+      tester.getSemantics(key('past-set-${sets[1].id}')).getSemanticsData().label,
+      'Set 2: 60 kg × 10 · RPE 8. Edit it',
+    );
+    handle.dispose();
+  });
+
+  pastTest('E06-REQ-58.5 a first workout: no tag', (tester) async {
+    await pumpPast(tester);
+    expect(find.byWidgetPredicate((w) => '${w.key}'.contains('record-tag-')), findsNothing);
+  });
+
+  pastTest('text × 2: the record tag goes under its set, nothing overflows', (tester) async {
+    await pumpPast(tester, text: 2, before: beatenBefore);
+    expect(tester.takeException(), isNull);
+    final set = (await tester.runAsync(benchSets))!.firstWhere((s) => s.position == 0);
+    final tag = key('record-tag-${set.id}');
+    await tester.ensureVisible(tag);
+    await tester.pumpAndSettle();
+    final load = find.descendant(of: key('past-set-${set.id}'), matching: find.text('60 kg × 10'));
+    expect(tester.getTopLeft(tag).dy, greaterThanOrEqualTo(tester.getBottomLeft(load).dy));
+    expect(tester.takeException(), isNull);
   });
 
   pastTest('text × 2: the workout and the set screen still fit, nothing overflows', (tester) async {

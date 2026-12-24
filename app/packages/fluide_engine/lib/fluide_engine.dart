@@ -10,6 +10,7 @@ export 'src/focus.dart';
 export 'src/format_proposal.dart';
 export 'src/intervals.dart';
 export 'src/lift_progress.dart';
+export 'src/lift_records.dart';
 export 'src/lift_score.dart';
 export 'src/load_measures.dart';
 export 'src/loads.dart';

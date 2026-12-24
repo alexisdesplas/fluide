@@ -1,6 +1,7 @@
 // Une séance passée, rouverte depuis le calendrier (E06, story 7 ; maquettes 16.2 et 16.4) : son nom, son jour, son
 // lieu et ce qu'elle a fait, une carte par exercice avec ses séries à toucher pour les corriger, une carte par format
-// (Tabata, EMOM, AMRAP) sans série à corriger, puis « Delete workout », qui demande confirmation dans une feuille.
+// (Tabata, EMOM, AMRAP) sans série à corriger, puis « Delete workout », qui demande confirmation dans une feuille. Une
+// série qui a battu un record porte son nom, en or (story 11, E06-REQ-40.6).
 // Une séance disparue le dit, avec un chemin de retour.
 
 import 'package:fluide_engine/fluide_engine.dart';
@@ -284,6 +285,7 @@ class _ExerciseCard extends StatelessWidget {
               number: i + 1,
               set: set,
               entry: entry,
+              records: workout.records[set.id] ?? const [],
               onTap: () => context.push(Routes.pastSet(workout.id, set.id)),
             ),
         ],
@@ -309,22 +311,36 @@ String? _plannedOf(WorkoutEntry entry) {
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
-/// Une série touchable : « 1   80 kg × 10   RPE 8 › », toute la ligne fait au moins 44 de haut.
+/// Une série touchable : « 1   80 kg × 10   RPE 8 › », toute la ligne fait au moins 44 de haut. Une série qui a battu
+/// un record porte son étiquette dorée entre la série et le RPE (16.2, E06-REQ-40.6) ; texte agrandi : dessous.
 class _SetRow extends StatelessWidget {
-  const _SetRow({required this.number, required this.set, required this.entry, required this.onTap});
+  const _SetRow({
+    required this.number,
+    required this.set,
+    required this.entry,
+    required this.onTap,
+    this.records = const [],
+  });
   final int number;
   final NotedSet set;
   final WorkoutEntry entry;
   final VoidCallback onTap;
+
+  /// Les records qu'elle a battus, contre les séances d'avant.
+  final List<LiftRecordKind> records;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final load = formatSet(set.weightKg, set.reps, entry.equipment, set.pulleyRatio);
     final rpe = set.rpe;
+    final loadText = Text(load, style: theme.textTheme.bodyLarge);
     return Semantics(
       button: true,
-      label: En.pastSetLabel(number, rpe == null ? load : '$load · ${En.rpeOf(rpe)}'),
+      label: En.pastSetLabel(
+        number,
+        [load, if (rpe != null) En.rpeOf(rpe), if (records.isNotEmpty) En.recordTagLabel(records)].join(' · '),
+      ),
       excludeSemantics: true,
       child: InkWell(
         key: ValueKey('past-set-${set.id}'),
@@ -337,7 +353,28 @@ class _SetRow extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(width: 24, child: Text('$number', style: theme.textTheme.bodySmall)),
-                Expanded(child: Text(load, style: theme.textTheme.bodyLarge)),
+                Expanded(
+                  child: records.isEmpty
+                      ? loadText
+                      : usesLargeText(context)
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            loadText,
+                            const SizedBox(height: 4),
+                            _RecordTag(key: ValueKey('record-tag-${set.id}'), records: records),
+                          ],
+                        )
+                      : Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            loadText,
+                            _RecordTag(key: ValueKey('record-tag-${set.id}'), records: records),
+                          ],
+                        ),
+                ),
                 if (rpe != null) ...[const SizedBox(width: 8), Text(En.rpeOf(rpe), style: theme.textTheme.bodySmall)],
                 const SizedBox(width: 4),
                 FluideIcon(FluideIcons.caretRight, color: theme.colorScheme.onSurfaceVariant),
@@ -345,6 +382,30 @@ class _SetRow extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// L'étiquette d'une série record (16.2) : le trophée et le nom du record, « Best set · Heaviest », en or.
+class _RecordTag extends StatelessWidget {
+  const _RecordTag({super.key, required this.records});
+  final List<LiftRecordKind> records;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: BorderRadius.circular(8)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FluideIcon(FluideIcons.trophy, size: 16, color: scheme.tertiary),
+          const SizedBox(width: 4),
+          Flexible(child: DisplayText(En.recordTag(records), size: 16, color: scheme.tertiary)),
+        ],
       ),
     );
   }

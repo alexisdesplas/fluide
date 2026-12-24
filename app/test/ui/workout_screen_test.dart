@@ -1376,6 +1376,130 @@ void main() {
     });
   });
 
+  group('story 11 the summary announces the records (E06-REQ-59, maquette 20.1)', () {
+    final start = DateTime(2026, 12, 21, 18);
+    LiftSet set(String exerciseId, Equipment equipment, double kg, int reps, DateTime at, {double? rpe}) => LiftSet(
+      performedAt: at,
+      set: DoneSet(weightKg: kg, reps: reps, rpe: rpe),
+      exerciseId: exerciseId,
+      equipment: equipment,
+      sessionId: at == start ? 'now' : 'before',
+    );
+    WorkoutEntry entry(String id, String name, Equipment equipment) => WorkoutEntry(
+      id: id,
+      position: 0,
+      name: name,
+      exerciseId: id,
+      equipment: equipment,
+      format: ExerciseFormat.series,
+      isCircuit: false,
+      sets: [NotedSet(id: '$id-0', position: 0, weightKg: 70, reps: 12)],
+    );
+    final before = DateTime(2026, 12, 15, 18);
+    final records = [
+      LiftRecord(
+        kind: LiftRecordKind.bestSet,
+        set: set(bench, Equipment.barbell, 70, 12, start),
+        previous: set(bench, Equipment.barbell, 70, 11, before),
+      ),
+      LiftRecord(
+        kind: LiftRecordKind.heaviest,
+        set: set(bench, Equipment.barbell, 70, 12, start),
+        previous: set(bench, Equipment.barbell, 67.5, 12, before),
+      ),
+      // 59.2 : un record battu à RPE 10 s'affiche comme les autres.
+      LiftRecord(
+        kind: LiftRecordKind.mostReps,
+        set: set(pullUp, Equipment.bodyweight, 0, 13, start, rpe: 10),
+        previous: set(pullUp, Equipment.bodyweight, 0, 12, before),
+      ),
+    ];
+    FinishedWorkout summary(List<LiftRecord> records) => FinishedWorkout(
+      name: 'Haut',
+      startedAt: start,
+      endedAt: start.add(const Duration(minutes: 52)),
+      entries: [entry(bench, 'Barbell bench press', Equipment.barbell), entry(pullUp, 'Pull-up', Equipment.bodyweight)],
+      records: records,
+    );
+
+    Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
+      MaterialApp(
+        theme: fluideTheme,
+        home: Scaffold(body: SingleChildScrollView(child: child)),
+      ),
+    );
+
+    testWidgets('59.1, 59.2 two lifts beat a record, one at RPE 10: two gold cards, a line per record', (tester) async {
+      await pump(tester, SummaryRecords(summary: summary(records)));
+      final card = key('summary-record-$bench'), pullUps = key('summary-record-$pullUp');
+      expect(card, findsOneWidget);
+      expect(pullUps, findsOneWidget);
+      expect(tester.getTopLeft(card).dy, lessThan(tester.getTopLeft(pullUps).dy));
+      Finder inCard(Finder f) => find.descendant(of: card, matching: f);
+      expect(inCard(shown(En.newRecord)), findsOneWidget);
+      expect(inCard(find.text('Barbell bench press')), findsOneWidget);
+      expect(inCard(find.text('Best set · 70 kg × 12 · was 70 kg × 11 on Dec 15')), findsOneWidget);
+      expect(inCard(find.text('Heaviest · 70 kg · was 67.5 kg on Dec 15')), findsOneWidget);
+      expect(
+        find.descendant(of: pullUps, matching: find.text('Most reps · 13 reps · was 12 reps on Dec 15')),
+        findsOneWidget,
+      );
+      // L'or (20.1) : fond tertiaryContainer, rayon 20 ; titre et trophée en tertiary ; nom en blanc, lignes en
+      // textBase, jamais le gris le plus discret.
+      final scheme = fluideTheme.colorScheme;
+      final material = tester.widget<Material>(inCard(find.byType(Material)).first);
+      expect(material.color, scheme.tertiaryContainer);
+      expect(material.borderRadius, BorderRadius.circular(20));
+      expect(tester.widget<Text>(inCard(shown(En.newRecord))).style?.color, scheme.tertiary);
+      expect(tester.widget<FluideIcon>(inCard(find.byType(FluideIcon))).icon, FluideIcons.trophy);
+      expect(tester.widget<FluideIcon>(inCard(find.byType(FluideIcon))).color, scheme.tertiary);
+      expect(tester.widget<Text>(inCard(find.text('Barbell bench press'))).style?.color, scheme.onSurface);
+      final line = tester.widget<Text>(inCard(find.text('Heaviest · 70 kg · was 67.5 kg on Dec 15')));
+      expect(line.style?.color, scheme.onSurfaceVariant);
+      // VoiceOver lit « New record », pas des capitales épelées.
+      expect(tester.widget<Text>(inCard(shown(En.newRecord))).semanticsLabel, En.newRecord);
+    });
+
+    testWidgets('no record, or the records unread: no card at all', (tester) async {
+      await pump(tester, SummaryRecords(summary: summary(const [])));
+      expect(find.byWidgetPredicate((w) => '${w.key}'.contains('summary-record-')), findsNothing);
+      expect(shown(En.newRecord), findsNothing);
+    });
+
+    testWidgets('text × 2 at 320: the cards fit', (tester) async {
+      tester.view
+        ..devicePixelRatio = 3
+        ..physicalSize = const Size(320, 568) * 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, SummaryRecords(summary: summary(records)));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('20.1 the card after the facts and before Going up, in the real summary', (tester) async {
+      await pumpApp(tester, before: (_) => insertBench(db, DateTime(2026, 12, 14, 18), 57.5));
+      for (var i = 0; i < 3; i++) {
+        await tapAndSettle(tester, key('note-set'));
+        if (key('start-set').evaluate().isNotEmpty) await tapAndSettle(tester, key('start-set'));
+      }
+      await tester.tap(key('finish'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('save-workout'));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      final card = key('summary-record-$bench');
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('Best set · 60 kg × 10 · was 57.5 kg × 10 on Dec 14')),
+        findsOneWidget,
+      );
+      expect(tester.getTopLeft(card).dy, greaterThan(tester.getBottomLeft(key('summary-facts')).dy));
+      expect(key('summary-progress'), findsOneWidget);
+      expect(tester.getBottomLeft(card).dy, lessThan(tester.getTopLeft(key('summary-progress')).dy));
+    });
+  });
+
   testWidgets('E07-REQ-16 superset: the round, its band and what follows, on the same route', (tester) async {
     await pumpApp(tester, template: supersetId);
     const rowName = 'Seated cable row';
@@ -2549,4 +2673,38 @@ void main() {
       expect(labelColor(tester, 'confirm-discard'), danger);
     });
   });
+}
+
+/// Une séance finie à [at], hors programme : le développé couché, une série à [kg] × 10.
+Future<void> insertBench(AppDatabase db, DateTime at, double kg) async {
+  await db
+      .into(db.places)
+      .insertOnConflictUpdate(
+        PlacesCompanion.insert(id: 'gym', kind: PlaceKind.gym, equipmentFamilies: const [], extras: const []),
+      );
+  await db
+      .into(db.sessions)
+      .insert(
+        SessionsCompanion.insert(
+          id: 'before',
+          name: 'Haut',
+          placeId: 'gym',
+          startedAt: at.millisecondsSinceEpoch,
+          endedAt: Value(at.add(const Duration(hours: 1)).millisecondsSinceEpoch),
+        ),
+      );
+  await db
+      .into(db.sessionEntries)
+      .insert(
+        SessionEntriesCompanion.insert(
+          id: 'before-0',
+          sessionId: 'before',
+          position: 0,
+          exerciseId: const Value(bench),
+          format: ExerciseFormat.series,
+        ),
+      );
+  await db
+      .into(db.workoutSets)
+      .insert(WorkoutSetsCompanion.insert(id: 'before-0-0', entryId: 'before-0', position: 0, weightKg: kg, reps: 10));
 }
