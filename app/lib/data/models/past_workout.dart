@@ -1,5 +1,6 @@
 // Une séance passée, rouverte depuis le calendrier (E06, story 7 ; E06-REQ-40) : ses exercices et ses séries, son lieu,
-// son format. Chaque entrée porte le matériel copié dans la séance (E06-REQ-51.2), jamais le réglage d'aujourd'hui.
+// son format et ses records. Chaque entrée porte le matériel copié dans la séance (E06-REQ-51.2), jamais le réglage
+// d'aujourd'hui.
 
 import 'package:fluide_engine/fluide_engine.dart';
 
@@ -13,6 +14,7 @@ class PastWorkout {
     required this.place,
     required this.isDeload,
     required this.entries,
+    this.records = const {},
   });
 
   final String id;
@@ -24,6 +26,10 @@ class PastWorkout {
   /// Les entrées de la séance, dans l'ordre, avec leurs séries notées ; une séance importée de la PWA n'a ni séries
   /// prévues, ni fourchette, ni charge prévue (E06-REQ-40.4).
   final List<WorkoutEntry> entries;
+
+  /// Les records que chaque série a battus, par id de série (E06-REQ-40.6), jugés contre les séances d'avant elle ; une
+  /// série sans record n'y est pas.
+  final Map<String, List<LiftRecordKind>> records;
 
   /// Les exercices faits en séries, avec au moins une série, un circuit en séries de la PWA compris : leurs séries se
   /// corrigent (E06-REQ-41.1), et le calendrier les compte en séries.

@@ -212,7 +212,8 @@ abstract final class En {
   static const deleteWorkoutTitle = 'Delete this workout?';
   static String deleteWorkoutSummary(String name, DateTime day, String amount) =>
       '$name · ${weekdayDate(day)} · $amount.';
-  static const deleteWorkoutBody = 'Fluide updates your weeks and the loads it proposes. This can\'t be undone.';
+  static const deleteWorkoutBody =
+      'Fluide updates your weeks, your records and the loads it proposes. This can\'t be undone.';
   static const delete = 'Delete';
   static const keepIt = 'Keep it';
   static const workoutGone = 'This workout is no longer in Fluide.';
@@ -229,7 +230,7 @@ abstract final class En {
 
   /// La valeur de l'effort : « RPE 9 », sans effort « – ».
   static String effortValue(double? rpe) => rpe == null ? '–' : rpeOf(rpe);
-  static const editSetNote = 'After you save, Fluide updates this week and the loads it proposes.';
+  static const editSetNote = 'After you save, Fluide updates this week, your records and the loads it proposes.';
 
   /// Le bandeau après l'import de la PWA (E06-REQ-32.7).
   static const historyInTitle = 'Your history is in';
@@ -340,6 +341,51 @@ abstract final class En {
       '${muscleName(m)} ${m == Muscle.chest || m == Muscle.back ? 'is' : 'are'} on maintain, so this is not a '
       'warning. Fluide just shows the change.';
   static const bestSetNote = 'Best set of each week. Slow tempo, EMOM, Tabata and AMRAP sets aren\'t included.';
+
+  // Les records (E06, story 11, maquettes 16.2, 18.3 à 18.6, 20.1)
+  static const recordsTitle = 'Records';
+  static const sameEquipmentOnly = 'Same equipment only';
+  static String recordKindName(LiftRecordKind kind) => switch (kind) {
+    LiftRecordKind.bestSet => 'Best set',
+    LiftRecordKind.heaviest => 'Heaviest',
+    LiftRecordKind.mostReps => 'Most reps',
+  };
+  static const newRecord = 'New record';
+  static const noRecordYet = 'No record yet';
+
+  /// Une rangée de record pour le lecteur d'écran : « Best set: 80 kg × 12, Nov 17 », « Best set to beat: 80 kg × 10, Dec 1 ».
+  static String recordRowLabel(String name, String value, String date) => '$name: $value, $date';
+
+  /// Un exercice fait une seule fois (18.5) : la série à battre, et pourquoi ce n'est pas un record.
+  static String firstTimeToBeat(String set, String date) =>
+      'First time: $set on $date. A first time is never a record: beat it next time.';
+
+  /// Un exercice sans record après plusieurs séances : la meilleure série à battre ; [isFirstTime] : faite la première
+  /// fois. [nextReps] : au poids du corps sans lest, les reps qui feraient le premier record.
+  static String bestSoFarToBeat(String set, String date, {required bool isFirstTime, int? nextReps}) =>
+      'Best so far: $set on $date${isFirstTime ? ', your first time' : ''}. '
+      '${nextReps == null ? 'Beat it to set your first record.' : '${reps('$nextReps')} sets your first record.'}';
+
+  /// Records partiels : le nom de la série jamais battue, montrée à côté des records (« Best set to beat »).
+  static String toBeatName(LiftRecordKind kind) => '${recordKindName(kind)} to beat';
+
+  /// Le record battu : « was 70 kg × 11 on Dec 15 ».
+  static String recordWas(String value, String date) => 'was $value on $date';
+
+  /// Une ligne de la carte « New record » (20.1) : « Best set · 70 kg × 12 · was 70 kg × 11 on Dec 15 ».
+  static String recordLine(LiftRecordKind kind, String value, String? was) =>
+      [recordKindName(kind), value, ?was].join(' · ');
+
+  /// L'étiquette d'une série record dans une séance passée (16.2) : « Best set · Heaviest ».
+  static String recordTag(List<LiftRecordKind> kinds) => kinds.map(recordKindName).join(' · ');
+
+  /// La même, pour le lecteur d'écran : « Heaviest record », « Best set and Heaviest records ».
+  static String recordTagLabel(List<LiftRecordKind> kinds) {
+    final names = [for (final k in kinds) recordKindName(k)];
+    return names.length == 1
+        ? '${names.single} record'
+        : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last} records';
+  }
 
   // Les muscles (E06, story 9, maquettes 15.1, 17.1 à 17.3)
   static const musclesTitle = 'Muscles';

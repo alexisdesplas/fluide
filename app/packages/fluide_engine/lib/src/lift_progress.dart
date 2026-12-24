@@ -1,6 +1,7 @@
 // Progression d'un exercice (E06, stories 2, 4 et 8) : sa meilleure série de chaque semaine, sa tendance sur les 6
 // dernières semaines, celle du bloc pour son bilan, et ses barres sur tout son historique. La date et les blocs sont
 // reçus (AD-3, AD-5). Tout se calcule à la lecture (AD-15) : une série corrigée change la tendance à la lecture suivante.
+// Ses records se lisent à part, à l'ouverture de son écran (`liftRecords`, story 11).
 //
 // - Une seule mesure (AD-14) : la meilleure série et la tendance se jugent par `compareLiftSets` et `liftTrend`.
 // - À clé égale (AD-17) : la clé retenue est celle de la dernière série qui compte, le matériel d'aujourd'hui pour qui
@@ -30,6 +31,7 @@ class LiftSet extends DatedSet {
     this.isTempo = false,
     this.isDeload = false,
     this.sessionId,
+    this.setId,
   });
 
   final String exerciseId;
@@ -48,6 +50,9 @@ class LiftSet extends DatedSet {
 
   /// Sa séance, à rouvrir depuis l'écran de l'exercice ; null hors base (tests du moteur).
   final String? sessionId;
+
+  /// Sa série en base, que marque un record dans la séance passée (E06-REQ-40.6) ; null hors base.
+  final String? setId;
 
   /// Entre dans la progression (E06-REQ-17).
   bool get isCounted => format == ExerciseFormat.series && !isTempo;

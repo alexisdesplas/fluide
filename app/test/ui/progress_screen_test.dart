@@ -631,6 +631,133 @@ void main() {
       },
     );
 
+    progressTest('18.3, E06-REQ-60.1 bench press records: between the bars and the weeks, dated, one node each', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedSixWeeks(db));
+      await openLift(tester, bench);
+      await tester.scrollUntilVisible(key('lift-records'), 200, scrollable: list());
+      expect(display(En.recordsTitle), findsOneWidget);
+      expect(find.text(En.sameEquipmentOnly), findsOneWidget);
+      final records = tester.getTopLeft(key('lift-records')).dy;
+      expect(records, greaterThan(tester.getBottomLeft(key('lift-bars-card')).dy));
+      expect(records, lessThan(tester.getTopLeft(display(En.weeksTitle)).dy));
+      expect(inside('lift-record-bestSet', find.text(En.recordKindName(LiftRecordKind.bestSet))), findsOneWidget);
+      expect(inside('lift-record-bestSet', find.text('40 kg × 8')), findsOneWidget);
+      expect(inside('lift-record-bestSet', find.text('Dec 15')), findsOneWidget);
+      expect(inside('lift-record-heaviest', find.text('40 kg')), findsOneWidget);
+      expect(key('lift-record-mostReps'), findsNothing);
+      // Le tempo lent à 80 kg et le Tabata à 90 kg ne battent rien (E06-REQ-58.9).
+      expect(find.textContaining('80 kg'), findsNothing);
+      final trophy = find.descendant(of: key('lift-record-bestSet'), matching: find.byType(FluideIcon));
+      expect(tester.widget<FluideIcon>(trophy).icon, FluideIcons.trophy);
+      expect(tester.widget<FluideIcon>(trophy).color, fluideTheme.colorScheme.tertiary);
+      // La date à droite de la valeur.
+      final date = inside('lift-record-bestSet', find.text('Dec 15'));
+      expect(
+        tester.getTopLeft(date).dx,
+        greaterThan(tester.getTopRight(inside('lift-record-bestSet', find.text('40 kg × 8'))).dx),
+      );
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      expect(tester.getSemantics(key('lift-record-bestSet')).label, 'Best set: 40 kg × 8, Dec 15');
+      expect(tester.getSemantics(key('lift-record-heaviest')).label, 'Heaviest: 40 kg, Dec 15');
+      handle.dispose();
+    });
+
+    progressTest('E06-REQ-58.3 pull-ups without added load: most reps, 8 reps on Dec 22', (tester) async {
+      await pumpProgress(tester, seed: () => seedSixWeeks(db));
+      await openLift(tester, pullUp);
+      await tester.scrollUntilVisible(key('lift-records'), 200, scrollable: list());
+      expect(inside('lift-record-mostReps', find.text('8 reps')), findsOneWidget);
+      expect(inside('lift-record-mostReps', find.text('Dec 22')), findsOneWidget);
+      expect(key('lift-record-bestSet'), findsNothing);
+      expect(key('lift-record-heaviest'), findsNothing);
+    });
+
+    progressTest('18.5, E06-REQ-60.2 a lift done once: No record yet, its first time to beat, a muted trophy', (
+      tester,
+    ) async {
+      await pumpProgress(tester, seed: () => seedSixWeeks(db));
+      await openLift(tester, squat);
+      await tester.scrollUntilVisible(key('lift-records'), 200, scrollable: list());
+      expect(inside('lift-records', find.text(En.noRecordYet)), findsOneWidget);
+      expect(inside('lift-records', find.text(En.firstTimeToBeat('20 kg × 10', 'Dec 16'))), findsOneWidget);
+      expect(
+        find.text('First time: 20 kg × 10 on Dec 16. A first time is never a record: beat it next time.'),
+        findsOneWidget,
+      );
+      final trophy = find.descendant(of: key('lift-records'), matching: find.byType(FluideIcon));
+      expect(tester.widget<FluideIcon>(trophy).color, FluideAccents.of(tester.element(trophy)).textMuted);
+    });
+
+    progressTest('18.6 pull-ups the same twice: the best so far, and the reps that set the first record', (
+      tester,
+    ) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          for (final day in [8, 15]) {
+            await insertLifts(db, december(day), [
+              DoneLift(pullUp, [(0, 15)]),
+            ]);
+          }
+        },
+      );
+      await openLift(tester, pullUp);
+      await tester.scrollUntilVisible(key('lift-records'), 200, scrollable: list());
+      expect(inside('lift-records', find.text(En.noRecordYet)), findsOneWidget);
+      expect(
+        find.text('Best so far: 15 reps on Dec 8, your first time. 16 reps sets your first record.'),
+        findsOneWidget,
+      );
+    });
+
+    progressTest('E06-REQ-58.1, 58.2 partial records: Heaviest 85 kg, and the best set 80 × 10 still to beat', (
+      tester,
+    ) async {
+      await pumpProgress(
+        tester,
+        seed: () async {
+          await insertLifts(db, december(8), const [
+            DoneLift(bench, [(80, 10)]),
+          ]);
+          await insertLifts(db, december(15), const [
+            DoneLift(bench, [(85, 5)]),
+          ]);
+        },
+      );
+      await openLift(tester, bench);
+      await tester.scrollUntilVisible(key('lift-record-to-beat'), 200, scrollable: list());
+      expect(inside('lift-record-heaviest', find.text('85 kg')), findsOneWidget);
+      expect(key('lift-record-bestSet'), findsNothing);
+      expect(find.text(En.noRecordYet), findsNothing);
+      expect(inside('lift-record-to-beat', find.text('Best set to beat')), findsOneWidget);
+      expect(inside('lift-record-to-beat', find.text('80 kg × 10')), findsOneWidget);
+      expect(inside('lift-record-to-beat', find.text('Dec 8')), findsOneWidget);
+      // La série à battre vient après les records battus, trophée éteint.
+      expect(
+        tester.getTopLeft(key('lift-record-to-beat')).dy,
+        greaterThan(tester.getBottomLeft(key('lift-record-heaviest')).dy),
+      );
+      final trophy = find.descendant(of: key('lift-record-to-beat'), matching: find.byType(FluideIcon));
+      expect(tester.widget<FluideIcon>(trophy).color, FluideAccents.of(tester.element(trophy)).textMuted);
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      expect(tester.getSemantics(key('lift-record-to-beat')).label, 'Best set to beat: 80 kg × 10, Dec 8');
+      handle.dispose();
+    });
+
+    progressTest('text × 2: a record row puts its date under its value', (tester) async {
+      await pumpProgress(tester, text: 2, seed: () => seedSixWeeks(db));
+      await openLift(tester, bench);
+      await tester.scrollUntilVisible(key('lift-record-bestSet'), 200, scrollable: list());
+      final value = inside('lift-record-bestSet', find.text('40 kg × 8'));
+      final date = inside('lift-record-bestSet', find.text('Dec 15'));
+      expect(tester.getTopLeft(date).dy, greaterThanOrEqualTo(tester.getBottomLeft(value).dy));
+      expect(tester.takeException(), isNull);
+    });
+
     progressTest('E06-REQ-47.4 pull-ups without added load: in reps, Up +3 reps', (tester) async {
       await pumpProgress(tester, seed: () => seedSixWeeks(db));
       await openLift(tester, pullUp);
@@ -716,6 +843,8 @@ void main() {
       expect(inside('lift-souleve-de-terre-roumain', find.text(En.liftDeloadOnly)), findsOneWidget);
       await tap(tester, key('lift-souleve-de-terre-roumain'));
       expect(inside('lift-card', display(En.liftDeloadOnly)), findsOneWidget);
+      // Les records passent entre les barres et les semaines (story 11) : la semaine se voit plus bas.
+      await tester.scrollUntilVisible(key('lift-week-2026-12-21'), 200, scrollable: list());
       expect(inside('lift-week-2026-12-21', find.text(En.deload)), findsOneWidget);
     });
 

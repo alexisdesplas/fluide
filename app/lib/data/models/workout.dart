@@ -631,6 +631,7 @@ class FinishedWorkout {
     this.nextLoads = const {},
     this.nextRoundReps = const {},
     this.nextAmraps = const {},
+    this.records = const [],
   });
 
   final String name;
@@ -653,6 +654,23 @@ class FinishedWorkout {
 
   /// La prochaine fois de chaque exercice fait en AMRAP, par id d'entrée (E07-REQ-20).
   final Map<String, NextAmrap> nextAmraps;
+
+  /// Les records battus par la séance (E06-REQ-59.1), dans l'ordre de ses exercices, puis Best set, Heaviest et Most
+  /// reps ; vide si aucun, ou si leur lecture a échoué (la séance reste enregistrée).
+  final List<LiftRecord> records;
+
+  /// Le même bilan, avec ses [records].
+  FinishedWorkout withRecords(List<LiftRecord> records) => FinishedWorkout(
+    name: name,
+    startedAt: startedAt,
+    endedAt: endedAt,
+    entries: entries,
+    notStarted: notStarted,
+    nextLoads: nextLoads,
+    nextRoundReps: nextRoundReps,
+    nextAmraps: nextAmraps,
+    records: records,
+  );
 }
 
 /// La prochaine fois d'un exercice fait en AMRAP (E07-REQ-20) : un tour de plus que les tours faits, à la charge de la
