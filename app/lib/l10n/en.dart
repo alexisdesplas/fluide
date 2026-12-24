@@ -602,8 +602,8 @@ abstract final class En {
 
   // ——— Le lieu du jour (E05-REQ-06, 13)
   static String placeChanges(int n, PlaceKind place) => n == 1
-      ? '1 exercise changes at ${placeName(place)}. You\'ll see it before you start.'
-      : '$n exercises change at ${placeName(place)}. You\'ll see them before you start.';
+      ? '1 exercise changes at ${placeName(place)}. Start shows why.'
+      : '$n exercises change at ${placeName(place)}. Start shows why.';
   static String nothingFeasible(String template, PlaceKind place, {bool hasOthers = true}) =>
       'No exercise in $template can be done at ${placeName(place)}. '
       'Pick another place${hasOthers ? ' or another workout' : ''}.';

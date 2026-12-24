@@ -72,7 +72,7 @@ class _PlaceChip extends StatelessWidget {
   }
 }
 
-/// « 4 exercises change at Home. You'll see them before you start. »
+/// « 4 exercises change at Home. Start shows why. »
 class PlaceChangesNote extends StatelessWidget {
   const PlaceChangesNote({super.key, required this.count, required this.place});
   final int count;
