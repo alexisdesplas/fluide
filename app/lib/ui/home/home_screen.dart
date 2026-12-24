@@ -254,6 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isNothingFeasible = viewModel.adaptation?.isNothingFeasible ?? false;
     final planFailed = !isNothingFeasible && viewModel.failedTemplateId == proposed.id;
     final aim = viewModel.weekAim;
+    final shown = viewModel.shownTemplate ?? proposed;
     return (
       children: [
         if (viewModel.isDoneToday) ...[
@@ -307,7 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ..._place(proposed: proposed),
         const SizedBox(height: 16),
         if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
-        _Facts(template: proposed),
+        // Telle que « Start » la lancera au lieu du jour ; en mode « Edit », la séance type, que l'on modifie.
+        _Facts(template: shown),
         const SizedBox(height: 24),
         _Overline(
           En.onTheProgram,
@@ -320,7 +322,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (viewModel.editing) NoteText(En.tapExerciseHint),
         const SizedBox(height: 8),
         ExerciseList(
-          template: proposed,
+          key: ValueKey('program:${viewModel.editing ? 'template' : 'shown'}'),
+          template: viewModel.editing ? proposed : shown,
           onItemTap: viewModel.editing ? (item) => context.push(Routes.replaceExercise(item.id!)) : null,
         ),
       ],
