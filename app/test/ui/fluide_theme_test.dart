@@ -117,6 +117,26 @@ void main() {
     expect(_contrast(accents.textUpcoming, card), lessThan(_contrast(accents.textMuted, card)));
   });
 
+  test('E06-REQ-74 the gold of the records: its texts read at 4.5:1, its trophy is seen at 3:1', () {
+    final card = scheme.surfaceContainerLow, gold = scheme.tertiaryContainer;
+    final texts = {
+      'NEW RECORD and the tag on the gold card': (scheme.tertiary, gold, 11.35),
+      'lift name on the gold card': (scheme.onSurface, gold, 13.64),
+      'record lines on the gold card': (scheme.onSurfaceVariant, gold, 8.42),
+      'muted on the gold card': (accents.textMuted, gold, 5.15),
+    };
+    for (final MapEntry(key: name, value: (text, background, measured)) in texts.entries) {
+      expect(_contrast(text, background), greaterThanOrEqualTo(4.5), reason: name);
+      expect(_contrast(text, background), closeTo(measured, 0.01), reason: name);
+    }
+    // Le trophée de l'écran d'un exercice, sur la carte : en or avec un record, en gris sans.
+    expect(_contrast(scheme.tertiary, card), greaterThanOrEqualTo(3));
+    expect(_contrast(scheme.tertiary, card), closeTo(14.76, 0.01));
+    expect(_contrast(accents.textMuted, card), greaterThanOrEqualTo(3));
+    // Le texte le plus discret ne se lit pas sur la carte dorée (3,6:1) : il n'y sert jamais.
+    expect(_contrast(accents.textUpcoming, gold), lessThan(4.5));
+  });
+
   test('E06-REQ-74.9 the active tab background is seen on the bar (3:1), its white icon too', () {
     expect(_contrast(scheme.outline, scheme.surface), greaterThanOrEqualTo(3));
     expect(_contrast(scheme.onSurface, scheme.outline), greaterThanOrEqualTo(3));

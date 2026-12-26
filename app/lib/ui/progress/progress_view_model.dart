@@ -70,6 +70,10 @@ class ProgressViewModel extends ChangeNotifier implements BlockController {
     await _explanationRepository.markSeen(Explanation.historyIn);
   }
 
+  /// Les records d'un exercice à sa clé retenue (E06-REQ-60), lus à l'ouverture de son écran.
+  Future<Result<LiftRecords?>> readRecords(String exerciseId, LiftKey key) =>
+      _progressRepository.readRecords(exerciseId, key);
+
   /// Relit tout à la date du moment : « Try again », ou l'app qui revient au premier plan un autre jour.
   /// Caché, rien n'est lu : il le sera en se montrant.
   Future<void> refresh() async {

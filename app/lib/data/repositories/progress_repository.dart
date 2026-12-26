@@ -1,5 +1,5 @@
-// Progress (E06, stories 2, 4, 6, 8, 9 et 10) : la régularité, la semaine, le bloc, les semaines de chaque muscle, la
-// progression des exercices et le physique visé, lus d'un seul tenant dans la base du téléphone, sans réseau (INV-5,
+// Progress (E06, stories 2, 4, 6, 8, 9, 10 et 11) : la régularité, la semaine, le bloc, les semaines de chaque muscle, la
+// progression des exercices, leurs records et le physique visé, lus d'un seul tenant dans la base du téléphone, sans réseau (INV-5,
 // INV-6). Rien n'est écrit. Les règles de calcul sont dans le moteur (`weekRecords`, `currentStreak`, `liftProgress`,
 // `liftBars`, `programBoundaries`, `muscleGaps`, `muscleWeeks`, `goalPercentOf`, `physiqueRatios`).
 //
@@ -80,6 +80,24 @@ class ProgressRepository {
       },
     );
     return results.stream;
+  }
+
+  /// Les records de l'exercice [exerciseId] à sa clé retenue [key] (E06-REQ-58, 60.1), sur tout son historique jusqu'à
+  /// la semaine en cours : lus à l'ouverture de son écran, pas avec Progress, qui ne garde pas les séries de chaque
+  /// exercice (O6.2). null s'il n'a aucune série qui compte à cette clé.
+  Future<Result<LiftRecords?>> readRecords(String exerciseId, LiftKey key) async {
+    try {
+      final current = weekStart(_now());
+      final (:sets, formats: _) = await _db.transaction(() => readLiftSets(_db, _catalogue, exerciseIds: {exerciseId}));
+      return Result.ok(
+        liftRecords([
+          for (final s in sets[exerciseId] ?? const <LiftSet>[])
+            if (s.key == key && !weekStart(s.performedAt).isAfter(current)) s,
+        ], isBodyweight: key.equipment == Equipment.bodyweight),
+      );
+    } on Object catch (e) {
+      return Result.error(e);
+    }
   }
 
   /// Les mouvements à faire progresser, vus à la fin de [block] : le point de départ d'OKR-4 (E06-REQ-24), avec les mêmes
@@ -299,44 +317,8 @@ class ProgressRepository {
   }) async {
     final settings = {for (final s in await _db.select(_db.exerciseSettings).get()) s.exerciseId: s};
     final statuses = {for (final m in await _db.select(_db.muscleSettings).get()) m.muscle: m.status};
+    final (:sets, :formats) = await readLiftSets(_db, _catalogue);
     final running = _db.selectOnly(_db.activeWorkouts)..addColumns([_db.activeWorkouts.sessionId]);
-    final rows =
-        await (_db.select(_db.workoutSets).join([
-                innerJoin(_db.sessionEntries, _db.sessionEntries.id.equalsExp(_db.workoutSets.entryId)),
-                innerJoin(_db.sessions, _db.sessions.id.equalsExp(_db.sessionEntries.sessionId)),
-              ])
-              ..where(_db.sessionEntries.exerciseId.isNotNull() & _db.sessions.id.isNotInQuery(running))
-              ..orderBy([
-                OrderingTerm(expression: _db.sessions.startedAt),
-                OrderingTerm(expression: _db.sessionEntries.position),
-                OrderingTerm(expression: _db.workoutSets.position),
-              ]))
-            .get();
-
-    final sets = <String, List<LiftSet>>{};
-    // Les formats faits, par muscle : une ligne chacun dans la liste, sans tendance (18.1, E06-REQ-44).
-    final formats = <Muscle, Set<ExerciseFormat>>{};
-    for (final row in rows) {
-      final entry = row.readTable(_db.sessionEntries), session = row.readTable(_db.sessions);
-      final exercise = _catalogue.byId(entry.exerciseId!);
-      if (exercise == null) continue;
-      if (entry.format != ExerciseFormat.series) formats.putIfAbsent(exercise.muscle, () => {}).add(entry.format);
-      final set = row.readTable(_db.workoutSets);
-      sets
-          .putIfAbsent(exercise.id, () => [])
-          .add(
-            LiftSet(
-              performedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
-              set: DoneSet(weightKg: set.weightKg, reps: set.reps, pulleyRatio: set.pulleyRatio, rpe: set.rpe),
-              exerciseId: exercise.id,
-              equipment: entry.equipment ?? entry.equipmentOverride ?? exercise.equipment,
-              format: entry.format,
-              isTempo: entry.isTempo,
-              isDeload: session.isDeload,
-              sessionId: session.id,
-            ),
-          );
-    }
 
     // Les repères des barres (E06-REQ-48) : les blocs, et les programmes de toutes les séances faites, dans l'ordre.
     final blocks = withBars ? await readTrainingBlocks(_db) : const <TrainingBlock>[];
@@ -422,4 +404,60 @@ class ProgressRepository {
       ),
     );
   }
+}
+
+/// Les séries des exercices du catalogue, de toutes les séances faites, dans l'ordre où elles ont été faites, groupées
+/// par exercice, et les formats faits par muscle (18.1) : une requête, la séance en cours exclue (E06-REQ-57.2). Chaque
+/// série porte le matériel copié dans sa séance (E06-REQ-51.2), sinon celui de la PWA, sinon celui du catalogue : jamais
+/// le réglage d'aujourd'hui, qui réinterpréterait le passé. [exerciseIds] : ces exercices seulement. Partagé par
+/// Progress, le bilan de fin de séance et la séance passée, qui jugent ainsi les records sur les mêmes séries (AD-15).
+Future<({Map<String, List<LiftSet>> sets, Map<Muscle, Set<ExerciseFormat>> formats})> readLiftSets(
+  AppDatabase db,
+  Catalogue catalogue, {
+  Set<String>? exerciseIds,
+}) async {
+  final running = db.selectOnly(db.activeWorkouts)..addColumns([db.activeWorkouts.sessionId]);
+  final rows =
+      await (db.select(db.workoutSets).join([
+              innerJoin(db.sessionEntries, db.sessionEntries.id.equalsExp(db.workoutSets.entryId)),
+              innerJoin(db.sessions, db.sessions.id.equalsExp(db.sessionEntries.sessionId)),
+            ])
+            ..where(
+              (exerciseIds == null
+                      ? db.sessionEntries.exerciseId.isNotNull()
+                      : db.sessionEntries.exerciseId.isIn(exerciseIds)) &
+                  db.sessions.id.isNotInQuery(running),
+            )
+            ..orderBy([
+              OrderingTerm(expression: db.sessions.startedAt),
+              OrderingTerm(expression: db.sessionEntries.position),
+              OrderingTerm(expression: db.workoutSets.position),
+            ]))
+          .get();
+
+  final sets = <String, List<LiftSet>>{};
+  final formats = <Muscle, Set<ExerciseFormat>>{};
+  for (final row in rows) {
+    final entry = row.readTable(db.sessionEntries), session = row.readTable(db.sessions);
+    final exercise = catalogue.byId(entry.exerciseId!);
+    if (exercise == null) continue;
+    if (entry.format != ExerciseFormat.series) formats.putIfAbsent(exercise.muscle, () => {}).add(entry.format);
+    final set = row.readTable(db.workoutSets);
+    sets
+        .putIfAbsent(exercise.id, () => [])
+        .add(
+          LiftSet(
+            performedAt: DateTime.fromMillisecondsSinceEpoch(session.startedAt),
+            set: DoneSet(weightKg: set.weightKg, reps: set.reps, pulleyRatio: set.pulleyRatio, rpe: set.rpe),
+            exerciseId: exercise.id,
+            equipment: entry.equipment ?? entry.equipmentOverride ?? exercise.equipment,
+            format: entry.format,
+            isTempo: entry.isTempo,
+            isDeload: session.isDeload,
+            sessionId: session.id,
+            setId: set.id,
+          ),
+        );
+  }
+  return (sets: sets, formats: formats);
 }

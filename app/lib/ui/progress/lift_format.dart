@@ -76,6 +76,17 @@ String formatLiftSummary(LiftOverview lift, {required bool hasBlock}) {
   return week1 == set ? En.sameAsWeek1(set) : En.sinceWeek1(set, week1);
 }
 
+/// La valeur d'un record (18.3, 20.1) : Best set « 80 kg × 12 », Heaviest la charge seule, « 85 kg » ou « +7.5 kg »
+/// lestée, Most reps « 13 reps ». Machines et poulies en lbs (AD-17).
+String formatRecordValue(LiftRecordKind kind, LiftSet set) {
+  final s = set.set;
+  return switch (kind) {
+    LiftRecordKind.heaviest => formatLoadWithPulley(s.weightKg, set.equipment, s.pulleyRatio),
+    LiftRecordKind.mostReps => En.reps('${s.reps}'),
+    LiftRecordKind.bestSet => formatSet(s.weightKg, s.reps, set.equipment, s.pulleyRatio),
+  };
+}
+
 /// « 2026-12-14 » : la semaine dans les clés des barres et des semaines d'un exercice.
 String mondayKey(DateTime monday) =>
     '${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';

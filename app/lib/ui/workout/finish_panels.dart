@@ -1,14 +1,17 @@
-// Terminer (maquettes 5.1 à 5.5) : toutes les séries faites, le bilan, et les feuilles qui enregistrent ou abandonnent.
+// Terminer (maquettes 5.1 à 5.5, 20.1) : toutes les séries faites, le bilan et ses records, et les feuilles qui
+// enregistrent ou abandonnent.
 // C'est la seule sortie d'une séance (E02-REQ-46).
 
-import 'package:fluide_engine/fluide_engine.dart' show NextLoad;
+import 'package:fluide_engine/fluide_engine.dart' show LiftRecord, NextLoad;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/workout.dart';
 import '../../l10n/en.dart';
 import '../core/fluide_components.dart';
+import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../core/formatters.dart';
+import '../progress/lift_format.dart';
 import 'workout_view_model.dart';
 import 'workout_widgets.dart';
 
@@ -79,6 +82,7 @@ class SummaryPanel extends StatelessWidget {
         DisplayTitle(summary.name, size: 56),
         const SizedBox(height: 16),
         SummaryFacts(summary: summary),
+        SummaryRecords(summary: summary),
         SummaryProgress(summary: summary),
         const SizedBox(height: 20),
         FluideTile(
@@ -136,6 +140,86 @@ class SummaryFacts extends StatelessWidget {
           if (isLarge) fact else Expanded(child: fact),
         ],
       ],
+    );
+  }
+}
+
+/// Les records battus par la séance (20.1, E06-REQ-59) : une carte dorée par exercice, une ligne par record, avec celui
+/// qu'il bat. Un record à RPE 10 s'affiche comme les autres (E06-REQ-59.2). Rien sans record, ni si leur lecture a
+/// échoué : la séance est enregistrée quand même.
+class SummaryRecords extends StatelessWidget {
+  const SummaryRecords({super.key, required this.summary});
+  final FinishedWorkout summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final byExercise = <String, List<LiftRecord>>{};
+    for (final r in summary.records) {
+      byExercise.putIfAbsent(r.set.exerciseId, () => []).add(r);
+    }
+    if (byExercise.isEmpty) return const SizedBox.shrink();
+    final names = <String, String>{};
+    for (final e in summary.entries) {
+      if (e.exerciseId case final id?) names.putIfAbsent(id, () => e.name);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, MapEntry(key: exerciseId, value: records)) in byExercise.entries.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 20 : 12),
+            child: _RecordCard(
+              key: ValueKey('summary-record-$exerciseId'),
+              name: names[exerciseId] ?? '',
+              records: records,
+              day: summary.startedAt,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// « New record » (20.1) : le trophée, le nom de l'exercice, puis « Best set · 70 kg × 12 · was 70 kg × 11 on Dec 15 ».
+/// Sur l'or, le texte reste clair (8,42:1) : jamais le gris le plus discret (3,6:1).
+class _RecordCard extends StatelessWidget {
+  const _RecordCard({super.key, required this.name, required this.records, required this.day});
+  final String name;
+  final List<LiftRecord> records;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), gold = theme.colorScheme.tertiary;
+    String line(LiftRecord r) => En.recordLine(r.kind, formatRecordValue(r.kind, r.set), switch (r.previous) {
+      final was? => En.recordWas(formatRecordValue(r.kind, was), formatLiftDate(was.performedAt, day: day)),
+      null => null,
+    });
+    return FluideTile(
+      color: theme.colorScheme.tertiaryContainer,
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Row(
+              children: [
+                FluideIcon(FluideIcons.trophy, size: 20, color: gold),
+                const SizedBox(width: 8),
+                Flexible(child: DisplayText(En.newRecord, size: 24, color: gold)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(name, style: theme.textTheme.titleMedium),
+          for (final r in records) ...[
+            const SizedBox(height: 4),
+            Text(line(r), style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ],
+        ],
+      ),
     );
   }
 }
