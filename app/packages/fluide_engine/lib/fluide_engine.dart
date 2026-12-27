@@ -2,6 +2,7 @@
 library;
 
 export 'src/amrap.dart';
+export 'src/badges.dart';
 export 'src/block.dart';
 export 'src/block_review.dart';
 export 'src/deload.dart';

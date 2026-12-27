@@ -37,13 +37,16 @@ part 'app_database.g.dart';
     Blocks,
     BlockReviews,
     BlockAdjustments,
+    BadgeSettings,
+    BadgeAnnouncements,
+    BlockResults,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'fluide'));
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -183,6 +186,16 @@ class AppDatabase extends _$AppDatabase {
         await addOnce(templateItems, templateItems.previousReferenceReps);
         await addOnce(templateItems, templateItems.previousReferenceRpe);
       }
+      if (from < 16) {
+        // v16 (E06, story 12) : les badges. Rien de rétroactif (D18) : les colonnes restent vides avant `since_week`,
+        // écrite à la première ouverture (`ensureBadgesStarted`). Rejouée après une coupure, l'étape ne crée que ce qui
+        // manque.
+        await addOnce(plannedWeeks, plannedWeeks.weakSpotReached);
+        await addOnce(plannedWeeks, plannedWeeks.physiqueInBand);
+        for (final table in <TableInfo>[badgeSettings, badgeAnnouncements, blockResults]) {
+          await m.createTable(table);
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -228,8 +241,16 @@ class AppDatabase extends _$AppDatabase {
     plannedWeeks,
     blocks,
     blockReviews,
+    blockResults,
     seenExplanations,
   ];
+
+  /// Tables des badges (E06-REQ-66.4) : exportées et relues, mais jamais effacées par un import ni comptées comme
+  /// données de l'utilisateur, comme les explications vues. Un réimport complet garde le début du décompte.
+  List<TableInfo> get badgeTables => <TableInfo>[badgeSettings, badgeAnnouncements];
+
+  /// Toutes les tables d'une sauvegarde.
+  List<TableInfo> get backupTables => [...userTablesLeavesFirst, ...badgeTables];
 
   /// L'app contient-elle déjà des données de l'utilisateur ? (confirmation avant un import, E01-REQ-18.1)
   Future<bool> hasUserData() async {

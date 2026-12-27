@@ -12,6 +12,10 @@ abstract final class Routes {
   /// Un muscle ouvert depuis Progress ou ses exercices : sa semaine, ses semaines passées, ses exercices (E06-REQ-52).
   static String progressMuscle(Muscle muscle) => '$progress/muscles/${muscle.key}';
 
+  /// Les 9 badges, puis le détail de l'un d'eux (E06-REQ-63.3, 63.4).
+  static const progressBadges = '/progress/badges';
+  static String progressBadge(BadgeFamily family) => '$progressBadges/${family.name}';
+
   /// Le calendrier complet, par mois (E06-REQ-32.4).
   static const progressCalendar = '/progress/calendar';
 

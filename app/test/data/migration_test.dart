@@ -749,7 +749,7 @@ void main() {
     test('E06-REQ-43.3 a v14 base gets the reference session column, empty', () async {
       final db = AppDatabase(NativeDatabase.memory(setup: seedV14));
       addTearDown(db.close);
-      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 15);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
       await expectNoReference(db);
     });
 
@@ -764,7 +764,7 @@ void main() {
         ),
       );
       addTearDown(db.close);
-      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 15);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
       await expectNoReference(db);
     });
 

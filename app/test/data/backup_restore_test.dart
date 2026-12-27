@@ -163,6 +163,15 @@ void main() {
               appliesOn: '2026-12-28',
             ),
           );
+      // Un niveau de badge annoncé et le maintien d'un bloc fini (E06, story 12).
+      await db
+          .into(db.badgeAnnouncements)
+          .insert(BadgeAnnouncementsCompanion.insert(family: 'workouts', level: 1, announcedAt: 1));
+      await db
+          .into(db.blockResults)
+          .insert(
+            BlockResultsCompanion.insert(startWeek: '2026-11-23', isMaintainHeld: const Value(true), measuredAt: 1),
+          );
       final before = await dump(db);
       expect(before['active_workouts'], hasLength(1), reason: 'la séance en cours part aussi dans la sauvegarde');
       for (final MapEntry(key: table, value: rows) in before.entries) {
@@ -334,7 +343,7 @@ void main() {
   });
 
   test('a real schema 5 backup (E08, before story 3.3) keeps its profile and planned weeks, nothing chosen', () async {
-    expect(db.schemaVersion, 15);
+    expect(db.schemaVersion, 16);
     await importPwa(fullExport());
     await launchWorkout();
     // Au schéma 5, l'import ne mesurait pas encore les semaines de la PWA.
@@ -375,7 +384,7 @@ void main() {
   });
 
   test('a schema 6 backup (story 3.3, before E07) restores its running Séance, without a clock', () async {
-    expect(db.schemaVersion, 15);
+    expect(db.schemaVersion, 16);
     await importPwa(fullExport());
     await launchWorkout();
     final workouts = WorkoutRepository(db, catalogue);

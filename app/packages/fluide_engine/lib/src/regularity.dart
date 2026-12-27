@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'block.dart';
 import 'enums.dart';
+import 'physique.dart';
 import 'volume.dart';
 import 'week.dart';
 
@@ -48,6 +49,8 @@ class WeekRecord {
     this.isDeload = false,
     this.isCurrent = false,
     this.isPerfect = false,
+    this.weakSpotReached,
+    this.physiqueInBand,
   });
 
   /// Le lundi 00:00, heure locale.
@@ -68,6 +71,14 @@ class WeekRecord {
   /// Volume gardé à 90 % des cibles (`planned_weeks.is_perfect` ; la semaine en cours, calculée).
   final bool isPerfect;
 
+  /// Un point faible y a fait 90 % de sa cible, en volume gardé (`planned_weeks.weak_spot_reached`, E06-REQ-43.7) ;
+  /// null : pas mesurée depuis la mise en service des badges.
+  final bool? weakSpotReached;
+
+  /// Les groupes du physique visé dans leur cible à la fin de la semaine (`planned_weeks.physique_in_band`,
+  /// E06-REQ-43.15) ; null : rien à calculer, ou pas mesurée depuis la mise en service des badges.
+  final Set<MuscleGroup>? physiqueInBand;
+
   int get sessionsDone => sessions.length;
 
   /// Ses séances prévues sont toutes faites (E06-REQ-33.1).
@@ -85,13 +96,16 @@ class WeekRecord {
 /// Chaque semaine, du lundi de la première séance de [sessions] à celui de [day] compris, dans l'ordre, sans trou
 /// (AD-19) : une semaine sans séance y est aussi. Sans séance, la semaine de [day] seule. Une séance compte dans la
 /// semaine où elle a commencé (AD-5) ; celles d'après la semaine de [day] sont ignorées. Les clés de [plannedSessions],
-/// [perfectWeeks] et [deloadWeeks] sont des lundis (`weekStart`).
+/// [perfectWeeks], [deloadWeeks], [weakSpotWeeks] et [physiqueWeeks] sont des lundis (`weekStart`) ; [weakSpotWeeks] et
+/// [physiqueWeeks] portent les mesures écrites pour les badges.
 List<WeekRecord> weekRecords({
   required Iterable<DateTime> sessions,
   required DateTime day,
   Map<DateTime, int> plannedSessions = const {},
   Set<DateTime> perfectWeeks = const {},
   Set<DateTime> deloadWeeks = const {},
+  Map<DateTime, bool> weakSpotWeeks = const {},
+  Map<DateTime, Set<MuscleGroup>> physiqueWeeks = const {},
 }) {
   final current = weekStart(day);
   final byWeek = <DateTime, List<DateTime>>{};
@@ -111,6 +125,8 @@ List<WeekRecord> weekRecords({
         isDeload: deloadWeeks.contains(monday),
         isCurrent: monday == current,
         isPerfect: perfectWeeks.contains(monday),
+        weakSpotReached: weakSpotWeeks[monday],
+        physiqueInBand: physiqueWeeks[monday],
       ),
     );
     monday = DateTime(monday.year, monday.month, monday.day + 7);

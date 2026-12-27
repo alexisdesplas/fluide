@@ -20,6 +20,7 @@ class ProgressOverview {
     this.physique,
     this.physiqueLoads = const {},
     this.physiqueRatios = const [],
+    this.badges,
   });
 
   /// La date de la lecture.
@@ -56,6 +57,9 @@ class ProgressOverview {
 
   /// Dos, bras et jambes face aux pecs (`physiqueRatios`, E06-REQ-67) ; vide tant qu'ils ne sont pas lus.
   final List<GroupRatio> physiqueRatios;
+
+  /// Les 9 badges et le début de leur décompte (E06-REQ-61 à 63) ; null tant qu'ils ne sont pas lus.
+  final Badges? badges;
 
   /// Une séance au moins est faite : sans elle, Progress montre son état vide (E06-REQ-32.8).
   bool get hasWorkouts => regularity.workouts > 0;
@@ -430,4 +434,15 @@ class ImportedHistory {
   const ImportedHistory({required this.workouts, required this.first, required this.last});
   final int workouts;
   final DateTime first, last;
+}
+
+/// Les badges de Progress (E06-REQ-61 à 63) : chaque famille dans l'ordre de `BadgeFamily`, comptée depuis [since].
+class Badges {
+  const Badges({required this.since, required this.levels});
+
+  /// Le lundi du début du décompte (E06-REQ-66.1).
+  final DateTime since;
+  final List<BadgeLevel> levels;
+
+  BadgeLevel of(BadgeFamily family) => levels.firstWhere((l) => l.family == family);
 }

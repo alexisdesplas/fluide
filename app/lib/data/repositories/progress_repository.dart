@@ -19,9 +19,11 @@ import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/progress_overview.dart';
 import '../models/week_overview.dart';
+import 'badge_repository.dart';
 import 'block_repository.dart';
 import 'explanation_repository.dart' show Explanation;
 import 'physique_reader.dart';
+import 'settings_repository.dart' show plannedWeekKey;
 import 'week_repository.dart';
 
 class ProgressRepository {
@@ -67,7 +69,14 @@ class ProgressRepository {
 
     results = StreamController(
       onListen: () {
-        final tables = [..._weeks.tables, _db.exerciseSettings, _db.seenExplanations, _db.profiles];
+        final tables = [
+          ..._weeks.tables,
+          _db.exerciseSettings,
+          _db.seenExplanations,
+          _db.profiles,
+          _db.blockResults,
+          _db.badgeSettings,
+        ];
         updates = _db.tableUpdates(TableUpdateQuery.onAllTables(tables)).listen((_) {
           pending?.cancel();
           pending = Timer(settle, read);
@@ -114,6 +123,7 @@ class ProgressRepository {
     final blocks = await readTrainingBlocks(_db);
     final done = await readDoneSessions(_db);
     final regularity = await _regularity(day, week, blocks, done);
+    final badges = await _badges(day, regularity.records, blocks, done, lifts.sets);
     // Le physique visé (E06-REQ-67, INV-8) : la lecture du refus de charge, à la même date. Une séance en cours n'est
     // pas terminée : elle n'y entre pas.
     final physique = await readPhysiqueAt(_db, _catalogue, day);
@@ -130,19 +140,51 @@ class ProgressRepository {
       physique: physique.target,
       physiqueLoads: physique.loads,
       physiqueRatios: physiqueRatios(physique.target, physique.loads),
+      badges: badges,
     );
+  }
+
+  /// Les badges (E06-REQ-61 à 63, AD-18), calculés à la lecture depuis le début du décompte : les semaines déjà lues pour
+  /// le calendrier, les séances faites, les séries des exercices déjà lues pour les records, et une requête pour la mesure
+  /// des blocs. Avant la première ouverture du schéma 16, le décompte part de cette semaine.
+  Future<Badges> _badges(
+    DateTime day,
+    List<WeekRecord> weeks,
+    List<TrainingBlock> blocks,
+    List<DoneSession> done,
+    Map<String, List<LiftSet>> sets,
+  ) async {
+    final since = await readBadgesSince(_db) ?? weekStart(day);
+    final results = {for (final r in await _db.select(_db.blockResults).get()) r.startWeek: r.isMaintainHeld};
+    final deloads = <BadgeBlock>[
+      for (final w in weeks)
+        if (!w.monday.isBefore(since))
+          if (blockAt(blocks, w.monday) case final position? when position.isDeload)
+            (deloadWeek: w.monday, isMaintainHeld: results[plannedWeekKey(position.start)]),
+    ];
+    final levels = badgeLevels(
+      BadgeInputs(
+        since: since,
+        weeks: weeks,
+        sessions: [for (final s in done) (at: s.startedAt, place: s.place, hasSets: s.sets > 0, formats: s.formats)],
+        blocks: deloads,
+        // Les séries de chaque exercice sont dans l'ordre : un exercice sans série depuis le début du décompte ne peut
+        // battre aucun record compté, et n'est pas relu (O6.2).
+        recordSessions: recordSessionCount([
+          for (final list in sets.values)
+            if (list.isNotEmpty && !list.last.performedAt.isBefore(since)) ...list,
+        ], since: since),
+      ),
+    );
+    return Badges(since: since, levels: levels);
   }
 
   /// La série et le calendrier sur tout l'historique (E06-REQ-32 à 38), le numéro du bloc (E06-REQ-32.5) et le bandeau
   /// de l'historique repris (E06-REQ-32.7) : cinq requêtes, aucune par semaine (O6). Chaque semaine porte ses séances,
   /// à rouvrir depuis le calendrier (E06-REQ-40.1). Une semaine passée lit sa mesure
   /// (`planned_weeks`) ; la semaine en cours, celle de [week].
-  Future<({Regularity regularity, int? blockNumber, ImportedHistory? importedHistory})> _regularity(
-    DateTime day,
-    WeekOverview week,
-    List<TrainingBlock> blocks,
-    List<DoneSession> done,
-  ) async {
+  Future<({Regularity regularity, int? blockNumber, ImportedHistory? importedHistory, List<WeekRecord> records})>
+  _regularity(DateTime day, WeekOverview week, List<TrainingBlock> blocks, List<DoneSession> done) async {
     final sessions = [for (final s in done) s.startedAt];
     final workoutsByWeek = <DateTime, List<CalendarWorkout>>{};
     for (final s in done) {
@@ -175,6 +217,12 @@ class ProgressRepository {
         for (final MapEntry(:key, :value) in rows.entries)
           if (key != current && (value.isPerfect ?? false)) key,
         if (week.isPerfect) current,
+      },
+      // La mesure des badges de chaque semaine (E06-REQ-43.7, 43.15) ; vide avant leur décompte.
+      weakSpotWeeks: {for (final MapEntry(:key, :value) in rows.entries) key: ?value.weakSpotReached},
+      physiqueWeeks: {
+        for (final MapEntry(:key, :value) in rows.entries)
+          if (value.physiqueInBand case final groups?) key: _groupsOf(groups),
       },
       // Chaque semaine du calendrier, même sans ligne ni séance : un deload sauté reste libellé (E06-REQ-36.2).
       deloadWeeks: {
@@ -230,6 +278,7 @@ class ProgressRepository {
         null;
     return (
       regularity: regularity,
+      records: records,
       blockNumber: blockNumber(blocks, firstWeek: firstWeek, day: day),
       importedHistory: imported.isEmpty || isSeen
           ? null
@@ -310,7 +359,7 @@ class ProgressRepository {
   /// le réglage d'aujourd'hui, qui réinterpréterait le passé. Une série faite à une autre clé que la dernière n'est pas
   /// comparée (AD-17) : le moteur la compte à part. Holding se décide au statut du muscle d'aujourd'hui (E06-REQ-46).
   /// [withBars] : les barres de chaque exercice (E06-REQ-14.2), inutiles au bilan de bloc.
-  Future<({List<LiftOverview> focus, List<LiftGroup> groups})> _lifts(
+  Future<({List<LiftOverview> focus, List<LiftGroup> groups, Map<String, List<LiftSet>> sets})> _lifts(
     DateTime day,
     BlockPosition? block, {
     bool withBars = true,
@@ -393,6 +442,7 @@ class ProgressRepository {
     ];
     return (
       focus: focus,
+      sets: sets,
       groups: liftGroups(
         [
           ...done,
@@ -405,6 +455,9 @@ class ProgressRepository {
     );
   }
 }
+
+/// Les groupes écrits dans `planned_weeks.physique_in_band` : clés séparées par des virgules, `''` aucun.
+Set<MuscleGroup> _groupsOf(String keys) => {for (final key in keys.split(',')) ?MuscleGroup.values.asNameMap()[key]};
 
 /// Les séries des exercices du catalogue, de toutes les séances faites, dans l'ordre où elles ont été faites, groupées
 /// par exercice, et les formats faits par muscle (18.1) : une requête, la séance en cours exclue (E06-REQ-57.2). Chaque

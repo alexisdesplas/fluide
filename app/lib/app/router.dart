@@ -48,6 +48,8 @@ import '../l10n/en.dart';
 import '../ui/past_workout/past_set_screen.dart';
 import '../ui/past_workout/past_workout_screen.dart';
 import '../ui/past_workout/past_workout_view_model.dart';
+import '../ui/progress/badge_screen.dart';
+import '../ui/progress/badges_screen.dart';
 import '../ui/progress/calendar_screen.dart';
 import '../ui/progress/lift_screen.dart';
 import '../ui/progress/lifts_screen.dart';
@@ -144,6 +146,24 @@ GoRouter createRouter({
                             ),
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'badges',
+                    parentNavigatorKey: root,
+                    builder: (context, state) => _progress((vm) => BadgesScreen(viewModel: vm)),
+                    routes: [
+                      GoRoute(
+                        path: ':family',
+                        parentNavigatorKey: root,
+                        builder: (context, state) => _progress(
+                          (vm) => BadgeScreen(
+                            viewModel: vm,
+                            family:
+                                BadgeFamily.values.asNameMap()[state.pathParameters['family']] ?? BadgeFamily.streak,
+                          ),
+                        ),
                       ),
                     ],
                   ),

@@ -6765,6 +6765,25 @@ class $PlannedWeeksTable extends PlannedWeeks with TableInfo<$PlannedWeeksTable,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("is_perfect" IN (0, 1))'),
   );
+  static const VerificationMeta _weakSpotReachedMeta = const VerificationMeta('weakSpotReached');
+  @override
+  late final GeneratedColumn<bool> weakSpotReached = GeneratedColumn<bool>(
+    'weak_spot_reached',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("weak_spot_reached" IN (0, 1))'),
+  );
+  static const VerificationMeta _physiqueInBandMeta = const VerificationMeta('physiqueInBand');
+  @override
+  late final GeneratedColumn<String> physiqueInBand = GeneratedColumn<String>(
+    'physique_in_band',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     weekStart,
@@ -6775,6 +6794,8 @@ class $PlannedWeeksTable extends PlannedWeeks with TableInfo<$PlannedWeeksTable,
     goalDoneSets,
     goalTargetSets,
     isPerfect,
+    weakSpotReached,
+    physiqueInBand,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6819,6 +6840,18 @@ class $PlannedWeeksTable extends PlannedWeeks with TableInfo<$PlannedWeeksTable,
     if (data.containsKey('is_perfect')) {
       context.handle(_isPerfectMeta, isPerfect.isAcceptableOrUnknown(data['is_perfect']!, _isPerfectMeta));
     }
+    if (data.containsKey('weak_spot_reached')) {
+      context.handle(
+        _weakSpotReachedMeta,
+        weakSpotReached.isAcceptableOrUnknown(data['weak_spot_reached']!, _weakSpotReachedMeta),
+      );
+    }
+    if (data.containsKey('physique_in_band')) {
+      context.handle(
+        _physiqueInBandMeta,
+        physiqueInBand.isAcceptableOrUnknown(data['physique_in_band']!, _physiqueInBandMeta),
+      );
+    }
     return context;
   }
 
@@ -6836,6 +6869,14 @@ class $PlannedWeeksTable extends PlannedWeeks with TableInfo<$PlannedWeeksTable,
       goalDoneSets: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}goal_done_sets']),
       goalTargetSets: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}goal_target_sets']),
       isPerfect: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}is_perfect']),
+      weakSpotReached: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}weak_spot_reached'],
+      ),
+      physiqueInBand: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}physique_in_band'],
+      ),
     );
   }
 
@@ -6870,6 +6911,14 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
   /// encore mesurée ; mesurée avant le schéma 14, elle vaut `fluide_goal ≥ 0,9` (le volume gardé d'alors n'est pas
   /// connu).
   final bool? isPerfect;
+
+  /// Badges (E06-REQ-61, W1), écrits avec la mesure pour les semaines à partir de `badge_settings.since_week` ; `null`
+  /// avant, ou pas encore mesurée. Point faible atteint : chaque muscle à travailler a 90 % de sa cible en volume gardé.
+  final bool? weakSpotReached;
+
+  /// Groupes du physique dans leur cible au dimanche de la semaine, clés séparées par des virgules ; `''` : aucun ;
+  /// `null` : rien à calculer (pas de physique choisi, ou avant `since_week`).
+  final String? physiqueInBand;
   const PlannedWeek({
     required this.weekStart,
     required this.plannedSessions,
@@ -6879,6 +6928,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     this.goalDoneSets,
     this.goalTargetSets,
     this.isPerfect,
+    this.weakSpotReached,
+    this.physiqueInBand,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6901,6 +6952,12 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     if (!nullToAbsent || isPerfect != null) {
       map['is_perfect'] = Variable<bool>(isPerfect);
     }
+    if (!nullToAbsent || weakSpotReached != null) {
+      map['weak_spot_reached'] = Variable<bool>(weakSpotReached);
+    }
+    if (!nullToAbsent || physiqueInBand != null) {
+      map['physique_in_band'] = Variable<String>(physiqueInBand);
+    }
     return map;
   }
 
@@ -6914,6 +6971,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       goalDoneSets: goalDoneSets == null && nullToAbsent ? const Value.absent() : Value(goalDoneSets),
       goalTargetSets: goalTargetSets == null && nullToAbsent ? const Value.absent() : Value(goalTargetSets),
       isPerfect: isPerfect == null && nullToAbsent ? const Value.absent() : Value(isPerfect),
+      weakSpotReached: weakSpotReached == null && nullToAbsent ? const Value.absent() : Value(weakSpotReached),
+      physiqueInBand: physiqueInBand == null && nullToAbsent ? const Value.absent() : Value(physiqueInBand),
     );
   }
 
@@ -6928,6 +6987,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       goalDoneSets: serializer.fromJson<int?>(json['goalDoneSets']),
       goalTargetSets: serializer.fromJson<int?>(json['goalTargetSets']),
       isPerfect: serializer.fromJson<bool?>(json['isPerfect']),
+      weakSpotReached: serializer.fromJson<bool?>(json['weakSpotReached']),
+      physiqueInBand: serializer.fromJson<String?>(json['physiqueInBand']),
     );
   }
   @override
@@ -6942,6 +7003,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       'goalDoneSets': serializer.toJson<int?>(goalDoneSets),
       'goalTargetSets': serializer.toJson<int?>(goalTargetSets),
       'isPerfect': serializer.toJson<bool?>(isPerfect),
+      'weakSpotReached': serializer.toJson<bool?>(weakSpotReached),
+      'physiqueInBand': serializer.toJson<String?>(physiqueInBand),
     };
   }
 
@@ -6954,6 +7017,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     Value<int?> goalDoneSets = const Value.absent(),
     Value<int?> goalTargetSets = const Value.absent(),
     Value<bool?> isPerfect = const Value.absent(),
+    Value<bool?> weakSpotReached = const Value.absent(),
+    Value<String?> physiqueInBand = const Value.absent(),
   }) => PlannedWeek(
     weekStart: weekStart ?? this.weekStart,
     plannedSessions: plannedSessions ?? this.plannedSessions,
@@ -6963,6 +7028,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     goalDoneSets: goalDoneSets.present ? goalDoneSets.value : this.goalDoneSets,
     goalTargetSets: goalTargetSets.present ? goalTargetSets.value : this.goalTargetSets,
     isPerfect: isPerfect.present ? isPerfect.value : this.isPerfect,
+    weakSpotReached: weakSpotReached.present ? weakSpotReached.value : this.weakSpotReached,
+    physiqueInBand: physiqueInBand.present ? physiqueInBand.value : this.physiqueInBand,
   );
   PlannedWeek copyWithCompanion(PlannedWeeksCompanion data) {
     return PlannedWeek(
@@ -6974,6 +7041,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
       goalDoneSets: data.goalDoneSets.present ? data.goalDoneSets.value : this.goalDoneSets,
       goalTargetSets: data.goalTargetSets.present ? data.goalTargetSets.value : this.goalTargetSets,
       isPerfect: data.isPerfect.present ? data.isPerfect.value : this.isPerfect,
+      weakSpotReached: data.weakSpotReached.present ? data.weakSpotReached.value : this.weakSpotReached,
+      physiqueInBand: data.physiqueInBand.present ? data.physiqueInBand.value : this.physiqueInBand,
     );
   }
 
@@ -6987,7 +7056,9 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           ..write('isAssumed: $isAssumed, ')
           ..write('goalDoneSets: $goalDoneSets, ')
           ..write('goalTargetSets: $goalTargetSets, ')
-          ..write('isPerfect: $isPerfect')
+          ..write('isPerfect: $isPerfect, ')
+          ..write('weakSpotReached: $weakSpotReached, ')
+          ..write('physiqueInBand: $physiqueInBand')
           ..write(')'))
         .toString();
   }
@@ -7002,6 +7073,8 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
     goalDoneSets,
     goalTargetSets,
     isPerfect,
+    weakSpotReached,
+    physiqueInBand,
   );
   @override
   bool operator ==(Object other) =>
@@ -7014,7 +7087,9 @@ class PlannedWeek extends DataClass implements Insertable<PlannedWeek> {
           other.isAssumed == this.isAssumed &&
           other.goalDoneSets == this.goalDoneSets &&
           other.goalTargetSets == this.goalTargetSets &&
-          other.isPerfect == this.isPerfect);
+          other.isPerfect == this.isPerfect &&
+          other.weakSpotReached == this.weakSpotReached &&
+          other.physiqueInBand == this.physiqueInBand);
 }
 
 class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
@@ -7026,6 +7101,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
   final Value<int?> goalDoneSets;
   final Value<int?> goalTargetSets;
   final Value<bool?> isPerfect;
+  final Value<bool?> weakSpotReached;
+  final Value<String?> physiqueInBand;
   final Value<int> rowid;
   const PlannedWeeksCompanion({
     this.weekStart = const Value.absent(),
@@ -7036,6 +7113,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     this.goalDoneSets = const Value.absent(),
     this.goalTargetSets = const Value.absent(),
     this.isPerfect = const Value.absent(),
+    this.weakSpotReached = const Value.absent(),
+    this.physiqueInBand = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PlannedWeeksCompanion.insert({
@@ -7047,6 +7126,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     this.goalDoneSets = const Value.absent(),
     this.goalTargetSets = const Value.absent(),
     this.isPerfect = const Value.absent(),
+    this.weakSpotReached = const Value.absent(),
+    this.physiqueInBand = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : weekStart = Value(weekStart),
        plannedSessions = Value(plannedSessions);
@@ -7059,6 +7140,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     Expression<int>? goalDoneSets,
     Expression<int>? goalTargetSets,
     Expression<bool>? isPerfect,
+    Expression<bool>? weakSpotReached,
+    Expression<String>? physiqueInBand,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7070,6 +7153,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
       if (goalDoneSets != null) 'goal_done_sets': goalDoneSets,
       if (goalTargetSets != null) 'goal_target_sets': goalTargetSets,
       if (isPerfect != null) 'is_perfect': isPerfect,
+      if (weakSpotReached != null) 'weak_spot_reached': weakSpotReached,
+      if (physiqueInBand != null) 'physique_in_band': physiqueInBand,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7083,6 +7168,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     Value<int?>? goalDoneSets,
     Value<int?>? goalTargetSets,
     Value<bool?>? isPerfect,
+    Value<bool?>? weakSpotReached,
+    Value<String?>? physiqueInBand,
     Value<int>? rowid,
   }) {
     return PlannedWeeksCompanion(
@@ -7094,6 +7181,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
       goalDoneSets: goalDoneSets ?? this.goalDoneSets,
       goalTargetSets: goalTargetSets ?? this.goalTargetSets,
       isPerfect: isPerfect ?? this.isPerfect,
+      weakSpotReached: weakSpotReached ?? this.weakSpotReached,
+      physiqueInBand: physiqueInBand ?? this.physiqueInBand,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7125,6 +7214,12 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
     if (isPerfect.present) {
       map['is_perfect'] = Variable<bool>(isPerfect.value);
     }
+    if (weakSpotReached.present) {
+      map['weak_spot_reached'] = Variable<bool>(weakSpotReached.value);
+    }
+    if (physiqueInBand.present) {
+      map['physique_in_band'] = Variable<String>(physiqueInBand.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7142,6 +7237,8 @@ class PlannedWeeksCompanion extends UpdateCompanion<PlannedWeek> {
           ..write('goalDoneSets: $goalDoneSets, ')
           ..write('goalTargetSets: $goalTargetSets, ')
           ..write('isPerfect: $isPerfect, ')
+          ..write('weakSpotReached: $weakSpotReached, ')
+          ..write('physiqueInBand: $physiqueInBand, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8412,6 +8509,618 @@ class BlockAdjustmentsCompanion extends UpdateCompanion<BlockAdjustmentRow> {
   }
 }
 
+class $BadgeSettingsTable extends BadgeSettings with TableInfo<$BadgeSettingsTable, BadgeSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BadgeSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sinceWeekMeta = const VerificationMeta('sinceWeek');
+  @override
+  late final GeneratedColumn<String> sinceWeek = GeneratedColumn<String>(
+    'since_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, sinceWeek];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'badge_settings';
+  @override
+  VerificationContext validateIntegrity(Insertable<BadgeSetting> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('since_week')) {
+      context.handle(_sinceWeekMeta, sinceWeek.isAcceptableOrUnknown(data['since_week']!, _sinceWeekMeta));
+    } else if (isInserting) {
+      context.missing(_sinceWeekMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BadgeSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BadgeSetting(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      sinceWeek: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}since_week'])!,
+    );
+  }
+
+  @override
+  $BadgeSettingsTable createAlias(String alias) {
+    return $BadgeSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class BadgeSetting extends DataClass implements Insertable<BadgeSetting> {
+  final int id;
+  final String sinceWeek;
+  const BadgeSetting({required this.id, required this.sinceWeek});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['since_week'] = Variable<String>(sinceWeek);
+    return map;
+  }
+
+  BadgeSettingsCompanion toCompanion(bool nullToAbsent) {
+    return BadgeSettingsCompanion(id: Value(id), sinceWeek: Value(sinceWeek));
+  }
+
+  factory BadgeSetting.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BadgeSetting(
+      id: serializer.fromJson<int>(json['id']),
+      sinceWeek: serializer.fromJson<String>(json['sinceWeek']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'id': serializer.toJson<int>(id), 'sinceWeek': serializer.toJson<String>(sinceWeek)};
+  }
+
+  BadgeSetting copyWith({int? id, String? sinceWeek}) =>
+      BadgeSetting(id: id ?? this.id, sinceWeek: sinceWeek ?? this.sinceWeek);
+  BadgeSetting copyWithCompanion(BadgeSettingsCompanion data) {
+    return BadgeSetting(
+      id: data.id.present ? data.id.value : this.id,
+      sinceWeek: data.sinceWeek.present ? data.sinceWeek.value : this.sinceWeek,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BadgeSetting(')
+          ..write('id: $id, ')
+          ..write('sinceWeek: $sinceWeek')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, sinceWeek);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is BadgeSetting && other.id == this.id && other.sinceWeek == this.sinceWeek);
+}
+
+class BadgeSettingsCompanion extends UpdateCompanion<BadgeSetting> {
+  final Value<int> id;
+  final Value<String> sinceWeek;
+  const BadgeSettingsCompanion({this.id = const Value.absent(), this.sinceWeek = const Value.absent()});
+  BadgeSettingsCompanion.insert({this.id = const Value.absent(), required String sinceWeek})
+    : sinceWeek = Value(sinceWeek);
+  static Insertable<BadgeSetting> custom({Expression<int>? id, Expression<String>? sinceWeek}) {
+    return RawValuesInsertable({if (id != null) 'id': id, if (sinceWeek != null) 'since_week': sinceWeek});
+  }
+
+  BadgeSettingsCompanion copyWith({Value<int>? id, Value<String>? sinceWeek}) {
+    return BadgeSettingsCompanion(id: id ?? this.id, sinceWeek: sinceWeek ?? this.sinceWeek);
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sinceWeek.present) {
+      map['since_week'] = Variable<String>(sinceWeek.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BadgeSettingsCompanion(')
+          ..write('id: $id, ')
+          ..write('sinceWeek: $sinceWeek')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BadgeAnnouncementsTable extends BadgeAnnouncements with TableInfo<$BadgeAnnouncementsTable, BadgeAnnouncement> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BadgeAnnouncementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _familyMeta = const VerificationMeta('family');
+  @override
+  late final GeneratedColumn<String> family = GeneratedColumn<String>(
+    'family',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<int> level = GeneratedColumn<int>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _announcedAtMeta = const VerificationMeta('announcedAt');
+  @override
+  late final GeneratedColumn<int> announcedAt = GeneratedColumn<int>(
+    'announced_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [family, level, announcedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'badge_announcements';
+  @override
+  VerificationContext validateIntegrity(Insertable<BadgeAnnouncement> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('family')) {
+      context.handle(_familyMeta, family.isAcceptableOrUnknown(data['family']!, _familyMeta));
+    } else if (isInserting) {
+      context.missing(_familyMeta);
+    }
+    if (data.containsKey('level')) {
+      context.handle(_levelMeta, level.isAcceptableOrUnknown(data['level']!, _levelMeta));
+    } else if (isInserting) {
+      context.missing(_levelMeta);
+    }
+    if (data.containsKey('announced_at')) {
+      context.handle(_announcedAtMeta, announcedAt.isAcceptableOrUnknown(data['announced_at']!, _announcedAtMeta));
+    } else if (isInserting) {
+      context.missing(_announcedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {family, level};
+  @override
+  BadgeAnnouncement map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BadgeAnnouncement(
+      family: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}family'])!,
+      level: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}level'])!,
+      announcedAt: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}announced_at'])!,
+    );
+  }
+
+  @override
+  $BadgeAnnouncementsTable createAlias(String alias) {
+    return $BadgeAnnouncementsTable(attachedDatabase, alias);
+  }
+}
+
+class BadgeAnnouncement extends DataClass implements Insertable<BadgeAnnouncement> {
+  final String family;
+  final int level;
+  final int announcedAt;
+  const BadgeAnnouncement({required this.family, required this.level, required this.announcedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['family'] = Variable<String>(family);
+    map['level'] = Variable<int>(level);
+    map['announced_at'] = Variable<int>(announcedAt);
+    return map;
+  }
+
+  BadgeAnnouncementsCompanion toCompanion(bool nullToAbsent) {
+    return BadgeAnnouncementsCompanion(family: Value(family), level: Value(level), announcedAt: Value(announcedAt));
+  }
+
+  factory BadgeAnnouncement.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BadgeAnnouncement(
+      family: serializer.fromJson<String>(json['family']),
+      level: serializer.fromJson<int>(json['level']),
+      announcedAt: serializer.fromJson<int>(json['announcedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'family': serializer.toJson<String>(family),
+      'level': serializer.toJson<int>(level),
+      'announcedAt': serializer.toJson<int>(announcedAt),
+    };
+  }
+
+  BadgeAnnouncement copyWith({String? family, int? level, int? announcedAt}) => BadgeAnnouncement(
+    family: family ?? this.family,
+    level: level ?? this.level,
+    announcedAt: announcedAt ?? this.announcedAt,
+  );
+  BadgeAnnouncement copyWithCompanion(BadgeAnnouncementsCompanion data) {
+    return BadgeAnnouncement(
+      family: data.family.present ? data.family.value : this.family,
+      level: data.level.present ? data.level.value : this.level,
+      announcedAt: data.announcedAt.present ? data.announcedAt.value : this.announcedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BadgeAnnouncement(')
+          ..write('family: $family, ')
+          ..write('level: $level, ')
+          ..write('announcedAt: $announcedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(family, level, announcedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BadgeAnnouncement &&
+          other.family == this.family &&
+          other.level == this.level &&
+          other.announcedAt == this.announcedAt);
+}
+
+class BadgeAnnouncementsCompanion extends UpdateCompanion<BadgeAnnouncement> {
+  final Value<String> family;
+  final Value<int> level;
+  final Value<int> announcedAt;
+  final Value<int> rowid;
+  const BadgeAnnouncementsCompanion({
+    this.family = const Value.absent(),
+    this.level = const Value.absent(),
+    this.announcedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BadgeAnnouncementsCompanion.insert({
+    required String family,
+    required int level,
+    required int announcedAt,
+    this.rowid = const Value.absent(),
+  }) : family = Value(family),
+       level = Value(level),
+       announcedAt = Value(announcedAt);
+  static Insertable<BadgeAnnouncement> custom({
+    Expression<String>? family,
+    Expression<int>? level,
+    Expression<int>? announcedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (family != null) 'family': family,
+      if (level != null) 'level': level,
+      if (announcedAt != null) 'announced_at': announcedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BadgeAnnouncementsCompanion copyWith({
+    Value<String>? family,
+    Value<int>? level,
+    Value<int>? announcedAt,
+    Value<int>? rowid,
+  }) {
+    return BadgeAnnouncementsCompanion(
+      family: family ?? this.family,
+      level: level ?? this.level,
+      announcedAt: announcedAt ?? this.announcedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (family.present) {
+      map['family'] = Variable<String>(family.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<int>(level.value);
+    }
+    if (announcedAt.present) {
+      map['announced_at'] = Variable<int>(announcedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BadgeAnnouncementsCompanion(')
+          ..write('family: $family, ')
+          ..write('level: $level, ')
+          ..write('announcedAt: $announcedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BlockResultsTable extends BlockResults with TableInfo<$BlockResultsTable, BlockResult> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BlockResultsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _startWeekMeta = const VerificationMeta('startWeek');
+  @override
+  late final GeneratedColumn<String> startWeek = GeneratedColumn<String>(
+    'start_week',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isMaintainHeldMeta = const VerificationMeta('isMaintainHeld');
+  @override
+  late final GeneratedColumn<bool> isMaintainHeld = GeneratedColumn<bool>(
+    'is_maintain_held',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("is_maintain_held" IN (0, 1))'),
+  );
+  static const VerificationMeta _measuredAtMeta = const VerificationMeta('measuredAt');
+  @override
+  late final GeneratedColumn<int> measuredAt = GeneratedColumn<int>(
+    'measured_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [startWeek, isMaintainHeld, measuredAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'block_results';
+  @override
+  VerificationContext validateIntegrity(Insertable<BlockResult> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('start_week')) {
+      context.handle(_startWeekMeta, startWeek.isAcceptableOrUnknown(data['start_week']!, _startWeekMeta));
+    } else if (isInserting) {
+      context.missing(_startWeekMeta);
+    }
+    if (data.containsKey('is_maintain_held')) {
+      context.handle(
+        _isMaintainHeldMeta,
+        isMaintainHeld.isAcceptableOrUnknown(data['is_maintain_held']!, _isMaintainHeldMeta),
+      );
+    }
+    if (data.containsKey('measured_at')) {
+      context.handle(_measuredAtMeta, measuredAt.isAcceptableOrUnknown(data['measured_at']!, _measuredAtMeta));
+    } else if (isInserting) {
+      context.missing(_measuredAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {startWeek};
+  @override
+  BlockResult map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BlockResult(
+      startWeek: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}start_week'])!,
+      isMaintainHeld: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}is_maintain_held']),
+      measuredAt: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}measured_at'])!,
+    );
+  }
+
+  @override
+  $BlockResultsTable createAlias(String alias) {
+    return $BlockResultsTable(attachedDatabase, alias);
+  }
+}
+
+class BlockResult extends DataClass implements Insertable<BlockResult> {
+  final String startWeek;
+  final bool? isMaintainHeld;
+  final int measuredAt;
+  const BlockResult({required this.startWeek, this.isMaintainHeld, required this.measuredAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['start_week'] = Variable<String>(startWeek);
+    if (!nullToAbsent || isMaintainHeld != null) {
+      map['is_maintain_held'] = Variable<bool>(isMaintainHeld);
+    }
+    map['measured_at'] = Variable<int>(measuredAt);
+    return map;
+  }
+
+  BlockResultsCompanion toCompanion(bool nullToAbsent) {
+    return BlockResultsCompanion(
+      startWeek: Value(startWeek),
+      isMaintainHeld: isMaintainHeld == null && nullToAbsent ? const Value.absent() : Value(isMaintainHeld),
+      measuredAt: Value(measuredAt),
+    );
+  }
+
+  factory BlockResult.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BlockResult(
+      startWeek: serializer.fromJson<String>(json['startWeek']),
+      isMaintainHeld: serializer.fromJson<bool?>(json['isMaintainHeld']),
+      measuredAt: serializer.fromJson<int>(json['measuredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'startWeek': serializer.toJson<String>(startWeek),
+      'isMaintainHeld': serializer.toJson<bool?>(isMaintainHeld),
+      'measuredAt': serializer.toJson<int>(measuredAt),
+    };
+  }
+
+  BlockResult copyWith({String? startWeek, Value<bool?> isMaintainHeld = const Value.absent(), int? measuredAt}) =>
+      BlockResult(
+        startWeek: startWeek ?? this.startWeek,
+        isMaintainHeld: isMaintainHeld.present ? isMaintainHeld.value : this.isMaintainHeld,
+        measuredAt: measuredAt ?? this.measuredAt,
+      );
+  BlockResult copyWithCompanion(BlockResultsCompanion data) {
+    return BlockResult(
+      startWeek: data.startWeek.present ? data.startWeek.value : this.startWeek,
+      isMaintainHeld: data.isMaintainHeld.present ? data.isMaintainHeld.value : this.isMaintainHeld,
+      measuredAt: data.measuredAt.present ? data.measuredAt.value : this.measuredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlockResult(')
+          ..write('startWeek: $startWeek, ')
+          ..write('isMaintainHeld: $isMaintainHeld, ')
+          ..write('measuredAt: $measuredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(startWeek, isMaintainHeld, measuredAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BlockResult &&
+          other.startWeek == this.startWeek &&
+          other.isMaintainHeld == this.isMaintainHeld &&
+          other.measuredAt == this.measuredAt);
+}
+
+class BlockResultsCompanion extends UpdateCompanion<BlockResult> {
+  final Value<String> startWeek;
+  final Value<bool?> isMaintainHeld;
+  final Value<int> measuredAt;
+  final Value<int> rowid;
+  const BlockResultsCompanion({
+    this.startWeek = const Value.absent(),
+    this.isMaintainHeld = const Value.absent(),
+    this.measuredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BlockResultsCompanion.insert({
+    required String startWeek,
+    this.isMaintainHeld = const Value.absent(),
+    required int measuredAt,
+    this.rowid = const Value.absent(),
+  }) : startWeek = Value(startWeek),
+       measuredAt = Value(measuredAt);
+  static Insertable<BlockResult> custom({
+    Expression<String>? startWeek,
+    Expression<bool>? isMaintainHeld,
+    Expression<int>? measuredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (startWeek != null) 'start_week': startWeek,
+      if (isMaintainHeld != null) 'is_maintain_held': isMaintainHeld,
+      if (measuredAt != null) 'measured_at': measuredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BlockResultsCompanion copyWith({
+    Value<String>? startWeek,
+    Value<bool?>? isMaintainHeld,
+    Value<int>? measuredAt,
+    Value<int>? rowid,
+  }) {
+    return BlockResultsCompanion(
+      startWeek: startWeek ?? this.startWeek,
+      isMaintainHeld: isMaintainHeld ?? this.isMaintainHeld,
+      measuredAt: measuredAt ?? this.measuredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (startWeek.present) {
+      map['start_week'] = Variable<String>(startWeek.value);
+    }
+    if (isMaintainHeld.present) {
+      map['is_maintain_held'] = Variable<bool>(isMaintainHeld.value);
+    }
+    if (measuredAt.present) {
+      map['measured_at'] = Variable<int>(measuredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BlockResultsCompanion(')
+          ..write('startWeek: $startWeek, ')
+          ..write('isMaintainHeld: $isMaintainHeld, ')
+          ..write('measuredAt: $measuredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8435,6 +9144,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BlocksTable blocks = $BlocksTable(this);
   late final $BlockReviewsTable blockReviews = $BlockReviewsTable(this);
   late final $BlockAdjustmentsTable blockAdjustments = $BlockAdjustmentsTable(this);
+  late final $BadgeSettingsTable badgeSettings = $BadgeSettingsTable(this);
+  late final $BadgeAnnouncementsTable badgeAnnouncements = $BadgeAnnouncementsTable(this);
+  late final $BlockResultsTable blockResults = $BlockResultsTable(this);
   late final Index sessionsStartedAt = Index(
     'sessions_started_at',
     'CREATE INDEX IF NOT EXISTS sessions_started_at ON sessions (started_at)',
@@ -8472,6 +9184,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     blocks,
     blockReviews,
     blockAdjustments,
+    badgeSettings,
+    badgeAnnouncements,
+    blockResults,
     sessionsStartedAt,
     sessionEntriesSessionId,
     sessionEntriesExerciseId,
@@ -13933,6 +14648,8 @@ typedef $$PlannedWeeksTableCreateCompanionBuilder = PlannedWeeksCompanion Functi
   Value<int?> goalDoneSets,
   Value<int?> goalTargetSets,
   Value<bool?> isPerfect,
+  Value<bool?> weakSpotReached,
+  Value<String?> physiqueInBand,
   Value<int> rowid,
 });
 typedef $$PlannedWeeksTableUpdateCompanionBuilder = PlannedWeeksCompanion Function({
@@ -13944,6 +14661,8 @@ typedef $$PlannedWeeksTableUpdateCompanionBuilder = PlannedWeeksCompanion Functi
   Value<int?> goalDoneSets,
   Value<int?> goalTargetSets,
   Value<bool?> isPerfect,
+  Value<bool?> weakSpotReached,
+  Value<String?> physiqueInBand,
   Value<int> rowid,
 });
 
@@ -13978,6 +14697,12 @@ class $$PlannedWeeksTableFilterComposer extends Composer<_$AppDatabase, $Planned
 
   ColumnFilters<bool> get isPerfect =>
       $composableBuilder(column: $table.isPerfect, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get weakSpotReached =>
+      $composableBuilder(column: $table.weakSpotReached, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get physiqueInBand =>
+      $composableBuilder(column: $table.physiqueInBand, builder: (column) => ColumnFilters(column));
 }
 
 class $$PlannedWeeksTableOrderingComposer extends Composer<_$AppDatabase, $PlannedWeeksTable> {
@@ -14011,6 +14736,12 @@ class $$PlannedWeeksTableOrderingComposer extends Composer<_$AppDatabase, $Plann
 
   ColumnOrderings<bool> get isPerfect =>
       $composableBuilder(column: $table.isPerfect, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get weakSpotReached =>
+      $composableBuilder(column: $table.weakSpotReached, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get physiqueInBand =>
+      $composableBuilder(column: $table.physiqueInBand, builder: (column) => ColumnOrderings(column));
 }
 
 class $$PlannedWeeksTableAnnotationComposer extends Composer<_$AppDatabase, $PlannedWeeksTable> {
@@ -14038,6 +14769,12 @@ class $$PlannedWeeksTableAnnotationComposer extends Composer<_$AppDatabase, $Pla
       $composableBuilder(column: $table.goalTargetSets, builder: (column) => column);
 
   GeneratedColumn<bool> get isPerfect => $composableBuilder(column: $table.isPerfect, builder: (column) => column);
+
+  GeneratedColumn<bool> get weakSpotReached =>
+      $composableBuilder(column: $table.weakSpotReached, builder: (column) => column);
+
+  GeneratedColumn<String> get physiqueInBand =>
+      $composableBuilder(column: $table.physiqueInBand, builder: (column) => column);
 }
 
 class $$PlannedWeeksTableTableManager
@@ -14073,6 +14810,8 @@ class $$PlannedWeeksTableTableManager
                 Value<int?> goalDoneSets = const Value.absent(),
                 Value<int?> goalTargetSets = const Value.absent(),
                 Value<bool?> isPerfect = const Value.absent(),
+                Value<bool?> weakSpotReached = const Value.absent(),
+                Value<String?> physiqueInBand = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion(
                 weekStart: weekStart,
@@ -14083,6 +14822,8 @@ class $$PlannedWeeksTableTableManager
                 goalDoneSets: goalDoneSets,
                 goalTargetSets: goalTargetSets,
                 isPerfect: isPerfect,
+                weakSpotReached: weakSpotReached,
+                physiqueInBand: physiqueInBand,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -14095,6 +14836,8 @@ class $$PlannedWeeksTableTableManager
                 Value<int?> goalDoneSets = const Value.absent(),
                 Value<int?> goalTargetSets = const Value.absent(),
                 Value<bool?> isPerfect = const Value.absent(),
+                Value<bool?> weakSpotReached = const Value.absent(),
+                Value<String?> physiqueInBand = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedWeeksCompanion.insert(
                 weekStart: weekStart,
@@ -14105,6 +14848,8 @@ class $$PlannedWeeksTableTableManager
                 goalDoneSets: goalDoneSets,
                 goalTargetSets: goalTargetSets,
                 isPerfect: isPerfect,
+                weakSpotReached: weakSpotReached,
+                physiqueInBand: physiqueInBand,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -14925,6 +15670,382 @@ typedef $$BlockAdjustmentsTableProcessedTableManager =
       BlockAdjustmentRow,
       PrefetchHooks Function({bool templateItemId})
     >;
+typedef $$BadgeSettingsTableCreateCompanionBuilder = BadgeSettingsCompanion Function({
+  Value<int> id,
+  required String sinceWeek,
+});
+typedef $$BadgeSettingsTableUpdateCompanionBuilder = BadgeSettingsCompanion Function({
+  Value<int> id,
+  Value<String> sinceWeek,
+});
+
+class $$BadgeSettingsTableFilterComposer extends Composer<_$AppDatabase, $BadgeSettingsTable> {
+  $$BadgeSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sinceWeek =>
+      $composableBuilder(column: $table.sinceWeek, builder: (column) => ColumnFilters(column));
+}
+
+class $$BadgeSettingsTableOrderingComposer extends Composer<_$AppDatabase, $BadgeSettingsTable> {
+  $$BadgeSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sinceWeek =>
+      $composableBuilder(column: $table.sinceWeek, builder: (column) => ColumnOrderings(column));
+}
+
+class $$BadgeSettingsTableAnnotationComposer extends Composer<_$AppDatabase, $BadgeSettingsTable> {
+  $$BadgeSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sinceWeek => $composableBuilder(column: $table.sinceWeek, builder: (column) => column);
+}
+
+class $$BadgeSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BadgeSettingsTable,
+          BadgeSetting,
+          $$BadgeSettingsTableFilterComposer,
+          $$BadgeSettingsTableOrderingComposer,
+          $$BadgeSettingsTableAnnotationComposer,
+          $$BadgeSettingsTableCreateCompanionBuilder,
+          $$BadgeSettingsTableUpdateCompanionBuilder,
+          (BadgeSetting, BaseReferences<_$AppDatabase, $BadgeSettingsTable, BadgeSetting>),
+          BadgeSetting,
+          PrefetchHooks Function()
+        > {
+  $$BadgeSettingsTableTableManager(_$AppDatabase db, $BadgeSettingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$BadgeSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$BadgeSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$BadgeSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> sinceWeek = const Value.absent(),
+          }) => BadgeSettingsCompanion(id: id, sinceWeek: sinceWeek),
+          createCompanionCallback: ({Value<int> id = const Value.absent(), required String sinceWeek}) =>
+              BadgeSettingsCompanion.insert(id: id, sinceWeek: sinceWeek),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BadgeSettingsTable, BadgeSetting>(table),
+                  BaseReferences<_$AppDatabase, $BadgeSettingsTable, BadgeSetting>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BadgeSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BadgeSettingsTable,
+      BadgeSetting,
+      $$BadgeSettingsTableFilterComposer,
+      $$BadgeSettingsTableOrderingComposer,
+      $$BadgeSettingsTableAnnotationComposer,
+      $$BadgeSettingsTableCreateCompanionBuilder,
+      $$BadgeSettingsTableUpdateCompanionBuilder,
+      (BadgeSetting, BaseReferences<_$AppDatabase, $BadgeSettingsTable, BadgeSetting>),
+      BadgeSetting,
+      PrefetchHooks Function()
+    >;
+typedef $$BadgeAnnouncementsTableCreateCompanionBuilder = BadgeAnnouncementsCompanion Function({
+  required String family,
+  required int level,
+  required int announcedAt,
+  Value<int> rowid,
+});
+typedef $$BadgeAnnouncementsTableUpdateCompanionBuilder = BadgeAnnouncementsCompanion Function({
+  Value<String> family,
+  Value<int> level,
+  Value<int> announcedAt,
+  Value<int> rowid,
+});
+
+class $$BadgeAnnouncementsTableFilterComposer extends Composer<_$AppDatabase, $BadgeAnnouncementsTable> {
+  $$BadgeAnnouncementsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get family =>
+      $composableBuilder(column: $table.family, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get level => $composableBuilder(column: $table.level, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get announcedAt =>
+      $composableBuilder(column: $table.announcedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$BadgeAnnouncementsTableOrderingComposer extends Composer<_$AppDatabase, $BadgeAnnouncementsTable> {
+  $$BadgeAnnouncementsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get family =>
+      $composableBuilder(column: $table.family, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get announcedAt =>
+      $composableBuilder(column: $table.announcedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$BadgeAnnouncementsTableAnnotationComposer extends Composer<_$AppDatabase, $BadgeAnnouncementsTable> {
+  $$BadgeAnnouncementsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get family => $composableBuilder(column: $table.family, builder: (column) => column);
+
+  GeneratedColumn<int> get level => $composableBuilder(column: $table.level, builder: (column) => column);
+
+  GeneratedColumn<int> get announcedAt => $composableBuilder(column: $table.announcedAt, builder: (column) => column);
+}
+
+class $$BadgeAnnouncementsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BadgeAnnouncementsTable,
+          BadgeAnnouncement,
+          $$BadgeAnnouncementsTableFilterComposer,
+          $$BadgeAnnouncementsTableOrderingComposer,
+          $$BadgeAnnouncementsTableAnnotationComposer,
+          $$BadgeAnnouncementsTableCreateCompanionBuilder,
+          $$BadgeAnnouncementsTableUpdateCompanionBuilder,
+          (BadgeAnnouncement, BaseReferences<_$AppDatabase, $BadgeAnnouncementsTable, BadgeAnnouncement>),
+          BadgeAnnouncement,
+          PrefetchHooks Function()
+        > {
+  $$BadgeAnnouncementsTableTableManager(_$AppDatabase db, $BadgeAnnouncementsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$BadgeAnnouncementsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$BadgeAnnouncementsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$BadgeAnnouncementsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> family = const Value.absent(),
+            Value<int> level = const Value.absent(),
+            Value<int> announcedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => BadgeAnnouncementsCompanion(family: family, level: level, announcedAt: announcedAt, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String family,
+                required int level,
+                required int announcedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BadgeAnnouncementsCompanion.insert(
+                family: family,
+                level: level,
+                announcedAt: announcedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BadgeAnnouncementsTable, BadgeAnnouncement>(table),
+                  BaseReferences<_$AppDatabase, $BadgeAnnouncementsTable, BadgeAnnouncement>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BadgeAnnouncementsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BadgeAnnouncementsTable,
+      BadgeAnnouncement,
+      $$BadgeAnnouncementsTableFilterComposer,
+      $$BadgeAnnouncementsTableOrderingComposer,
+      $$BadgeAnnouncementsTableAnnotationComposer,
+      $$BadgeAnnouncementsTableCreateCompanionBuilder,
+      $$BadgeAnnouncementsTableUpdateCompanionBuilder,
+      (BadgeAnnouncement, BaseReferences<_$AppDatabase, $BadgeAnnouncementsTable, BadgeAnnouncement>),
+      BadgeAnnouncement,
+      PrefetchHooks Function()
+    >;
+typedef $$BlockResultsTableCreateCompanionBuilder = BlockResultsCompanion Function({
+  required String startWeek,
+  Value<bool?> isMaintainHeld,
+  required int measuredAt,
+  Value<int> rowid,
+});
+typedef $$BlockResultsTableUpdateCompanionBuilder = BlockResultsCompanion Function({
+  Value<String> startWeek,
+  Value<bool?> isMaintainHeld,
+  Value<int> measuredAt,
+  Value<int> rowid,
+});
+
+class $$BlockResultsTableFilterComposer extends Composer<_$AppDatabase, $BlockResultsTable> {
+  $$BlockResultsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get startWeek =>
+      $composableBuilder(column: $table.startWeek, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isMaintainHeld =>
+      $composableBuilder(column: $table.isMaintainHeld, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get measuredAt =>
+      $composableBuilder(column: $table.measuredAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$BlockResultsTableOrderingComposer extends Composer<_$AppDatabase, $BlockResultsTable> {
+  $$BlockResultsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get startWeek =>
+      $composableBuilder(column: $table.startWeek, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isMaintainHeld =>
+      $composableBuilder(column: $table.isMaintainHeld, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get measuredAt =>
+      $composableBuilder(column: $table.measuredAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$BlockResultsTableAnnotationComposer extends Composer<_$AppDatabase, $BlockResultsTable> {
+  $$BlockResultsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get startWeek => $composableBuilder(column: $table.startWeek, builder: (column) => column);
+
+  GeneratedColumn<bool> get isMaintainHeld =>
+      $composableBuilder(column: $table.isMaintainHeld, builder: (column) => column);
+
+  GeneratedColumn<int> get measuredAt => $composableBuilder(column: $table.measuredAt, builder: (column) => column);
+}
+
+class $$BlockResultsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BlockResultsTable,
+          BlockResult,
+          $$BlockResultsTableFilterComposer,
+          $$BlockResultsTableOrderingComposer,
+          $$BlockResultsTableAnnotationComposer,
+          $$BlockResultsTableCreateCompanionBuilder,
+          $$BlockResultsTableUpdateCompanionBuilder,
+          (BlockResult, BaseReferences<_$AppDatabase, $BlockResultsTable, BlockResult>),
+          BlockResult,
+          PrefetchHooks Function()
+        > {
+  $$BlockResultsTableTableManager(_$AppDatabase db, $BlockResultsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$BlockResultsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$BlockResultsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$BlockResultsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> startWeek = const Value.absent(),
+                Value<bool?> isMaintainHeld = const Value.absent(),
+                Value<int> measuredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BlockResultsCompanion(
+                startWeek: startWeek,
+                isMaintainHeld: isMaintainHeld,
+                measuredAt: measuredAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String startWeek,
+                Value<bool?> isMaintainHeld = const Value.absent(),
+                required int measuredAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BlockResultsCompanion.insert(
+                startWeek: startWeek,
+                isMaintainHeld: isMaintainHeld,
+                measuredAt: measuredAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BlockResultsTable, BlockResult>(table),
+                  BaseReferences<_$AppDatabase, $BlockResultsTable, BlockResult>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BlockResultsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BlockResultsTable,
+      BlockResult,
+      $$BlockResultsTableFilterComposer,
+      $$BlockResultsTableOrderingComposer,
+      $$BlockResultsTableAnnotationComposer,
+      $$BlockResultsTableCreateCompanionBuilder,
+      $$BlockResultsTableUpdateCompanionBuilder,
+      (BlockResult, BaseReferences<_$AppDatabase, $BlockResultsTable, BlockResult>),
+      BlockResult,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -14955,4 +16076,8 @@ class $AppDatabaseManager {
   $$BlockReviewsTableTableManager get blockReviews => $$BlockReviewsTableTableManager(_db, _db.blockReviews);
   $$BlockAdjustmentsTableTableManager get blockAdjustments =>
       $$BlockAdjustmentsTableTableManager(_db, _db.blockAdjustments);
+  $$BadgeSettingsTableTableManager get badgeSettings => $$BadgeSettingsTableTableManager(_db, _db.badgeSettings);
+  $$BadgeAnnouncementsTableTableManager get badgeAnnouncements =>
+      $$BadgeAnnouncementsTableTableManager(_db, _db.badgeAnnouncements);
+  $$BlockResultsTableTableManager get blockResults => $$BlockResultsTableTableManager(_db, _db.blockResults);
 }
