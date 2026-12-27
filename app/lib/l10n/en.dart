@@ -1218,6 +1218,39 @@ abstract final class En {
       'At home: an AMRAP for your ${_join([for (final m in amrap) musclePhrase(m)])}, a Tabata for your '
       '${_join([for (final m in tabata) musclePhrase(m)])} in endurance, with the same sets.';
 
+  // ——— Format du street (E07, story 6 ; maquettes 11.11 à 11.14)
+  static const streetFormatSection = 'Calisthenics at the street';
+
+  /// La tuile du street : « At the street: an EMOM of pull-up, a superset of bar dip and pike push-up, an AMRAP of
+  /// bodyweight squat and lunge, with the same sets. » ; [parts] dans l'ordre des cartes.
+  static String streetNote(List<String> parts) => 'At the street: ${parts.join(', ')}, with the same sets.';
+  static String streetEmomPart(List<String> names) => 'an EMOM of ${_join(names)}';
+  static String streetSupersetPart(String first, String second) => 'a superset of $first and $second';
+  static String streetAmrapPart(List<String> names) => 'an AMRAP of ${_join(names)}';
+
+  /// La carte de l'EMOM du street : « 2 reps a minute ».
+  static String repsAMinute(int n) => '${_count(n, 'rep', 'reps')} a minute';
+
+  /// « Instead of 5 × 5–8, catch-up sets included. »
+  static String insteadOfWithCatchUp(String prescription) => 'Instead of $prescription, catch-up sets included.';
+
+  /// Pourquoi deux exercices se lient au street (E07-REQ-38.4, 38.5) ; [sets] : leurs séries, si elles sont égales.
+  static String pullThenPush(int? sets) =>
+      'A pull, then a push. ${sets == null ? 'Each keeps its sets.' : 'Each keeps its ${_count(sets, 'set', 'sets')}.'}';
+  static const twoPushes = 'No pull exercise to pair with today: two pushes, one after the other. Same sets.';
+  static const twoPulls = 'No push exercise to pair with today: two pulls, one after the other. Same sets.';
+  static const twoMuscles = 'Two muscles, one after the other. Same sets.';
+
+  /// Une ligne de la semaine ou du lieu menée dans un format du street (maquette 11.14) : « Done in the EMOM below. »
+  static String doneInFormatBelow(TrainingFormat f) => 'Done in the ${trainingFormatName(f)} below.';
+
+  /// Le pied de la liste au street (maquette 11.13).
+  static String priorityMovements(List<String> names) =>
+      names.length == 1 ? '${names.single} is your priority movement.' : '${_join(names)} are your priority movements.';
+  static String noPartnerLeft(List<String> names) => names.length == 1
+      ? '${names.single} has no exercise left to pair with.'
+      : '${_join(names)} have no exercise left to pair with.';
+
   /// La carte du Tabata de la maison : « 24 rounds · 3 blocks ».
   static String roundsInBlocks(int rounds, int blocks) => '${En.rounds(rounds)} · ${_count(blocks, 'block', 'blocks')}';
 

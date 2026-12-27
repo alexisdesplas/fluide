@@ -70,10 +70,16 @@ class _Item implements FormatItem, AdaptableItem {
   @override
   bool get canConvert => canPair && !isChanged;
   @override
-  bool get fitsHomeFormat => canPair && !isTempo;
+  bool get fitsPlaceFormat => canPair && !isTempo;
 
   _Item withSets(int sets) => _Item(id, muscle, sets, restSeconds: restSeconds, repsMin: repsMin, repsMax: repsMax);
 }
+
+/// Les muscles travaillés, sans ceux à 0.
+Map<Muscle, int> _trained(Map<Muscle, int> volume) => {
+  for (final MapEntry(:key, :value) in volume.entries)
+    if (value > 0) key: value,
+};
 
 void main() {
   final today = DateTime(2026, 12, 22);
@@ -441,7 +447,12 @@ void main() {
 
     test('E07-REQ-34.1, 34.3, 35.1 upper at home, chest and back in endurance: a Tabata of push-ups and rows, '
         '24 rounds of 20 s / 10 s; the raise in slow tempo stays in sets', () {
-      final p = proposeFormat(session: const [pushUps, raise, row], today: today, isHome: true, goals: endurance)!;
+      final p = proposeFormat(
+        session: const [pushUps, raise, row],
+        today: today,
+        place: PlaceKind.home,
+        goals: endurance,
+      )!;
       expect((p.format, p.reason), (TrainingFormat.tabata, FormatReason.home));
       expect(p.changed.map((c) => (c.id, c.format, c.rounds, c.workSeconds, c.offSeconds, c.reps)), [
         ('push-ups', ExerciseFormat.tabata, 12, 20, 10, 10),
@@ -455,7 +466,7 @@ void main() {
     });
 
     test('E07-REQ-34.2 short on time at home: the home formats, no supersets', () {
-      final p = proposeFormat(session: long, minutes: 45, today: today, isHome: true, goals: endurance)!;
+      final p = proposeFormat(session: long, minutes: 45, today: today, place: PlaceKind.home, goals: endurance)!;
       expect(p.reason, FormatReason.home);
       expect(p.changed.every((c) => c.format != ExerciseFormat.series), isTrue);
     });
@@ -466,7 +477,7 @@ void main() {
         _Item('row', Muscle.back, 3, isFocus: true),
         _Item('fly', Muscle.chest, 2),
       ];
-      final p = proposeFormat(session: session, today: today, isHome: true, goals: endurance)!;
+      final p = proposeFormat(session: session, today: today, place: PlaceKind.home, goals: endurance)!;
       expect(p.changed.map((c) => c.id), ['bench-swapped', 'fly']);
     });
 
@@ -479,7 +490,7 @@ void main() {
       final p = proposeFormat(
         session: session,
         today: today,
-        isHome: true,
+        place: PlaceKind.home,
         goals: const {Muscle.quads: TrainingGoal.endurance},
       )!;
       expect(p.changed.map((c) => (c.id, c.format, c.rounds)), [
@@ -502,18 +513,21 @@ void main() {
         _Item('raise', Muscle.shoulders, 3),
         _Item('curl', Muscle.biceps, 2),
       ];
-      final p = proposeFormat(session: session, today: today, isHome: true)!;
+      final p = proposeFormat(session: session, today: today, place: PlaceKind.home)!;
       expect(p.changed.map((c) => c.id), ['push-ups', 'raise']);
       expect(p.format, TrainingFormat.amrap);
       expect(volumeAfter(session, p), volumeBefore(session));
-      expect(proposeFormat(session: const [_Item('curl', Muscle.biceps, 2)], today: today, isHome: true), isNull);
+      expect(
+        proposeFormat(session: const [_Item('curl', Muscle.biceps, 2)], today: today, place: PlaceKind.home),
+        isNull,
+      );
     });
 
     test('E07-REQ-34.6 nothing fits the home formats: the rules of story 4', () {
       final p = proposeFormat(
         session: const [_Item('row', Muscle.back, 4, isFocus: true), _Item('curl', Muscle.biceps, 2)],
         today: today,
-        isHome: true,
+        place: PlaceKind.home,
         lastDone: recent({TrainingFormat.emom: null}),
         firstSession: longHistory,
       )!;
@@ -526,7 +540,7 @@ void main() {
       final p = proposeFormat(
         session: session,
         today: today,
-        isHome: true,
+        place: PlaceKind.home,
         goals: const {Muscle.quads: TrainingGoal.endurance, Muscle.hamstrings: TrainingGoal.endurance},
       )!;
       expect(p.changed.map((c) => (c.id, c.exerciseId, c.rounds)), [
@@ -541,7 +555,7 @@ void main() {
       final p = proposeFormat(
         session: session,
         today: today,
-        isHome: true,
+        place: PlaceKind.home,
         goals: const {Muscle.quads: TrainingGoal.endurance, Muscle.hamstrings: TrainingGoal.hypertrophy},
       )!;
       expect(p.changed.map((c) => (c.id, c.exerciseId, c.format, c.rounds)), [
@@ -559,7 +573,7 @@ void main() {
       final p = proposeFormat(
         session: session,
         today: today,
-        isHome: true,
+        place: PlaceKind.home,
         goals: const {Muscle.hamstrings: TrainingGoal.endurance},
       )!;
       expect(p.changed.map((c) => (c.id, c.exerciseId)), [('leg-curl', null)]);
@@ -570,6 +584,204 @@ void main() {
       expect(p, isNull);
       final time = proposeFormat(session: long, minutes: 45, today: today, goals: endurance)!;
       expect(time.reason, FormatReason.time);
+    });
+  });
+
+  group('E07-REQ-37 to 39 at the street', () {
+    const street = PlaceKind.street;
+    const pullUp = _Item('pull-up', Muscle.back, 3, repsMin: 5, repsMax: 8);
+    const dips = _Item('dips', Muscle.chest, 3);
+    const row = _Item('inverted-row', Muscle.back, 3);
+    const pike = _Item('pike', Muscle.shoulders, 3);
+    const squat = _Item('squat', Muscle.quads, 3);
+    const lunge = _Item('lunge', Muscle.quads, 3);
+    const glute = _Item('glute-ham', Muscle.hamstrings, 3);
+
+    test('E07-REQ-37.1, 38.1, 38.2 back in strength: an EMOM of pull-ups, 9 rounds of a minute, 2 reps a round', () {
+      final p = proposeFormat(
+        session: const [pullUp],
+        today: today,
+        place: street,
+        goals: const {Muscle.back: TrainingGoal.strength},
+      )!;
+      expect((p.format, p.reason), (TrainingFormat.emom, FormatReason.street));
+      expect(p.changed.map((c) => (c.id, c.format, c.rounds, c.everySeconds, c.reps, c.groupKey)), [
+        ('pull-up', ExerciseFormat.emom, 9, 60, 2, null),
+      ]);
+      expect(p.groups, isEmpty);
+      expect(volumeAfter(const [pullUp], p), volumeBefore(const [pullUp]));
+    });
+
+    test('E07-REQ-38.3, 38.4, 38.6 chest, back and shoulders in hypertrophy: a superset of the inverted row and the '
+        'dips, pull first; the pike push-up stays in sets, with no exercise left to pair with', () {
+      const session = [dips, row, pike];
+      final p = proposeFormat(session: session, today: today, place: street)!;
+      expect((p.format, p.reason), (TrainingFormat.superset, FormatReason.street));
+      expect(p.order, ['inverted-row', 'dips', 'pike']);
+      expect(p.changed.map((c) => (c.id, c.format)), [
+        ('inverted-row', ExerciseFormat.series),
+        ('dips', ExerciseFormat.series),
+      ]);
+      expect(p.groups, hasLength(1));
+      expect(p.changed.first.groupKey, startsWith('format-'));
+      expect(p.unpaired, ['pike']);
+      expect(volumeAfter(session, p), volumeBefore(session));
+    });
+
+    test('E07-REQ-38.5 no pull exercise: the dips and the pike push-up, two muscles, in a superset', () {
+      final p = proposeFormat(session: const [dips, pike], today: today, place: street)!;
+      expect(p.order, ['dips', 'pike']);
+      expect(p.groups.single.map((c) => c.id), ['dips', 'pike']);
+      expect(p.unpaired, isEmpty);
+    });
+
+    test('E07-REQ-38.4 a pull and a push first, then two other muscles: dips, pike, row, curl', () {
+      const curl = _Item('curl', Muscle.biceps, 3);
+      final p = proposeFormat(session: const [dips, pike, row, curl], today: today, place: street)!;
+      // Les dips prennent le rowing (tirage) ; le pike push-up prend le curl (tirage) ; tirage d'abord.
+      expect(p.groups.map((g) => [for (final c in g) c.id]), [
+        ['inverted-row', 'dips'],
+        ['curl', 'pike'],
+      ]);
+      expect(p.order, ['inverted-row', 'dips', 'curl', 'pike']);
+      expect(p.groups.first.first.groupKey, isNot(p.groups.last.first.groupKey));
+    });
+
+    test('E07-REQ-38.6 two exercises of the same muscle are not paired', () {
+      const fly = _Item('push-up', Muscle.chest, 3);
+      final p = proposeFormat(session: const [dips, fly], today: today, place: street);
+      expect(p, isNull);
+    });
+
+    test('E07-REQ-38.7, 38.8, 39.1, 39.2 quads and hamstrings in endurance: an AMRAP of squats, lunges and glute-ham '
+        'raises, aiming at 3 rounds; the squats stay squats, no burpee', () {
+      const session = [squat, lunge, glute];
+      final p = proposeFormat(
+        session: session,
+        today: today,
+        place: street,
+        goals: const {Muscle.quads: TrainingGoal.endurance, Muscle.hamstrings: TrainingGoal.endurance},
+      )!;
+      expect((p.format, p.reason), (TrainingFormat.amrap, FormatReason.street));
+      expect(p.changed.map((c) => (c.id, c.format, c.rounds, c.exerciseId)), [
+        ('squat', ExerciseFormat.amrap, 3, null),
+        ('lunge', ExerciseFormat.amrap, 3, null),
+        ('glute-ham', ExerciseFormat.amrap, 3, null),
+      ]);
+      expect(p.groups, hasLength(1));
+      expect(volumeAfter(session, p), volumeBefore(session));
+    });
+
+    test('E07-REQ-38.8 a single exercise in endurance stays in sets', () {
+      final p = proposeFormat(
+        session: const [squat],
+        today: today,
+        place: street,
+        goals: const {Muscle.quads: TrainingGoal.endurance},
+      );
+      expect(p, isNull);
+    });
+
+    test('Verify: an EMOM of pull-ups, a superset of dips and pike push-ups, an AMRAP of squats and lunges', () {
+      const session = [pullUp, dips, pike, squat, lunge];
+      final p = proposeFormat(
+        session: session,
+        today: today,
+        place: street,
+        goals: const {Muscle.back: TrainingGoal.strength, Muscle.quads: TrainingGoal.endurance},
+      )!;
+      expect(p.format, TrainingFormat.emom);
+      expect(p.order, ['pull-up', 'dips', 'pike', 'squat', 'lunge']);
+      expect(p.changed.map((c) => (c.id, c.format, c.rounds)), [
+        ('pull-up', ExerciseFormat.emom, 9),
+        ('dips', ExerciseFormat.series, null),
+        ('pike', ExerciseFormat.series, null),
+        ('squat', ExerciseFormat.amrap, 3),
+        ('lunge', ExerciseFormat.amrap, 3),
+      ]);
+      expect(p.groups.map((g) => g.length), [2, 2]);
+      expect(p.groups.first.first.groupKey, isNot(p.groups.last.first.groupKey));
+      // Dos, Pecs et Épaules 3 séries chacun, Quadris 6 : les séries de chaque muscle gardées.
+      expect(_trained(volumeAfter(session, p)), {
+        Muscle.back: 3,
+        Muscle.chest: 3,
+        Muscle.shoulders: 3,
+        Muscle.quads: 6,
+      });
+      expect(p.minutesAfter, lessThan(p.minutesBefore));
+    });
+
+    test('E07-REQ-38.9 a 9-round EMOM of pull-ups and a 3-round superset of dips and inverted rows count as back +6, '
+        'chest +3, with the existing equivalences', () {
+      expect(
+        _trained(
+          volumeOf(const [
+            VolumeItem(muscle: Muscle.back, format: ExerciseFormat.emom, sets: 9),
+            VolumeItem(muscle: Muscle.chest, format: ExerciseFormat.series, sets: 3),
+            VolumeItem(muscle: Muscle.back, format: ExerciseFormat.series, sets: 3),
+          ]),
+        ),
+        {Muscle.back: 6, Muscle.chest: 3},
+      );
+    });
+
+    test('E07-REQ-37.2 short on time at the street: the street formats, no supersets for the time', () {
+      final p = proposeFormat(session: long, minutes: 45, today: today, place: street)!;
+      expect(p.reason, FormatReason.street);
+      // Les paires du street, tirage d'abord, pas celles du temps court : l'élévation reste sans partenaire.
+      expect(p.groups.map((g) => [for (final c in g) c.id]), [
+        ['row', 'press'],
+        ['pulldown', 'shoulder-press'],
+      ]);
+      expect(p.order, ['row', 'press', 'pulldown', 'shoulder-press', 'raise']);
+      expect(p.unpaired, ['raise']);
+      expect(p.changed.every((c) => c.format == ExerciseFormat.series && c.groupKey != null), isTrue);
+      final time = supersetsToFit(long, 45)!;
+      expect([for (final i in time.order) long[i].id], isNot(p.order), reason: 'pas les supersets du temps');
+      final streetPlan = SupersetPlan(const [1, 0, 3, 2, 4], const {1: 'a', 0: 'a', 3: 'b', 2: 'b'});
+      expect(p.minutesAfter, estimateMinutes(streetPlan.applyTo(long)));
+    });
+
+    test('E07-REQ-37.3 a priority movement and a slow-tempo raise stay in sets', () {
+      const session = [
+        _Item('pull-up', Muscle.back, 3, isFocus: true),
+        _Item('raise', Muscle.shoulders, 3, isTempo: true),
+        dips,
+        row,
+      ];
+      final p = proposeFormat(session: session, today: today, place: street)!;
+      expect(p.changed.map((c) => c.id), ['inverted-row', 'dips']);
+      expect(p.order, ['pull-up', 'raise', 'inverted-row', 'dips']);
+      expect(p.unpaired, isEmpty);
+    });
+
+    test('E07-REQ-37.4 dips that replace the bench press go into the format of their muscle', () {
+      const swapped = _Item('bench-swapped', Muscle.chest, 3, isChanged: true);
+      final p = proposeFormat(session: const [swapped, row], today: today, place: street)!;
+      expect(p.changed.map((c) => c.id), ['inverted-row', 'bench-swapped']);
+    });
+
+    test('nothing fits the street formats: the rules of story 4', () {
+      final p = proposeFormat(
+        session: const [_Item('row', Muscle.back, 4, isFocus: true), _Item('curl', Muscle.biceps, 2)],
+        today: today,
+        place: street,
+        lastDone: recent({TrainingFormat.emom: null}),
+        firstSession: longHistory,
+      )!;
+      expect((p.reason, p.format, p.changed.single.id), (FormatReason.variety, TrainingFormat.emom, 'curl'));
+    });
+
+    test('E07-REQ-39.4, 39.5 at the gym, the rules of story 4; at home, those of story 5', () {
+      expect(proposeFormat(session: const [dips, row], today: today, place: PlaceKind.gym), isNull);
+      expect(proposeFormat(session: long, minutes: 45, today: today, place: PlaceKind.gym)!.reason, FormatReason.time);
+      final home = proposeFormat(session: const [dips, row], today: today, place: PlaceKind.home)!;
+      expect((home.reason, home.format), (FormatReason.home, TrainingFormat.amrap));
+      expect(home.unpaired, isEmpty);
+    });
+
+    test('INV-1 a place format is never kept', () {
+      expect([for (final r in FormatReason.values) r.isPlace], [false, false, true, true]);
     });
   });
 

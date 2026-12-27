@@ -691,6 +691,185 @@ void main() {
     });
   });
 
+  group('E07, story 6 at the street, calisthenics', () {
+    Future<void> goal(Muscle muscle, TrainingGoal goal) => db
+        .into(db.muscleSettings)
+        .insertOnConflictUpdate(
+          MuscleSettingsCompanion.insert(muscle: muscle, status: MuscleStatus.progress, targetSets: 6, goal: goal),
+        );
+    List<(String?, ExerciseFormat, int?, String?)> formats(TemplateOverview t) => [
+      for (final i in t.items) (i.id, i.format, i.rounds, i.groupKey),
+    ];
+
+    test('E07-REQ-37.1, 38.1, 38.2, 38.5 Upper at the street, back in strength: an EMOM of pull-ups, 9 rounds of 4 '
+        'reps; a superset of push-ups and pike push-ups, two pushes, in the place of the bench press', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await goal(Muscle.back, TrainingGoal.strength);
+      await describePlace(db, streetPark, chosen: true);
+      final plan = await load();
+      // Le superset prend la place du développé couché, premier de la séance : le format du premier exercice changé.
+      expect((plan.format?.reason, plan.format?.format), (FormatReason.street, TrainingFormat.superset));
+      expect(plan.changes, isEmpty, reason: 'rien à rattraper');
+      final shown = plan.asLaunched(plan.adapted!);
+      expect(formats(shown), [
+        (benchItem, ExerciseFormat.series, null, 'format-1'),
+        (raiseItem, ExerciseFormat.series, null, 'format-1'),
+        (rowItem, ExerciseFormat.emom, 9, null),
+      ]);
+      final byId = {for (final i in shown.items) i.id: i};
+      final emom = byId[rowItem]!;
+      expect(
+        (emom.exerciseId, emom.format, emom.rounds, emom.everySeconds, emom.repsMin),
+        (pullUp, ExerciseFormat.emom, 9, 60, 4),
+      );
+      expect(plan.format!.proposal.unpaired, isEmpty);
+    });
+
+    test('E07-REQ-37.6, INV-1, INV-2 Suggested, then the workout finished: nothing kept, the template untouched, even '
+        'when asked to keep', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await goal(Muscle.back, TrainingGoal.strength);
+      await describePlace(db, streetPark, chosen: true);
+      final before = await templateRows(db);
+      final plan = await load();
+      expect(plan.format!.reason.isPlace, isTrue);
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      okValue(
+        await workouts.launch(upperTemplate, adapted: plan.adapted, place: plan.place, keep: plan.format!.proposal),
+      );
+      okValue(await workouts.finish());
+      expect(await templateRows(db), before);
+    });
+
+    test('E07-REQ-37.2 short on time at the street: the street formats, not the supersets for the time', () async {
+      await seedWeekToCatchUp(db, backTarget: 6, minutes: 15);
+      final atGym = await load();
+      expect(atGym.format?.reason, FormatReason.time);
+      await describePlace(db, streetPark, chosen: true);
+      final plan = await load();
+      expect(plan.format?.reason, FormatReason.street);
+      // Les paires du street (tirage d'abord, le pike push-up seul), aucune du temps court.
+      expect(plan.format!.proposal.groups.map((g) => [for (final c in g) c.id]), [
+        [rowItem, benchItem],
+      ]);
+      expect(plan.format!.proposal.unpaired, [raiseItem]);
+      final shown = plan.asLaunched(plan.adapted!);
+      expect([for (final i in shown.items) i.id], [rowItem, benchItem, raiseItem]);
+      expect(plan.format!.proposal.minutesAfter, shown.estimatedMinutes, reason: 'la durée de la règle du street');
+    });
+
+    test('nothing taken at the street, over the time: the same week sets as at the gym, and the supersets for the '
+        'time (story 4)', () async {
+      // Tout ce que le street prendrait est un mouvement prioritaire.
+      await seedWeekToCatchUp(db, minutes: 30);
+      for (final e in [bench, barbellRow, lateralRaise, row]) {
+        await setting(e, focusedAt: 1);
+      }
+      // Deux exercices de muscles non suivis, faisables au street avec des haltères : le street ne les prend pas, la
+      // story 4 peut les lier pour le temps.
+      for (final (n, (id, exercise)) in const [
+        ('a-wrist-curl', 'flexion-des-poignets-debout-avec-halteres'),
+        ('a-dead-hang', 'suspension-passive'),
+      ].indexed) {
+        await db
+            .into(db.templateItems)
+            .insert(
+              TemplateItemsCompanion.insert(
+                id: id,
+                templateId: upperTemplate,
+                position: 3 + n,
+                exerciseId: Value(exercise),
+                format: ExerciseFormat.series,
+                sets: const Value(3),
+                repsMin: const Value(10),
+                repsMax: const Value(12),
+                restSeconds: const Value(90),
+              ),
+            );
+      }
+      List<(String?, int)> weekSets(SessionPlan p) => [for (final c in p.changes) (c.item.id, c.setsDelta)];
+      final atGym = await load();
+      expect(atGym.format?.reason, FormatReason.time);
+      await describePlace(
+        db,
+        PlaceDescription(
+          kind: PlaceKind.street,
+          families: const [EquipmentFamily.bodyweight, EquipmentFamily.dumbbell],
+          dumbbellsKg: [for (var kg = 2.0; kg <= 40; kg += 2) kg],
+          extras: const [PlaceExtra.pullup, PlaceExtra.dips],
+        ),
+        chosen: true,
+      );
+      final plan = await load();
+      expect(plan.format?.reason, FormatReason.time);
+      expect(plan.format!.ids, atGym.format!.ids, reason: 'les mêmes supersets du temps');
+      expect(weekSets(plan), weekSets(atGym));
+    });
+
+    test('E07-REQ-37.4, 38.4 the exercises the place swaps go into the format of their muscle: the pull-up with the '
+        'push-up, pull first', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await describePlace(db, streetPark, chosen: true);
+      final plan = await load();
+      expect(plan.plannedAtPlace.changedIds, containsAll([benchItem, rowItem]), reason: 'le lieu');
+      expect(plan.format!.proposal.groups.map((g) => [for (final c in g) c.id]), [
+        [rowItem, benchItem],
+      ]);
+      expect(plan.format!.proposal.unpaired, [raiseItem], reason: 'le pike push-up, seul');
+    });
+
+    test('E07-REQ-37.5 a late week at the street: one proposal, the week, the place, then the format, launched as '
+        'shown', () async {
+      await seedWeekToCatchUp(db);
+      await describePlace(db, streetPark, chosen: true);
+      final plan = await load();
+      expect(plan.changes, isNotEmpty, reason: 'la semaine');
+      expect(plan.adaptedAtPlace!.isChanged, isTrue, reason: 'le lieu');
+      expect(plan.format?.reason, FormatReason.street, reason: 'le format');
+      expect(plan.format!.ids, contains(cableRowItem), reason: 'l\'exercice ajouté par la semaine');
+      final workouts = WorkoutRepository(db, catalogue, now: clock.now);
+      final shown = plan.asLaunched(plan.adapted!);
+      okValue(await workouts.launch(upperTemplate, adapted: plan.adapted, place: plan.place));
+      final entries = (await active(workouts)).entries;
+      expect(
+        [for (final e in entries) (e.templateItemId, e.exerciseId, e.format, e.groupKey)],
+        [for (final i in shown.items) (i.id, i.exerciseId, i.format, i.groupKey)],
+      );
+    });
+
+    test('E07-REQ-39.3 the back at the street: no muscle-up nor front lever chosen by Fluide', () async {
+      await seedWeekToCatchUp(db, backTarget: 12);
+      await describePlace(db, streetPark, chosen: true);
+      for (final template in [upperTemplate, legsTemplate]) {
+        final plan = await load(template);
+        for (final i in (plan.adapted ?? plan.asPlanned).items) {
+          expect(i.exerciseId, isNot(anyOf(contains('muscle-up'), contains('levier'), 'planche-arriere')));
+        }
+      }
+    });
+
+    test('E07-REQ-39.1, 39.2 Legs at the street, quads in endurance: the squat stays a squat, no burpee', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await goal(Muscle.quads, TrainingGoal.endurance);
+      await describePlace(db, streetPark, chosen: true);
+      final plan = await load(legsTemplate);
+      final shown = plan.adapted ?? plan.asPlanned;
+      expect(shown.items.any((i) => i.exerciseId == burpeeExerciseId), isFalse);
+      // Le squat au poids du corps du lieu, gardé.
+      expect(shown.items.firstWhere((i) => i.id == 'a-squat').exerciseId, 'squat');
+    });
+
+    test('nothing fits the street formats: the rules of story 4', () async {
+      await seedWeekToCatchUp(db, backTarget: 6);
+      await describePlace(db, streetPark, chosen: true);
+      for (final e in [bench, row, lateralRaise]) {
+        await setting(e, focusedAt: 1);
+      }
+      final plan = await load();
+      expect(plan.format?.reason, isNot(FormatReason.street));
+    });
+  });
+
   group('E05 the week first, then the place of the day', () {
     /// Une maison sans barre ni poulie : haltères de 6 et 20 kg.
     final home = homeWith([6, 20]);

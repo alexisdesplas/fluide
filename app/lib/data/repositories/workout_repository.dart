@@ -135,8 +135,9 @@ class WorkoutRepository {
         _db.sessionTemplates,
       )..where((t) => t.id.equals(templateId))).getSingleOrNull();
       if (template == null) throw const WorkoutException(WorkoutFailure.templateNotFound);
-      // Le format de la maison ne se garde jamais (INV-1) : ni lui, ni la clé de son Tabata, dans la séance type.
-      if (keep != null && keep.reason != FormatReason.home) await _keepFormat(templateId, keep);
+      // Un format de lieu, maison ou street, ne se garde jamais (INV-1, E07-REQ-37.6) : ni lui, ni la clé de son Tabata,
+      // dans la séance type.
+      if (keep != null && !keep.reason.isPlace) await _keepFormat(templateId, keep);
       final focus = await _focusIds();
       // Les mouvements à faire progresser se lisent sur l'exercice prévu : son remplaçant passe à sa place.
       var items = focusFirst(
