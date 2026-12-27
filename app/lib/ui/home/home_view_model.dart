@@ -2,8 +2,8 @@
 // séance type (E02-REQ-01). La séance type qui comble le plus de retard dans la semaine est montrée en grand, avec sa
 // raison (E04-REQ-06, 07, E02-REQ-47) ; les autres attendent derrière « Change » (E02-REQ-51). Une séance en cours
 // s'ouvre avant Aujourd'hui, par la redirection du routeur (E02-REQ-52.2).
-// Le lieu du jour se choisit ici (E05-REQ-06) ; ce qu'il change à la séance proposée est annoncé, puis recalculé au
-// moment de « Start ».
+// Le lieu du jour se choisit ici (E05-REQ-06) : la séance proposée s'affiche telle que « Start » la lancera à ce lieu,
+// exercices et formats compris (version « Suggested »), puis est recalculée au moment de « Start ».
 // Quand la semaine ne peut plus être complète, Aujourd'hui le dit une fois par semaine, puis garde la jauge de l'objectif
 // visé (E04-REQ-17).
 
@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/models/block_review.dart' show DroppedAdjustments;
 import '../../data/models/place_adaptation.dart';
 import '../../data/models/program_overview.dart';
+import '../../data/models/session_plan.dart';
 import '../../data/models/week_aim.dart';
 import '../../data/models/week_overview.dart';
 import '../../data/models/workout.dart';
@@ -51,6 +52,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     required RestAlarm restAlarm,
     Now? now,
   }) : _now = now ?? DateTime.now,
+       _sessionPlanRepository = sessionPlanRepository,
        _starter = SessionStarter(
          sessionPlanRepository: sessionPlanRepository,
          workoutRepository: workoutRepository,
@@ -106,6 +108,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   final ExplanationRepository _explanationRepository;
   final PlacesRepository _placesRepository;
   final PlaceAdaptationRepository _adaptationRepository;
+  final SessionPlanRepository _sessionPlanRepository;
   final Now _now;
   final SessionStarter _starter;
   late final StreamSubscription<Result<ProgramOverview?>> _subscription;
@@ -206,6 +209,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   Future<void> _adapt() async {
     // Entière, même pendant un deload : c'est la copie du lancement qui se divise.
     final template = _wholeProposal, place = _place, run = ++_adaptRun;
+    _plan(template, place, run);
     if (template == null || place == null || place == PlaceKind.gym) {
       _adapting = false;
       // Accueil déjà lu à la salle : le premier passage à un autre lieu ne le remplace pas par un chargement.
@@ -218,6 +222,16 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
     _adapting = false;
     _hasAdapted = true;
     _adaptation = result is Ok<PlaceAdaptation> ? result.value : null;
+    notifyListeners();
+  }
+
+  /// La séance proposée telle que « Start » la lancera au lieu du jour : semaine, lieu, puis format (le même calcul que
+  /// « ce qui change »). En échec, Aujourd'hui montre la séance type, et « Start » dira ce qui ne va pas.
+  Future<void> _plan(TemplateOverview? template, PlaceKind? place, int run) async {
+    if (template == null || place == null) return;
+    final result = await _sessionPlanRepository.load(template.id);
+    if (_disposed || run != _adaptRun) return;
+    _sessionPlan = result is Ok<SessionPlan> ? result.value : null;
     notifyListeners();
   }
 
@@ -306,6 +320,7 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   int _adaptRun = 0;
   PlaceKind? _place;
   PlaceAdaptation? _adaptation;
+  SessionPlan? _sessionPlan;
   String? _message;
   bool? _explanationSeen;
   bool _weeksAreRecorded = false;
@@ -408,6 +423,19 @@ class HomeViewModel extends ChangeNotifier implements BlockController {
   /// Le lieu du jour : le dernier choisi, la salle si aucun ne l'a été ; null si les lieux sont illisibles, et la
   /// séance se lance alors comme à la salle (E05-REQ-06.1).
   PlaceKind? get place => _place;
+
+  /// La séance proposée telle que « Start » la lancera au lieu du jour : exercices remplacés, formats (Tabata, AMRAP,
+  /// supersets) et séries de la version « Suggested », sinon « As planned » au lieu. La séance type tant que ce n'est
+  /// pas calculé, en échec, ou si rien ne se fait au lieu. Pendant un deload, avec les séries que le lancement copiera.
+  TemplateOverview? get shownTemplate {
+    final proposed = proposedTemplate;
+    return switch (_sessionPlan) {
+      final plan?
+          when proposed != null && plan.planned.id == proposed.id && plan.place == _place && !plan.isNothingFeasible =>
+        plan.asLaunched(plan.adapted ?? plan.asPlanned),
+      _ => proposed,
+    };
+  }
 
   /// Ce que le lieu change à la séance proposée ; null à la salle, ou tant que ce n'est pas calculé.
   PlaceAdaptation? get adaptation => switch (_adaptation) {

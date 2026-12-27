@@ -276,17 +276,18 @@ void main() {
     expect(display('Pecs et abdos'), findsOneWidget);
     String fact(String key) =>
         tester.widget<Text>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(Text)).first).data!;
-    expect(fact('fact-sets'), '17', reason: '3 + 3 + 8 + 3');
+    // Telle que « Start » la lance (version « Suggested ») : les abdos en retard prennent une série de crunch.
+    expect(fact('fact-sets'), '18', reason: '3 + 3 + 8 + 4');
     expect(fact('fact-exercises'), '4');
-    // 300 + superset 6 × 45 + 3 × 60 + EMOM 8 × 60 + 60 + crunch 3 × (45 + 75) = 1650 s ≈ 28 min.
-    expect(fact('fact-minutes'), '28');
+    // 300 + superset 6 × 45 + 3 × 60 + EMOM 8 × 60 + 60 + crunch 4 × (45 + 75) = 1770 s ≈ 30 min.
+    expect(fact('fact-minutes'), '30');
     await tester.drag(find.byKey(const ValueKey('today-list')), const Offset(0, -240));
     await tester.pumpAndSettle();
     expect(find.text(En.supersetLine(2)), findsOneWidget);
     expect(find.text('3 × 6–10 reps · 80 kg · ${En.chained}'), findsOneWidget);
     expect(find.text('3 × 10 reps · bodyweight · rest 1:00'), findsOneWidget);
     expect(find.text('EMOM · 8 rounds · every 1 min · 12 reps'), findsOneWidget);
-    expect(find.text('3 × 10–15 reps · ${formatLoad(30, Equipment.cable)} · rest 1:15'), findsOneWidget);
+    expect(find.text('4 × 10–15 reps · ${formatLoad(30, Equipment.cable)} · rest 1:15'), findsOneWidget);
   });
 
   // ——— « Start » (E02-REQ-50)
