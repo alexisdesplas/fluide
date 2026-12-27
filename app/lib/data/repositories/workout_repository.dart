@@ -17,6 +17,7 @@ import '../database/app_database.dart';
 import '../models/past_workout.dart';
 import '../models/program_overview.dart';
 import '../models/workout.dart';
+import 'badge_repository.dart';
 import 'block_repository.dart';
 import 'focus_repository.dart';
 import 'physique_reader.dart';
@@ -1744,7 +1745,10 @@ class WorkoutRepository {
           await (_db.update(_db.workoutSets)..where((s) => s.id.equals(setId))).write(
             WorkoutSetsCompanion(weightKg: Value(weightKg), reps: Value(reps), rpe: Value(rpe)),
           );
-          await recordWeekMeasure(_db, _catalogue, DateTime.fromMillisecondsSinceEpoch(session.startedAt));
+          final startedAt = DateTime.fromMillisecondsSinceEpoch(session.startedAt);
+          await recordWeekMeasure(_db, _catalogue, startedAt);
+          // Une séance d'un bloc fini : son maintien est remesuré (E06-REQ-43.9).
+          await recordBlockResults(_db, _catalogue, _now(), changed: [startedAt]);
           await _repairAfterCorrection(session);
           await _commitPoint('correctPastSet');
         }),
@@ -1760,7 +1764,9 @@ class WorkoutRepository {
         await _restoreBefore(item);
       }
       await (_db.delete(_db.sessions)..where((s) => s.id.equals(sessionId))).go();
-      await recordWeekMeasure(_db, _catalogue, DateTime.fromMillisecondsSinceEpoch(session.startedAt));
+      final startedAt = DateTime.fromMillisecondsSinceEpoch(session.startedAt);
+      await recordWeekMeasure(_db, _catalogue, startedAt);
+      await recordBlockResults(_db, _catalogue, _now(), changed: [startedAt]);
       await _commitPoint('deletePastWorkout');
     }),
   );

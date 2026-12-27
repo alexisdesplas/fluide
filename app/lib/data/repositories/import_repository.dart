@@ -79,7 +79,7 @@ class ImportRepository {
       final BackupTables tables = {};
       // Une transaction : toutes les tables lues dans le même état.
       await _db.transaction(() async {
-        for (final table in _db.userTablesLeavesFirst.reversed) {
+        for (final table in [..._db.userTablesLeavesFirst.reversed, ..._db.badgeTables]) {
           final keys = [for (final c in table.$primaryKey) c.escapedNameFor(SqlDialect.sqlite)];
           final order = keys.isEmpty ? '' : ' ORDER BY ${keys.join(', ')}';
           final rows = await _db
@@ -123,7 +123,7 @@ class ImportRepository {
       // Une migration qui ne retrouve pas ce qu'elle attend : le fichier est abîmé.
       throw BackupException(BackupFailure.unreadable, '$e');
     }
-    final byName = {for (final t in _db.userTablesLeavesFirst) t.actualTableName: t};
+    final byName = {for (final t in _db.backupTables) t.actualTableName: t};
     final rows = <TableInfo, List<Insertable>>{};
     final dataRows = <String, List<Object>>{};
     for (final MapEntry(key: name, value: tableRows) in tables.entries) {
@@ -199,6 +199,18 @@ class ImportRepository {
         if (rows[table] case final tableRows? when tableRows.isNotEmpty) {
           b.insertAll(table, tableRows, mode: table == _db.seenExplanations ? InsertMode.insertOrIgnore : null);
         }
+      }
+      // Niveaux annoncés : ceux de l'app restent annoncés. Début du décompte : le plus ancien des deux, pour que
+      // restaurer une sauvegarde après un réimport garde la même date (E06-REQ-66.4).
+      if (rows[_db.badgeAnnouncements] case final announced?) {
+        b.insertAll(_db.badgeAnnouncements, announced, mode: InsertMode.insertOrIgnore);
+      }
+      for (final row in (rows[_db.badgeSettings] ?? const []).whereType<BadgeSettingsCompanion>()) {
+        b.customStatement(
+          'INSERT INTO badge_settings (id, since_week) VALUES (1, ?) '
+          'ON CONFLICT (id) DO UPDATE SET since_week = MIN(since_week, excluded.since_week)',
+          [row.sinceWeek.value],
+        );
       }
     }),
   };

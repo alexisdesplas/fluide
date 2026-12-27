@@ -149,6 +149,56 @@ List<LiftRecord> sessionRecords(Iterable<LiftSet> history, {required String sess
   return found;
 }
 
+/// RPE à partir duquel une série est notée « à fond » : un record battu seulement sur de telles séries ne compte pas
+/// pour le badge Records (W2, E06-REQ-65.3).
+const maxRpe = 10.0;
+
+bool _isMaxRpe(LiftSet s) => (s.set.rpe ?? 0) >= maxRpe - 1e-9;
+
+/// Le badge Records (E06-REQ-61.2, 65.3) : exercices × séances commencées à [since] ou après, avec au moins un record
+/// battu par une série qui n'est pas à RPE 10. Le record d'avant se juge contre tout l'historique, PWA et RPE 10 compris
+/// (D21) : un record battu à RPE 10 reste le record à battre, il ne compte seulement pas. Une passe par clé, toutes les
+/// clés de [sets] ; deux clés d'un même exercice dans une séance comptent une fois.
+int recordSessionCount(Iterable<LiftSet> sets, {required DateTime since}) {
+  final byKey = <LiftKey, List<LiftSet>>{};
+  for (final s in sets) {
+    if (s.isCounted) byKey.putIfAbsent(s.key, () => []).add(s);
+  }
+  final counted = <(String, Object)>{};
+  for (final MapEntry(:key, value: keySets) in byKey.entries) {
+    // Une clé sans série depuis [since] ne peut rien compter : son historique n'est pas relu.
+    if (!keySets.any((s) => !s.performedAt.isBefore(since))) continue;
+    final isBodyweight = key.equipment == Equipment.bodyweight;
+    final current = List<LiftSet?>.filled(LiftRecordKind.values.length, null);
+    for (final session in _sessions(keySets)) {
+      final bests = _bestsOf(session, isBodyweight: isBodyweight);
+      final calm = session.any(_isMaxRpe)
+          ? _bestsOf([
+              for (final s in session)
+                if (!_isMaxRpe(s)) s,
+            ], isBodyweight: isBodyweight)
+          : bests;
+      var beaten = false;
+      for (final kind in LiftRecordKind.values) {
+        final best = bests[kind.index];
+        if (best == null) continue;
+        final known = current[kind.index];
+        if (known == null) {
+          current[kind.index] = best;
+          continue;
+        }
+        if (calm[kind.index] case final c? when _beats(kind, c, known, isBodyweight: isBodyweight)) beaten = true;
+        if (_beats(kind, best, known, isBodyweight: isBodyweight)) current[kind.index] = best;
+      }
+      final first = session.first;
+      if (beaten && !first.performedAt.isBefore(since)) {
+        counted.add((first.exerciseId, first.sessionId ?? first.performedAt));
+      }
+    }
+  }
+  return counted.length;
+}
+
 const _weightTolerance = 0.01;
 
 bool _isWeighted(LiftSet s) => s.set.weightKg > 0;

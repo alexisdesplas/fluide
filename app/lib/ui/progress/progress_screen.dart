@@ -18,6 +18,7 @@ import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
 import '../core/fluide_theme.dart';
 import '../home/block_sheets.dart';
+import 'badge_widgets.dart';
 import 'calendar_widgets.dart';
 import 'progress_view_model.dart';
 import 'progress_widgets.dart';
@@ -61,6 +62,7 @@ class ProgressScreen extends StatelessWidget {
             _StreakCard(overview: overview),
             const SizedBox(height: 16),
             _CalendarCard(overview: overview),
+            if (overview.badges case final badges?) ...[const SizedBox(height: 24), _BadgesSection(badges: badges)],
             if (muscles.isNotEmpty) ...[
               const SizedBox(height: 24),
               const _SectionTitle(En.musclesTitle),
@@ -78,6 +80,35 @@ class ProgressScreen extends StatelessWidget {
         },
       ),
     ),
+  );
+}
+
+/// Badges (15.1, E06-REQ-63) : le titre et « See all 9 », le début du décompte, puis les trois badges les plus près de
+/// leur niveau suivant.
+class _BadgesSection extends StatelessWidget {
+  const _BadgesSection({required this.badges});
+  final Badges badges;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const ValueKey('badges-section'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          const Expanded(child: _SectionTitle(En.badgesTitle)),
+          TextButton(
+            key: const ValueKey('all-badges'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => context.push(Routes.progressBadges),
+            child: const Text(En.seeAllBadges),
+          ),
+        ],
+      ),
+      NoteText(En.badgesSinceNote(badges.since)),
+      const SizedBox(height: 8),
+      BadgeGrid(badges: closestBadges(badges.levels), onOpen: (family) => context.push(Routes.progressBadge(family))),
+    ],
   );
 }
 

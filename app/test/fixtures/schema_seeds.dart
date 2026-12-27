@@ -9,6 +9,7 @@ import 'schema_v12.dart';
 import 'schema_v13.dart';
 import 'schema_v14.dart';
 import 'schema_v15.dart';
+import 'schema_v16.dart';
 import 'schema_v2.dart';
 import 'schema_v3.dart';
 import 'schema_v4.dart';
@@ -38,6 +39,7 @@ const schemaSeeds = <int, SchemaSeed>{
   13: seedV13,
   14: seedV14,
   15: seedV15,
+  16: seedV16,
 };
 
 /// [raw] : la base sqlite3 brute que drift passe à `setup`, avant ses propres migrations.
@@ -444,6 +446,12 @@ void seedV15(dynamic raw) {
   for (final statement in schemaV15) {
     raw.execute(statement);
   }
+  _fillV15(raw);
+  raw.execute('PRAGMA user_version = 15');
+}
+
+/// Les données de la v15, sur un schéma 15 ou plus.
+void _fillV15(dynamic raw) {
   _fillV11(raw);
   raw.execute("INSERT INTO block_reviews VALUES ('2026-12-07', 6000)");
   raw.execute(
@@ -467,5 +475,20 @@ void seedV15(dynamic raw) {
     "goal_target_sets, is_perfect) VALUES ('2026-12-21', 3, 0.9024390243902439, 1, 74, 82, 1)",
   );
   raw.execute("INSERT INTO seen_explanations VALUES ('history_in', 9000)");
-  raw.execute('PRAGMA user_version = 15');
+}
+
+/// Une base v16 : les données de la v15, le décompte des badges commencé le 21/12, la mesure des badges de cette
+/// semaine, le maintien du bloc du 07/12 et un niveau annoncé.
+void seedV16(dynamic raw) {
+  for (final statement in schemaV16) {
+    raw.execute(statement);
+  }
+  _fillV15(raw);
+  raw.execute(
+    "UPDATE planned_weeks SET weak_spot_reached = 1, physique_in_band = 'back,legs' WHERE week_start = '2026-12-21'",
+  );
+  raw.execute("INSERT INTO badge_settings VALUES (1, '2026-12-21')");
+  raw.execute("INSERT INTO badge_announcements VALUES ('workouts', 1, 9500)");
+  raw.execute("INSERT INTO block_results VALUES ('2026-12-07', 1, 9500)");
+  raw.execute('PRAGMA user_version = 16');
 }

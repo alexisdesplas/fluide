@@ -213,7 +213,7 @@ abstract final class En {
   static String deleteWorkoutSummary(String name, DateTime day, String amount) =>
       '$name · ${weekdayDate(day)} · $amount.';
   static const deleteWorkoutBody =
-      'Fluide updates your weeks, your records and the loads it proposes. This can\'t be undone.';
+      'Fluide updates your weeks, your records, your badges and the loads it proposes. This can\'t be undone.';
   static const delete = 'Delete';
   static const keepIt = 'Keep it';
   static const workoutGone = 'This workout is no longer in Fluide.';
@@ -230,7 +230,8 @@ abstract final class En {
 
   /// La valeur de l'effort : « RPE 9 », sans effort « – ».
   static String effortValue(double? rpe) => rpe == null ? '–' : rpeOf(rpe);
-  static const editSetNote = 'After you save, Fluide updates this week, your records and the loads it proposes.';
+  static const editSetNote =
+      'After you save, Fluide updates this week, your records, your badges and the loads it proposes.';
 
   /// Le bandeau après l'import de la PWA (E06-REQ-32.7).
   static const historyInTitle = 'Your history is in';
@@ -1844,6 +1845,102 @@ abstract final class En {
       'Weight suggested after each past workout: progression will work it out again. '
           'The weights in your workout templates are imported.',
   };
+
+  // ——— Badges (E06, story 12 ; maquettes 15.1, 19.1, 19.2)
+
+  static const badgesTitle = 'Badges';
+  static const seeAllBadges = 'See all 9';
+  static const notYet = 'Not yet';
+  static const levelDone = 'Done';
+
+  /// Le nom de chaque famille (E06-REQ-61.1).
+  static String badgeName(BadgeFamily family) => switch (family) {
+    BadgeFamily.streak => 'Streak',
+    BadgeFamily.perfectWeeks => 'Perfect Weeks',
+    BadgeFamily.workouts => 'Workouts',
+    BadgeFamily.blocks => 'Blocks',
+    BadgeFamily.records => 'Records',
+    BadgeFamily.weakSpots => 'Weak Spots',
+    BadgeFamily.maintain => 'Maintain',
+    BadgeFamily.physique => 'Physique',
+    BadgeFamily.variety => 'Variety',
+  };
+
+  /// Ce qui fait monter chaque famille (19.2).
+  static String badgeDescription(BadgeFamily family) => switch (family) {
+    BadgeFamily.streak => 'Weeks done in a row, every planned workout logged. A missed week never takes a level back.',
+    BadgeFamily.perfectWeeks => 'Weeks at 90% or more of your targets.',
+    BadgeFamily.workouts => 'Every finished workout counts, whatever its length.',
+    BadgeFamily.blocks => 'Blocks finished with their deload done.',
+    BadgeFamily.records => 'Beat a record on any lift. Same equipment only. A first time is never a record.',
+    BadgeFamily.weakSpots => 'Weeks where a weak point reaches 90% of its target.',
+    BadgeFamily.maintain => 'Finished blocks where no lift of a muscle you maintain went down.',
+    BadgeFamily.physique => 'Back, arms and legs within their target next to your chest, held for whole weeks.',
+    BadgeFamily.variety => 'Each new place and format pair: gym sets, home Tabata, street EMOM…',
+  };
+
+  /// Les 6 niveaux (E06-REQ-62.4), de 1 à 6.
+  static const levelNames = ['Rookie', 'Regular', 'Pro', 'Expert', 'Master', 'Legend'];
+
+  /// « Level 2 · Regular ».
+  static String badgeLevel(int level) => 'Level $level · ${levelNames[level - 1]}';
+
+  /// L'unité de chaque famille : « 7 records », « 1 block ».
+  static String badgeAmount(BadgeFamily family, int n) => switch (family) {
+    BadgeFamily.streak || BadgeFamily.perfectWeeks || BadgeFamily.weakSpots => _count(n, 'week', 'weeks'),
+    BadgeFamily.workouts => _count(n, 'workout', 'workouts'),
+    BadgeFamily.blocks || BadgeFamily.maintain => _count(n, 'block', 'blocks'),
+    BadgeFamily.records => _count(n, 'record', 'records'),
+    BadgeFamily.physique => _count(n, 'week', 'weeks'),
+    BadgeFamily.variety => _count(n, 'combo', 'combos'),
+  };
+
+  /// Le seuil d'un niveau de Physique : « 2 ratios for 4 weeks ».
+  static String physiqueStep(int groups, int weeks) =>
+      '${_count(groups, 'ratio', 'ratios')} for ${_count(weeks, 'week', 'weeks')}';
+
+  /// Sous un badge : ce qui mène au niveau suivant, « 7 of 12 records » ; au niveau 6, sa valeur.
+  static String badgeProgress(BadgeLevel b) {
+    final next = b.next;
+    if (next == null) return badgeAmount(b.family, b.value);
+    if (b.family == BadgeFamily.physique) {
+      final step = physiqueStep(b.nextGroups!, next);
+      return b.value == 0 ? step : '${b.value} of $next weeks · ${_count(b.nextGroups!, 'ratio', 'ratios')}';
+    }
+    return '${b.value} of ${badgeAmount(b.family, next)}';
+  }
+
+  /// La barre du niveau suivant (19.2) : « 7 of 12 · 5 to go ».
+  static String badgeToGo(BadgeLevel b) => '${b.value} of ${b.next} · ${b.toGo} to go';
+
+  /// Ce que lit le lecteur d'écran sur un badge : « Records, level 1, Rookie. 7 of 12 records ».
+  static String badgeSemantics(BadgeLevel b) =>
+      '${badgeName(b.family)}, ${b.level == 0 ? 'not yet' : 'level ${b.level}, ${levelNames[b.level - 1]}'}. '
+      '${badgeProgress(b)}';
+
+  static String badgesSince(DateTime since) => 'Counting since ${shortDate(since)}';
+  static String badgesSinceNote(DateTime since) =>
+      'Counting since ${shortDate(since)}. Your history still counts for records.';
+
+  /// En tête de la collection (19.1).
+  static String levelsEarned(int n) => n == 0 ? 'No level yet' : '${_count(n, 'level', 'levels')} earned';
+  static String nextClosest(List<BadgeFamily> families, int toGo) {
+    final names = [for (final f in families) badgeName(f)];
+    final list = names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+    return 'Next closest: $list, ${_count(toGo, 'step', 'steps')} to the next level';
+  }
+
+  static const allLevelsEarned = 'Every badge is at Legend.';
+
+  /// Le détail d'un badge (19.2) : « 7 records since Dec 21 ».
+  static String badgeSinceValue(BadgeFamily family, int value, DateTime since) => family == BadgeFamily.physique
+      ? '${_count(value, 'week', 'weeks')} in a row since ${shortDate(since)}'
+      : '${badgeAmount(family, value)} since ${shortDate(since)}';
+
+  /// Le garde-fou (E06-REQ-65), sous les niveaux.
+  static const badgeGuard =
+      'Fluide never counts a record set at RPE 10, sets past a muscle\'s target, or more than 10 sets of a muscle in '
+      'one workout.';
 
   static String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 }

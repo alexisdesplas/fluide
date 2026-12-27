@@ -191,6 +191,8 @@ void main() {
         ]),
       );
       expect(inside('week-goal', find.text(En.setsDone(9, 24))), findsOneWidget);
+      // Les muscles viennent après les badges : la liste les montre en entier.
+      await tester.scrollUntilVisible(key('muscle-${Muscle.chest.key}'), 100, scrollable: list());
       double top(Muscle m) => tester.getTopLeft(key('muscle-${m.key}')).dy;
       expect(top(Muscle.quads), lessThan(top(Muscle.back)));
       expect(top(Muscle.back), lessThan(top(Muscle.chest)));

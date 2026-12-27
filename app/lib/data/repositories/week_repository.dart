@@ -14,7 +14,9 @@ import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
 import '../models/week_overview.dart';
 import '../models/workout.dart';
+import 'badge_repository.dart';
 import 'block_repository.dart';
+import 'physique_reader.dart';
 import 'settings_repository.dart';
 
 class WeekRepository {
@@ -164,13 +166,17 @@ class WeekRepository {
 /// Mesure la semaine de [now] et les semaines prévues jamais mesurées, aux cibles en place. À appeler aussi avant de
 /// changer les cibles : une semaine reprise d'une sauvegarde sans mesure garde ainsi celles d'alors.
 /// Les semaines passées de la PWA y entrent une seule fois, avec des séances prévues supposées (E04-REQ-19.2, 19.3).
+/// Le décompte des badges commence ici à la première ouverture (E06-REQ-66.1), et les blocs finis depuis reçoivent leur
+/// mesure de maintien (E06-REQ-43.16).
 Future<void> recordDueMeasures(AppDatabase db, Catalogue catalogue, DateTime now) async {
+  await ensureBadgesStarted(db, now);
   await _assumePlannedWeeks(db, now);
   final current = plannedWeekKey(now);
   for (final week in await db.select(db.plannedWeeks).get()) {
     if (week.weekStart != current && week.isComplete != null) continue;
     await recordWeekMeasure(db, catalogue, DateTime.parse(week.weekStart));
   }
+  await recordBlockResults(db, catalogue, now);
 }
 
 /// Semaines passées avec au moins une séance faite et sans séances prévues enregistrées : l'historique de la PWA.
@@ -208,6 +214,7 @@ Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day
   final progress = await readWeekProgress(db, catalogue, day, targets: targets);
   final sets = fluideGoalSets(progress.gaps);
   final hasTarget = sets.target > 0;
+  final badges = await _badgeMeasure(db, catalogue, weekStart(day), progress.guardedGaps);
   await (db.update(db.plannedWeeks)..where((w) => w.weekStart.equals(plannedWeekKey(day)))).write(
     PlannedWeeksCompanion(
       fluideGoal: Value(fluideGoal(progress.gaps)),
@@ -215,7 +222,30 @@ Future<void> recordWeekMeasure(AppDatabase db, Catalogue catalogue, DateTime day
       goalTargetSets: Value(hasTarget ? sets.target : null),
       isComplete: Value(isWeekComplete(planned: planned, done: progress.sessions.length)),
       isPerfect: Value(isPerfectWeek(progress.guardedGoal)),
+      weakSpotReached: Value(badges.weakSpot),
+      physiqueInBand: Value(badges.physique),
     ),
+  );
+}
+
+/// La mesure des badges d'une semaine (E06-REQ-43.7, W1) : un point faible à 90 % de sa cible en volume gardé, aux
+/// statuts d'aujourd'hui, et les groupes du physique dans leur cible au dimanche soir. Rien avant le début du décompte
+/// (D18).
+Future<({bool? weakSpot, String? physique})> _badgeMeasure(
+  AppDatabase db,
+  Catalogue catalogue,
+  DateTime monday,
+  List<MuscleGap> guardedGaps,
+) async {
+  final since = await readBadgesSince(db);
+  if (since == null || monday.isBefore(since)) return (weakSpot: null, physique: null);
+  final statuses = {for (final m in await db.select(db.muscleSettings).get()) m.muscle: m.status};
+  final sunday = DateTime(monday.year, monday.month, monday.day + 7).subtract(const Duration(milliseconds: 1));
+  final physique = await readPhysiqueAt(db, catalogue, sunday);
+  final inBand = physiqueInBand(physiqueRatios(physique.target, physique.loads));
+  return (
+    weakSpot: weakSpotReached(guardedGaps, statuses),
+    physique: inBand == null ? null : ([for (final g in inBand) g.name]..sort()).join(','),
   );
 }
 
@@ -261,7 +291,12 @@ Future<int?> _plannedSessions(AppDatabase db, DateTime day) async => (await (db.
 /// Une semaine face à ses cibles : chaque muscle avec ses séries comptées (AD-4), l'heure des séances faites, et
 /// l'objectif en volume gardé, chaque muscle arrêté à 10 séries par séance puis à sa cible : il ne juge que la semaine
 /// parfaite (E06-REQ-34.2).
-typedef WeekProgress = ({List<MuscleGap> gaps, List<DateTime> sessions, ({int done, int target}) guardedGoal});
+typedef WeekProgress = ({
+  List<MuscleGap> gaps,
+  List<DateTime> sessions,
+  ({int done, int target}) guardedGoal,
+  List<MuscleGap> guardedGaps,
+});
 
 /// Les muscles face à leur cible et l'heure des séances faites, dans la semaine de [day]. Une semaine de deload a la
 /// moitié des cibles (E06-REQ-08). [targets] : d'autres cibles que celles en place (E06-REQ-24).
@@ -296,13 +331,15 @@ Future<Map<DateTime, WeekProgress>> readWeeksProgress(
         ? whole.map((m, sets) => MapEntry(m, deloadTarget(sets)))
         : whole;
     final items = itemsByWeek[monday]!;
+    final guardedGaps = muscleGaps(targets: weekTargets, done: guardedWeeklyVolume(items, monday));
     return (
       gaps: muscleGaps(targets: weekTargets, done: weeklyVolume(items, monday)),
       sessions: [
         for (final at in sessions.values)
           if (weekStart(at) == monday) at,
       ],
-      guardedGoal: fluideGoalSets(muscleGaps(targets: weekTargets, done: guardedWeeklyVolume(items, monday))),
+      guardedGoal: fluideGoalSets(guardedGaps),
+      guardedGaps: guardedGaps,
     );
   }
 

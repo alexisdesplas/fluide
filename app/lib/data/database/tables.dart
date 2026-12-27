@@ -87,6 +87,15 @@ class PlannedWeeks extends Table {
   /// connu).
   BoolColumn get isPerfect => boolean().nullable()();
 
+  /// Badges (E06-REQ-61, W1), écrits avec la mesure pour les semaines à partir de `badge_settings.since_week` ; `null`
+  /// avant, ou pas encore mesurée. Point faible atteint : un muscle au statut point faible a 90 % de sa cible en volume
+  /// gardé.
+  BoolColumn get weakSpotReached => boolean().nullable()();
+
+  /// Groupes du physique dans leur cible au dimanche de la semaine, clés séparées par des virgules ; `''` : aucun ;
+  /// `null` : rien à calculer (pas de physique choisi, ou avant `since_week`).
+  TextColumn get physiqueInBand => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {weekStart};
 }
@@ -429,4 +438,40 @@ class SeenExplanations extends Table {
 
   @override
   Set<Column> get primaryKey => {key};
+}
+
+/// Début du décompte des badges (E06-REQ-66, AD-18) : le lundi de la première ouverture du schéma 16. Écrit une fois par
+/// `ensureBadgesStarted` ; gardé par un réimport complet, comme [SeenExplanations].
+class BadgeSettings extends Table {
+  IntColumn get id => integer()();
+  TextColumn get sinceWeek => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => ['CHECK (id = 1)'];
+}
+
+/// Niveaux de badge déjà annoncés (E06-REQ-64, story 6.13) : un niveau ne s'annonce qu'une fois. Gardés par un réimport
+/// complet.
+class BadgeAnnouncements extends Table {
+  TextColumn get family => text()();
+  IntColumn get level => integer()();
+  IntColumn get announcedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {family, level};
+}
+
+/// Mesure d'un bloc fini (E06-REQ-43, W1), écrite à la fin de son deload et réécrite quand une de ses séances change.
+/// Maintien tenu : aucun exercice d'un muscle à Maintenir ne baisse ; `null` : aucun exercice mesuré, le bloc ne compte
+/// pas.
+class BlockResults extends Table {
+  TextColumn get startWeek => text()();
+  BoolColumn get isMaintainHeld => boolean().nullable()();
+  IntColumn get measuredAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {startWeek};
 }
