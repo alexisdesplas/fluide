@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/en.dart';
 import '../../pwa_import/import_issue.dart';
+import '../../utils/features.dart';
 import '../core/template_list.dart';
 import 'import_completion_views.dart';
 import 'pwa_import_view_model.dart';
@@ -173,7 +174,8 @@ class _PreviewView extends StatelessWidget {
       En.countTemplateItems(summary.templateItems),
       En.countSessions(summary.sessions),
       En.countSets(summary.sets),
-      En.countPlaces(summary.places),
+      // Lieux éteints : repris et gardés en base, mais pas montrés (E05-REQ-26, INV-6).
+      if (placesEnabled) En.countPlaces(summary.places),
       En.countExerciseSettings(summary.exerciseSettings),
       if (summary.circuits > 0) En.countCircuits(summary.circuits),
     ];

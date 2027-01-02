@@ -1,12 +1,14 @@
-// Réglages (E02-REQ-52.3, maquette 6.1) : quatre tuiles colorées, chacune vers son écran. Mon programme (violet) mène
-// à la regénération (E01-REQ-14) ; À faire progresser (vert, E03 story 3.3) ; Mes lieux (jaune, E05) ; Mes données
-// (export, import refusé pendant une séance). Un onglet : la barre reste dessous.
+// Réglages (E02-REQ-52.3, maquette 6.1) : quatre tuiles colorées (trois quand les lieux sont éteints), chacune vers son
+// écran. Mon programme (violet) mène à la regénération (E01-REQ-14) ; À faire progresser (vert, E03 story 3.3) ; Mes
+// lieux (jaune, E05) ; Mes données (export, import refusé pendant une séance). Un onglet : la barre reste dessous. Lieux
+// éteints ([placesEnabled]) : pas de tuile Mes lieux, Mes données seule sous « Data » (E05-REQ-26).
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../l10n/en.dart';
+import '../../utils/features.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_theme.dart';
 import 'settings_view_model.dart';
@@ -60,20 +62,21 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 24),
-                const _Section(En.settingsEquipmentAndData),
+                _Section(placesEnabled ? En.settingsEquipmentAndData : En.settingsData),
                 _TileRow(
                   children: [
-                    _SettingsTile(
-                      key: const ValueKey('settings-places'),
-                      label: En.myPlaces,
-                      color: scheme.tertiaryContainer,
-                      valueColor: scheme.tertiary,
-                      value: places == null ? null : En.countPlaces(places.length),
-                      captions: [
-                        if (places != null) [for (final p in places) En.placeName(p)].join(', '),
-                      ],
-                      onTap: () => context.push(Routes.places),
-                    ),
+                    if (placesEnabled)
+                      _SettingsTile(
+                        key: const ValueKey('settings-places'),
+                        label: En.myPlaces,
+                        color: scheme.tertiaryContainer,
+                        valueColor: scheme.tertiary,
+                        value: places == null ? null : En.countPlaces(places.length),
+                        captions: [
+                          if (places != null) [for (final p in places) En.placeName(p)].join(', '),
+                        ],
+                        onTap: () => context.push(Routes.places),
+                      ),
                     _SettingsTile(
                       key: const ValueKey('settings-data'),
                       label: En.myData,

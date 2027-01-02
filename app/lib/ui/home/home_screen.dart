@@ -18,6 +18,7 @@ import '../../app/routes.dart';
 import '../../data/models/block_review.dart' show DroppedAdjustments;
 import '../../data/models/program_overview.dart';
 import '../../l10n/en.dart';
+import '../../utils/features.dart';
 import '../../utils/result.dart';
 import '../core/fluide_components.dart';
 import '../core/fluide_icon.dart';
@@ -214,8 +215,10 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   );
 
-  /// Le lieu du jour, et ce qu'il change à la séance proposée s'il y en a une.
+  /// Le lieu du jour, et ce qu'il change à la séance proposée s'il y en a une. Rien quand les lieux sont éteints
+  /// (E05-REQ-26) : la séance est celle de la salle.
   List<Widget> _place({TemplateOverview? proposed}) {
+    if (!placesEnabled) return const [];
     final place = viewModel.place, adaptation = viewModel.adaptation;
     if (place == null) {
       return [PlaceAlert(En.placesUnreadable(proposed?.name), key: const ValueKey('places-unreadable'), isError: true)];
@@ -255,6 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final planFailed = !isNothingFeasible && viewModel.failedTemplateId == proposed.id;
     final aim = viewModel.weekAim;
     final shown = viewModel.shownTemplate ?? proposed;
+    final place = _place(proposed: proposed);
     return (
       children: [
         if (viewModel.isDoneToday) ...[
@@ -305,8 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
           KeyedSubtree(key: _planFailure, child: const PlanFailureTile()),
           const SizedBox(height: 16),
         ],
-        ..._place(proposed: proposed),
-        const SizedBox(height: 16),
+        if (place.isNotEmpty) ...[...place, const SizedBox(height: 16)],
         if (viewModel.isDeload) ...[const _DeloadNote(), const SizedBox(height: 16)],
         // Telle que « Start » la lancera au lieu du jour ; en mode « Edit », la séance type, que l'on modifie.
         _Facts(template: shown),
@@ -364,7 +367,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const SizedBox(height: 4),
       NoteText(En.nextTomorrow),
       // « Change » suit le lieu : il se choisit ici aussi, sinon une séance de plus partirait au dernier lieu.
-      if (viewModel.canChange) ...[const SizedBox(height: 16), ..._place()],
+      if (viewModel.canChange && placesEnabled) ...[const SizedBox(height: 16), ..._place()],
     ],
     action: viewModel.canChange
         ? FlatActionButton(
@@ -386,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> {
       DisplayTitle(programName, size: 56, color: Theme.of(context).colorScheme.primary),
       const SizedBox(height: 8),
       NoteText(En.noWorkoutToday),
-      if (viewModel.canChange) ...[const SizedBox(height: 16), ..._place()],
+      if (viewModel.canChange && placesEnabled) ...[const SizedBox(height: 16), ..._place()],
     ],
     action: viewModel.canChange
         ? PrimaryButton(key: const ValueKey('choose-workout'), label: En.chooseWorkout, onPressed: _change)

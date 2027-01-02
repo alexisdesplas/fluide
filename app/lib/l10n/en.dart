@@ -628,6 +628,7 @@ abstract final class En {
   static const settingsTitle = 'Settings';
   static const settingsTraining = 'Training';
   static const settingsEquipmentAndData = 'Equipment and data';
+  static const settingsData = 'Data';
   static const myProgram = 'My program';
   static String otherSaved(int n) => '$n other saved';
   static String otherPrograms(int n) => n == 1 ? '1 other saved program' : '$n other saved programs';
@@ -1849,7 +1850,7 @@ abstract final class En {
   // ——— Badges (E06, story 12 ; maquettes 15.1, 19.1, 19.2)
 
   static const badgesTitle = 'Badges';
-  static const seeAllBadges = 'See all 9';
+  static String seeAllBadges(int n) => 'See all $n';
   static const notYet = 'Not yet';
   static const levelDone = 'Done';
 

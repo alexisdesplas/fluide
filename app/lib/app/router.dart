@@ -30,6 +30,7 @@ import '../data/services/json_file_picker.dart';
 import '../data/services/rest_alarm.dart';
 import '../data/services/screen_wake.dart';
 import '../utils/clock.dart';
+import '../utils/features.dart';
 import '../ui/block_review/block_adjustments_screen.dart';
 import '../ui/block_review/block_review_screen.dart';
 import '../ui/block_review/block_review_view_model.dart';
@@ -160,8 +161,11 @@ GoRouter createRouter({
                         builder: (context, state) => _progress(
                           (vm) => BadgeScreen(
                             viewModel: vm,
-                            family:
-                                BadgeFamily.values.asNameMap()[state.pathParameters['family']] ?? BadgeFamily.streak,
+                            // Une famille inconnue, ou Variety quand les lieux sont éteints (E05-REQ-30) : Streak.
+                            family: switch (BadgeFamily.values.asNameMap()[state.pathParameters['family']]) {
+                              final family? when placesEnabled || family != BadgeFamily.variety => family,
+                              _ => BadgeFamily.streak,
+                            },
                           ),
                         ),
                       ),

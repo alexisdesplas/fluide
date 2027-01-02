@@ -12,6 +12,7 @@ import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/l10n/en.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
 import 'package:fluide/ui/progress/badge_widgets.dart';
+import 'package:fluide/utils/features.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,8 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
+  // Écrit avant la salle seule : les lieux rallumés, comme en 1.19.0 (E05-REQ-28).
+  setUp(() => placesEnabled = true);
   late Catalogue catalogue;
   late AppDatabase db;
   late TestClock clock;
@@ -103,6 +106,7 @@ void main() {
   ) async {
     await pumpProgress(tester, since: '2026-12-21', days: [14, 21]);
     await tester.scrollUntilVisible(key('all-badges'), 300, scrollable: list());
+    expect(find.text(En.seeAllBadges(9)), findsOneWidget, reason: 'lieux rallumés : Variety revient (E05-REQ-28)');
     expect(inside('badges-section', find.text(En.badgesSinceNote(DateTime(2026, 12, 21)))), findsOneWidget);
     // Workouts : 1 sur 5 (la séance du 14 est d'avant le décompte) ; les autres à 0.
     final tiles = inside('badges-section', find.byType(BadgeTile));
