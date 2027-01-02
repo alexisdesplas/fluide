@@ -1,5 +1,5 @@
-// La pastille du bloc, sur Aujourd'hui et sur Progress, et les feuilles qu'elle ouvre (E06, maquettes 9.2 à 9.7) : la
-// semaine dans son bloc, puis la confirmation pour avancer le deload à cette semaine.
+// La pastille du bloc, sur Aujourd'hui et sur Progress, et la feuille qu'elle ouvre (E06, maquettes 9.2 et 9.5) : la
+// semaine dans son bloc. Le deload se mérite et ne s'avance plus (E06-REQ-76, 77).
 
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:go_router/go_router.dart';
@@ -68,46 +68,28 @@ class BlockBadge extends StatelessWidget {
   }
 }
 
-enum _BlockAction { deload, review }
-
-/// La feuille du bloc ; « Deload this week instead » la remplace par sa confirmation, « See the block review » ouvre le
-/// bilan (E06-REQ-18). Un deload avancé ouvre le sien aussitôt, s'il y a une semaine finie à regarder.
+/// La feuille du bloc ; « See the block review » ouvre le bilan (E06-REQ-18).
 Future<void> showBlockSheet(BuildContext context, BlockController controller) async {
-  // Gardé d'avance : avancer le deload redessine l'écran, et la pastille touchée peut ne plus être là.
   final router = GoRouter.of(context);
-  void openReview() {
-    controller.reviewOpened();
-    router.push(Routes.blockReview);
-  }
-
-  final action = await showFluideSheet<_BlockAction>(
+  final isReview = await showFluideSheet<bool>(
     context,
     builder: (context) => ListenableBuilder(
       listenable: controller,
       builder: (context, _) => switch (controller.block) {
-        final block? => _BlockSheet(block: block, canAdvance: !block.isDeload && !controller.isWeekFinished),
+        final block? => _BlockSheet(block: block),
         null => const SizedBox.shrink(),
       },
     ),
   );
-  if (action == _BlockAction.review) return openReview();
-  if (action != _BlockAction.deload || !context.mounted) return;
-  final hasReview = (controller.block?.weeksDone ?? 0) >= 1;
-  final isAdvanced = await showFluideSheet<bool>(
-    context,
-    builder: (context) => _AdvanceDeloadSheet(controller: controller),
-  );
-  if (isAdvanced == true && hasReview) openReview();
+  if (isReview != true) return;
+  controller.reviewOpened();
+  router.push(Routes.blockReview);
 }
 
 /// Où en est le bloc (9.2), ou la semaine de deload (9.5).
 class _BlockSheet extends StatelessWidget {
-  const _BlockSheet({required this.block, required this.canAdvance});
+  const _BlockSheet({required this.block});
   final BlockPosition block;
-
-  /// Le deload peut encore alléger cette semaine : ni déjà en deload, ni finie. Le dimanche, séance faite, la prochaine
-  /// séance est pour lundi, dans un nouveau bloc : rien ne serait divisé.
-  final bool canAdvance;
 
   @override
   Widget build(BuildContext context) => FluideSheet(
@@ -116,18 +98,11 @@ class _BlockSheet extends StatelessWidget {
     gap: 20,
     listKey: const ValueKey('block-sheet'),
     actions: [
-      if (canAdvance)
-        FlatActionButton(
-          key: const ValueKey('deload-now'),
-          label: En.deloadInstead,
-          icon: FluideIcons.calendar,
-          onPressed: () => Navigator.of(context).pop(_BlockAction.deload),
-        ),
       if (block.isDeload && block.weeksDone >= 1)
         FlatActionButton(
           key: const ValueKey('see-review'),
           label: En.seeBlockReview,
-          onPressed: () => Navigator.of(context).pop(_BlockAction.review),
+          onPressed: () => Navigator.of(context).pop(true),
         ),
     ],
     children: [
@@ -207,62 +182,6 @@ class _WeekSegment extends StatelessWidget {
       ],
     );
   }
-}
-
-/// La confirmation (9.3) ; si l'écriture échoue, la même feuille le dit et propose de réessayer (9.7).
-class _AdvanceDeloadSheet extends StatefulWidget {
-  const _AdvanceDeloadSheet({required this.controller});
-  final BlockController controller;
-
-  @override
-  State<_AdvanceDeloadSheet> createState() => _AdvanceDeloadSheetState();
-}
-
-class _AdvanceDeloadSheetState extends State<_AdvanceDeloadSheet> {
-  bool _failed = false;
-
-  Future<void> _start() async {
-    final command = widget.controller.advanceDeload;
-    if (command.running) return;
-    await command.execute();
-    // Feuille fermée pendant l'écriture : ne pas fermer l'écran dessous.
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
-    if (command.completed) return Navigator.of(context).pop(true);
-    setState(() => _failed = true);
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.controller,
-    builder: (context, _) {
-      final block = widget.controller.block;
-      if (block == null) return const SizedBox.shrink();
-      return FluideSheet(
-        title: En.advanceDeloadTitle,
-        listKey: const ValueKey('advance-deload'),
-        actions: [
-          PrimaryButton(
-            key: const ValueKey('start-deload'),
-            label: _failed ? En.tryAgain : En.startDeload,
-            onPressed: _start,
-          ),
-          FlatActionButton(
-            key: const ValueKey('cancel-deload'),
-            label: En.cancel,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-        children: [
-          const _Paragraph(En.advanceDeloadBody),
-          const SizedBox(height: 8),
-          if (_failed)
-            ErrorTile(En.advanceDeloadError(block.week), icon: FluideIcons.warning)
-          else
-            _Paragraph(En.advanceDeloadEffect(widget.controller.doneSessions, block.nextStartIfAdvanced)),
-        ],
-      );
-    },
-  );
 }
 
 /// Texte de 16 d'une feuille.

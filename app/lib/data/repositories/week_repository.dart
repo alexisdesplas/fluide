@@ -170,7 +170,7 @@ class WeekRepository {
 /// mesure de maintien (E06-REQ-43.16).
 Future<void> recordDueMeasures(AppDatabase db, Catalogue catalogue, DateTime now) async {
   await ensureBadgesStarted(db, now);
-  await _assumePlannedWeeks(db, now);
+  await assumePlannedWeeks(db, now);
   final current = plannedWeekKey(now);
   for (final week in await db.select(db.plannedWeeks).get()) {
     if (week.weekStart != current && week.isComplete != null) continue;
@@ -181,8 +181,8 @@ Future<void> recordDueMeasures(AppDatabase db, Catalogue catalogue, DateTime now
 
 /// Semaines passées avec au moins une séance faite et sans séances prévues enregistrées : l'historique de la PWA.
 /// Fluide y suppose Ta semaine actuelle et le marque. Une semaine sans séance n'est pas ajoutée : rien ne dit qu'une
-/// séance y était prévue. Sans Ta semaine, rien n'est écrit.
-Future<void> _assumePlannedWeeks(AppDatabase db, DateTime now) async {
+/// séance y était prévue. Sans Ta semaine, rien n'est écrit. Le bloc mérité les lit aussi (`settleEarnedBlocks`).
+Future<void> assumePlannedWeeks(AppDatabase db, DateTime now) async {
   final settings = await db.select(db.weekSettings).getSingleOrNull();
   if (settings == null) return;
   final current = plannedWeekKey(now);

@@ -129,3 +129,16 @@ Future<void> insertDone(
     }
   }
 }
+
+/// Les semaines des lundis [mondays] (« 2026-12-07 ») faites (E06-REQ-33) : une séance prévue, une séance faite le lundi
+/// à 9 h. Le bloc n'avance que sur des semaines faites (E06-REQ-76).
+Future<void> markWeeksDone(AppDatabase db, Iterable<String> mondays) async {
+  for (final monday in mondays) {
+    await db
+        .into(db.plannedWeeks)
+        .insertOnConflictUpdate(PlannedWeeksCompanion.insert(weekStart: monday, plannedSessions: 1));
+    await insertDone(db, DateTime.parse(monday).add(const Duration(hours: 9)), [
+      (exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3),
+    ]);
+  }
+}

@@ -10,7 +10,6 @@ import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/progress_overview.dart';
 import 'package:fluide/data/models/week_overview.dart';
-import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
 import 'package:fluide/data/repositories/settings_repository.dart' show profileRow;
@@ -87,7 +86,6 @@ void main() {
 
   ProgressViewModel viewModelOf(ProgressRepository repository) => ProgressViewModel(
     progressRepository: repository,
-    blockRepository: BlockRepository(db, catalogue, now: clock.now),
     explanationRepository: ExplanationRepository(db, now: clock.now),
   );
 
@@ -130,6 +128,14 @@ void main() {
     await tester.pumpWidget(FluideApp(database: db, catalogue: catalogue, restAlarm: FakeRestAlarm(), now: clock.now));
     await tester.pumpAndSettle();
     await tap(tester, key('tab-progress'));
+  }
+
+  /// [seedSixWeeks], les semaines du 7 et du 14 décembre faites : le bloc du 7 est en semaine 3 (E06-REQ-76.1).
+  Future<void> seedSixWeeksDone() async {
+    await seedSixWeeks(db);
+    for (final monday in ['2026-12-07', '2026-12-14']) {
+      await db.into(db.plannedWeeks).insert(PlannedWeeksCompanion.insert(weekStart: monday, plannedSessions: 1));
+    }
   }
 
   /// La liste de l'écran en cours : ni le champ de recherche, ni les barres d'un exercice, qui défilent aussi.
@@ -416,16 +422,14 @@ void main() {
       expect(find.byType(CalendarWeekItem), findsWidgets);
     });
 
-    progressTest('the badge opens the block sheet; the deload brought forward shows at once', (tester) async {
-      await pumpProgress(tester, seed: () => seedSixWeeks(db));
+    progressTest('E06-REQ-77 the badge opens the block sheet, with no deload to bring forward', (tester) async {
+      await pumpProgress(tester, seed: seedSixWeeksDone);
       final badge = find.descendant(of: find.byType(ProgressReader), matching: key('block'));
       expect(find.descendant(of: badge, matching: display('Block 1 · Week 3/4')), findsOneWidget);
       await tap(tester, badge);
-      await tap(tester, key('deload-now'));
-      await tap(tester, key('start-deload'));
-      // Le bilan des semaines finies s'ouvre par-dessus (E06-REQ-18) ; fermé, Progress est derrière.
-      await tap(tester, key('close-review'));
-      expect(find.descendant(of: badge, matching: display('Block 1 · Deload')), findsOneWidget);
+      expect(key('block-sheet'), findsOneWidget);
+      expect(key('deload-now'), findsNothing);
+      expect(find.textContaining('Deload this week'), findsNothing);
     });
 
     progressTest('E06-REQ-13.1 before any block: no badge', (tester) async {
@@ -608,7 +612,7 @@ void main() {
     progressTest(
       '18.3 bench press: Up +5 kg, from where, the bars, every week opens its workout; no tempo nor Tabata',
       (tester) async {
-        await pumpProgress(tester, seed: () => seedSixWeeks(db));
+        await pumpProgress(tester, seed: seedSixWeeksDone);
         await openLift(tester, bench);
         expect(find.text(En.liftSubtitle(Muscle.chest, MuscleStatus.progress, Equipment.barbell)), findsOneWidget);
         expect(inside('lift-card', display('Up +5 kg')), findsOneWidget);
@@ -974,7 +978,8 @@ void main() {
       await setMuscle(Muscle.shoulders, MuscleStatus.weakPoint, 18);
       await setMuscle(Muscle.abs, MuscleStatus.weakPoint, 16);
       await setMuscle(Muscle.back, MuscleStatus.maintain, 8);
-      await startBlock(db, '2026-11-09');
+      // Un bloc arrivé à son deload : sa ligne est acquise (E06-REQ-76.3).
+      await startBlock(db, '2026-11-09', deload: '2026-12-07');
       await insertLifts(db, DateTime(2026, 11, 10, 18), lifts(raise, 6));
       await insertLifts(db, DateTime(2026, 11, 17, 18), [...lifts(raise, 10), ...lifts(row, 3, kg: 40, reps: 10)]);
       await insertLifts(db, DateTime(2026, 12, 1, 18), lifts(raise, 10));
@@ -1102,7 +1107,7 @@ void main() {
         tester,
         seed: () async {
           await setMuscle(Muscle.shoulders, MuscleStatus.weakPoint, 18);
-          await startBlock(db, '2026-11-23');
+          await startBlock(db, '2026-11-23', deload: '2026-12-21');
           await db.into(db.blockReviews).insert(BlockReviewsCompanion.insert(startWeek: '2026-11-23', openedAt: 0));
           await insertLifts(db, december(22), lifts(raise, 4), isDeload: true);
         },

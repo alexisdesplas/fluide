@@ -1,7 +1,7 @@
-// Les blocs en base (E06, story 1) : départ à la mise en place, deload au lancement et à la fin d'une séance, deload
-// avancé. Décembre 2026 : le 21 est un lundi ; un bloc commencé le 23 a son deload la semaine du 18 janvier 2027.
+// Les blocs en base (E06, stories 1 et 17) : départ à la mise en place, deload au lancement et à la fin d'une séance,
+// bloc mérité sur les semaines faites. Décembre 2026 : le 21 est un lundi ; un bloc commencé le 23 a son deload la semaine du 18 janvier 2027.
 
-import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
+import 'package:drift/drift.dart' show ComparableExpr, OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
@@ -14,7 +14,6 @@ import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
-import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -101,7 +100,7 @@ void main() {
       await seedWeek(db);
       expect((await week()).block, isNull);
       okValue(await blocks.ensureStarted());
-      clock.current = DateTime(2027, 1, 6);
+      clock.current = december(27);
       okValue(await blocks.ensureStarted());
       expect(await stored(), [('2026-12-21', null)]);
     });
@@ -111,6 +110,8 @@ void main() {
     setUp(() async {
       await seedProgram(db);
       okValue(await blocks.ensureStarted());
+      // Ses 4 semaines faites : le bloc est arrivé à son deload, sa ligne est acquise (E06-REQ-76.3).
+      await db.update(db.blocks).write(const BlocksCompanion(deloadWeek: Value('2027-01-18')));
       clock.current = _deloadDay;
     });
 
@@ -246,7 +247,10 @@ void main() {
       final session = await (db.select(db.sessions)..where((s) => s.endedAt.isNull())).getSingle();
       expect(session.isDeload, isFalse);
       expect((await active(workouts)).entries.first.plannedSets, 3);
-      expect(await stored(), [('2026-12-21', null)], reason: 'aucun geste, aucune écriture');
+      expect(await stored(), [
+        ('2026-12-21', '2027-01-18'),
+        ('2027-01-25', null),
+      ], reason: 'le bloc suivant (E06-REQ-76.4)');
     });
   });
 
@@ -258,6 +262,8 @@ void main() {
         db.muscleSettings,
       )..where((m) => m.muscle.equalsValue(Muscle.chest))).write(const MuscleSettingsCompanion(targetSets: Value(12)));
       okValue(await blocks.ensureStarted());
+      // Le bloc arrivé à son deload (E06-REQ-76.3).
+      await db.update(db.blocks).write(const BlocksCompanion(deloadWeek: Value('2027-01-18')));
     });
 
     test('08.1 chest target 12: 6 in the deload, 12 the weeks around it', () async {
@@ -304,78 +310,178 @@ void main() {
     });
   });
 
-  group('E06-REQ-30 deload brought forward', () {
+  group('E06-REQ-76 the block moves on only with weeks done', () {
+    // Bloc du 21/12 ; deux séances prévues par semaine, écrites à la main : l'ouverture ne complète pas les semaines.
     setUp(() async {
       await seedWeek(db);
-      okValue(await SettingsRepository(db).recordPlannedWeeks(december(23)));
       okValue(await blocks.ensureStarted());
-      clock.current = DateTime(2027, 1, 6, 18);
-      okValue(await SettingsRepository(db).recordPlannedWeeks(clock.current));
     });
 
-    test('30.1, 10.1 week 3, on a Wednesday: a deload now, week 1 of a new block on Monday', () async {
-      expect(await position(), 'week 3');
-      okValue(await blocks.advanceDeload());
-      expect(await stored(), [('2026-12-21', '2027-01-04')]);
+    /// La semaine du lundi [monday] : [of] séances prévues, [done] faites, le lundi, le mardi…
+    Future<void> train(DateTime monday, {int of = 2, int done = 2}) async {
+      await db
+          .into(db.plannedWeeks)
+          .insertOnConflictUpdate(PlannedWeeksCompanion.insert(weekStart: plannedWeekKey(monday), plannedSessions: of));
+      for (var i = 0; i < done; i++) {
+        await insertDone(db, DateTime(monday.year, monday.month, monday.day + i, 18), [
+          (exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3),
+        ]);
+      }
+    }
+
+    /// L'ouverture de l'app au jour [day], puis la semaine du bloc.
+    Future<String> openOn(DateTime day) async {
+      clock.current = day;
+      okValue(await blocks.ensureStarted());
+      return position();
+    }
+
+    Future<String> sessionIn(DateTime monday) async =>
+        (await (db.select(db.sessions)
+                  ..where((s) => s.startedAt.isBiggerOrEqualValue(monday.millisecondsSinceEpoch))
+                  ..orderBy([(s) => OrderingTerm(expression: s.startedAt)])
+                  ..limit(1))
+                .getSingle())
+            .id;
+
+    test('76.1 weeks 1 and 2 done: week 3 the next Monday', () async {
+      await train(december(21));
+      await train(december(28));
+      expect(await openOn(DateTime(2027, 1, 4, 8)), 'week 3');
+      expect(await stored(), [('2026-12-21', null)]);
+    });
+
+    test('76.2 week 1 done, then two weeks without the gym: still week 1, never week 3', () async {
+      await train(december(21));
+      expect(await openOn(DateTime(2027, 1, 13)), 'week 1');
+      expect((await week()).block!.week, 1, reason: 'Today lit la même semaine');
+      expect(await stored(), [('2026-12-21', null), ('2027-01-04', null), ('2027-01-11', null)]);
+    });
+
+    test('AD-19, E04-REQ-19.2 a past week with workouts and no planned-weeks row: judged on Ta semaine (4), as in the '
+        'calendar', () async {
+      for (var i = 0; i < 3; i++) {
+        await insertDone(db, december(21 + i), [
+          (exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3),
+        ]);
+      }
+      expect(await openOn(DateTime(2026, 12, 30)), 'week 1', reason: '3 séances sur 4');
+      await db.delete(db.blocks).go();
+      await db.delete(db.plannedWeeks).go();
+      clock.current = december(23);
+      okValue(await blocks.ensureStarted());
+      await insertDone(db, december(24), [(exercise: bench, circuit: null, format: ExerciseFormat.series, sets: 3)]);
+      expect(await openOn(DateTime(2026, 12, 30)), 'week 2', reason: '4 séances sur 4');
+      expect((await db.select(db.plannedWeeks).get()).single.isAssumed, isTrue);
+    });
+
+    test('76.2 week 3 with 1 workout out of 2 (a partial week): week 1 the next Monday', () async {
+      await train(december(21));
+      await train(december(28));
+      await train(DateTime(2027, 1, 4), done: 1);
+      expect(await openOn(DateTime(2027, 1, 6)), 'week 3', reason: 'la semaine en cours ne recule pas (76.5)');
+      expect(await openOn(DateTime(2027, 1, 11, 7)), 'week 1');
+    });
+
+    test(
+      '76.3, 76.4 four weeks done: the deload on the fifth, acquired; without a workout, the next block in week 1',
+      () async {
+        for (final monday in [december(21), december(28), DateTime(2027, 1, 4), DateTime(2027, 1, 11)]) {
+          await train(monday);
+        }
+        expect(await openOn(_deloadDay), 'deload');
+        expect(await stored(), [('2026-12-21', '2027-01-18')]);
+        okValue(await workouts.launch(weekUpperId));
+        expect((await db.select(db.sessions).get()).where((s) => s.isDeload).length, 1, reason: 'E06-REQ-09');
+        okValue(await workouts.abandon());
+        expect(await openOn(DateTime(2027, 1, 27)), 'week 1');
+        expect(await stored(), [('2026-12-21', '2027-01-18'), ('2027-01-25', null)]);
+      },
+    );
+
+    test('76.5 on the Wednesday of week 3, one workout out of 2: week 3, in Today too', () async {
+      await train(december(21));
+      await train(december(28));
+      await train(DateTime(2027, 1, 4), done: 1);
+      expect(await openOn(DateTime(2027, 1, 6)), 'week 3');
+      expect((await week()).block!.week, 3);
+    });
+
+    test('76.8 a workout deleted that undoes week 2 of the current block: week 3 becomes week 1', () async {
+      await train(december(21));
+      await train(december(28));
+      expect(await openOn(DateTime(2027, 1, 6)), 'week 3');
+      okValue(await workouts.deletePastWorkout(await sessionIn(december(28))));
+      expect(await position(), 'week 1');
+      expect(await stored(), [('2026-12-21', null), ('2027-01-04', null)]);
+    });
+
+    test('76.8 a workout deleted in a block that reached its deload: the block stays acquired', () async {
+      for (final monday in [december(21), december(28), DateTime(2027, 1, 4), DateTime(2027, 1, 11)]) {
+        await train(monday);
+      }
+      expect(await openOn(_deloadDay), 'deload');
+      okValue(await workouts.deletePastWorkout(await sessionIn(december(28))));
       expect(await position(), 'deload');
-      okValue(await workouts.launch(weekUpperId));
-      expect((await db.select(db.sessions).getSingle()).isDeload, isTrue);
-      expect((await active(workouts)).entries.first.plannedSets, 3);
-      clock.current = DateTime(2027, 1, 11);
+      expect(await stored(), [('2026-12-21', '2027-01-18')]);
+      expect(await openOn(DateTime(2027, 1, 27)), 'week 1');
+      expect((await readBlock(db, _deloadDay))!.isDeload, isTrue);
+    });
+
+    test('76.8 a correction of a past set reads the current block again', () async {
+      // L'app n'a pas été rouverte depuis le 23/12 : la semaine du 21, une séance sur deux, n'est pas encore jugée.
+      await train(december(21), done: 1);
+      clock.current = DateTime(2026, 12, 30);
+      expect(await stored(), [('2026-12-21', null)]);
+      final set = (await db.select(db.workoutSets).get()).first;
+      okValue(await workouts.correctPastSet(set.id, weightKg: 12, reps: 10));
+      expect(await stored(), [('2026-12-21', null), ('2026-12-28', null)]);
       expect(await position(), 'week 1');
     });
 
-    test('30.1 asked twice, or during the deload: nothing more is written', () async {
-      okValue(await blocks.advanceDeload());
-      okValue(await blocks.advanceDeload());
-      expect(await stored(), [('2026-12-21', '2027-01-04')]);
-    });
+    test(
+      '76.5 a workout still running after midnight on Sunday: its week waits for it, then brings the deload',
+      () async {
+        for (final monday in [december(21), december(28), DateTime(2027, 1, 4)]) {
+          await train(monday);
+        }
+        await train(DateTime(2027, 1, 11), done: 1);
+        clock.current = DateTime(2027, 1, 17, 23);
+        okValue(await workouts.launch(weekUpperId));
+        expect(await openOn(DateTime(2027, 1, 18, 0, 30)), 'deload', reason: 'rien n\'est jugé : le calendrier');
+        expect(await stored(), [('2026-12-21', null)]);
+        await finishAll();
+        expect(await stored(), [('2026-12-21', '2027-01-18')]);
+        expect(await position(), 'deload');
+      },
+    );
 
-    test('30.1 in a block that was only worked out: it is stored with its own start', () async {
-      clock.current = DateTime(2027, 2, 3);
-      expect(await position(), 'week 2');
-      okValue(await blocks.advanceDeload());
-      expect(await stored(), [('2026-12-21', null), ('2027-01-25', '2027-02-01')]);
-      expect(await position(), 'deload');
-      clock.current = _deloadDay;
-      expect(await position(), 'deload', reason: 'le bloc d\'avant ne change pas');
-    });
-
-    test('30.1 before any block: an error, nothing written', () async {
-      await db.delete(db.blocks).go();
-      expect(await blocks.advanceDeload(), isA<Error<void>>());
-      expect(await stored(), isEmpty);
-    });
-
-    test('30.1 the write is cut: the block and the measure stay as they were', () async {
-      final before = await db.select(db.plannedWeeks).get();
-      await db.customStatement(
-        "CREATE TRIGGER cut BEFORE UPDATE ON planned_weeks BEGIN SELECT RAISE(ABORT, 'cut'); END",
-      );
-      expect(await blocks.advanceDeload(), isA<Error<void>>());
-      expect(await stored(), [('2026-12-21', null)]);
-      expect(await db.select(db.plannedWeeks).get(), before);
-    });
-
-    test('30.3 workouts already done or running keep their sets, loads and progression', () async {
-      await insertDone(db, DateTime(2027, 1, 4, 18), [
-        (exercise: squat, circuit: null, format: ExerciseFormat.series, sets: 6),
-      ]);
-      await (db.update(
-        db.templateItems,
-      )..where((i) => i.id.equals('$weekUpperId-0'))).write(const TemplateItemsCompanion(referenceWeightKg: Value(60)));
+    test('76.2 a workout running then abandoned: its week is judged without it', () async {
+      for (final monday in [december(21), december(28), DateTime(2027, 1, 4)]) {
+        await train(monday);
+      }
+      await train(DateTime(2027, 1, 11), done: 1);
+      clock.current = DateTime(2027, 1, 17, 23);
       okValue(await workouts.launch(weekUpperId));
-      final sets = await db.select(db.workoutSets).get();
-      final entries = await db.select(db.sessionEntries).get();
-      okValue(await blocks.advanceDeload());
-      expect(await db.select(db.workoutSets).get(), sets);
-      expect(await db.select(db.sessionEntries).get(), entries);
-      expect({for (final s in await db.select(db.sessions).get()) s.isDeload}, {false});
-
-      await finishAll(weight: 60, reps: 12);
-      final bench = (await templateItems()).firstWhere((i) => i.id == '$weekUpperId-0');
-      expect(bench.referenceWeightKg, greaterThan(60));
+      clock.current = DateTime(2027, 1, 18, 7);
+      okValue(await workouts.abandon());
+      expect(await stored(), [('2026-12-21', null), ('2027-01-18', null)]);
+      expect(await position(), 'week 1');
     });
+
+    test(
+      'E06-REQ-09 the app left open since Sunday: the launch reads the earned block, no deload without 4 weeks done',
+      () async {
+        for (final monday in [december(21), december(28), DateTime(2027, 1, 4)]) {
+          await train(monday);
+        }
+        // Pas d'ouverture le lundi 18 : au calendrier, ce serait le deload.
+        clock.current = DateTime(2027, 1, 18, 7);
+        okValue(await workouts.launch(weekUpperId));
+        expect((await db.select(db.sessions).get()).where((s) => s.isDeload), isEmpty);
+        expect(await position(), 'week 1');
+      },
+    );
   });
 }
 

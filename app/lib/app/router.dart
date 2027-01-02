@@ -426,7 +426,6 @@ ShellRoute _onboardingShell(OnboardingMode mode, Map<String, Widget Function(Onb
 Widget _progress(Widget Function(ProgressViewModel vm) screen) => ChangeNotifierProvider(
   create: (context) => ProgressViewModel(
     progressRepository: context.read<ProgressRepository>(),
-    blockRepository: context.read<BlockRepository>(),
     explanationRepository: context.read<ExplanationRepository>(),
   ),
   child: Consumer<ProgressViewModel>(builder: (context, vm, _) => screen(vm)),

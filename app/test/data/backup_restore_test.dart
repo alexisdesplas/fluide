@@ -8,7 +8,6 @@ import 'package:drift/native.dart';
 import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
-import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/focus_repository.dart';
 import 'package:fluide/data/repositories/explanation_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
@@ -570,7 +569,10 @@ void main() {
 
   test('AD-12 a schema 10 backup brings back the same block and its advanced deload, even weeks later', () async {
     await importPwa(fullExport());
-    expect(await BlockRepository(db, catalogue, now: () => exportedAt).advanceDeload(), isA<Ok<void>>());
+    // Un deload avancé d'avant E06-REQ-77 : la ligne que l'app écrivait.
+    await db
+        .into(db.blocks)
+        .insertOnConflictUpdate(BlocksCompanion.insert(startWeek: '2026-12-21', deloadWeek: const Value('2026-12-21')));
     await launchWorkout();
     final before = await dump(db);
     expect(before['blocks'], [

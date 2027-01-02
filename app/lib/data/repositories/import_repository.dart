@@ -18,6 +18,7 @@ import '../models/imported_data.dart';
 import 'block_repository.dart';
 import 'block_review_repository.dart';
 import 'explanation_repository.dart' show Explanation;
+import 'settings_repository.dart' show plannedWeekKey;
 import 'week_repository.dart';
 
 /// Fichier lu en entier et validé, prêt à remplacer les données de l'app.
@@ -302,15 +303,22 @@ class ImportRepository {
       );
     }
 
-    // Blocs passés : ceux qui finissent avant le bloc en cours, qui ne change pas (E06-REQ-71.5, W4).
+    // Blocs passés : ceux qui finissent avant le premier bloc de l'app, qui ne change pas (E06-REQ-71.5, W4). Le bloc en
+    // cours ne suffit plus : chaque semaine manquée le fait repartir plus tard (E06-REQ-76.2).
     final before = await readTrainingBlocks(_db);
     final current = blockAt(before, now);
+    final fromFile = {for (final b in completion.blocks) b.startWeek};
     final known = {for (final b in await _db.select(_db.blocks).get()) b.startWeek};
+    final appStarts = [
+      for (final b in before)
+        if (!fromFile.contains(plannedWeekKey(b.startWeek))) weekStart(b.startWeek),
+    ];
+    final firstApp = appStarts.isEmpty ? current?.start : appStarts.reduce((a, b) => a.isBefore(b) ? a : b);
     final added = [
       for (final b in completion.blocks)
         if (!known.contains(b.startWeek) &&
             b.deloadWeek != null &&
-            (current == null || DateTime.parse(b.deloadWeek!).isBefore(current.start)))
+            (firstApp == null || DateTime.parse(b.deloadWeek!).isBefore(firstApp)))
           b,
     ];
     for (final b in added) {

@@ -1,6 +1,6 @@
-// Le bloc sur Aujourd'hui (E06, story 1), avec les vraies polices : la pastille, sa feuille, le deload avancé sur
-// confirmation, son échec, et les séries divisées. Bloc commencé le lundi 7 décembre 2026 : le mercredi 23 est en
-// semaine 3, le deload commence le 4 janvier.
+// Le bloc sur Aujourd'hui (E06, stories 1 et 17), avec les vraies polices : la pastille, sa feuille, les séries
+// divisées, et le bloc mérité sans deload à avancer. Bloc commencé le lundi 7 décembre 2026, ses semaines du 7 et du 14
+// faites : le mercredi 23 est en semaine 3, le deload peut commencer le 4 janvier.
 
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -52,6 +52,7 @@ void main() {
     WidgetTester tester, {
     String? start = '2026-12-07',
     String? deload,
+    List<String>? doneWeeks,
     bool isReviewOpened = true,
     Future<void> Function()? seed,
     Size size = const Size(390, 844),
@@ -70,6 +71,7 @@ void main() {
       if (start != null) {
         await db.into(db.blocks).insert(BlocksCompanion.insert(startWeek: start, deloadWeek: Value(deload)));
         if (isReviewOpened) await markReviewOpened(db, start);
+        await markWeeksDone(db, doneWeeks ?? (start == '2026-12-07' ? const ['2026-12-07', '2026-12-14'] : const []));
       }
       await db
           .into(db.profiles)
@@ -112,13 +114,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Un deload avancé ouvre aussitôt le bilan (E06-REQ-18) : le fermer ramène à l'écran d'où il est parti.
-  Future<void> closeReview(WidgetTester tester) async {
-    expect(display(En.blockReview), findsOneWidget);
-    await tap(tester, key('close-review'));
-    expect(display(En.blockReview), findsNothing);
-  }
-
   Future<List<(String, String?)>> stored(WidgetTester tester) async => [
     for (final b in (await tester.runAsync(() => db.select(db.blocks).get()))!) (b.startWeek, b.deloadWeek),
   ];
@@ -132,6 +127,8 @@ void main() {
   ) async {
     await pumpHome(tester, start: null);
     expect(badge('Week 1 / 4'), findsOneWidget);
+    // Semaine faite (E06-REQ-76.1).
+    await tester.runAsync(() => markWeeksDone(db, const ['2026-12-21']));
     clock.current = december(28, 7);
     await resume(tester);
     expect(badge('Week 2 / 4'), findsOneWidget);
@@ -149,8 +146,9 @@ void main() {
     expect(find.text('December 21 to December 27'), findsOneWidget);
     expect(
       find.text(
-        'Four weeks of training, then one deload week: half the sets, same weights. '
-        'The next deload starts Monday, January 4.',
+        'Four weeks with all their workouts done, then one deload week: half the sets, same weights. '
+        'A week left unfinished starts the block again at week 1. '
+        'The deload can start Monday, January 4.',
       ),
       findsOneWidget,
     );
@@ -163,60 +161,46 @@ void main() {
     expect(sheet, findsNothing);
   });
 
-  blockTest('E06-REQ-30.2 Cancel: nothing written, still week 3', (tester) async {
-    await pumpHome(tester);
-    await tap(tester, key('block'));
-    await tap(tester, key('deload-now'));
-    expect(display(En.advanceDeloadTitle), findsOneWidget);
-    expect(find.text(En.advanceDeloadBody), findsOneWidget);
-    expect(find.text('A new block starts Monday, December 28.'), findsOneWidget, reason: 'aucune séance faite');
-    await tap(tester, key('cancel-deload'));
-    expect(find.byType(FluideSheet), findsNothing);
+  blockTest('E06-REQ-76.5, 77 on the Wednesday of week 3, one workout done: week 3, and no deload to bring forward', (
+    tester,
+  ) async {
+    await pumpHome(tester, seed: () => done(21));
     expect(badge('Week 3 / 4'), findsOneWidget);
+    await tap(tester, key('block'));
+    expect(key('block-sheet'), findsOneWidget);
+    expect(key('deload-now'), findsNothing);
+    expect(find.textContaining('Deload this week'), findsNothing);
     expect(await stored(tester), [('2026-12-07', null)]);
   });
 
-  blockTest('E06-REQ-30.1, 10.1 Start the deload: half the sets on Today, then week 1 on Monday', (tester) async {
-    await pumpHome(tester, seed: () => done(21));
-    // Jambes : 2 exercices de 6 séries.
-    expect(find.descendant(of: key('today-list'), matching: display('12')), findsOneWidget);
-    await tap(tester, key('block'));
-    await tap(tester, key('deload-now'));
-    expect(
-      find.text('Your workout of the week stays as it is. A new block starts Monday, December 28.'),
-      findsOneWidget,
-    );
-    await tap(tester, key('start-deload'));
-    expect(find.byType(FluideSheet), findsNothing);
-    await closeReview(tester);
-    expect(await stored(tester), [('2026-12-07', '2026-12-21')]);
-    expect(badge('Deload'), findsOneWidget);
-    expect(find.text(En.deloadNote), findsOneWidget);
-    expect(find.descendant(of: key('today-list'), matching: display('6')), findsOneWidget);
-    expect(find.descendant(of: key('today-list'), matching: display('12')), findsNothing);
-
-    // La feuille du deload avancé : semaines 3 et 4 sautées, plus rien à avancer.
-    await tap(tester, key('block'));
-    expect(display(En.deloadWeek), findsOneWidget);
-    expect(
-      find.text(
-        'Half the sets and rounds, same weights: you recover, then you push again. '
-        'You started it early: a new block starts Monday, December 28.',
-      ),
-      findsOneWidget,
-    );
-    expect(key('deload-now'), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
-    clock.current = december(28, 7);
-    await resume(tester);
+  blockTest('E06-REQ-76.2 week 1 done, then two weeks without the gym: Week 1, not Week 3', (tester) async {
+    // Semaine du 7 faite, celles du 14 et du 21 sans séance : le mercredi 30, ce serait la semaine 4 au calendrier.
+    clock.current = december(30);
+    await pumpHome(tester, doneWeeks: const ['2026-12-07']);
     expect(badge('Week 1 / 4'), findsOneWidget);
-    expect(find.text(En.deloadNote), findsNothing);
+    expect(await stored(tester), [('2026-12-07', null), ('2026-12-21', null), ('2026-12-28', null)]);
   });
 
-  blockTest('E06-REQ-30.1 the usual deload: its own sentence, nothing to bring forward', (tester) async {
-    await pumpHome(tester, start: '2026-11-23');
+  blockTest('E06-REQ-76.3, 76.4 four weeks done: the deload back in the app on Monday, then week 1 after it', (
+    tester,
+  ) async {
+    await pumpHome(tester, doneWeeks: const ['2026-12-07', '2026-12-14', '2026-12-21'], isReviewOpened: false);
+    expect(badge('Week 3 / 4'), findsOneWidget);
+    await tester.runAsync(() => markWeeksDone(db, const ['2026-12-28']));
+    clock.current = DateTime(2027, 1, 4, 7);
+    await resume(tester);
+    // Le bilan s'ouvre au début du deload (E06-REQ-18).
+    expect(display(En.blockReview), findsOneWidget);
+    await tap(tester, key('close-review'));
+    expect(badge('Deload'), findsOneWidget);
+    expect(await stored(tester), [('2026-12-07', '2027-01-04')]);
+    clock.current = DateTime(2027, 1, 11, 7);
+    await resume(tester);
+    expect(badge('Week 1 / 4'), findsOneWidget);
+  });
+
+  blockTest('E06-REQ-10, 77 the deload: its own sentence, nothing to bring forward', (tester) async {
+    await pumpHome(tester, start: '2026-11-23', deload: '2026-12-21');
     await tap(tester, badge('Deload'));
     expect(
       find.text(
@@ -229,7 +213,7 @@ void main() {
   });
 
   blockTest('E06-REQ-04.1 Change, in a deload: the sets the launch copies', (tester) async {
-    await pumpHome(tester, start: '2026-11-23', seed: () => done(21));
+    await pumpHome(tester, start: '2026-11-23', deload: '2026-12-21', seed: () => done(21));
     await tap(tester, key('change'));
     final upper = key('template:$weekUpperId');
     expect(find.descendant(of: upper, matching: find.textContaining('3 × 8–12')), findsNWidgets(2));
@@ -245,52 +229,10 @@ void main() {
     );
   });
 
-  blockTest('E06-REQ-30.1 the write fails: the sheet stays, says so, and « Try again » works', (tester) async {
-    await pumpHome(tester, seed: () => done(21));
-    await tester.runAsync(
-      () => db.customStatement("CREATE TRIGGER cut BEFORE INSERT ON blocks BEGIN SELECT RAISE(ABORT, 'x'); END"),
-    );
-    await tap(tester, key('block'));
-    await tap(tester, key('deload-now'));
-    await tap(tester, key('start-deload'));
-    expect(find.text(En.advanceDeloadError(3)), findsOneWidget);
-    expect(find.textContaining('A new block starts'), findsNothing);
-    expect(display('Try again'), findsOneWidget);
-    expect(await stored(tester), [('2026-12-07', null)]);
-
-    await tester.runAsync(() => db.customStatement('DROP TRIGGER cut'));
-    await tap(tester, key('start-deload'));
-    expect(find.byType(FluideSheet), findsNothing);
-    await closeReview(tester);
-    expect(badge('Deload'), findsOneWidget);
-  });
-
   blockTest('the badge stays on a finished week', (tester) async {
     clock.current = december(27, 20);
     await pumpHome(tester, seed: () => done(27));
     expect(badge('Week 3 / 4'), findsOneWidget);
-  });
-
-  blockTest('E06-REQ-30.1 Sunday, workout done: nothing left to lighten, the deload can\'t be brought forward', (
-    tester,
-  ) async {
-    clock.current = december(27, 20);
-    await pumpHome(tester, seed: () => done(27));
-    await tap(tester, key('block'));
-    expect(key('block-sheet'), findsOneWidget);
-    expect(key('deload-now'), findsNothing);
-  });
-
-  blockTest('E06-REQ-30.1 the sheet closed while the deload is written: Today stays', (tester) async {
-    await pumpHome(tester);
-    await tap(tester, key('block'));
-    await tap(tester, key('deload-now'));
-    await tester.tap(key('start-deload'));
-    await tester.tap(key('cancel-deload'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byType(FluideSheet), findsNothing);
-    expect(key('today-list'), findsOneWidget);
   });
 
   blockTest('the week can\'t be read: the date alone', (tester) async {
@@ -316,15 +258,6 @@ void main() {
         hasLength(1),
         reason: '« Deload », réduit, ne décale pas son trait',
       );
-      if (deload != null) return;
-      await tester.runAsync(
-        () => db.customStatement("CREATE TRIGGER cut BEFORE INSERT ON blocks BEGIN SELECT RAISE(ABORT, 'x'); END"),
-      );
-      await tap(tester, key('deload-now'));
-      expect(tester.takeException(), isNull);
-      await tap(tester, key('start-deload'));
-      expect(tester.takeException(), isNull);
-      expect(find.text(En.advanceDeloadError(3)), findsOneWidget);
     });
   }
 }
