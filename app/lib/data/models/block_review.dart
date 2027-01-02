@@ -22,7 +22,7 @@ class BlockReview {
   /// La semaine de deload, dans son bloc.
   final BlockPosition block;
 
-  /// Les semaines finies avant le deload, au moins une (E06-REQ-30 : un deload avancé en laisse moins de quatre).
+  /// Les semaines finies avant le deload, au moins une (un deload avancé avant E06-REQ-77 en laisse moins de quatre).
   final List<BlockReviewWeek> weeks;
 
   /// Moyenne des objectifs de [weeks], de 0 à 1 (E06-REQ-20) ; null sans cible.

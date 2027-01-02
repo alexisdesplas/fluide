@@ -153,7 +153,9 @@ class WorkoutRepository {
       );
       if (items.isEmpty) throw const WorkoutException(WorkoutFailure.emptyTemplate);
       final now = _now();
-      // Le deload passe en dernier : il divise la copie telle que la séance la fera.
+      // Le deload passe en dernier : il divise la copie telle que la séance la fera. L'app restée ouverte depuis
+      // dimanche n'a pas encore relu son bloc : il suit d'abord les semaines faites (E06-REQ-76).
+      await settleEarnedBlocks(_db, now);
       final isDeload = (await readBlock(_db, now))?.isDeload ?? false;
       if (isDeload) {
         items = deloadItems(items, {for (final c in await _db.select(_db.circuits).get()) c.id: c});
@@ -1324,6 +1326,8 @@ class WorkoutRepository {
         SessionsCompanion(endedAt: Value(endedAt.millisecondsSinceEpoch)),
       );
       await (_db.delete(_db.activeWorkouts)..where((a) => a.id.equals(_activeId))).go();
+      // Une séance d'une semaine finie, terminée après minuit : sa semaine se juge maintenant (E06-REQ-76).
+      await settleEarnedBlocks(_db, endedAt);
       final session = await (_db.select(_db.sessions)..where((s) => s.id.equals(active.sessionId))).getSingle();
       var entries = await _readEntries(session.id);
       // Terminer pendant un AMRAP : le tour commencé et pas fini ne compte pas (E07-REQ-13).
@@ -1747,6 +1751,8 @@ class WorkoutRepository {
           );
           final startedAt = DateTime.fromMillisecondsSinceEpoch(session.startedAt);
           await recordWeekMeasure(_db, _catalogue, startedAt);
+          // Le bloc en cours suit ses semaines faites ; un bloc fini reste acquis (E06-REQ-76.8).
+          await settleEarnedBlocks(_db, _now());
           // Une séance d'un bloc fini : son maintien est remesuré (E06-REQ-43.9).
           await recordBlockResults(_db, _catalogue, _now(), changed: [startedAt]);
           await _repairAfterCorrection(session);
@@ -1766,6 +1772,8 @@ class WorkoutRepository {
       await (_db.delete(_db.sessions)..where((s) => s.id.equals(sessionId))).go();
       final startedAt = DateTime.fromMillisecondsSinceEpoch(session.startedAt);
       await recordWeekMeasure(_db, _catalogue, startedAt);
+      // Une semaine du bloc en cours défaite le fait repartir en semaine 1 ; un bloc fini reste acquis (E06-REQ-76.8).
+      await settleEarnedBlocks(_db, _now());
       await recordBlockResults(_db, _catalogue, _now(), changed: [startedAt]);
       await _commitPoint('deletePastWorkout');
     }),
@@ -1843,6 +1851,8 @@ class WorkoutRepository {
     () => _db.transaction(() async {
       final active = await _requireActive();
       await (_db.delete(_db.sessions)..where((s) => s.id.equals(active.sessionId))).go();
+      // Sa semaine, si elle est finie, se juge sans elle (E06-REQ-76).
+      await settleEarnedBlocks(_db, _now());
     }),
   );
 }

@@ -1,5 +1,8 @@
-// Bloc d'entraînement (E06, story 1) : 4 semaines, puis une semaine de deload. Seuls le départ d'un bloc et son deload
-// avancé sont enregistrés ; la semaine du bloc et les blocs suivants se calculent. Le moteur reçoit la date (AD-3, AD-5).
+// Bloc d'entraînement (E06, story 1) : 4 semaines, puis une semaine de deload. Le deload se mérite (E06-REQ-76,
+// story 17) : le bloc n'avance que sur une semaine faite, repart en semaine 1 après une semaine pas faite, et son deload
+// vient après 4 semaines faites d'affilée. [settleBlocks] écrit chaque départ de bloc, redémarrages compris, et chaque
+// deload commencé : [blockAt] lit alors ces lignes sans relire les séances. Une ligne sans deload suivie d'une autre est
+// un bloc interrompu ; une ligne avec son deload, un bloc acquis. Le moteur reçoit la date (AD-3, AD-5).
 // Un bloc repris de la PWA est enregistré avec son vrai deload : il peut compter 6 semaines (E06-REQ-71.3). Un bloc
 // calculé que coupe, avant son deload, un bloc enregistré qui commence plus tard n'existe pas (W4, E06-REQ-71.4).
 
@@ -15,8 +18,8 @@ class TrainingBlock {
   /// Un jour de sa première semaine.
   final DateTime startWeek;
 
-  /// Un jour de sa semaine de deload, si elle a été avancée ou reprise de la PWA ; null : après ses
-  /// [blockTrainingWeeks] semaines.
+  /// Un jour de sa semaine de deload, une fois qu'elle a commencé (E06-REQ-76.3), reprise de la PWA, ou avancée avant
+  /// E06-REQ-77 ; null : pas encore de deload, prévu après ses [blockTrainingWeeks] semaines.
   final DateTime? deloadWeek;
 
   /// La semaine de [day] est-elle entre le départ de ce bloc et son deload, compris ? Les blocs calculés qui le suivent
@@ -52,19 +55,18 @@ class BlockPosition {
   /// La semaine est le deload du bloc.
   final bool isDeload;
 
-  /// Le deload du bloc a été avancé.
+  /// Le deload du bloc a été avancé, avant E06-REQ-77 : il est gardé (E06-REQ-76.7).
   final bool isDeloadAdvanced;
 
+  /// Semaine du deload : celle enregistrée, ou, tant qu'il n'a pas commencé, la plus proche possible, si toutes les
+  /// semaines qui restent sont faites.
   final DateTime deloadStart;
 
-  /// Première semaine du bloc suivant.
+  /// Première semaine du bloc suivant, au plus tôt.
   final DateTime nextStart;
 
   /// Dernier jour de la semaine.
   DateTime get sunday => DateTime(monday.year, monday.month, monday.day + 6);
-
-  /// Première semaine du bloc suivant si le deload est avancé cette semaine.
-  DateTime get nextStartIfAdvanced => DateTime(monday.year, monday.month, monday.day + 7);
 
   /// Semaines d'entraînement faites dans le bloc avant celle-ci.
   int get weeksDone => week - 1;
@@ -119,6 +121,82 @@ BlockPosition? blockAt(Iterable<TrainingBlock> blocks, DateTime day) {
     deloadStart: _mondayOf(deload),
     nextStart: _mondayOf(deload + 1),
   );
+}
+
+/// Le lundi depuis lequel [settleBlocks] doit savoir si les semaines sont faites, pour la semaine de [day] : le départ
+/// du bloc en cours, ou le lundi après le deload du dernier bloc acquis. null : rien à relire, avant tout bloc, ou dans
+/// un bloc acquis jusqu'à son deload compris. Le dépôt ne lit que les semaines depuis ce lundi.
+DateTime? earnedBlockFrom(Iterable<TrainingBlock> blocks, DateTime day) {
+  final from = _settleFrom(blocks, _weekNumber(day));
+  return from == null ? null : _mondayOf(from);
+}
+
+/// Les lignes de bloc à écrire pour que la semaine de [day] suive le bloc mérité (E06-REQ-76), le bloc en cours relu
+/// depuis son départ ([earnedBlockFrom]) : chaque départ, et chaque deload commencé. [doneWeeks] : les lundis des
+/// semaines faites (E06-REQ-33) ; seules les semaines finies avant celle de [day] sont jugées, la semaine en cours ne
+/// fait jamais reculer le bloc (76.5). Une semaine pas faite, sans séance ou partielle, fait repartir le bloc en
+/// semaine 1 le lundi suivant (76.2) ; la 4e semaine faite d'affilée amène le deload (76.3), qui s'écrit dès qu'il
+/// commence : le bloc est alors acquis et ne se relit plus (76.8) ; après lui, fait ou non, un bloc part (76.4). Les
+/// blocs acquis, repris de la PWA ou au deload avancé, ne changent pas (76.7). Vide : rien ne change. Une ligne rendue
+/// remplace celle qui commence le même lundi. [openWeeks] : les lundis des semaines finies dont une séance est encore
+/// en cours ; elles ne sont pas encore jugées, comme la semaine en cours, et rien n'est écrit à partir d'elles.
+List<TrainingBlock> settleBlocks(
+  Iterable<TrainingBlock> blocks, {
+  required DateTime day,
+  required Set<DateTime> doneWeeks,
+  Set<DateTime> openWeeks = const {},
+}) {
+  final week = _weekNumber(day);
+  final from = _settleFrom(blocks, week);
+  if (from == null) return const [];
+  final done = {for (final monday in doneWeeks) _weekNumber(monday)};
+  final stored = {
+    for (final b in blocks) _weekNumber(b.startWeek): b.deloadWeek == null ? null : _weekNumber(b.deloadWeek!),
+  };
+  final rows = <int, int?>{};
+  void write(int start, [int? deload]) => rows[start] = deload;
+
+  final open = {for (final monday in openWeeks) _weekNumber(monday)};
+  var start = from;
+  var judged = week;
+  write(start);
+  for (var x = from; x < week; x++) {
+    if (open.contains(x)) {
+      judged = x;
+      break;
+    }
+    if (x - start == blockTrainingWeeks) {
+      write(start, x);
+      start = x + 1;
+      write(start);
+    } else if (!done.contains(x)) {
+      start = x + 1;
+      write(start);
+    }
+  }
+  if (judged - start == blockTrainingWeeks) write(start, judged);
+  return [
+    for (final MapEntry(key: start, value: deload) in rows.entries)
+      if (!stored.containsKey(start) || stored[start] != deload)
+        TrainingBlock(startWeek: _mondayOf(start), deloadWeek: deload == null ? null : _mondayOf(deload)),
+  ];
+}
+
+// Le départ du bloc à relire pour la semaine [week] : la dernière ligne commencée au plus tard cette semaine, ou, si
+// elle est acquise et que son deload est passé, le lundi d'après. Une ligne qui commence après [week] (l'horloge a
+// reculé) : rien n'est relu.
+int? _settleFrom(Iterable<TrainingBlock> blocks, int week) {
+  TrainingBlock? current;
+  for (final block in blocks) {
+    final start = _weekNumber(block.startWeek);
+    if (start > week) return null;
+    if (current == null || start > _weekNumber(current.startWeek)) current = block;
+  }
+  if (current == null) return null;
+  final deload = current.deloadWeek;
+  if (deload == null) return _weekNumber(current.startWeek);
+  final end = _weekNumber(deload);
+  return week > end ? end + 1 : null;
 }
 
 // Semaines comptées depuis le lundi 5 janvier 1970, sur des dates UTC : une semaine de changement d'heure dure 7 jours.

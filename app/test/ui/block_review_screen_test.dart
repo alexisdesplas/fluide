@@ -18,7 +18,6 @@ import 'package:fluide/ui/core/fluide_components.dart';
 import 'package:fluide/ui/core/fluide_theme.dart';
 import 'package:fluide/ui/core/tab_bar.dart';
 import 'package:fluide/ui/home/home_screen.dart';
-import 'package:fluide/ui/progress/progress_screen.dart';
 import 'package:fluide/ui/workout/workout_screen.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsActionEvent;
@@ -505,7 +504,8 @@ void main() {
         tester,
         hasPwaHistory: false,
         seed: () async {
-          await startBlock(db, reviewStart);
+          // Un bloc arrivé à son deload : sa ligne est acquise, même sans séance mesurable (E06-REQ-76.8).
+          await startBlock(db, reviewStart, deload: '2026-11-09');
           await db.delete(db.muscleSettings).go();
         },
       );
@@ -691,63 +691,34 @@ void main() {
     });
   });
 
-  group('E06-REQ-30 a deload brought forward', () {
-    Future<void> advance(WidgetTester tester) async {
-      await tap(tester, key('block').hitTestable());
-      await tap(tester, key('deload-now'));
-      await tap(tester, key('start-deload'));
-    }
+  group('E06-REQ-76.7, 77 a deload brought forward before E06-REQ-77', () {
+    // Bloc du 12 octobre, deload avancé à la semaine 3 par une version d'avant : le mercredi 28 octobre.
+    setUp(() => clock.current = DateTime(2026, 10, 28, 8));
+    Future<void> advanced() => seedReviewedBlock(db, deload: '2026-10-26');
 
-    /// Bloc commencé le 12 octobre, semaines 1 et 2 faites : le mercredi de la semaine 3.
-    Future<void> twoWeeks() async {
-      await seedReviewedBlock(db, deload: '2026-10-26');
-      await db.update(db.blocks).write(const BlocksCompanion(deloadWeek: Value(null)));
-    }
-
-    for (final (name, location) in [('Today', Routes.home), ('Progress', Routes.progress)]) {
-      reviewTest('in week 3 from $name: the review opens at once, on weeks 1 and 2, only once', (tester) async {
-        clock.current = DateTime(2026, 10, 28, 8);
-        await pumpApp(tester, seed: twoWeeks, location: location);
-        expect(review, findsNothing);
-        await advance(tester);
-        expect(review, findsOneWidget);
-        expect(inside('review-weeks', find.text('2 / 2')), findsOneWidget);
-        expect(find.textContaining('After two weeks, Fluide looks'), findsOneWidget);
-        expect(find.text('Monday, October 26 · deload week'), findsOneWidget);
-        expect(find.text('W2'), findsOneWidget);
-        expect(find.text('W3'), findsNothing);
-        await tap(tester, key('close-review'));
-        expect(review, findsNothing);
-        expect(location == Routes.home ? today : find.byType(ProgressScreen), findsOneWidget);
-        await tap(tester, key('tab-today'));
-        expect(today, findsOneWidget);
-        expect(review, findsNothing);
-      });
-    }
-
-    reviewTest('the sheet closed while it was written: Today opens the review by itself', (tester) async {
-      clock.current = DateTime(2026, 10, 28, 8);
-      await pumpApp(tester, seed: twoWeeks);
-      await tap(tester, key('block'));
-      await tap(tester, key('deload-now'));
-      await tester.tap(key('start-deload'));
-      await tester.tap(key('cancel-deload'));
-      await tester.pumpAndSettle();
+    void expectTwoWeeks() {
       expect(review, findsOneWidget);
-      await tap(tester, key('close-review'));
-      expect(today, findsOneWidget);
-      expect(review, findsNothing);
+      expect(inside('review-weeks', find.text('2 / 2')), findsOneWidget);
+      expect(find.text('Monday, October 26 · deload week'), findsOneWidget);
+      expect(find.text('W2'), findsOneWidget);
+      expect(find.text('W3'), findsNothing);
+    }
+
+    reviewTest('kept, on Today: its review opens on weeks 1 and 2', (tester) async {
+      await pumpApp(tester, seed: advanced);
+      expectTwoWeeks();
     });
 
-    reviewTest('in week 1: no finished week, neither review nor button', (tester) async {
-      clock.current = DateTime(2026, 10, 14, 8);
-      await pumpApp(tester, seed: () => startBlock(db, reviewStart));
-      await advance(tester);
-      expect(review, findsNothing);
-      expect(today, findsOneWidget);
-      await tap(tester, key('block'));
+    reviewTest('kept, from Progress: the block sheet, no button to bring a deload forward, then its review', (
+      tester,
+    ) async {
+      await pumpApp(tester, seed: advanced, location: Routes.progress);
+      await tap(tester, key('block').hitTestable());
       expect(display(En.deloadWeek), findsOneWidget);
-      expect(key('see-review'), findsNothing);
+      expect(key('deload-now'), findsNothing);
+      expect(find.textContaining('Deload this week'), findsNothing);
+      await tap(tester, key('see-review'));
+      expectTwoWeeks();
     });
   });
 

@@ -243,6 +243,15 @@ void main() {
       expect(blockNumber(only, firstWeek: at(11, 2), day: at(11, 30)), 1);
     });
 
+    test('E06-REQ-76.6 a block interrupted in week 3, then a full block: block 1, then block 2 after its deload', () {
+      // Bloc du 2/11 interrompu (semaine du 16/11 pas faite), bloc du 23/11 complet : deload le 21/12.
+      final rows = [TrainingBlock(startWeek: at(11, 2)), TrainingBlock(startWeek: at(11, 23), deloadWeek: dec(21))];
+      expect(blockNumber(rows, firstWeek: at(11, 2), day: at(11, 18)), 1);
+      expect(blockNumber(rows, firstWeek: at(11, 2), day: dec(2)), 1);
+      expect(blockNumber(rows, firstWeek: at(11, 2), day: dec(23)), 1);
+      expect(blockNumber(rows, firstWeek: at(11, 2), day: dec(30)), 2);
+    });
+
     test('before any block: none', () {
       expect(blockNumber(const [], firstWeek: dec(7), day: dec(23)), isNull);
     });

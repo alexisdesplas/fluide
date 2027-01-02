@@ -8,21 +8,13 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/progress_overview.dart';
-import '../../data/repositories/block_repository.dart';
 import '../../data/repositories/explanation_repository.dart';
 import '../../data/repositories/progress_repository.dart';
-import '../../utils/command.dart';
 import '../../utils/result.dart';
 import '../home/block_controller.dart';
 
 class ProgressViewModel extends ChangeNotifier implements BlockController {
-  ProgressViewModel({
-    required this._progressRepository,
-    required BlockRepository blockRepository,
-    required this._explanationRepository,
-  }) {
-    advanceDeload = Command0(blockRepository.advanceDeload);
-  }
+  ProgressViewModel({required this._progressRepository, required this._explanationRepository});
 
   final ProgressRepository _progressRepository;
   final ExplanationRepository _explanationRepository;
@@ -82,15 +74,6 @@ class ProgressViewModel extends ChangeNotifier implements BlockController {
 
   @override
   BlockPosition? get block => overview?.week.block;
-
-  @override
-  bool get isWeekFinished => overview?.week.isWeekOver ?? false;
-
-  @override
-  int get doneSessions => overview?.week.doneSessions ?? 0;
-
-  @override
-  late final Command0<void> advanceDeload;
 
   /// Seul Aujourd'hui ouvre le bilan de lui-même, et il relit la base avant.
   @override

@@ -17,7 +17,7 @@ import 'package:fluide/data/models/past_workout.dart';
 import 'package:fluide/data/models/progress_overview.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
-import 'package:fluide/data/repositories/settings_repository.dart' show plannedWeekKey;
+import 'package:fluide/data/repositories/settings_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
 import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
@@ -141,6 +141,35 @@ void main() {
     expect(weekOf(DateTime(2026, 12, 21)).mark, CalendarMark.current);
     expect(overview.blockNumber, 2);
     expect(overview.importedHistory, isNotNull, reason: 'le bandeau de l\'historique repris');
+  }, skip: skip);
+
+  test('E06-REQ-76.7 switching over on the real export: PWA blocks and deloads kept, the current block read with the '
+      'rule', () async {
+    // Le chemin de l'iPhone : import du 21/12, complété le 23/12, puis l'app ouverte le mercredi 6 janvier, la semaine
+    // du 28/12 sans séance (l'export s'arrête le 21/12).
+    final legacy = asImportedBefore65(translatePwaExport(json, catalogue, now: () => dec21).data);
+    expect(await at(dec21).replaceAll(legacy), isA<Ok<void>>());
+    expect(await at(dec23).complete(fileAt(dec23)), isA<Ok<ImportCompletion>>());
+    final jan6 = DateTime(2027, 1, 6, 9);
+    okValue(await SettingsRepository(db).recordPlannedWeeks(jan6));
+    okValue(await BlockRepository(db, catalogue, now: () => jan6).ensureStarted());
+
+    final rows = await blocks();
+    final overview = okValue(
+      await ProgressRepository(db, catalogue, WeekRepository(db, catalogue, now: () => jan6), now: () => jan6).load(),
+    );
+    final dec21Done = overview.regularity.weeks.firstWhere((w) => w.monday == DateTime(2026, 12, 21)).isDone;
+    // ignore: avoid_print
+    print('Bascule sur l\'export réel, le 6/1 : semaine du 21/12 faite ? $dec21Done ; lignes de bloc $rows');
+    expect(rows.first, ('2026-10-26', '2026-12-07'), reason: 'le bloc repris de la PWA et son deload restent');
+    expect(await deloadWeeks(), {DateTime(2026, 12, 7)});
+    expect(rows.skip(1).toList(), [('2026-12-21', null), if (!dec21Done) ('2026-12-28', null), ('2027-01-04', null)]);
+    final saved = await readTrainingBlocks(db);
+    expect(blockAt(saved, DateTime(2026, 12, 9))!.isDeload, isTrue);
+    expect(blockAt(saved, DateTime(2026, 12, 16)), isNull, reason: 'semaine du 14/12 toujours hors bloc (W4)');
+    final current = blockAt(saved, jan6)!;
+    expect((current.start, current.week), (DateTime(2027, 1, 4), 1), reason: 'la semaine du 28/12 n\'est pas faite');
+    expect(overview.blockNumber, 2, reason: 'un bloc interrompu n\'est pas un bloc (76.6)');
   }, skip: skip);
 
   test('E06, story 7 the real export: 15/12 opens Full body A; a set corrected, a workout deleted', () async {

@@ -7666,7 +7666,8 @@ class $BlocksTable extends Blocks with TableInfo<$BlocksTable, Block> {
 class Block extends DataClass implements Insertable<Block> {
   final String startWeek;
 
-  /// Semaine du deload avancé (E06-REQ-30) ; `null` : 4 semaines après [startWeek].
+  /// Semaine du deload, écrite dès qu'il commence (E06-REQ-76.3), reprise de la PWA, ou avancée avant E06-REQ-77 ;
+  /// `null` : pas encore de deload, prévu 4 semaines après [startWeek].
   final String? deloadWeek;
   const Block({required this.startWeek, this.deloadWeek});
   @override

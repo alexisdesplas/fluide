@@ -234,9 +234,10 @@ void main() {
       expect(okValue(await progress.load()).liftOf(row)!.wentUpInBlock, isTrue);
     });
 
-    test('E06-REQ-21.1 a deload brought forward midweek: the same lifts are up here and in Progress', () async {
+    test('E06-REQ-21.1 a deload brought forward midweek, kept from before E06-REQ-77: the same lifts are up here and '
+        'in Progress', () async {
       await seedReviewProgram(db);
-      await startBlock(db, reviewStart);
+      await startBlock(db, reviewStart, deload: '2026-10-26');
       await chooseFocus(db, bench, 1);
       await chooseFocus(db, row, 2);
       await chooseFocus(db, squat, 3);
@@ -248,10 +249,9 @@ void main() {
       ], isDeload: isDeload);
       await trained(DateTime(2026, 10, 12, 18), 60, 40);
       await trained(DateTime(2026, 10, 19, 18), 60, 40);
-      // Semaine 3 : le développé monte le lundi, le deload est avancé le mercredi, puis tout est allégé ou alourdi.
+      // Semaine 3 : le développé monte le lundi, le deload avancé commence le mercredi, puis tout est allégé ou alourdi.
       await trained(DateTime(2026, 10, 26, 18), 62.5, 40);
       clock.current = DateTime(2026, 10, 28, 8);
-      okValue(await blocks.advanceDeload());
       await trained(DateTime(2026, 10, 28, 18), 40, 50, isDeload: true);
       clock.current = DateTime(2026, 10, 29, 8);
 

@@ -1,16 +1,18 @@
 // Les badges écrits et lus dans la base (E06, story 12) : le début du décompte, la mesure des badges de chaque semaine,
 // le maintien de chaque bloc fini, et les 9 familles lues avec Progress. Décembre 2026 : le 21 est un lundi.
 
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
+import 'package:drift/drift.dart' show OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:fluide/data/backup/backup_format.dart';
 import 'package:fluide/data/catalogue/catalogue.dart';
 import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/models/progress_overview.dart';
 import 'package:fluide/data/repositories/badge_repository.dart';
+import 'package:fluide/data/repositories/block_repository.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/progress_repository.dart';
 import 'package:fluide/data/repositories/week_repository.dart';
+import 'package:fluide/data/repositories/workout_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
 import 'package:fluide/utils/features.dart';
 import 'package:fluide/utils/result.dart';
@@ -179,6 +181,52 @@ void main() {
       ]);
       await openApp();
       expect((await weekRow('2026-12-21')).physiqueInBand, isNull);
+    });
+  });
+
+  group('E06-REQ-76.6, 76.8 an interrupted block is not a block', () {
+    // Bloc du 2/11 interrompu : la semaine du 16/11 n'est pas faite. Bloc du 23/11 complet, deload le 21/12, fait : un
+    // bloc compte quand son deload est fait (W5).
+    setUp(() async {
+      await since('2026-11-02');
+      await startBlock(db, '2026-11-02');
+      await markWeeksDone(db, const [
+        '2026-11-02',
+        '2026-11-09',
+        '2026-11-23',
+        '2026-11-30',
+        '2026-12-07',
+        '2026-12-14',
+        '2026-12-21',
+      ]);
+      for (final day in [december(23), december(30)]) {
+        clock.current = day;
+        await db.transaction(() => settleEarnedBlocks(db, day));
+      }
+      await openApp();
+    });
+    Future<List<(String, String?)>> rows() async => [
+      for (final b in await (db.select(db.blocks)..orderBy([(b) => OrderingTerm(expression: b.startWeek)])).get())
+        (b.startWeek, b.deloadWeek),
+    ];
+
+    test('76.6 Blocks counts one block, the one that reached its deload; a single review, on its 4 weeks', () async {
+      expect(await rows(), [('2026-11-02', null), ('2026-11-23', '2026-12-21'), ('2026-12-28', null)]);
+      expect((await badges()).of(BadgeFamily.blocks).value, 1);
+      final blocks = await readTrainingBlocks(db);
+      final deloads = [
+        for (var w = 0; w < 9; w++)
+          if (blockAt(blocks, DateTime(2026, 11, 2 + 7 * w)) case final p? when p.isDeload) (p.start, p.weeksDone),
+      ];
+      expect(deloads, [(DateTime(2026, 11, 23), 4)]);
+      expect(okValue(await progress.load()).blockNumber, 2, reason: 'le bloc du 23/11, puis celui en cours');
+    });
+
+    test('76.8 a workout deleted in the finished block: the block, its deload and the Blocks badge stay', () async {
+      okValue(await WorkoutRepository(db, catalogue, now: clock.now).deletePastWorkout('done-2026-12-07T09:00:00.000'));
+      expect(await rows(), [('2026-11-02', null), ('2026-11-23', '2026-12-21'), ('2026-12-28', null)]);
+      expect((await badges()).of(BadgeFamily.blocks).value, 1);
+      expect((await readBlock(db, december(23)))!.isDeload, isTrue);
     });
   });
 

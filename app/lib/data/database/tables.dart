@@ -100,13 +100,15 @@ class PlannedWeeks extends Table {
   Set<Column> get primaryKey => {weekStart};
 }
 
-/// Départ d'un bloc de 4 semaines suivies d'un deload (E06-REQ-01). Les blocs qui le suivent se calculent (`blockAt`) :
-/// une ligne s'ajoute seulement à la mise en place du programme et quand un deload est avancé.
-/// Une semaine est désignée par son lundi, comme dans [PlannedWeeks].
+/// Départ d'un bloc de 4 semaines faites suivies d'un deload (E06-REQ-01, 76). Une ligne s'ajoute à la mise en place du
+/// programme et à chaque départ du bloc mérité, redémarrages compris (`settleBlocks`) ; une ligne sans deload suivie
+/// d'une autre est un bloc interrompu. Les blocs d'après la dernière ligne se calculent (`blockAt`). Une semaine est
+/// désignée par son lundi, comme dans [PlannedWeeks].
 class Blocks extends Table {
   TextColumn get startWeek => text()();
 
-  /// Semaine du deload avancé (E06-REQ-30) ; `null` : 4 semaines après [startWeek].
+  /// Semaine du deload, écrite dès qu'il commence (E06-REQ-76.3), reprise de la PWA, ou avancée avant E06-REQ-77 ;
+  /// `null` : pas encore de deload, prévu 4 semaines après [startWeek].
   TextColumn get deloadWeek => text().nullable()();
 
   @override

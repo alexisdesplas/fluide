@@ -171,20 +171,22 @@ int longestStreak(List<WeekRecord> weeks) {
   return best;
 }
 
-/// Le numéro du bloc de la semaine de [day] (E06-REQ-32.5) : les blocs distincts que [blockAt] rencontre, semaine après
-/// semaine, de [firstWeek] à [day]. null : la semaine de [day] est hors bloc.
+/// Le numéro du bloc de la semaine de [day] (E06-REQ-32.5) : les blocs arrivés à leur deload de [firstWeek] à [day],
+/// plus celui de [day] s'il n'y est pas encore. Un bloc interrompu n'est pas un bloc (E06-REQ-76.6). null : la semaine
+/// de [day] est hors bloc.
 int? blockNumber(Iterable<TrainingBlock> blocks, {required DateTime firstWeek, required DateTime day}) {
   final current = weekStart(day);
-  if (blockAt(blocks, current) == null) return null;
-  final starts = <DateTime>{};
+  final position = blockAt(blocks, current);
+  if (position == null) return null;
+  final finished = <DateTime>{};
   for (
     var monday = weekStart(firstWeek);
     !monday.isAfter(current);
     monday = DateTime(monday.year, monday.month, monday.day + 7)
   ) {
-    if (blockAt(blocks, monday) case final position?) starts.add(position.start);
+    if (blockAt(blocks, monday) case final p? when p.isDeload) finished.add(p.start);
   }
-  return starts.length;
+  return finished.length + (position.isDeload ? 0 : 1);
 }
 
 /// [a] est-il le lundi de la semaine juste avant celle de [b] ? Compté en jours sur des dates UTC : une semaine de

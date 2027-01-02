@@ -56,33 +56,17 @@ abstract final class En {
   /// « October 26 to November 1 ».
   static String weekDates(DateTime from, DateTime to) =>
       '${months[from.month - 1]} ${from.day} to ${months[to.month - 1]} ${to.day}';
+
+  /// Le deload se mérite (E06-REQ-76) : [deloadStart] est le plus tôt possible, si chaque semaine est faite.
   static String blockExplained(DateTime deloadStart) =>
-      'Four weeks of training, then one deload week: half the sets, same weights. '
-      'The next deload starts ${todayDate(deloadStart)}.';
-  static const deloadInstead = 'Deload this week instead';
+      'Four weeks with all their workouts done, then one deload week: half the sets, same weights. '
+      'A week left unfinished starts the block again at week 1. '
+      'The deload can start ${todayDate(deloadStart)}.';
   static String deloadExplained(DateTime nextBlock, {required bool isAdvanced}) =>
       'Half the sets and rounds, same weights: you recover, then you push again. '
       '${isAdvanced ? 'You started it early: a' : 'A'} new block starts ${todayDate(nextBlock)}.';
 
-  // Avancer le deload : confirmation, échec
-  static const advanceDeloadTitle = 'Deload this week?';
-  static const advanceDeloadBody =
-      'From your next workout: half the sets and rounds, same weights, half the weekly targets.';
-
-  /// [done] : séances déjà faites cette semaine.
-  static String advanceDeloadEffect(int done, DateTime nextBlock) {
-    final kept = switch (done) {
-      0 => '',
-      1 => 'Your workout of the week stays as it is. ',
-      _ => 'Your $done workouts of the week stay as they are. ',
-    };
-    return '${kept}A new block starts ${todayDate(nextBlock)}.';
-  }
-
-  static const startDeload = 'Start the deload';
   static const tryAgain = 'Try again';
-  static String advanceDeloadError(int week) =>
-      'The deload couldn\'t be saved. You\'re still in week $week, try again.';
 
   // ——— Progress (E06, story 2)
   static const progressTitle = 'Progress';
