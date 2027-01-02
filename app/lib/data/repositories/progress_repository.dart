@@ -14,6 +14,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../utils/clock.dart';
+import '../../utils/features.dart';
 import '../../utils/result.dart';
 import '../catalogue/catalogue.dart';
 import '../database/app_database.dart';
@@ -146,7 +147,8 @@ class ProgressRepository {
 
   /// Les badges (E06-REQ-61 à 63, AD-18), calculés à la lecture depuis le début du décompte : les semaines déjà lues pour
   /// le calendrier, les séances faites, les séries des exercices déjà lues pour les records, et une requête pour la mesure
-  /// des blocs. Avant la première ouverture du schéma 16, le décompte part de cette semaine.
+  /// des blocs. Avant la première ouverture du schéma 16, le décompte part de cette semaine. Sans Variety quand les lieux
+  /// sont éteints ([placesEnabled]).
   Future<Badges> _badges(
     DateTime day,
     List<WeekRecord> weeks,
@@ -176,7 +178,14 @@ class ProgressRepository {
         ], since: since),
       ),
     );
-    return Badges(since: since, levels: levels);
+    // Lieux éteints : Variety se masque avec eux (E05-REQ-30). La grille, les plus proches et les niveaux gagnés suivent.
+    return Badges(
+      since: since,
+      levels: [
+        for (final level in levels)
+          if (placesEnabled || level.family != BadgeFamily.variety) level,
+      ],
+    );
   }
 
   /// La série et le calendrier sur tout l'historique (E06-REQ-32 à 38), le numéro du bloc (E06-REQ-32.5) et le bandeau

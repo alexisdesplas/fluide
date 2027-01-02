@@ -8,6 +8,7 @@ import 'package:fluide/data/database/app_database.dart';
 import 'package:fluide/data/repositories/import_repository.dart';
 import 'package:fluide/data/repositories/places_repository.dart';
 import 'package:fluide/pwa_import/pwa_translator.dart';
+import 'package:fluide/utils/features.dart';
 import 'package:fluide/utils/result.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../fixtures/pwa_export.dart';
 
 void main() {
+  // Écrit avant la salle seule : les lieux rallumés, comme en 1.19.0 (E05-REQ-28).
+  setUp(() => placesEnabled = true);
   late Catalogue catalogue;
   late AppDatabase db;
   late PlacesRepository repository;

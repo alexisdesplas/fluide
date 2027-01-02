@@ -15,6 +15,7 @@ import 'package:fluide/ui/home/place_picker.dart';
 import 'package:fluide/ui/home/session_changes_screen.dart';
 import 'package:fluide/ui/places/place_screen.dart';
 import 'package:fluide/ui/workout/workout_screen.dart';
+import 'package:fluide/utils/features.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +36,8 @@ void placeTest(String description, Future<void> Function(WidgetTester tester) bo
 }
 
 void main() {
+  // Écrit avant la salle seule : les lieux rallumés, comme en 1.19.0 (E05-REQ-28).
+  setUp(() => placesEnabled = true);
   late Catalogue catalogue;
   late AppDatabase db;
   late TestClock clock;

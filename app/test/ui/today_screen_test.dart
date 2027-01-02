@@ -23,6 +23,7 @@ import 'package:fluide/ui/replace_exercise/replace_exercise_screen.dart';
 import 'package:fluide/ui/settings/focus_screen.dart';
 import 'package:fluide/ui/settings/settings_screen.dart';
 import 'package:fluide/ui/workout/workout_screen.dart';
+import 'package:fluide/utils/features.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -47,6 +48,8 @@ void todayTest(String description, Future<void> Function(WidgetTester tester) bo
 }
 
 void main() {
+  // Écrit avant la salle seule : les lieux rallumés, comme en 1.19.0 (E05-REQ-28).
+  setUp(() => placesEnabled = true);
   late Catalogue catalogue;
   late AppDatabase db;
   late TestClock clock;

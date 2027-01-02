@@ -17,6 +17,7 @@ import 'package:fluide/ui/home/change_screen.dart';
 import 'package:fluide/ui/home/home_screen.dart';
 import 'package:fluide/ui/home/session_changes_screen.dart';
 import 'package:fluide/ui/workout/workout_screen.dart';
+import 'package:fluide/utils/features.dart';
 import 'package:fluide_engine/fluide_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,8 @@ import '../fixtures/week_fixtures.dart';
 import '../fixtures/workout_fixtures.dart';
 
 void main() {
+  // Écrit avant la salle seule : les lieux rallumés, comme en 1.19.0 (E05-REQ-28).
+  setUp(() => placesEnabled = true);
   late Catalogue catalogue;
   late AppDatabase db;
   late TestClock clock;

@@ -83,8 +83,8 @@ class ProgressScreen extends StatelessWidget {
   );
 }
 
-/// Badges (15.1, E06-REQ-63) : le titre et « See all 9 », le début du décompte, puis les trois badges les plus près de
-/// leur niveau suivant.
+/// Badges (15.1, E06-REQ-63) : le titre et « See all n », n comptant les familles (9, ou 8 sans Variety quand les lieux
+/// sont éteints, E05-REQ-30), le début du décompte, puis les trois badges les plus près de leur niveau suivant.
 class _BadgesSection extends StatelessWidget {
   const _BadgesSection({required this.badges});
   final Badges badges;
@@ -101,7 +101,7 @@ class _BadgesSection extends StatelessWidget {
             key: const ValueKey('all-badges'),
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => context.push(Routes.progressBadges),
-            child: const Text(En.seeAllBadges),
+            child: Text(En.seeAllBadges(badges.levels.length)),
           ),
         ],
       ),

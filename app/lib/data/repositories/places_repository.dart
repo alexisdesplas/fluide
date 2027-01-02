@@ -8,6 +8,7 @@ import 'package:fluide_engine/fluide_engine.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../utils/clock.dart';
+import '../../utils/features.dart';
 import '../../utils/result.dart';
 import '../database/app_database.dart';
 
@@ -68,8 +69,10 @@ class PlacesRepository {
 
   // ——— Le lieu du jour (E05-REQ-06)
 
-  /// Le dernier lieu choisi ; la salle si aucun ne l'a été.
+  /// Le dernier lieu choisi ; la salle si aucun ne l'a été. Lieux éteints ([placesEnabled]) : toujours la salle, sans
+  /// lire la base (E05-REQ-25, 27, 29) ; le `last_chosen_at` des lignes reste tel quel.
   Future<Result<PlaceKind>> loadChosen() async {
+    if (!placesEnabled) return const Result.ok(PlaceKind.gym);
     try {
       return Result.ok(_chosen(await _db.select(_db.places).get()));
     } on Object catch (e) {
